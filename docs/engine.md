@@ -1275,13 +1275,26 @@ holds, is `StartPageShelf` in BrowserCore (tested there):
    tabs closed since launch (`TabManager.recentlyClosed`). Choosing one
    opens it in this tab and takes it off the list.
 
+**Suggested Sites** sits between Favorites and Frequently Visited: the app's
+list (`SuggestedSites` in BrowserCore, tested there), less every site that
+is a favourite (the same host without `www.`, any Wikipedia language),
+until `settings.showSuggestedSites` is off. A new profile's library gets
+the list's first eight as favourites, once, into an empty library and
+never in Guest (`SuggestedSites.seedsStarters`, `LibraryStore`); they
+replaced the ten Webby seeded. A profile seeded on one Apple TV and then
+merged with iCloud's copy of the same starters keeps one of each, as a
+restore's Merge skips an address the profile has
+(`SuggestedSitesTests.mergeKeepsOneOfEach`). Held Select on a tile adds it
+to Favorites (`LibraryStore.addFavorite`) or turns the setting off; both are
+the tile's accessibility actions too, for VoiceOver and the phone.
+
 At the accessibility text sizes a row drops a column and each cell takes the
 room (`GridCell` in BrowserCore, tested there): site tiles six to four, page
 cards four to three, text cells three to two, here, in Bookmarks, on the search
 screen and in All Tabs. The favourites' limits keep counting the default
 columns.
 
-A shelf with nothing in it is not drawn. A private tab shows Favorites only,
+A shelf with nothing in it is not drawn. A private tab shows Favorites and Suggested Sites only,
 under "Private Browsing" and two lines that say what the tab does not keep. An
 item cut off at the trailing edge of a scrolling row says "this shelf
 scrolls": the rows run to the screen's edge from the safe area's 80 points.

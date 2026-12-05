@@ -21,10 +21,10 @@ import XCTest
 nonisolated final class RearrangeTests: XCTestCase {
     /// A profile only these tests use, so their moves never reorder another test's favourites.
     static let profile = "5a5a0e01"
-    /// The favourites a new profile starts with (`LibraryStore.starterFavorites`).
+    /// The favourites a new profile starts with (`LibraryStore.starterFavorites`, from
+    /// `SuggestedSites`): eight, so two rows of six.
     static let starterTitles = [
-        "Google", "YouTube", "Wikipedia", "Reddit", "Hacker News", "GitHub", "BBC News", "The Verge", "Apple",
-        "Weather",
+        "YouTube", "Google", "Wikipedia", "Internet Archive", "Radio Garden", "Windy", "Flightradar24", "Lichess TV",
     ]
     static let columns = 6
 

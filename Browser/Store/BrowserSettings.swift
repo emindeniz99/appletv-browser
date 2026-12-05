@@ -117,6 +117,9 @@ final class BrowserSettings {
     /// too wide for its zoom is fitted whether this is on or not (`FitToWidth.afterLoad`).
     var fitNarrowPages: Bool { didSet { defaults.set(fitNarrowPages, forKey: Keys.fitNarrowPages) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
+    /// The start page's Suggested Sites shelf (`SuggestedSites`): on until the profile hides it,
+    /// from the shelf's held menu or here (owner, 2026-12-06).
+    var showSuggestedSites: Bool { didSet { defaults.set(showSuggestedSites, forKey: Keys.showSuggestedSites) } }
     /// Off, On or Automatic (`DarkPages`); stored as the choice's name. A switch stored by a build
     /// before Automatic reads as On or Off.
     var darkPages: DarkPages { didSet { defaults.set(darkPages.rawValue, forKey: Keys.darkPages) } }
@@ -310,6 +313,7 @@ final class BrowserSettings {
         static let defaultZoom = "settings.defaultZoom"
         static let fitNarrowPages = "settings.fitNarrowPages"
         static let showHints = "settings.showHints"
+        static let showSuggestedSites = "settings.showSuggestedSites"
         static let darkPages = "settings.darkPages"
         static let minimumFontSize = "settings.minimumFontSize"
         static let textSize = "settings.textSize"
@@ -383,6 +387,7 @@ final class BrowserSettings {
             Keys.defaultZoom: ZoomSteps.defaultPageZoom,
             Keys.fitNarrowPages: false,
             Keys.showHints: true,
+            Keys.showSuggestedSites: true,
             Keys.darkPages: DarkPages.off.rawValue,
             Keys.minimumFontSize: ReadingOptions.standard.minimumFontSize,
             Keys.textSize: ReadingOptions.standard.textSize,
@@ -435,6 +440,7 @@ final class BrowserSettings {
         defaultZoom = ZoomSteps.defaultPageZoom(stored: defaults.object(forKey: Keys.defaultZoom))
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
         showHints = defaults.bool(forKey: Keys.showHints)
+        showSuggestedSites = defaults.bool(forKey: Keys.showSuggestedSites)
         darkPages = DarkPages(stored: defaults.object(forKey: Keys.darkPages))
         minimumFontSize = ReadingScale.nearest(
             defaults.integer(forKey: Keys.minimumFontSize), in: ReadingScale.minimumFontSizes)
@@ -543,6 +549,7 @@ final class BrowserSettings {
         take(\.defaultZoom)
         take(\.fitNarrowPages)
         take(\.showHints)
+        take(\.showSuggestedSites)
         take(\.darkPages)
         take(\.minimumFontSize)
         take(\.textSize)

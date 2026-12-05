@@ -85,7 +85,9 @@ final class LibraryStore {
         static let removedHistory = "library.history"
     }
 
-    init(defaults: UserDefaults, store: BrowserStore) {
+    /// `isGuest`: Guest keeps no favourites, so it gets no starters; its start page shows them all
+    /// as Suggested Sites instead.
+    init(defaults: UserDefaults, store: BrowserStore, isGuest: Bool = false) {
         self.defaults = defaults
         self.store = store
         // A list this build cannot read stays as it is, read-only for the run (`storedList`).
@@ -102,13 +104,16 @@ final class LibraryStore {
         store.whenAllHistoryLoaded { [weak self] in self?.historyChanged() }
         defaults.removeObject(forKey: Keys.removedBookmarksModified)
         defaults.removeObject(forKey: Keys.removedHistory)
-        if !defaults.bool(forKey: Keys.seeded) {
-            defaults.set(true, forKey: Keys.seeded)
-            if bookmarks.isEmpty {
-                bookmarks = Self.starterFavorites
-                saveNow()
-            }
+        // A new profile's favourites, once (`SuggestedSites.seedsStarters`). A library that already
+        // holds bookmarks (a restored backup, an iCloud copy) keeps them as they are; one seeded here
+        // and then merged with an iCloud copy of the same starters keeps one of each, since a
+        // restore's Merge skips an address the profile has (`BackupRestore.planBookmarks`).
+        let seeded = defaults.bool(forKey: Keys.seeded)
+        if SuggestedSites.seedsStarters(alreadySeeded: seeded, hasBookmarks: !bookmarks.isEmpty, isGuest: isGuest) {
+            bookmarks = Self.starterFavorites
+            saveNow()
         }
+        if !seeded, !isGuest { defaults.set(true, forKey: Keys.seeded) }
     }
 
     // MARK: Bookmarks
@@ -545,18 +550,11 @@ final class LibraryStore {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    static let starterFavorites: [Bookmark] = [
-        ("Google", "https://www.google.com"),
-        ("YouTube", "https://www.youtube.com"),
-        ("Wikipedia", "https://en.wikipedia.org"),
-        ("Reddit", "https://www.reddit.com"),
-        ("Hacker News", "https://news.ycombinator.com"),
-        ("GitHub", "https://github.com"),
-        ("BBC News", "https://www.bbc.com/news"),
-        ("The Verge", "https://www.theverge.com"),
-        ("Apple", "https://www.apple.com"),
-        ("Weather", "https://weather.com"),
-    ].compactMap { title, string in
-        URL(string: string).map { Bookmark(title: title, url: $0, isFavorite: true) }
+    /// A new profile's favourites: the first of the suggested sites, Wikipedia in the app's
+    /// language (`SuggestedSites`; owner, 2026-12-06). They replaced the ten Webby seeded.
+    static var starterFavorites: [Bookmark] {
+        SuggestedSites.starters(language: Bundle.main.preferredLocalizations.first).map {
+            Bookmark(title: $0.name, url: $0.url, isFavorite: true)
+        }
     }
 }

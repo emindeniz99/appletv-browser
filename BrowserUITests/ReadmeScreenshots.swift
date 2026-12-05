@@ -271,8 +271,8 @@ nonisolated final class ReadmeScreenshots: XCTestCase {
 
     /// Launches the app afresh, on `page` (nil: the start page), in `appearance`, in English with
     /// US number and date formats whatever the Mac's region (a Turkish region wrote "10.763 rules").
-    /// A new profile's starter favourites stay out (`-library.seeded`), so the start page shows the
-    /// demo sites.
+    /// A new profile's starter favourites stay out (`-library.seeded`) and so do the Suggested Sites
+    /// (`-settings.showSuggestedSites NO`), so the start page shows the demo sites.
     @MainActor
     @discardableResult
     private func launch(page: String?, appearance: String = "dark", arguments: [String] = []) -> XCUIApplication {
@@ -280,6 +280,7 @@ nonisolated final class ReadmeScreenshots: XCTestCase {
         app.launchArguments =
             TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-library.seeded", "YES",
+                "-settings.showSuggestedSites", "NO",
                 "-WBAppearance", appearance, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ] + arguments
         if let page { app.launchArguments += ["-WBOpenURL", page] }

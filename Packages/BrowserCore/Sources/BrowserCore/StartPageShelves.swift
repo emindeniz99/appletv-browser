@@ -3,16 +3,17 @@
 //  BrowserCore
 //
 //  Which shelves the start page draws and how much of each (DESIGN.md, The start page). The order
-//  is fixed: Continue Watching first (owner, 2026-11-14), then Favorites, Frequently Visited, Save
-//  for Later (its unread pages, where Safari's start page puts its Reading List) and Recently
-//  Closed. A shelf with nothing in it is not drawn, and a private tab shows Favorites only: the
-//  others name pages the person opened or kept to read.
+//  is fixed: Continue Watching first (owner, 2026-11-14), then Favorites, Suggested Sites (the app's
+//  own list, `SuggestedSites`; owner, 2026-12-06), Frequently Visited, Save for Later (its unread
+//  pages, where Safari's start page puts its Reading List) and Recently Closed. A shelf with nothing
+//  in it is not drawn, and a private tab shows Favorites and Suggested Sites only: the others name
+//  pages the person opened or kept to read, and the suggestions name none.
 //
 
 import Foundation
 
 public enum StartPageShelf: Equatable, Sendable, CaseIterable {
-    case continueWatching, favorites, frequentlyVisited, savedForLater, recentlyClosed
+    case continueWatching, favorites, suggestedSites, frequentlyVisited, savedForLater, recentlyClosed
 
     /// Site tiles are six to a row (DESIGN.md, Layout); Favorites take up to two rows.
     public static let siteTileColumns = 6
@@ -26,6 +27,8 @@ public enum StartPageShelf: Equatable, Sendable, CaseIterable {
         switch self {
         case .continueWatching: 10
         case .favorites: 2 * Self.siteTileColumns
+        // Guest's shelf is the whole list (`SuggestedSites`), which fits three rows.
+        case .suggestedSites: 3 * Self.siteTileColumns
         case .frequentlyVisited: 12  // one row that scrolls; the history keeps this many
         case .savedForLater, .recentlyClosed: 2 * Self.textCellColumns
         }
@@ -33,13 +36,16 @@ public enum StartPageShelf: Equatable, Sendable, CaseIterable {
 
     /// The shelves to draw, in order, for the counts of what each could show.
     public static func shelves(
-        isPrivate: Bool, continueWatching: Int, favorites: Int, frequentlyVisited: Int, savedForLater: Int = 0,
-        recentlyClosed: Int
+        isPrivate: Bool, continueWatching: Int, favorites: Int, suggestedSites: Int = 0, frequentlyVisited: Int,
+        savedForLater: Int = 0, recentlyClosed: Int
     ) -> [StartPageShelf] {
-        if isPrivate { return favorites > 0 ? [.favorites] : [] }
+        if isPrivate {
+            return [(StartPageShelf.favorites, favorites), (.suggestedSites, suggestedSites)].filter { $0.1 > 0 }
+                .map(\.0)
+        }
         let counts: [StartPageShelf: Int] = [
-            .continueWatching: continueWatching, .favorites: favorites, .frequentlyVisited: frequentlyVisited,
-            .savedForLater: savedForLater, .recentlyClosed: recentlyClosed,
+            .continueWatching: continueWatching, .favorites: favorites, .suggestedSites: suggestedSites,
+            .frequentlyVisited: frequentlyVisited, .savedForLater: savedForLater, .recentlyClosed: recentlyClosed,
         ]
         return allCases.filter { counts[$0, default: 0] > 0 }
     }
