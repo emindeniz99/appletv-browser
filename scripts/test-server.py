@@ -554,12 +554,16 @@ def shadow_video(handler, query):
     #   itself when asked).
     # &lazy=1: the video gets its address only from the click, so a Select on a site set to Open
     #   the Native Player leaves the click to the page and the start opens the native player.
+    # &slow=N: the film's host answers N seconds late, so it plays (`playing`) well after the click,
+    #   as the Internet Archive's film did in the simulator.
     # Add &run=<new> so no saved resume position from an earlier run moves the player's start.
     kinds = ("open", "closed", "nested", "frame", "late")
     kind = query.get("kind", ["open"])[0]
     kind = kind if kind in kinds else "open"
     lazy = query.get("lazy", [""])[0] == "1"
     run = quote(query.get("run", [""])[0], safe="")
+    slow = query.get("slow", [""])[0]
+    slow = f"&slow={slow}" if slow.isdigit() else ""
     if kind == "frame":
         inner = f"/shadow-video?kind=open&lazy={'1' if lazy else '0'}&run={run}&as=frame"
         return page(
@@ -570,7 +574,7 @@ def shadow_video(handler, query):
     mode = "closed" if kind == "closed" else "open"
     named = query.get("as", [kind])[0]
     named = named if named in kinds else kind
-    film = f"/test-film.mp4?shadow-video={named}&run={run}"
+    film = f"/test-film.mp4?shadow-video={named}&run={run}{slow}"
     src = "" if lazy else f" src={film}"
     component = (
         "customElements.define('x-film', class extends HTMLElement { constructor() { super();"
@@ -6415,6 +6419,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/test-ad.mp4":
             return self.send_video(VIDEO_AD)
         if url.path == "/test-film.mp4":
+            # &slow=N (seconds, at most 20): every answer waits that long, as a slow film host's
+            # does (/shadow-video&slow=7: the film plays well after the click).
+            slow = parse_qs(url.query).get("slow", ["0"])[0]
+            if slow.isdigit():
+                time.sleep(min(int(slow), 20))
             return self.send_video(VIDEO_FILM)
         if url.path == "/login":
             # A one-request sign-in for scripted checks: /login?user=name sets the same cookie

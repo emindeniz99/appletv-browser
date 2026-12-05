@@ -2497,6 +2497,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         reattachTask?.cancel()
         reattachTask = nil
         prerollHold = nil
+        awaitedStart = nil
         delegate?.tabMediaDidChange(self)
         streams.clear()
         probeBudget.reset()
@@ -2538,10 +2539,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let now = Date()
         let key = PrerollHold.frameKey(isMainFrame: frame.isMainFrame, documentURL: frame.documentURL)
         let held = prerollHold?.admits(frame: key, at: now) ?? false
-        if let skip = NativeOnPlay.skip(started, choice: choice, at: now, lastClick: lastPageClick, held: held) {
+        // The `playing` of a video whose `play` came in time but before its length (`AwaitedStart`).
+        let awaited = awaitedStart?.admits(started, frame: key, at: now, lastClick: lastPageClick) ?? false
+        if let skip = NativeOnPlay.skip(
+            started, choice: choice, at: now, lastClick: lastPageClick, held: held || awaited)
+        {
             // The setting and the page's own starts are every play on every page: not logged.
             if skip != .setting, skip != .noClick {
                 Diagnostics.log(.video, "A video that started stays in the page: \(skip.rawValue)")
+            }
+            if skip == .waiting, let click = lastPageClick {
+                awaitedStart = AwaitedStart(frame: key, id: started.id, click: click)
             }
             if skip.holdsForTheFilm {
                 prerollHold = PrerollHold.after(ad: now, in: key, current: prerollHold, click: lastPageClick)
@@ -2575,6 +2583,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// The ad's hold on the click's window, while one waits for its film (`PrerollHold`).
     @ObservationIgnored private var prerollHold: PrerollHold?
+    /// The video whose `play` waits for its `playing` past the click's window (`AwaitedStart`).
+    @ObservationIgnored private var awaitedStart: AwaitedStart?
     /// Counts the times the page's click or an ad's hold opened the native player, so a start
     /// that was looking up its video meanwhile does not open a second one.
     @ObservationIgnored private var nativeOpenSerial = 0
@@ -2586,6 +2596,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func forgetPageClick() {
         lastPageClick = nil
         prerollHold = nil
+        awaitedStart = nil
         nativeOpenSerial += 1
     }
 

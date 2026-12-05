@@ -5128,7 +5128,16 @@ own AVPlayerViewController
   window open in its frame (`PrerollHold`): 90 s after the latest ad
   there, an ad pod renewing it, and never past 180 s after the click. A
   `play` before the video knows its length waits for its `playing`, so a
-  short ad is not taken for the film. While the hold lasts, a start in the
+  short ad is not taken for the film. That `playing` counts even when it
+  comes after the 5 s window, up to 30 s after the click
+  (`AwaitedStart`, 2026-12-06): only that video's, in its frame, while
+  the click is the last one and unused, and it still passes every other
+  test. A film from a slow host starts well after the click: on the
+  Internet Archive in the simulator its `playing` came 21 s after it, so
+  the film stayed in the page
+  ([bug](bugs/2026-12-06-play-video-misses-internet-archive-player.md);
+  `testSlowFilmStartedInAShadowRootOpensTheNativePlayer`, `/shadow-video`
+  with `&slow=7`). While the hold lasts, a start in the
   same frame that passes the other tests opens in the native player: the
   film after the ad. The ad never does. Opening the player, a new
   document, Play Video and a held Play/Pause end the hold. The cost: a
@@ -5148,8 +5157,9 @@ own AVPlayerViewController
   lets the page have its click and follows the start instead, so a player
   that sets its source on the click, plays an ad first or loads lazily is
   followed without the browser driving the page's controls. Not seen: an
-  ad over 60 s in a player whose names say nothing, a film that starts
-  more than 5 s after the click with no ad before it (a long buffer), and
+  ad over 60 s in a player whose names say nothing, a film whose `play`
+  itself comes more than 5 s after the click with no ad before it, a film
+  whose `playing` comes more than 30 s after it, and
   a start from a Play/Pause press (only a click counts). A private tab's
   choice is kept in memory for private tabs only, like every This Site
   choice. In the simulator (tvOS 27.2, `/play-native`):

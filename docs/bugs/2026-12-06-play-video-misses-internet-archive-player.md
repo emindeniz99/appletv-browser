@@ -46,6 +46,13 @@ which does not look into shadow roots:
   Select's video (`selectedVideo`), the ad-name walk and the play-control
   walk stopped at a shadow root too.
 
+A second cause showed once the start was heard: JW Player's `play` came
+at the click, before the film knew its length, so the browser waited for
+its `playing` (a short `play` may be a pre-roll), and the `playing` came
+past the 5 s a start counts after the browser's click: 21 s after it in
+the measured run, while the film's address redirected to a download
+host. The film stayed in the page.
+
 ## The fix
 
 The video bridge, in the browser's own world, walks the shadow roots a
@@ -54,7 +61,10 @@ for videos, and steps from a shadow root to its host when it walks up
 (`composedParent`). In that world WebKit on tvOS 27 also reads closed
 shadow roots (`allowAccessingClosedShadowRoots`), so closed ones are
 reached there; on tvOS 26 only open ones are. For the starts, each shadow
-root found at `DOMContentLoaded`, at `load` and after each click (at once
-and 0.3, 1 and 3 s later) gets the same `play` and `playing` listeners as
-the document. Nothing is added to the page's world. The comparison of the
+root found at `DOMContentLoaded`, at `load` and after each click (at once,
+after the click's handlers, and 0.3, 1 and 3 s later) gets the same `play` and `playing` listeners as
+the document. Nothing is added to the page's world. A `play` let through
+while the video did not know its length now waits up to 30 s for that
+video's `playing` (`AwaitedStart`), while the click is the last and
+unused one. The comparison of the
 ways to do it is in [`engine.md`](../engine.md#video).

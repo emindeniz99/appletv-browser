@@ -292,6 +292,15 @@ nonisolated final class PlaybackHardening: XCTestCase {
         try startOpensTheShadowFilm(kind: "late", lazy: false)
     }
 
+    /// A film from a slow host: its `play` comes at the click, before it knows its length, and its
+    /// `playing` about 7 s later, past the click's 5 s window. On the Internet Archive in the
+    /// simulator the film the viewer started stayed in the page so; its awaited `playing` now opens
+    /// it (`AwaitedStart`).
+    @MainActor
+    func testSlowFilmStartedInAShadowRootOpensTheNativePlayer() throws {
+        try startOpensTheShadowFilm(kind: "open", extra: "&slow=7", timeout: 25)
+    }
+
     @MainActor
     private func playVideoReachesTheShadowFilm(kind: String) throws {
         resetState()
@@ -312,12 +321,14 @@ nonisolated final class PlaybackHardening: XCTestCase {
     }
 
     @MainActor
-    private func startOpensTheShadowFilm(kind: String, lazy: Bool = true) throws {
+    private func startOpensTheShadowFilm(
+        kind: String, lazy: Bool = true, extra: String = "", timeout: TimeInterval = 10
+    ) throws {
         resetState()
-        let page = "/shadow-video?kind=\(kind)\(lazy ? "&lazy=1" : "")&run=\(UUID().uuidString.prefix(8))"
+        let page = "/shadow-video?kind=\(kind)\(lazy ? "&lazy=1" : "")\(extra)&run=\(UUID().uuidString.prefix(8))"
         let app = launch(page: page, arguments: siteChoosesNativePlayer())
         XCUIRemote.shared.press(.select)
-        expectFocus(app, notOn: Self.surface, "the native player for the film the click started", timeout: 10)
+        expectFocus(app, notOn: Self.surface, "the native player for the film the click started", timeout: timeout)
         let under = try XCTUnwrap(
             waitForReport("shadow-video") { $0["paused"] == "true" && $0["plays"] == "1" },
             "the page's film plays on under the native player: \(state()?["shadow-video"] ?? "nothing")")
