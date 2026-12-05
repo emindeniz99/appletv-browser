@@ -132,6 +132,8 @@ enum SettingsDescription {
                 )
                 : String(localized: "\(s.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
             return item
+        case .showSuggestedSites:
+            return toggle(id, String(localized: "Suggested Sites on Start Page"), s, \.showSuggestedSites)
         case .homePage:
             return Item(
                 id: id.rawValue, kind: .text, title: String(localized: "Home Page (blank = Start Page)"),

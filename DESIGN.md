@@ -1215,10 +1215,12 @@ What an empty or new tab shows: the toolbar, expanded, over shelves.
 1. Continue Watching, first when it holds anything (page cards with a
    progress bar; never in a private tab)
 2. Favorites (site tiles, up to two rows)
-3. Frequently Visited (site tiles, one row)
-4. Save for Later (text cells, up to two rows: the unread pages, newest
+3. Suggested Sites (site tiles, up to three rows: the app's own list less
+   the profile's favourites, until hidden)
+4. Frequently Visited (site tiles, one row)
+5. Save for Later (text cells, up to two rows: the unread pages, newest
    saved first; never in a private tab)
-5. Recently Closed (text cells)
+6. Recently Closed (text cells)
 
 Privacy Report is not on the start page (owner, 2026-11-12); it waits in
 ROADMAP's Later list.
@@ -1266,7 +1268,23 @@ ROADMAP's Later list.
   (35%) and the shelves stay solid cards.
 - **A private tab's start page** is on `surface-private` with a Title 3
   "Private Browsing" and two lines saying what is not kept; it has
-  Favorites only.
+  Favorites and Suggested Sites only.
+- **A new profile starts with eight favourites, and Suggested Sites shows
+  the rest of the app's list** (owner, 2026-12-06): well-known sites worth
+  opening on a TV, most with no Apple TV app (`SuggestedSites`;
+  [research](docs/research/2026-12-05-start-page-suggested-sites.md)). The
+  starters are YouTube, Google, Wikipedia (in the app's language), the
+  Internet Archive's films, Radio Garden, Windy, Flightradar24 and Lichess
+  TV; the shelf holds Google Photos, TikTok, Google Arts & Culture, Reddit
+  and Khan Academy, less any that is a favourite. Guest keeps no
+  favourites, so its shelf is the whole list. Existing profiles see the
+  shelf too, until hidden: it is how a site is discovered, and hiding takes
+  one held press. A line under the title says how a favourite is added:
+  "To add a favorite, open a site and choose Share > Add to Favorites."
+  (not in Guest). Select opens the site; held Select offers Add to
+  Favorites (dimmed in Guest) and Hide Suggested Sites. Settings > Search
+  > Suggested Sites on Start Page brings the shelf back. Its tiles fetch
+  their sites' icons as favourites do (a private tab fetches none).
 - **Save for Later sits where Safari's start page puts its Reading
   List**, after Frequently Visited and before Recently Closed. It shows
   what is left to read: Select opens the page and marks it read, so it

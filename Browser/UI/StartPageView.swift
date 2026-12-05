@@ -52,8 +52,12 @@ enum StartPageGrid {
 struct StartPageView: View {
     let library: LibraryStore
     let settings: BrowserSettings
-    /// The start page of a private tab: Favorites only, on the private backdrop, no icon requests.
+    /// The start page of a private tab: Favorites and Suggested Sites only, on the private backdrop,
+    /// no icon requests.
     let isPrivate: Bool
+    /// Guest keeps no favourites: its Suggested Sites are the whole list, and Add to Favorites is
+    /// dimmed there.
+    var isGuest = false
     /// What Recently Closed lists, newest first (`TabManager.recentlyClosed`); never for a private tab.
     var recentlyClosed: [TabManager.ClosedTab] = []
     let onOpen: (URL) -> Void
@@ -97,11 +101,19 @@ struct StartPageView: View {
         isPrivate ? [] : Array(library.savedPages.unread.prefix(StartPageShelf.savedForLater.limit))
     }
 
+    /// The suggested sites that are not favourites, until the profile hides them (`SuggestedSites`).
+    private var suggestedSites: [SuggestedSites.Site] {
+        let sites = SuggestedSites.shelf(
+            SuggestedSites.all(language: Bundle.main.preferredLocalizations.first),
+            favorites: library.favorites.map(\.url), isShown: settings.showSuggestedSites)
+        return Array(sites.prefix(StartPageShelf.suggestedSites.limit))
+    }
+
     private var shelves: [StartPageShelf] {
         StartPageShelf.shelves(
             isPrivate: isPrivate, continueWatching: watching.count, favorites: library.favorites.count,
-            frequentlyVisited: frequentlyVisited.count, savedForLater: savedForLater.count,
-            recentlyClosed: recentlyClosed.count)
+            suggestedSites: suggestedSites.count, frequentlyVisited: frequentlyVisited.count,
+            savedForLater: savedForLater.count, recentlyClosed: recentlyClosed.count)
     }
 
     var body: some View {
@@ -125,6 +137,7 @@ struct StartPageView: View {
                             switch shelf {
                             case .continueWatching: continueWatchingShelf
                             case .favorites: favoritesShelf
+                            case .suggestedSites: suggestedSitesShelf
                             case .frequentlyVisited: frequentlyVisitedShelf
                             case .savedForLater: savedForLaterShelf
                             case .recentlyClosed: recentlyClosedShelf
@@ -301,6 +314,69 @@ struct StartPageView: View {
             .padding(.vertical, StartPageGrid.titleGap)
             .padding(.horizontal, StartPageGrid.safeSide)
         }
+    }
+
+    /// Well-known sites worth opening on a TV, as tiles (owner, 2026-12-06). Select opens one; held
+    /// Select adds it to Favorites, where it leaves this shelf, or hides the shelf, which Settings
+    /// brings back. Real icons from the start, as Favorites have them: a friendly first page came
+    /// before not contacting the sites (owner); a private tab still fetches none.
+    private var suggestedSitesShelf: some View {
+        shelf("Suggested Sites") {
+            let sites = suggestedSites
+            VStack(alignment: .leading, spacing: 0) {
+                // How the profile's own sites get here; Guest keeps none, so it gets no hint.
+                if !isGuest {
+                    Text(
+                        "To add a favorite, open a site and choose \(String(localized: "Share")) > \(String(localized: "Add to Favorites"))."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(Theme.color(.secondary))
+                    .padding(.horizontal, StartPageGrid.safeSide)
+                }
+                LazyVGrid(
+                    columns: StartPageGrid.columns(.siteTile, typeSize), alignment: .leading,
+                    spacing: StartPageGrid.gutter
+                ) {
+                    ForEach(sites, id: \.name) { site in
+                        SiteTile(
+                            title: site.name, url: site.url, subtitle: URLResolver.displayHost(site.url),
+                            allowsNetwork: !isPrivate, focus: firstBinding(.suggestedSites, site == sites.first)
+                        ) {
+                            onOpen(site.url)
+                        }
+                        .contextMenu {
+                            Button {
+                                addFavorite(site)
+                            } label: {
+                                Label("Add to Favorites", systemImage: "star")
+                            }
+                            .disabled(isGuest)
+                            Button {
+                                settings.showSuggestedSites = false
+                            } label: {
+                                Label("Hide Suggested Sites", systemImage: "eye.slash")
+                            }
+                        }
+                        // The held menu's rows, for VoiceOver and the phone's screen list.
+                        .accessibilityActions {
+                            if !isGuest {
+                                Button("Add to Favorites") { addFavorite(site) }
+                            }
+                            Button("Hide Suggested Sites") { settings.showSuggestedSites = false }
+                        }
+                        .focused($focusedItem, equals: Self.itemKey(.suggestedSites, site.name))
+                    }
+                }
+                .padding(.vertical, StartPageGrid.titleGap)
+                .padding(.horizontal, StartPageGrid.safeSide)
+            }
+        }
+    }
+
+    /// A suggested site becomes a favourite, first among them as Share's Add to Favorites puts one,
+    /// and so leaves the suggestions.
+    private func addFavorite(_ site: SuggestedSites.Site) {
+        _ = library.addFavorite(title: site.name, url: site.url)
     }
 
     private var frequentlyVisitedShelf: some View {

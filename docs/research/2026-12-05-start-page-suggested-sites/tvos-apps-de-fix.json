@@ -1,0 +1,33 @@
+{
+ "date": "2026-12-05",
+ "country": "de",
+ "rows": [
+  {
+   "site": "ARD Mediathek",
+   "apps": [
+    {
+     "name": "ARD Mediathek",
+     "seller": "Sudwestrundfunk, Anstalt des offentlichen Rechts",
+     "id": 981496660,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "ARD Sounds",
+     "seller": "Sudwestrundfunk, Anstalt des offentlichen Rechts",
+     "id": 1224607890,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "tagesschau - Nachrichten",
+     "seller": "Sudwestrundfunk, Anstalt des offentlichen Rechts",
+     "id": 401644893,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  }
+ ]
+}

@@ -87,11 +87,16 @@ nonisolated final class LostFavouritesTests: XCTestCase {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
 
-    /// A launch on `page`, or on the start page. `-library.seeded` keeps the starter favourites out.
+    /// A launch on `page`, or on the start page. `-library.seeded` keeps the starter favourites out,
+    /// and `-settings.showSuggestedSites NO` the suggestions.
     @MainActor
     private func launch(page: String?) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-library.seeded", "YES"]
+        app.launchArguments =
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-library.seeded", "YES",
+                "-settings.showSuggestedSites", "NO",
+            ]
         if let page { app.launchArguments += ["-WBOpenURL", page] }
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

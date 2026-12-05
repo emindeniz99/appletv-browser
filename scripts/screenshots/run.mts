@@ -192,7 +192,8 @@ async function phonePanel(tv: string, phone: string, appearance: string, page: s
       'bun',
       [join(root, 'scripts/remote/wb.mts'), 'launch', '--sim', tv, '--', '-WBPhoneRemoteCode', b64url(code),
         '-WBAppearance', appearance, '-AppleLanguages', '(en)', '-AppleLocale', 'en_US', '-settings.showHints', 'NO',
-        '-settings.restoreTabs', 'NO', '-library.seeded', 'YES', '-WBOpenURL', page],
+        '-settings.restoreTabs', 'NO', '-library.seeded', 'YES', '-settings.showSuggestedSites', 'NO',
+        '-WBOpenURL', page],
       { env: { ...process.env, WB_AGENT_REMOTE: agentFile }, encoding: 'utf8' },
     );
     if (launched.status !== 0) continue;

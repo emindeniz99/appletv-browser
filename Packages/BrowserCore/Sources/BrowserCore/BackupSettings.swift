@@ -93,6 +93,7 @@ public enum BackupSettings {
         "settings.defaultZoom": .number(ZoomSteps.levels),
         "settings.fitNarrowPages": .flag,
         "settings.showHints": .flag,
+        "settings.showSuggestedSites": .flag,
         "settings.darkPages": .darkPages,
         "settings.minimumFontSize": .integer(ReadingScale.minimumFontSizes),
         "settings.textSize": .integer(ReadingScale.textSizes),

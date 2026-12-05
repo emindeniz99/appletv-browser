@@ -36,7 +36,7 @@ public enum SettingSection: String, Sendable, CaseIterable {
 /// A setting the phone may change. The raw value is its id on the wire and, after `settings.`,
 /// its key in the profile's defaults.
 public enum SettingID: String, Sendable, CaseIterable {
-    case searchEngine, searchSuggestions, homePage
+    case searchEngine, searchSuggestions, homePage, showSuggestedSites
     case accentTheme, topShelf
     case minimumFontSize, textSize, boldText, hideStickyBars, readAloudSpeed
     case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer, videoStart
@@ -65,7 +65,7 @@ public enum SettingID: String, Sendable, CaseIterable {
 
     public var section: SettingSection {
         switch self {
-        case .searchEngine, .searchSuggestions, .homePage: .search
+        case .searchEngine, .searchSuggestions, .homePage, .showSuggestedSites: .search
         case .accentTheme, .topShelf: .appearance
         case .minimumFontSize, .textSize, .boldText, .hideStickyBars, .readAloudSpeed: .reading
         case .userAgent, .cookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,

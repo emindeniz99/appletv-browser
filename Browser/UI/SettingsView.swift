@@ -491,6 +491,9 @@ struct SettingsView: View {
             }
             .disabled(currentHomePage == nil)
             .accessibilityIdentifier("settings.setHomePage")
+            // Brings the start page's Suggested Sites back after a held Select hid them.
+            Toggle("Suggested Sites on Start Page", isOn: $settings.showSuggestedSites)
+                .accessibilityIdentifier("settings.showSuggestedSites")
         } footer: {
             FormNote {
                 if let homeStatus {

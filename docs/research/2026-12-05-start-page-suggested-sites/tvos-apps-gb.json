@@ -1,0 +1,87 @@
+{
+ "date": "2026-12-05",
+ "country": "gb",
+ "rows": [
+  {
+   "site": "BBC Sounds",
+   "apps": [
+    {
+     "name": "BBC Sounds",
+     "seller": "BBC Media Applications Technologies Limited",
+     "id": 1380676511,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "BBC iPlayer",
+     "seller": "BBC Media Applications Technologies Limited",
+     "id": 416580485,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "17.0"
+    },
+    {
+     "name": "BBC News - UK & World Stories",
+     "seller": "BBC Media Applications Technologies Limited",
+     "id": 377382255,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "BBC News",
+   "apps": [
+    {
+     "name": "BBC News - UK & World Stories",
+     "seller": "BBC Media Applications Technologies Limited",
+     "id": 377382255,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "BBC Sport - News & Live Scores",
+     "seller": "BBC Media Applications Technologies Limited",
+     "id": 377388936,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "BBC iPlayer",
+     "seller": "BBC Media Applications Technologies Limited",
+     "id": 416580485,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "17.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "BBC iPlayer",
+   "apps": [
+    {
+     "name": "BBC iPlayer",
+     "seller": "BBC Media Applications Technologies Limited",
+     "id": 416580485,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "17.0"
+    },
+    {
+     "name": "BBC Sounds",
+     "seller": "BBC Media Applications Technologies Limited",
+     "id": 1380676511,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "BBC Sport - News & Live Scores",
+     "seller": "BBC Media Applications Technologies Limited",
+     "id": 377388936,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  }
+ ]
+}

@@ -89,7 +89,11 @@ the form on GitHub and sends it with their own account, or does not.
   paths of pages opened in normal tabs.
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
-it to your signed-in session. The block list servers see the TV's IP
+it to your signed-in session. The start page's Suggested Sites and a new
+profile's eight starter favourites fetch their icons when the start page
+first shows, before you open any of them: the owner put a friendly first
+page before fewer requests (2026-12-06). A private tab, Guest's included,
+fetches none. The block list servers see the TV's IP
 address, the time, the app's own user agent (its name, version and the
 tvOS version, such as `WebBrowser/0.1.0 (tvOS 27.2)`; [`engine.md`](engine.md#user-agent))
 and, for a list the TV already has, its ETag

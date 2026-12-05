@@ -27,7 +27,7 @@ final class ProfileContext {
     // Made when first used, as the `static let shared` objects were before profiles.
     lazy var settings = BrowserSettings(defaults: storage.defaults)
     var store: BrowserStore { storage.store }
-    lazy var library = LibraryStore(defaults: storage.defaults, store: store)
+    lazy var library = LibraryStore(defaults: storage.defaults, store: store, isGuest: storage.isGuest)
     lazy var userscripts: UserscriptLibrary = {
         storage.restoreAddOns()
         return UserscriptLibrary(defaults: storage.defaults, folder: storage.userscriptsFolder)

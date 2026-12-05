@@ -111,7 +111,9 @@ import Testing
 
     @Test("Each section has its settings in the Settings screen's order")
     func sections() {
-        #expect(SettingsCatalog.ids(in: .search, guest: false) == [.searchEngine, .searchSuggestions, .homePage])
+        #expect(
+            SettingsCatalog.ids(in: .search, guest: false)
+                == [.searchEngine, .searchSuggestions, .homePage, .showSuggestedSites])
         #expect(
             SettingsCatalog.ids(in: .reading, guest: true) == [.minimumFontSize, .textSize, .boldText, .hideStickyBars])
         #expect(SettingsCatalog.ids(in: .privacy, guest: true).isEmpty)

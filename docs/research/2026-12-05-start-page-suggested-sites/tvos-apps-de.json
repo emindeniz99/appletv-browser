@@ -1,0 +1,73 @@
+{
+ "date": "2026-12-05",
+ "country": "de",
+ "rows": [
+  {
+   "site": "Arte",
+   "apps": [
+    {
+     "name": "ARTE Mediathek",
+     "seller": "ARTE G.E.I.E.",
+     "id": 405028510,
+     "availableOn": "Mac, Apple TV, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "ARTE Radio",
+     "seller": "ARTE G.E.I.E.",
+     "id": 1235502034,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Educ\u2019ARTE",
+     "seller": "ARTE France Developpement",
+     "id": 1276502537,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "ARD Mediathek",
+   "apps": [
+    {
+     "name": "ARD Plus",
+     "seller": "ARD Plus GmbH",
+     "id": 1635800815,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "ZDF",
+   "apps": [
+    {
+     "name": "ZDF",
+     "seller": "ZDFonline",
+     "id": 437025413,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "ZDFheute - Nachrichten",
+     "seller": "ZDFonline",
+     "id": 605390815,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "ZDFtivi-App \u2013 Kinderfernsehen",
+     "seller": "ZDFonline",
+     "id": 941556446,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  }
+ ]
+}

@@ -1165,6 +1165,7 @@ final class BrowserViewController: UIViewController {
             library: library,
             settings: settings,
             isPrivate: isPrivate,
+            isGuest: ProfileContext.current.isGuest,
             recentlyClosed: isPrivate ? [] : tabManager.recentlyClosed,
             onOpen: { [weak self] url in self?.currentTab?.load(url) },
             onResume: { [weak self] url in
