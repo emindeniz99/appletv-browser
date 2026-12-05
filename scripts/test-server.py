@@ -942,13 +942,33 @@ def signin(handler, query):
 
 def other_host(handler):
     """A second name for this server, so a page can load another origin from the same process:
-    127.0.0.1 and localhost for the simulator, the Mac's .local name for a LAN address."""
+    127.0.0.1 and localhost for the simulator, the Mac's .local name and its LAN address for a
+    device on the network."""
     host = (handler.headers.get("Host") or "127.0.0.1").rsplit(":", 1)[0]
     if host == "127.0.0.1":
         return "localhost"
     if host == "localhost":
         return "127.0.0.1"
-    name = socket.gethostname()
+    name = bonjour_name()
+    if host.lower() == name.lower():
+        # Back from the .local name to the LAN address the request came in on, as localhost goes
+        # back to 127.0.0.1: without it a page there "left" for its own site.
+        return handler.connection.getsockname()[0]
+    return name
+
+
+def bonjour_name():
+    """The name the Mac answers to over multicast DNS. gethostname() is the name the network
+    handed out where there is one (a router's DHCP gives `<name>.lan`), and `<name>.lan.local`
+    resolves nowhere: on 2026-12-05 the TV's load of it never left the TV. macOS's
+    LocalHostName is the Bonjour name itself."""
+    try:
+        name = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True,
+                              timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        name = ""
+    if not name:
+        name = socket.gethostname()
     return name if name.endswith(".local") else name + ".local"
 
 
