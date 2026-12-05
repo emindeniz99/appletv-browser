@@ -1,0 +1,20 @@
+//
+//  TestLaunch.swift
+//  BrowserUITests
+//
+//  The launch arguments every UI test launch starts with: `app.launchArguments =
+//  TestLaunch.arguments + …`. scripts/lint/test-launches.py fails on a launch that leaves them
+//  out. The scripts' own launches (e2e, wb, the monkey, the smoke run) take the same arguments
+//  from scripts/test-launch.mts.
+//
+//  Search suggestions are on by default since 2026-12-05, and they send what is typed to the
+//  chosen engine, Google unless a test changes it. A test that types words would then depend on
+//  the network and on Google's rate limits, and the app's back-off (`SuggestionThrottle`) would
+//  start partway through a run. No UI test is about suggestions. One that is turns them on after
+//  these arguments and says that it reaches the engine: only the built-in engines have a
+//  suggestion endpoint, so there is no test-server engine to point it at.
+//
+
+nonisolated enum TestLaunch {
+    static let arguments = ["-settings.searchSuggestions", "NO"]
+}

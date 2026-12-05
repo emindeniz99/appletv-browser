@@ -26,7 +26,7 @@ file is not among them: WebKit fetches it in the tab's own session
 
 | Request | When | Goes to | Private tab |
 | --- | --- | --- | --- |
-| Search suggestions | You turned on Settings > Search > Search Suggestions (off by default) and typed two or more characters that are not an address | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest`, `ac.ecosia.org/autocomplete` or `search.yahoo.com/sugg/os`; Startpage has no endpoint, so nothing is sent | never |
+| Search suggestions | Settings > Search > Search Suggestions is on (the default since 2026-12-05) and you typed two or more characters that are not an address, 220 ms after the last key; never to an engine that answered 429 or 403 in the last 10 minutes, and at most 30 requests a minute ([Search suggestions](#search-suggestions)) | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest`, `ac.ecosia.org/autocomplete` or `search.yahoo.com/sugg/os`; Startpage has no endpoint, so nothing is sent | same, without cookies |
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
 | A favourite's web app manifest and large icon | A normal tab finishes loading a page on the origin of a bookmark (once per site and launch), or the page is made a favourite | The page's own origin for the manifest its `<link rel="manifest">` names (a manifest elsewhere is not fetched), then the best icon in it or the page's Apple touch icon, which can sit on the site's CDN; never over http for an https page. At most 64 KB for the manifest, 512 KB for the icon. WebKit also fetches the manifest itself, with the page's cookies, whatever the app does | never |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
@@ -50,6 +50,43 @@ asked, the ETag, the latest release, the notice shown and the version
 skipped) is a few hundred bytes in the device's suite (`updates.state`).
 GitHub's handling of what it logs is in its
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+### Send Feedback
+
+Settings > About > Send Feedback sends nothing, so it is not in the table.
+It shows a GitHub address as a QR code (Share > QR Code's sheet), and Send
+to Phone hands it to the paired phones as any sent page. The person reads
+the form on GitHub and sends it with their own account, or does not.
+
+- **Report a Problem** and **Suggest an Idea** open the repository's issue
+  forms (`.github/ISSUE_TEMPLATE/bug.yml`, `idea.yml`). GitHub fills an
+  issue form's field from the query parameter named by the field's id, so
+  the address carries what Settings > About shows: the version, the build
+  and its commit, the tvOS version and the app's language. Nothing names
+  the person, the profile, a phone or the TV.
+- **Include This Page's Address** (off each time the page opens) adds the
+  page under Settings to those two as scheme, host and path, the
+  diagnostics log's cut (`DiagnosticsLog.page`): never its query or
+  fragment, which can hold a session token or a reset link, and an issue
+  is public. The person can paste the whole address into the form. It is offered only for
+  a web page in a normal tab, never in a private tab or Guest, and the
+  address is built without it there whatever the switch says
+  (`FeedbackLink`). Issues are public; the address shows in the form before
+  it is sent.
+- **Report a Security Problem** opens GitHub's private vulnerability
+  reporting (`/security/advisories/new`), which only the maintainers read,
+  as [`SECURITY.md`](../SECURITY.md) says. It carries nothing and never
+  opens an issue.
+- The repository is the update check's (`UPDATE_FEED_URL`), so a build
+  points both at the same one; a build with no feed has no Send Feedback.
+- The address stays under 1,000 bytes: the page's address is left out
+  first. GitHub answered a signed-out `issues/new` address of 6,800 bytes
+  with its sign-in page, 7,000 with a 500 and 8,200 with "414 URI Too Long"
+  (measured 2026-12-05); a QR code at level M holds 2,331 bytes.
+- The diagnostics log gets "Send Feedback opened", never an address or a
+  choice. The forms say how to attach the log (the phone's Library >
+  Diagnostics > Save as File) and to read it first: it names the hosts and
+  paths of pages opened in normal tabs.
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
 it to your signed-in session. The block list servers see the TV's IP
@@ -171,6 +208,30 @@ and only Turn Off on This Site turns it off for that site
 itself look broken to get a yes; Keep Blocking holds focus first, and a
 site answered with it is not asked again until the app quits. WebKit's own defaults, such as its fraudulent-website warning, stay as
 WebKit ships them; we have not measured what they send on tvOS.
+
+### Search suggestions
+
+Search suggestions are on by default, in normal and private tabs (owner,
+2026-12-05): what you type goes to the chosen engine anyway when you
+search, and the suggestions only send it sooner. A profile that turned
+them off keeps them off; the setting is a registered default, so a stored
+`false` wins. Each request goes to the default engine only, carries no
+cookies, and waits for two characters and 220 ms without a key. An engine
+that answers 429 or 403 is not asked again for 10 minutes, and no more than
+30 requests go in a minute (`SuggestionThrottle`, the idea from TV Bro,
+[tracked sources](research/2026-12-04-tracked-sources.md) item 6). The
+diagnostics log gets one line when a back-off starts, with the engine's
+host and the status, never what was typed. Guest gets them too: its
+Settings has no switch for them.
+
+Other browsers differ on private windows. Firefox has a separate switch,
+"Show search suggestions in Private Windows", off by default. Chrome's
+Incognito windows ask the default engine as normal windows do. Safari has
+its own Private Browsing search engine choice; whether it asks that engine
+while you type in a private window was not checked here. These are
+reported, not measured. We follow Chrome: the private tab's search sends
+the same words to the same engine a moment later, and private tabs still
+keep nothing on the TV.
 
 ## Userscripts and extensions
 
@@ -450,12 +511,13 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | the profile's keep suite in `UserDefaults`, each list in its share ([`storage.md`](storage.md#the-keep-suites-shares)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | Save for Later: each page's address and title, when it was saved and when it was read, at most 500 | the profile's keep suite beside the bookmarks ([`storage.md`](storage.md#save-for-later)); in a backup's Bookmarks & Favorites and in iCloud with the bookmarks | Delete in Save for Later (the TV's list, the start page's shelf, the phone's Library), Remove from Save for Later in Share; deleting the profile for good. Clear History and Reset Everything keep it, as they keep bookmarks; Guest keeps none |
-| History (at most 5,000 pages; the page visited longest ago goes first) and every saved normal tab | the profile's churn and hot suites in `UserDefaults`, which tvOS keeps ([`storage.md`](storage.md#history-hot-and-cold)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
+| History (at most 5,000 pages; the page visited longest ago goes first) and every saved normal tab | the profile's churn and hot suites in `UserDefaults`, which tvOS keeps ([`storage.md`](storage.md#history-hot-and-cold)) | History: Remove History Items (pages last visited longer ago than its choice, one year by default), Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
+| Recent Searches: the newest 5 searches made from a normal tab's search screen (words sent to a search engine, never an address), with when each was made | the store, beside history ([`storage.md`](storage.md#the-churn-suite)); a backup's History section; never iCloud | Remove History Items (searches made longer ago than its choice), Clear History, Reset Everything, Clear History On Exit, removing the history since a time, and Clear Recent Searches on the search screen. Private tabs and Guest: never written |
 | Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store, with the tab ([`storage.md`](storage.md#tab-history)); past the session's 120 KB share the lists of the tabs opened longest ago are not written | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
 | Each normal tab's latest picture (All Tabs, the sidebar) and Tab History's page snapshots, JPEGs of the page as it looked | the profile's Caches, `Caches/Profiles/<id>/TabSnapshots`, 50 MB at most, not encrypted, also for a profile with a PIN (owner, 2026-11-15); a profile opened behind its locked picker reads none until its PIN or pattern ([`storage.md`](storage.md#tab-history)) | closing the tab, Clear History, Reset Everything, Clear History On Exit, deleting the profile for good; tvOS may empty Caches. Private tabs and Guest: memory only, never written |
-| Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
-| The subtitle delay chosen in the native player for each video of normal tabs, the newest 500, under the same key as the position (the page's address, and the video's site and path without its query) | the store | Clear History, Reset Everything and Clear History On Exit; Reset in the player's Subtitle Delay menu. Private tabs: memory only, until the last private tab closes |
-| A subtitle file sent from the phone for a video of normal tabs (its name and cues), the newest 20 and 8 MB in all, under the same key as the position | the churn suite; only the newest that fit its 48 KB share are written, the rest last the run | Clear History, Reset Everything, Clear History On Exit and the Library's history deletes; Remove on the phone. Never in a backup, never named in the log. Private tabs and Guest: memory only, until the last private tab closes; over a private tab the phone is not told the file's name |
+| Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store | Remove History Items (positions last saved longer ago than its choice), Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
+| The subtitle delay chosen in the native player for each video of normal tabs, the newest 500, under the same key as the position (the page's address, and the video's site and path without its query) | the store | Remove History Items (delays last saved longer ago than its choice), Clear History, Reset Everything and Clear History On Exit; Reset in the player's Subtitle Delay menu. Private tabs: memory only, until the last private tab closes |
+| A subtitle file sent from the phone for a video of normal tabs (its name and cues), the newest 20 and 8 MB in all, under the same key as the position | the churn suite; only the newest that fit its 48 KB share are written, the rest last the run | Remove History Items (files last saved longer ago than its choice), Clear History, Reset Everything, Clear History On Exit and the Library's history deletes; Remove on the phone. Never in a backup, never named in the log. Private tabs and Guest: memory only, until the last private tab closes; over a private tab the phone is not told the file's name |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
 | Each subframe's place in the page's frame tree (its index in each parent, `1.0`) with WebKit's handle for that frame, so a click can go into a frame from another origin | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
@@ -464,7 +526,7 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | Per-site CSS and hidden elements (site and selector) | `UserDefaults`, at most 3 KB | deleting the rule in Settings > General > Userscripts |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
 | The block lists' advanced rules you turned off on a site when the TV asked, as the site and a digest of the rule ([`engine.md`](engine.md#the-advanced-rule-guard)) | `UserDefaults`, at most 40; a private tab's answers in memory until the last private tab closes. The sites answered Keep Blocking: memory only, until the app quits | Reset This Site, Clear History and Reset Everything |
-| Top Shelf favourites and Continue Watching, with their pictures (the active profile's first 12 favourites: title, address; its newest 10 unfinished videos of normal tabs: the page's title and address, length and how much was watched; for each, a tile drawn from its site, or the page's snapshot from an open normal tab's history, never a private tab's) | the App Group (`group.<bundle id>`), shown on the Home Screen to anyone; never for Guest or a profile with a PIN | removing the favourite; for a video, watching it to the end, Remove from Continue Watching, Clear History, Reset Everything and Clear History On Exit; switching to Guest or a PIN profile, or setting a PIN on the open profile, clears it all |
+| Top Shelf favourites and Continue Watching, with their pictures (the active profile's first 12 favourites: title, address; its newest 10 unfinished videos of normal tabs: the page's title and address, length and how much was watched; for each, a tile drawn from its site, or the page's snapshot from an open normal tab's history, never a private tab's) | the App Group (`group.<bundle id>`), shown on the Home Screen to anyone; never for Guest or a profile with a PIN | removing the favourite; for a video, watching it to the end, Remove from Continue Watching, Remove History Items, Clear History, Reset Everything and Clear History On Exit; switching to Guest or a PIN profile, or setting a PIN on the open profile, clears it all |
 
 The frame probe (`-WBFrameProbe YES`, a developer launch argument; nothing
 in the app turns it on) adds lines to the same log for every frame of a
@@ -475,6 +537,22 @@ address left in a message (an error's text) to the same before writing it,
 so the paths and query strings where players keep their tokens never reach
 the log. At most 400 lines per page. A private tab gets no probe unless
 `-WBTestPrivate` is given too ([`testing.md`](testing.md#diagnosing-a-site)).
+
+Settings > Privacy > Remove History Items (owner, 2026-12-05) offers
+Safari's choices on the Mac: After One Day, One Week, Two Weeks, One Month
+(31 days), One Year (the default, for new and existing profiles) and
+Manually. A page whose last visit is older than the choice leaves history,
+hot and cold, and Frequently Visited is counted again from what is left; a
+video whose position was last saved before it leaves Continue Watching and
+the Top Shelf, and a subtitle delay or a subtitle file from the phone last
+saved before it goes too. The age is counted from the start of the current hour, so a
+page goes within the hour after it passes the limit. It runs when a profile
+opens, at once when the choice changes, and at every save of history or of
+the video lists, so a restored backup's older pages go with its first save.
+Manually keeps everything but the 5,000-page cap, which holds under every
+choice. Bookmarks, favourites and Save for Later are kept. The
+choice is the profile's, in its keep suite, and travels with its backup
+and its iCloud copy ([`storage.md`](storage.md#remove-history-items)).
 
 Settings > Privacy > Clear History On Exit (off by default) clears the
 history, the video positions behind Continue Watching, the subtitle delays
@@ -835,9 +913,12 @@ private tab with the hand symbol and "Private · not saved", not a purple pill.
   private tab closes the small window, so the video never outlives the tab
   it came from or the private session
   ([`engine.md`](engine.md#picture-in-picture)).
-- It sends no suggestions and fetches no icons or manifests; a favourite
-  made from a private tab gets its large icon at the site's next visit
-  in a normal tab.
+- Its searches are never kept in Recent Searches, and its search screen
+  shows none.
+- It sends suggestions as a normal tab does (owner, 2026-12-05; [Search
+  suggestions](#search-suggestions)), but fetches no icons or manifests; a
+  favourite made from a private tab gets its large icon at the site's next
+  visit in a normal tab.
 - It starts from the sites' saved choices in This Site and can change any
   of them, as Safari's private windows can (owner, 2026-11-08): zoom,
   Request As, Dark Pages (the menu's Dark button too), the reading
@@ -1044,6 +1125,24 @@ the browser's own scripts leave among the page's scripts can say more:
   their source, and an error thrown through one names a `user-script:`
   frame in its stack. They are the same for every user and launch, so they
   link no visits, but any page that looks can tell it runs in this browser.
+- **Nothing of the error status check, since it came on 2026-12-05.** A
+  main-frame answer with a status of 400 or more is looked at once or twice
+  after its load, to see whether it shows anything
+  ([`engine.md`](engine.md#the-error-screen)). The look runs in WebKit's
+  default client world: it reads the page's text, boxes and computed styles
+  and changes nothing, and none of its names reach the page's world. A page
+  that measures its own timing could see one style and layout pass it did
+  not ask for; nothing else tells it the look ran. The diagnostics log gets
+  the status and the address, and only "(private tab)" for a private tab.
+- **How it treats a page's windows, as any pop-up blocker's can be
+  told.** Since 2026-12-05 a click on a link lets the page open a window
+  only to that link's address, the page's own tab is kept from leaving for
+  another site right after a window, and a link the page cancelled while
+  asking for a window elsewhere is opened by the browser
+  ([`engine.md`](engine.md#pop-ups-and-tab-unders)). A page that tries this
+  sees the result, as it would with other browsers' blockers. Where the
+  click landed is read in the browser's own world, so the page sees no
+  lookup, and the decision lives in the tab's memory only.
 - Add-ons a page can see: [Userscripts and extensions](#userscripts-and-extensions).
 
 `/browser-names` ([`test-pages.md`](test-pages.md), row 12h),
@@ -1060,7 +1159,8 @@ requests:
 
 - Typing "weather" sent nothing with suggestions off, nothing in a private
   tab with them on, and six requests to the chosen engine only, without
-  cookies, with them on.
+  cookies, with them on (before 2026-12-05, when private tabs began to send
+  them too).
 - A normal tab fetched the page's declared icon from the page's server
   with no cookie; a private tab fetched nothing.
 - A private tab did not see a normal tab's cookie, a second private tab saw

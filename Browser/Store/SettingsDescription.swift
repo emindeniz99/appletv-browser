@@ -128,7 +128,7 @@ enum SettingsDescription {
                 s.searchEngine.offersSuggestions
                 ? String(
                     localized:
-                        "Suggestions send what you type to \(s.searchEngine.name) as you type. Private tabs never send them."
+                        "Suggestions send what you type to \(s.searchEngine.name) as you type, in private tabs too."
                 )
                 : String(localized: "\(s.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
             return item
@@ -360,6 +360,14 @@ enum SettingsDescription {
                     localized:
                         "Where Smart Focus finds nothing to move to, it reads the text in the page's canvases, pictures and players, so buttons drawn there can be highlighted. The text is read on the Apple TV and nothing is kept. The first move on such a page takes about a second."
                 ))
+        case .historyLimit:
+            var item = choice(
+                id, String(localized: "Remove History Items"), s, \.historyLimit,
+                HistoryLimit.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized:
+                    "History and Continue Watching keep nothing older than this. Bookmarks and Save for Later stay.")
+            return item
         case .clearHistoryOnExit:
             return toggle(id, String(localized: "Clear History On Exit"), s, \.clearHistoryOnExit)
         case .httpsOnly:

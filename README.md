@@ -26,6 +26,27 @@ Settings > General > App Language, and a phone gets the phone remote in
 its own language. The translations use Apple's own terms, and no native
 speaker has reviewed them yet; corrections are welcome.
 
+## Install with an AI agent
+
+If you use an AI coding agent such as Claude Code, Codex or Cursor, paste
+this prompt into it on your Mac:
+
+```text
+Clone https://github.com/emindeniz99/appletv-browser
+and follow its docs/install-with-an-agent.md
+to build Web Browser and install it on my Apple TV.
+Ask me before each step that needs me.
+```
+
+The agent checks the Mac, installs the pinned tools, makes the
+[distribution build](#building-for-someone-else) and installs it. It stops
+for what only you can do: sign in to Xcode with your Apple account, choose
+the team and a bundle id, pair the TV and answer password dialogs. It never
+asks for your passwords. You still need what
+[What you need](#what-you-need) lists.
+[`docs/install-with-an-agent.md`](docs/install-with-an-agent.md) holds the
+steps; to do them yourself, see [Install](#install).
+
 ## Features
 
 ### The start page
@@ -199,24 +220,8 @@ the full list opens from the sidebar.
 
 The app is not in the App Store: it loads WebKit, which is not public API
 on tvOS. You build it from this repository with Xcode and install it on
-your own Apple TV.
-
-### With an AI coding agent
-
-If you use an AI coding agent such as Claude Code, Codex or Cursor, give it
-this prompt on your Mac:
-
-```text
-Clone https://github.com/emindeniz99/appletv-browser and follow its docs/install-with-an-agent.md to build Web Browser and install it on my Apple TV. Ask me before each step that needs me.
-```
-
-The agent checks the Mac, installs the pinned tools, makes the
-[distribution build](#building-for-someone-else) and installs it. It stops
-for what only you can do: sign in to Xcode with your Apple account, choose
-the team and a bundle id, pair the TV and answer password dialogs. It never
-asks for your passwords. You still need what the next section lists.
-[`docs/install-with-an-agent.md`](docs/install-with-an-agent.md) holds the
-steps, and you can follow them by hand too.
+your own Apple TV. An AI coding agent can do the steps below for you:
+see [Install with an AI agent](#install-with-an-ai-agent).
 
 ### What you need
 
@@ -355,8 +360,13 @@ to anyone: three of its parts are GPL-3.0.
 - **No analytics and no server of ours.** Apart from the pages you open,
   the app sends only the requests [`docs/privacy.md`](docs/privacy.md)
   lists, such as the block lists, site icons from the sites themselves
-  and the update check to GitHub. Search suggestions stay off until you
-  turn them on.
+  and the update check to GitHub. Search suggestions are on: what you
+  type goes to the chosen search engine as you type, in private tabs too,
+  without cookies. Turn them off in Settings > Search.
+- **Recent Searches stay on the TV.** The search screen shows a
+  profile's last five searches from normal tabs; Remove History Items,
+  Clear History or Clear Recent Searches removes them. They are never kept from a private tab or
+  Guest, and never go to iCloud.
 - **Private tabs and Guest keep nothing.** They use WebKit's in-memory
   store, and the diagnostics log never records a private tab's address.
 - **Each profile keeps its own sign-ins and site data.** A profile switch
@@ -364,6 +374,9 @@ to anyone: three of its parts are GPL-3.0.
 - **iCloud sync stays in your account.** It never carries history, tabs,
   cookies, PINs or paired phones; it does carry the names of sites you
   changed a setting for. Settings > iCloud turns it off.
+- **Feedback goes through GitHub.** Settings > About > Send Feedback shows
+  a GitHub form as a QR code; you read and send it with your own account,
+  and the app sends nothing.
 - **Known limits.** A page can still tell that it runs in this browser
   from a few functions the browser replaces for full screen and media
   keys. A profile backup from the phone is not encrypted.
@@ -517,6 +530,8 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
   came in, and what was found.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): commits, merging, continuous
   integration and releases.
+- [`SECURITY.md`](SECURITY.md): how to report a security problem
+  privately.
 
 ## Credits
 

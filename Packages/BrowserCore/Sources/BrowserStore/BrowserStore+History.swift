@@ -41,6 +41,7 @@ extension BrowserStore {
             switch Self.decode(hotBlob, key: HotList.hot.rawValue, as: VisitRow.self) {
             case .success(let list):
                 visits = Self.mergedVisits(list.r)
+                coldOldest = list.oldest
                 if list.dropped > 0 { loadLines.append("hot: \(list.dropped) rows did not read") }
             case .failure(let failure):
                 markReadOnly(HotList.hot.rawValue, failure)
@@ -148,8 +149,12 @@ extension BrowserStore {
             let hadDeltas = visits.contains(where: \.delta)
             visits = Self.joined(cold: cold, memory: visits)
             if list.dropped > 0 { note("history: \(list.dropped) rows did not read") }
+            let oldest = cold.map(\.d).min()
+            let staleOldest = oldest != coldOldest && hot != nil && readOnly[HotList.hot.rawValue] == nil
+            coldOldest = oldest
             // Hot on disk still has `p` rows: written again whole before any merge writes cold.
-            if hadDeltas { changedHot() }
+            // Or its note of cold's oldest visit is missing or wrong: written again to carry it.
+            if hadDeltas || staleOldest { changedHot() }
         case .failure(let failure):
             markReadOnly(ChurnList.history.rawValue, failure)
             note("history (cold) is \(failure.description); kept as it is, read-only this run")
@@ -241,13 +246,14 @@ extension BrowserStore {
             return Self.rowsJob(key, generation, list.share, savedTop, codec: HotList.codec, suite: hot)
         case .hot:
             let rows = hotRows()
+            let oldest = coldOldest
             let report: @Sendable (Int) -> Void = { [weak self] dropped in
                 Task { @MainActor in
                     self?.onError("Store: hot history past its share; its \(dropped) oldest pages were not written")
                 }
             }
             return StoreWriter.Job(key: key, generation: generation, suite: hot) {
-                let (blob, dropped) = try Self.hotBlob(rows, share: list.share)
+                let (blob, dropped) = try Self.hotBlob(rows, share: list.share, oldest: oldest)
                 if dropped > 0 { report(dropped) }
                 return .blob(blob)
             }
@@ -255,12 +261,15 @@ extension BrowserStore {
     }
 
     /// Hot's rows as a blob within `share`: past it the oldest are left out, the newest always kept.
-    nonisolated static func hotBlob(_ rows: [VisitRow], share: Int) throws -> (Data?, dropped: Int) {
+    /// `oldest` is cold's oldest last visit (`coldOldest`), carried beside the rows.
+    nonisolated static func hotBlob(_ rows: [VisitRow], share: Int, oldest: Int? = nil) throws -> (
+        Data?, dropped: Int
+    ) {
         guard !rows.isEmpty else { return (nil, 0) }
         let key = HotList.hot.rawValue
         var kept = rows[...]
         while true {
-            let json = try StoredList.json(Array(kept), version: ChurnList.version)
+            let json = try StoredList.json(Array(kept), version: ChurnList.version, oldest: oldest)
             let blob = CompactBlob.encode(json, codec: HotList.codec, key: key)
             guard blob.count > share, kept.count > 1 else { return (blob, rows.count - kept.count) }
             let excess = Double(blob.count - share) / Double(blob.count)
@@ -315,7 +324,7 @@ extension BrowserStore {
         }
         let key = ChurnList.history.rawValue
         let generation = generations[key, default: 0]
-        mergeMarks[generation] = visits.last?.s ?? 0
+        mergeMarks[generation] = (visits.last?.s ?? 0, visits.map(\.d).min())
         jobs.append(Self.rowsJob(key, generation, ChurnList.history.share, visits, after: after))
         return jobs
     }
@@ -323,12 +332,13 @@ extension BrowserStore {
     /// How a cold write ended. Written, it moves cold's mark to what it holds, makes `top` again
     /// and writes hot with the newest pages; past its share, the oldest pages go and it merges again.
     func coldWritten(_ generation: Int, _ outcome: StoreWriter.Outcome) {
-        let through = mergeMarks.removeValue(forKey: generation)
+        let mark = mergeMarks.removeValue(forKey: generation)
         switch outcome {
         case .written, .removed:
-            guard let through, generation > committedCold else { return }
+            guard let mark, generation > committedCold else { return }
             committedCold = generation
-            coldThrough = through
+            coldThrough = mark.through
+            coldOldest = mark.oldest
             let bytes: Int
             if case .written(let written) = outcome { bytes = written } else { bytes = 0 }
             let ms = mergeStart.map(Self.milliseconds(since:)) ?? 0
@@ -423,13 +433,15 @@ extension BrowserStore {
         coldLoaded = true
         coldAtOpen = false
         coldThrough = 0
+        coldOldest = nil
         visits.removeAll()
         savedTop.removeAll()
         positions.removeAll()
         delays.removeAll()
         subtitleRows.removeAll()
+        searches.removeAll()
         for list in HotList.allCases { readOnly[list.rawValue] = nil }
-        for list in [ChurnList.history, .positions, .delays, .subtitles] {
+        for list in [ChurnList.history, .positions, .delays, .subtitles, .searches] {
             readOnly[list.rawValue] = nil
             changed(list)
         }

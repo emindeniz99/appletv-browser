@@ -15,6 +15,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { testLaunchArgs } from '../test-launch.mts';
 
 export interface RelaunchTools {
   /** Runs `xcrun <args>`; true when it exited 0. */
@@ -72,7 +73,7 @@ export const systemTools: RelaunchTools = {
 };
 
 /** Stops the app in simulator `udid` if it runs, waits until tvOS has asked for its Home screen
- *  (at most `waitMs`), then launches it with `args`. */
+ *  (at most `waitMs`), then launches it with `testLaunchArgs` and `args`. */
 export function relaunch(udid: string, bundle: string, args: string[], tools: RelaunchTools = systemTools,
   waitMs = 10000): RelaunchOutcome {
   const home = tools.watchHome(udid);
@@ -93,6 +94,7 @@ export function relaunch(udid: string, bundle: string, args: string[], tools: Re
   } finally {
     home.stop();
   }
-  if (!tools.run(['simctl', 'launch', udid, bundle, ...args])) throw new Error(`simctl launch ${bundle} failed in ${udid}`);
+  // Every launch here is a test's: suggestions off first (scripts/test-launch.mts).
+  if (!tools.run(['simctl', 'launch', udid, bundle, ...testLaunchArgs, ...args])) throw new Error(`simctl launch ${bundle} failed in ${udid}`);
   return outcome;
 }

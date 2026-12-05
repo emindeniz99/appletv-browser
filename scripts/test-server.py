@@ -129,6 +129,7 @@ def index(handler, query):
             ("/auth/basic", "HTTP Basic sign-in (user wb, password test; /auth/digest: the same with Digest)"),
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
+            ("/popup-guard?kind=ad", "Pop-up guard: a thumbnail link whose click opens an ad window (?kind=ad-cancel, blank, own, button, tabunder, tabunder-same)"),
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
             ("/heavy", "Heavy JavaScript"),
             ("/webgpu", "WebGPU: navigator.gpu, an adapter, and a triangle read back (the -WBWebGPU probe)"),
@@ -138,6 +139,7 @@ def index(handler, query):
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
+            ("/http-error", "Main-frame answers with an error status: an empty 503 (?kind=blank, own, late, canvas, markup, ok-empty; &status=N)"),
             ("/typed-leak", "A page that listens for what is typed in the browser while it is open: it replaces String.prototype.toLowerCase and others and reports any string holding wbtyped"),
             ("/picker-attack", "A page that works against Hide an Element: names with filter syntax and line breaks, forged picker state and messages (?nav=1: leaves for the other name once the picker shows)"),
             ("/advanced-css/a", "A page that looks for the block lists' CSS rules (test rules from -WBTestAdvancedRules) in every style sheet it can reach and tries to undo them (?undo=1), leaves (?go=) and comes back"),
@@ -1096,6 +1098,71 @@ def popups(handler, query):
         "the button opens exactly one tab, however many tabs are open, and no tab closes by "
         "itself. The same with AdGuard Popup Blocker on: it leaves windows asked for without a "
         "click to the browser.</p>",
+    )
+
+
+POPUP_GUARD_KINDS = {
+    # What the page's click handler does, on a click anywhere (`ad`) or on the link (the rest).
+    # `link` is the address of the big link in the middle; `other` the server's other name.
+    "ad": "window.open(other + '/popup-guard/landed?as=ad');",
+    "ad-cancel": "e.preventDefault(); window.open(other + '/popup-guard/landed?as=ad');",
+    "blank": "",
+    "own": "e.preventDefault(); window.open(link.href);",
+    "button": "window.open(other + '/popup-guard/landed?as=button');",
+    "tabunder": "e.preventDefault(); window.open(link.href);"
+    " setTimeout(function () { location.href = other + '/popup-guard/landed?as=tabunder'; }, delay);",
+    "tabunder-same": "e.preventDefault(); window.open(link.href);"
+    " setTimeout(function () { location.href = '/popup-guard/landed?as=moved'; }, delay);",
+}
+
+
+@route("/popup-guard")
+def popup_guard(handler, query):
+    # The pop-up guard (docs/engine.md, Pop-ups and tab-unders): a big link in the middle, where
+    # the pointer starts, like a video thumbnail; ?kind= says what the page's click handler does
+    # (POPUP_GUARD_KINDS). Every page that loads reports to /popup-guard/report: this one
+    # `kind=page` and each click `kind=clicked`, the pages it leads to `kind=landed&as=<what>`
+    # with their host. GET /popup-guard/state lists the reports, ?reset=1 empties it. ?delay= is
+    # the tab-under's wait in milliseconds (300).
+    kind = query.get("kind", ["ad"])[0]
+    if kind not in POPUP_GUARD_KINDS:
+        kind = "ad"
+    delay = int(query.get("delay", ["300"])[0] or 300)
+    port = handler.server.server_port
+    other = f"//{other_host(handler)}:{port}"
+    center = "position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px"
+    target = ' target="_blank"' if kind == "blank" else ""
+    if kind == "button":
+        element = f'<button id=thumb style="{center}; padding:40px">Share</button>'
+    else:
+        element = (
+            f'<a id=thumb href="/popup-guard/landed?as={"own" if kind == "own" else "blank" if kind == "blank" else "link"}"{target} '
+            f'style="{center}; display:block; width:480px; height:270px; background:#345; color:#fff">'
+            '<span style="display:block; padding:100px 40px">A film thumbnail</span></a>'
+        )
+    script = (
+        f"<script>var other = {json.dumps(other)}, delay = {delay}, link = document.getElementById('thumb');"
+        "fetch('/popup-guard/report?kind=page&host=' + location.hostname);"
+        "document.addEventListener('click', function () { fetch('/popup-guard/report?kind=clicked', {keepalive: true}); }, true);"
+        f"{'document' if kind in ('ad', 'ad-cancel') else 'link'}.addEventListener('click', function (e) {{"
+        f"{POPUP_GUARD_KINDS[kind]} }});</script>"
+    )
+    return page(
+        f"Pop-up guard: {kind}",
+        element + script + "<p>Expect: ad opens nothing and the link opens in this tab; ad-cancel the same (the "
+        "browser opens the link); blank and own open the link in a new tab; button opens its window; tabunder opens "
+        "the link in a new tab and this tab stays; tabunder-same opens the link and this tab moves to "
+        "<code>as=moved</code>.</p>",
+    )
+
+
+@route("/popup-guard/landed")
+def popup_guard_landed(handler, query):
+    what = query.get("as", [""])[0]
+    return page(
+        "Pop-up guard landed",
+        f"<p>Landed: {html.escape(what)}</p><script>fetch('/popup-guard/report?kind=landed&as=' + "
+        f"{json.dumps(what)} + '&host=' + location.hostname);</script>",
     )
 
 
@@ -6127,6 +6194,46 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
+    # The error screen for an error status whose page shows nothing (docs/engine.md, The error
+    # screen). Each kind is one case the check must get right; the status is the kind's unless
+    # ?status= names another.
+    HTTP_ERROR_KINDS = {
+        # No body at all (Content-Length: 0): the screen at the load's end, without looking.
+        "empty": (503, ""),
+        # Only white space: nothing shows, so the screen after the two looks.
+        "blank": (500, "  \n\t  \n"),
+        # Markup with nothing in it.
+        "markup": (502, "<!doctype html><html><head><title>Empty</title></head><body><div></div></body></html>"),
+        # The site's own error page: it stays.
+        "own": (404, page("Not found here", "<p id=own>This site's own 404 page.</p>")),
+        # A body a script fills 300 ms after the load: it stays.
+        "late": (
+            500,
+            "<!doctype html><html><head><title>Late</title></head><body><script>"
+            "addEventListener('load', function () { setTimeout(function () {"
+            " document.body.insertAdjacentHTML('beforeend', '<h1 id=late>Filled by script after load</h1>');"
+            " }, 300); });</script></body></html>",
+        ),
+        # A page that draws only into a canvas, with no text: it stays.
+        "canvas": (
+            500,
+            "<!doctype html><html><head><title>Canvas</title></head><body style='margin:0'>"
+            "<canvas id=c width=640 height=360></canvas><script>"
+            "var x = document.getElementById('c').getContext('2d'); x.fillStyle = '#c33';"
+            " x.fillRect(0, 0, 640, 360); x.fillStyle = '#fff'; x.font = '48px sans-serif';"
+            " x.fillText('Drawn error', 160, 200);</script></body></html>",
+        ),
+        # A 200 with nothing in it: never an error, the tab stays blank as before.
+        "ok-empty": (200, ""),
+    }
+
+    def send_http_error(self, query):
+        kind = query.get("kind", ["empty"])[0]
+        status, body = self.HTTP_ERROR_KINDS.get(kind, self.HTTP_ERROR_KINDS["empty"])
+        if "status" in query:
+            status = int(query["status"][0])
+        return self.send(status, body)
+
     def send_github(self, url):
         """GET /repos/{owner}/{repo}/releases/latest, as GitHub answers it (see GITHUB)."""
         parts = url.path.split("/")
@@ -6290,6 +6397,14 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
+        if url.path == "/popup-guard/report":
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
+            STATE.setdefault("popup-guard", []).append(entry)
+            return self.send(204, "")
+        if url.path == "/popup-guard/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("popup-guard", None)
+            return self.send(200, json.dumps(STATE.get("popup-guard", [])), "application/json")
         if url.path == "/picker-attack/report":
             STATE.setdefault("picker-attack", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
@@ -6480,6 +6595,8 @@ class Handler(BaseHTTPRequestHandler):
             # /flaky.mp4?...&reload=1 is refused for the next 4 s (/reattach?kind=reset).
             STATE["flaky-until"] = time.time() + 4
             return self.send(204, "")
+        if url.path == "/http-error":
+            return self.send_http_error(parse_qs(url.query))
         if url.path == "/flaky.mp4":
             if "reload=1" in url.query and time.time() < STATE.get("flaky-until", 0):
                 return self.send(503, "Busy.", "text/plain")

@@ -91,7 +91,7 @@ nonisolated final class LostFavouritesTests: XCTestCase {
     @MainActor
     private func launch(page: String?) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-library.seeded", "YES"]
+        app.launchArguments = TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-library.seeded", "YES"]
         if let page { app.launchArguments += ["-WBOpenURL", page] }
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

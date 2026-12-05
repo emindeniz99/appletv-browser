@@ -603,7 +603,7 @@ nonisolated final class SidebarTests: XCTestCase {
     private func launch(tabs count: Int, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBTestSidebar", "wide", "-WBTestTabs",
                 String(count),
             ] + PhoneClient.portArguments + arguments + ["-WBOpenURL", server + "/find"]
@@ -660,7 +660,7 @@ nonisolated final class SidebarTests: XCTestCase {
     {
         let app = XCUIApplication()
         app.launchArguments =
-            ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO", "-WBTestSidebar", width]
+            TestLaunch.arguments + ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO", "-WBTestSidebar", width]
             + PhoneClient.portArguments + arguments + ["-WBOpenURL", server + page]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

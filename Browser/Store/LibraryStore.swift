@@ -64,6 +64,8 @@ final class LibraryStore {
     private(set) var historyRevision = 0
     /// The start page's "Frequently Visited", fetched again when history changes.
     private(set) var topSites: [HistoryEntry] = []
+    /// Recent Searches, newest first: the search screen's list before anything is typed.
+    private(set) var recentSearches: [RecentSearch] = []
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let store: BrowserStore
@@ -91,6 +93,7 @@ final class LibraryStore {
         stored = bookmarks
         savedPages = defaults.storedSavedPages() ?? SavedPages()
         storedSaved = savedPages
+        recentSearches = store.recentSearches()
         // History loads in the background; the start page shows Frequently Visited once it has.
         if store.isHistoryLoaded { topSites = store.topSites(limit: Self.topSiteCount) }
         store.whenHistoryLoaded { [weak self] in self?.historyChanged() }
@@ -385,6 +388,22 @@ final class LibraryStore {
         historyChanged()
     }
 
+    // MARK: Recent Searches
+
+    /// Keeps `input`, submitted on the search screen, when it is a search from a normal tab
+    /// (`RecentSearches.adding`); `isPrivate` is true for a private tab and for Guest.
+    func recordSearch(_ input: String, engines: SearchEngines, isPrivate: Bool) {
+        guard !isPrivate else { return }
+        store.recordSearch(input, engines: engines, isPrivate: isPrivate)
+        recentSearches = store.recentSearches()
+    }
+
+    /// The search screen's Clear Recent Searches.
+    func clearRecentSearches() {
+        store.clearRecentSearches()
+        recentSearches = []
+    }
+
     /// The newest `limit` visits, for the History panel: those in memory, hot's newest until the
     /// rest is read (`loadAllHistory`).
     func history(limit: Int) -> [HistoryEntry] {
@@ -432,8 +451,15 @@ final class LibraryStore {
 
     private static let topSiteCount = 12
 
+    /// Remove History Items took pages away (`BrowserStore.onHistoryPruned`).
+    func historyPruned() { historyChanged() }
+
     private func historyChanged() {
         historyRevision += 1
+        // Clear History, Clear History On Exit and removing the history since a time take Recent
+        // Searches too.
+        let searches = store.recentSearches()
+        if searches != recentSearches { recentSearches = searches }
         let sites = store.topSites(limit: Self.topSiteCount)
         if sites != topSites { topSites = sites }
     }

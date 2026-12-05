@@ -46,7 +46,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     case blockAds
     case cursorSpeed, scrollSpeed, arrowButtons, pointerMode, edgeScrolling, snapToLinks, pageHover
     case tapToClick, trustedClicks, pictureText
-    case clearHistoryOnExit, httpsOnly, globalPrivacyControl, hideNowPlaying, blockAllCookies
+    case historyLimit, clearHistoryOnExit, httpsOnly, globalPrivacyControl, hideNowPlaying, blockAllCookies
 
     /// The key `BrowserSettings` stores it under.
     public var key: String { "settings." + rawValue }
@@ -57,7 +57,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .minimumFontSize, .textSize, .defaultZoom, .readAloudSpeed: .number
         case .searchEngine, .accentTheme, .topShelf, .userAgent, .darkPages, .restoreTabs, .pageMargins,
             .tabSwitchMedia, .fullScreenPlayer, .videoStart, .rememberSpeed, .cookieBanners,
-            .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode:
+            .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode, .historyLimit:
             .choice
         default: .toggle
         }
@@ -77,7 +77,8 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode, .edgeScrolling, .snapToLinks, .pageHover,
             .tapToClick, .trustedClicks, .pictureText:
             .siriRemote
-        case .clearHistoryOnExit, .httpsOnly, .globalPrivacyControl, .hideNowPlaying, .blockAllCookies: .privacy
+        case .historyLimit, .clearHistoryOnExit, .httpsOnly, .globalPrivacyControl, .hideNowPlaying, .blockAllCookies:
+            .privacy
         }
     }
 
@@ -149,6 +150,7 @@ public enum SettingsCatalog {
         "extensions": "Add-ons have their own page (roadmap step 11, item 1).",
         "websiteSettings": "The Library's Websites page.",
         "controlsGuide": "Opens a guide on the TV; nothing to set.",
+        "sendFeedback": "Opens Send Feedback, a QR code of GitHub's form for a phone to read; nothing to set.",
         "page": "A page of Settings: it opens the page; its settings are listed one by one.",
         "deletedProfile": "Recently Deleted and its Restore: profiles, their PINs and locks, TV only.",
         "phoneRemote": "The phone remote's own security. TV only.",

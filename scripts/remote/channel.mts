@@ -248,3 +248,28 @@ export class Channel {
 
   close(): void { this.ws?.close(); }
 }
+
+/** A screen list the TV sent, with when it came and its controls' labels (none for the pointer). */
+export interface SentScreen { at: number; labels: string[] }
+
+/** Records every screen list `channel` is sent from now on, until `stop()`. A check that a phone
+ *  never saw a control reads every list sent meanwhile: one the TV sends for a moment is gone from
+ *  the last state by the time the check reads it
+ *  (docs/bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md). */
+export function recordScreens(channel: Channel): {
+  /** The lists sent from `at` (`Date.now()`) on that named a control. */
+  withControlsSince(at: number): SentScreen[];
+  stop(): void;
+} {
+  const sent: SentScreen[] = [];
+  const listener = (message: Message) => {
+    if (message.t !== 'state') return;
+    const sections = ((message as State).screen?.sections ?? []);
+    sent.push({ at: Date.now(), labels: sections.flatMap((section) => section.controls.map((control) => control.l)) });
+  };
+  channel.listeners.push(listener);
+  return {
+    withControlsSince: (at) => sent.filter((screen) => screen.at >= at && screen.labels.length > 0),
+    stop: () => { channel.listeners = channel.listeners.filter((l) => l !== listener); },
+  };
+}

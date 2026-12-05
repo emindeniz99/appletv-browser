@@ -453,7 +453,9 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
   ([bug](bugs/2026-11-21-bootstrap-names-identify-browser.md)); subframes
   already used WebKit's.
 - A page gets a window only within 2 s of a click the browser itself sent
-  into it, and one window per click (`PopupPolicy` in BrowserCore). The
+  into it, and one window per click (`PopupPolicy` in BrowserCore); after
+  a click on a link, only a window to that link's address
+  ([Pop-ups and tab-unders](#pop-ups-and-tab-unders)). The
   check is native and covers every frame's new-window requests alike.
   Other requests are dropped with a "Blocked a pop-up" toast; the rest of
   a burst after an honoured window is dropped quietly. Since WebKit asks
@@ -470,6 +472,110 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
   `__wbChanges`, a handler only that world has, so the hover test and
   smart focus's ring look again (Hover refresh, below). A WebKit without
   the client world sends no such notices.
+
+### Pop-ups and tab-unders
+
+Ad sites rode on the one-window-per-click rule. A press on a video
+thumbnail (a link) let the page's click handler open an ad window on top
+(a pop-under), or open the real page in the new tab and send the user's
+own tab to an ad (a tab-under). The rule since 2026-12-05 (the owner's,
+`PopupGuard` in BrowserCore):
+
+- **A click on a link** (an `a` or `area` with an `href`, the element
+  clicked or an ancestor, through shadow roots and slots) lets the page
+  open one window, and only to that link's own address, the fragment
+  aside. A `target=_blank` link and a handler that opens the link's
+  address work; a window anywhere else, another page of the same site
+  included, is refused with the "Blocked a pop-up" toast, and the link
+  opens as it would. Only a web address that leaves the document counts as
+  a link: `href="#"` and `javascript:` links are buttons in all but name,
+  and many sign-in buttons are written that way.
+- **The page cancelled the link** (its handler called `preventDefault` and
+  only tried to open the ad): the browser opens the link in the tab
+  itself, as a load of its own, unless the page already shows that address
+  (its own router moved there). The owner was told "the link opens"; with
+  the link cancelled, nothing would. It happens once per click, and only
+  when a window elsewhere was refused for that click: a cancelled link
+  with no window is a page's router at work.
+- **A click on anything else** (a button, a `div`) keeps the old rule: one
+  window within 2 s, wherever it goes. Sign-in pop-ups and share buttons
+  open as before.
+- **Tab-unders.** For 10 s after the page opened a window, or had one
+  refused by the link rule, a main-frame navigation of its own tab to
+  another site is refused, with the same toast when the tab is on screen.
+  What the user started goes through: the clicked link and its server
+  redirects, the browser's own loads (typed, a bookmark, the link it opens
+  for a cancelled click), Back, Forward and Reload. Moves within the page's
+  own site go through. The guard ends early at the user's next click into
+  the tab and when a load the user started commits. A window refused for
+  want of a click does not start it, so a sign-in that falls back to a
+  redirect when its pop-up is blocked still works.
+- **This Site > Pop-ups.** Block and Allow are unchanged: Block refuses
+  every window, the link's own too (a plain link still navigates), and
+  opens nothing for a cancelled link; Allow takes every window. Allow also
+  turns the tab-under guard off: the user trusts that site's windows, and
+  a site that opens a window and moves its tab on purpose gets a way out.
+- **Unchanged:** a userscript's `GM_openInTab` (one tab right after a
+  click, wherever it landed), extensions' tab APIs, and private tabs,
+  which follow the same rule with the guard in the tab's memory.
+
+**Where the click landed.** Every click (Select in smart focus or with the
+pointer, Tap to Click, the phone remote's clicks, a page offer's control)
+goes through `BrowserTab.click`, which runs the click script twice: first
+without dispatching, which answers what is under the pointer and the link
+around it (`PageFunctions.clickedLink`), then to click, which also answers
+whether the page cancelled the click (`dispatchEvent` returned false,
+`PageFunctions.mouseClick`). A frame from another origin gets the same two
+runs. Both run in the browser's own content world (the pointer world, else
+the client world, as the click always has), so the page sees neither the
+lookup nor its answer and cannot move the link between the two. The window
+request reaches the browser during the second run, after the link is
+known. With Trusted Clicks the lookup is the same, but WebKit sends the
+click, so the browser cannot read whether the page cancelled it, and does
+not open a cancelled link itself.
+
+Known limits:
+
+- A page that rewrites a link's `href` in its `mousedown` handler (some
+  search engines do, for tracking) and opens that address in a window has
+  it refused; the `href` is read after WebKit's own mouse move, so one set
+  in `mousemove` counts.
+- While the clicked link or a browser load is in progress, a navigation
+  to another site passes as its server redirect, as in Block Automatic
+  Redirects (`RedirectGuard.loadWindow`): WebKit does not tell a server
+  redirect from a script's navigation in its public API. A page that sends
+  its tab away while the link it did not cancel is loading can still get
+  through.
+- A tab-under that waits longer than 10 s, while the user stays in the new
+  tab, gets through. Chrome's experiment held until the user's next
+  gesture instead; see below.
+
+**How others decide, and what we chose.**
+
+| Browser | Which window a click may open | Tab-unders |
+| --- | --- | --- |
+| Safari (WebKit) | One while the page handles a real user gesture; WebKit carries the gesture through a short timer. Where the click landed does not matter. Per-site Allow, Block, Block and Notify | No rule found |
+| Chrome | One per transient user activation (HTML's, 5 s), which `window.open` uses up; where the click landed does not matter. Per-site allow; sites on Google's abusive-experience list get none | An experiment (2017, `BlockTabUnders`): a cross-site navigation with no gesture, in a background tab that opened a pop-up since the user's last gesture there, was blocked with the redirect-blocked notice. No timer. It never shipped; today's code only measures it |
+| Firefox | One per event from a list (click, mouseup, submit and others); where it landed does not matter | Bug 1406886, still open; nothing shipped |
+| sofa-tv-browser `63e7fff` (Android, GPL-3.0) | WebView's own hit test names the pressed link (for a picture link, the link around it); a window is allowed when it goes to the link's address or the link's host; a link whose address is unknown allows nothing | Not in that commit |
+| Nebula fork `d4b63bc`, `70b407a` (no licence) | A page-world script records the clicked `a`; a window within 800 ms goes through when its origin is the link's; a refused one makes the script follow the clicked link if it is the page's own origin. Windows that pass ask "Open in new tab?" with "Stay on this page" focused | Not handled |
+
+The pick is the owner's: the link's exact address. The runner-up is the
+link's host or origin, as both TV browsers do. It would let a site's own
+`mousedown`-rewritten link through (above), but also any window to the
+link's host, and on sites that serve their own ad pages it would let the
+ad through; the owner chose the address. A prompt per window (Nebula)
+costs a press on every honest window. The lookup in the page's world
+(Nebula) would tell every page the browser is there and let it change the
+answer; ours runs where the page cannot see it. For the tab-under time we
+took a timer and the next click rather than Chrome's "until the next
+gesture": a person finishing a sign-in or a payment in the new tab takes
+longer than 10 s, so the opener's own move at the end of such a flow is not
+caught, while a tab-under fires in the click's handler or a moment after.
+
+`PopupGuardTests` (BrowserCore) covers the decisions;
+`BrowserUITests/PopupGuardTests` runs the test pages
+([`test-pages.md`](test-pages.md), row 10c) in the simulator.
 
 ### Async JavaScript and the pointer
 
@@ -704,6 +810,9 @@ so the value was empty).
 - Text fields, sign-in forms, `<select>`, Send Enter, the client world and
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
+- Since 2026-12-05 each click first runs the click script without
+  dispatching, to learn the link it lands on before the page acts on it,
+  then clicks ([Pop-ups and tab-unders](#pop-ups-and-tab-unders)).
 
 ### Tap to Click
 
@@ -1337,17 +1446,73 @@ shows.
   This Website and Edit Address in place of Reload
   ([A blocked page](#a-blocked-page)).
 
+**An error status with nothing to show** (2026-12-05). A main-frame answer
+with a status of 400 or more whose page shows nothing gets this screen too:
+"The Server Answered with an Error", the status and its name ("Error 503:
+Service Unavailable"), a sentence, the address, and Reload and Edit Address.
+Before, an empty 503 left the tab blank. `HTTPErrorPage` in BrowserCore
+decides it (tested there); the idea is mrowser's
+([`SOURCES.md`](SOURCES.md)).
+
+- **What counts.** The main frame only, and only 400 or more: a frame's 404,
+  a 204 and an empty 200 stay as they are. The status comes from WebKit's
+  navigation response (`decidePolicyForNavigationResponse`), which the tab
+  keeps until the load ends.
+- **When the page shows nothing.** An answer that declares an empty body
+  (`Content-Length: 0`) gets the screen at the load's end. Any other is
+  looked at twice, 1 s after the load's end and 1 s later; the screen comes
+  only when both looks found the page empty. A look runs
+  `HTTPErrorPage.contentCheck` in WebKit's default client world, never the
+  page's: the page shows something when its body has rendered text
+  (`innerText`), an image, picture, SVG, video, audio with controls,
+  canvas, frame, embed, object, form field or button with a box, or an
+  element with a CSS background image, or when the document is not HTML.
+  A look with no answer (a WebKit without the client world, a page with more
+  than 3,000 elements, an error) leaves the page alone.
+- **A site's own error page stays**, and so does a JSON or text body: it is
+  rendered text. A body a script fills 300 ms after the load shows by the
+  first look; a page that draws only into a canvas shows by its canvas,
+  drawn or not.
+- **The status name** is ours, in the app's language, for the fifteen
+  statuses a person meets (400, 401, 403, 404, 405, 408, 410, 429, 451, 500
+  to 504, 511); any other shows its number alone ("Error 418").
+  `HTTPURLResponse.localizedString(forStatusCode:)` was not used: it gives
+  lowercase English whatever the language ("service unavailable"; measured
+  with Foundation on macOS 27.2, `AppleLanguages` German), and a class
+  name for many statuses ("client error" for 429).
+- Back, Reload and Edit Address work as for a failed load. The page behind
+  the screen is the error answer itself (it committed), so Back goes to the
+  page before it. A new load, the start page or a page that showed
+  meanwhile ends the looks.
+- The diagnostics log gets the status and the address
+  (`DiagnosticsLog.page`, so "(private tab)" for a private one).
+- `/http-error` on the test server serves each case
+  ([`test-pages.md`](test-pages.md), row 12n), and `HTTPErrorPageTests`
+  runs them in the simulator. The ways to tell an empty page that were
+  compared, and why this one:
+  [`2026-12-05-error-status-screen.md`](roadmap/done/2026-12-05-error-status-screen.md).
+
 #### The search screen
 
 The system's search screen (`UISearchController`, `AddressSearchController`),
 opened from the address or the start page's field, in the order DESIGN.md gives
 (design stage 4):
 
-- **Before anything is typed:** Favorites as site tiles (the start page's
-  cell), then Recent, the pages visited last. A private tab shows the
-  Favorites only: its tiles fetch no icons. Recent Searches, which DESIGN.md
-  names, do not exist: the app keeps no list of what was searched, and making
-  one is a new store with its own privacy rules, so Recent shows pages.
+- **Before anything is typed:** Recent Searches, then Favorites as site
+  tiles (the start page's cell), then Recent, the pages visited last. A
+  private tab shows the Favorites only: its tiles fetch no icons.
+- **Recent Searches** (owner, 2026-12-05; `RecentSearches`, tested): what a
+  normal tab submitted on this screen that went to an engine as a search (a
+  keyword search, or words the default engine searches for; never an
+  address typed or a site picked), the newest five, one row each, a search
+  made again moving to the top. Choosing one searches it again; Clear
+  Recent Searches, the last row, empties the list at once, without a
+  question, as Safari's Clear does. Five is what fits under the keyboard
+  beside a row of Favorites, and nothing older is kept, since it would
+  never show. Safari's own count was not found in Apple's documentation.
+  A private tab and Guest neither keep nor show them. They are cleared with
+  history and follow Remove History Items
+  ([`storage.md`](storage.md#the-churn-suite)).
 - **While typing** (`SearchSuggestions.rows`, tested): the row Return acts
   on (Quick Website Search for an engine's keyword, else Go to for an address
   or a search of the default engine), the top hit (a bookmark or visited page
@@ -1363,8 +1528,18 @@ opened from the address or the start page's field, in the order DESIGN.md gives
   did not open.
 - **Every row is a system card button,** so it lifts on focus; the list is a
   1160-point column with its leading edge on the safe area.
-- **A private tab's screen** is on the private surface and says "Private",
-  sends nothing to the engine (as before) and shows no Recent.
+- **Two lines before anything is typed:** "Hold the Siri button to
+  dictate." and one on the phone remote: "Type on your phone with the phone
+  remote." while a phone is paired and the remote is on
+  (`PhoneRemote.phoneCanType`), else "To type on your phone, choose Pair a
+  Phone in Settings > Phone Remote." Guest's Settings has no Phone Remote,
+  so Guest without a paired phone shows only the first line.
+- **Suggestions** are on by default, in private tabs too (owner,
+  2026-12-05), with a 10-minute back-off after a 429 or 403 and at most 30
+  requests a minute (`SuggestionThrottle`;
+  [`privacy.md`](privacy.md#search-suggestions)).
+- **A private tab's screen** is on the private surface, says "Private" and
+  shows no Recent.
 
 ### Focus
 

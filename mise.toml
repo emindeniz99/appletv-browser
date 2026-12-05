@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -78,6 +78,10 @@ run = "python -I scripts/lint/launch-flags.py"
 [tasks."lint:setting-values"]
 description = "Every choice setting given a value in a launch argument (docs, UI tests, scripts) gets one the app knows; an unknown one quietly falls back to the default (scripts/lint/setting-values.py)"
 run = "python -I scripts/lint/setting-values.py"
+
+[tasks."lint:test-launches"]
+description = "Every test launch of the app (UI tests, scripts) turns search suggestions off, so no test reaches a real search engine (scripts/lint/test-launches.py)"
+run = "python -I scripts/lint/test-launches.py"
 
 [tasks."lint:page-world"]
 description = "Every script the app puts into a page's own world names its prepared-frame test, and no random name kept beyond one page load goes into one (scripts/lint/page-world.py, docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md)"
@@ -120,6 +124,10 @@ description = "Google's design.md linter on DESIGN.md, failing on its errors onl
 depends = ["deps:scripts"]
 run = "bun scripts/lint/design-md.mts"
 
+[tasks."lint:issue-forms"]
+description = "The issue forms in .github/ISSUE_TEMPLATE against GitHub's rules for them, which GitHub otherwise enforces by not offering the form (scripts/lint/issue-forms.mts)"
+run = "bun scripts/lint/issue-forms.mts"
+
 [tasks."deps:scripts"]
 description = "Install the scripts' packages from scripts/bun.lock, with the Bun mise.toml pins (scripts/bun-pinned.sh)"
 run = ["sh scripts/bun-pinned.sh", "bun install --cwd scripts --frozen-lockfile --silent"]
@@ -127,6 +135,10 @@ run = ["sh scripts/bun-pinned.sh", "bun install --cwd scripts --frozen-lockfile 
 [tasks."lint:alerts"]
 description = "System alerts the phone can press safely: no tvOnly question as one, page words marked (scripts/lint/alerts.py, docs/remote.md)"
 run = "python -I scripts/lint/alerts.py"
+
+[tasks."lint:tv-only"]
+description = "Every view with tvOnly. identifiers is a question the phone remote knows is up, so phones get no control meanwhile (scripts/lint/tv-only.py, docs/remote.md)"
+run = "python -I scripts/lint/tv-only.py"
 
 [tasks."lint:pbxproj"]
 description = "The project file is in the order Xcode writes it, so opening Xcode changes nothing (scripts/lint/pbxproj-order.py; -- --fix rewrites it)"
@@ -293,7 +305,7 @@ run = "uv run --locked --script scripts/touch/atv_deps_check.py"
 [tasks."test:scripts"]
 description = "The scripts' own tests: bun test and unittest over the folders in run below"
 run = [
-  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/bun-pinned.test.mts",
+  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/bun-pinned.test.mts scripts/lint/issue-forms.test.mts",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/touch",
   "python -I -m unittest discover -s scripts/git",

@@ -79,6 +79,7 @@ public enum BackupSettings {
         "settings.blockAds": .flag,
         "settings.restoreTabs": .flag,
         "settings.popups": .flag,
+        "settings.historyLimit": .choice(HistoryLimit.allCases.map(\.rawValue)),
         "settings.clearHistoryOnExit": .flag,
         "settings.httpsOnly": .flag,
         "settings.globalPrivacyControl": .flag,

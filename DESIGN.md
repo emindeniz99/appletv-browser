@@ -1180,9 +1180,15 @@ address. Top to bottom:
 1. The system field and keyboard: the linear keyboard with the Siri
    Remote, dictation with the Siri button, the iPhone's keyboard through
    the system notification.
-2. Before you type: Favorites as site tiles, then Recent: the last pages
-   visited. Searches are not stored. This is what lets the toolbar go
-   without a Home button (owner, 2026-11-13).
+2. Before you type: two lines in Caption 1, `secondary`: "Hold the Siri
+   button to dictate." and how to type on a phone (with the phone remote
+   when one is paired and on, else where to pair one: Settings > Phone
+   Remote > Pair a Phone; none in Guest without a paired phone). Then
+   Recent Searches: the last five searches, newest first, as rows with a
+   clock symbol, and a last row, Clear Recent Searches (Safari's words), as
+   in Safari (owner, 2026-12-05); never in a private tab or Guest. Then
+   Favorites as site tiles, then Recent: the last pages visited. This is
+   what lets the toolbar go without a Home button (owner, 2026-11-13).
 3. While you type, in this order: a row that does exactly what you typed
    (opens the address, or searches for the words); a Quick Website Search
    row; the top hit (a site: icon, title, host); Bookmarks and History;
@@ -1334,6 +1340,7 @@ The picture each page shows:
 | Privacy | `hand.raised.fill` |
 | iCloud | `icloud.fill` |
 | About | `info.circle.fill` |
+| Send Feedback | `exclamationmark.bubble.fill` |
 | Advanced | `wrench.and.screwdriver.fill` |
 | Ad Blocking | `shield.lefthalf.filled` |
 | My Filters | `line.3.horizontal.decrease.circle.fill` |
@@ -1350,6 +1357,13 @@ The picture each page shows:
 - **The update page shows the release**: a QR code of its release page on
   white on the plate, the quiet zone included, and "Version 0.3.0" under it
   in Callout. Settings > About > Update Available pushes it.
+- **Send Feedback sits in About**, under the version and the update rows,
+  since a report names the version About shows. Its page lists Report a
+  Problem, Suggest an Idea and Report a Security Problem, then Include
+  This Page's Address (off each time; absent in a private tab, Guest and
+  over the start page). A choice opens the QR code screen with the
+  choice's name as its title, and Send to Phone beside Done when a phone
+  is paired ([`docs/privacy.md`](docs/privacy.md#send-feedback)).
 - **A pushed page with no picture of its own keeps its parent's.** A list
   of choices is one of these.
 

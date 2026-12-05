@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, sleep, usePortBase, type Message, type State } from '../remote/channel.mts';
 import { simulatorPortBase } from '../sim/ports.mts';
 import { bundleID } from '../bundle-id.mts';
+import { testLaunchArgs } from '../test-launch.mts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const bundle = bundleID;
@@ -163,7 +164,7 @@ const appEnv = {
   SWIFT_DEBUG_VALIDATE_UNCHECKED_CONTINUATIONS: '1',
 };
 const launchArgs = [
-  '-settings.showHints', 'NO', '-settings.restoreTabs', 'NO', '-settings.searchSuggestions', 'NO',
+  ...testLaunchArgs, '-settings.showHints', 'NO', '-settings.restoreTabs', 'NO',
   '-WBLocalOnly', 'YES', '-WBOpenURL', `${server}/find`,
   '-WBPhoneRemoteSecret', b64url(secret), '-WBAgentAccess', 'YES',
   // The simulator's own phone-remote ports (scripts/sim/ports.mts), which the phone below looks on.

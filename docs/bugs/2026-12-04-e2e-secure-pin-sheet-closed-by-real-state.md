@@ -1,6 +1,6 @@
 # The e2e-secure PIN sheet check failed at random with no dots
 
-Status: open
+Status: fixed (1551e49a, 4257c273)
 
 "a pin in the state opens the PIN sheet with four dots, and a key sends
 that one digit" (`checkProfiles` in `scripts/remote/e2e-secure.mts`, both
@@ -11,7 +11,7 @@ before it, "the default profile comes back from the panel the same way",
 had passed 0.5 to 0.8 s earlier, and the check after it, "a state without
 pin closes the PIN sheet", passed.
 
-## Cause (likely, not proven)
+## Cause
 
 The script's, not the panel's. The check hands the panel a made-up state
 with a `pin` (`tvRemote.onmessage({ t: 'state', …, pin })`) and then waits
@@ -51,3 +51,44 @@ failures were on a busy Mac, where the switch's states come later. So this cause
 in the act. If the check fails again with 0 states counted, it is
 refuted, and the Profiles sheet, which the check does not wait to close,
 is the next suspect: the line now says where it was.
+
+## Ten runs on a loaded Mac, 2026-12-05
+
+The owner's plan: run the check ten times on a loaded Mac, alone
+(`mise run e2e-secure -- --sim <sim-udid> --only "profiles on the phone"`,
+docs/testing.md, One group alone, added for this in 9419d899), with the
+app as on main. Two other
+agents were building and testing at the same time, and Spotlight was
+indexing; the one-minute load average stayed above 8 in every run, so no
+synthetic load was added.
+
+| Run | Load at start | Highest | TV states during the check | Result |
+| ---: | ---: | ---: | ---: | --- |
+| 1 | 103 | 103 | 0 | pass, 20 of 20 |
+| 2 | 103 | 108 | 1 | pass, 20 of 20 |
+| 3 | 102 | 103 | 1 | pass, 20 of 20 |
+| 4 | 97 | 93 | 1 | pass, 20 of 20 |
+| 5 | 90 | 85 | 1 | pass, 20 of 20 |
+| 6 | 86 | 82 | 0 | pass, 20 of 20 |
+| 7 | 83 | 104 | 1 | pass, 20 of 20 |
+| 8 | 104 | 117 | 1 | pass, 20 of 20 |
+| 9 | 118 | 118 | 1 | pass, 20 of 20 |
+| 10 | 113 | 104 | 0 | pass, 20 of 20 |
+
+Each line read "2 filled, sent [{"t":"pin","digit":7}]; Profiles was
+closing when the pin came". In 7 of the 10 runs a state of the TV's came
+while the check ran, the case the fix is for: before it, that state had
+no `pin` and closed the sheet. In 6 quiet runs on 2026-12-04 none came.
+The window the cause needs, a TV state after the handed one and before
+the dots are counted, is open on a loaded Mac most of the time, and with
+the fix the check passed every time it was. That is why the status is
+fixed, not a proof by catching a failure: six more runs with the wrapper
+taken out (`panel(m)` instead of `panel({ ...m, pin })`, not committed),
+at loads of 41 to 67, saw no TV state during the check and all passed, so
+the failure itself was not reproduced. The load figures are the
+one-minute load average, which counts tasks waiting on the disk too; much
+of it was Spotlight's indexing, not CPU.
+
+If the check fails again, the line names the states counted and where
+the Profiles sheet was: with 0 states the cause above is refuted, and the
+Profiles sheet is the next suspect.

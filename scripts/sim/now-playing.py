@@ -72,7 +72,8 @@ def main() -> int:
     before = {pid for _, _, pid in app_players(mediaremoted(options.sim, "--last", "10m"))}
     start = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     subprocess.run(
-        ["xcrun", "simctl", "launch", options.sim, BUNDLE, "-settings.showHints", "NO",
+        # Suggestions off, as every test launch (scripts/test-launch.mts).
+        ["xcrun", "simctl", "launch", options.sim, BUNDLE, "-settings.searchSuggestions", "NO", "-settings.showHints", "NO",
          "-settings.restoreTabs", "NO", *options.args, "-WBOpenURL", options.url],
         capture_output=True, check=True)
     time.sleep(6)

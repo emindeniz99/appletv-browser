@@ -1267,6 +1267,22 @@ sees it even if the last tester did not look. A crash found this way gets
 a file in `docs/bugs/` ([`BUGS.md`](BUGS.md)), and becomes a test before
 its fix.
 
+## Test launches turn suggestions off
+
+Search suggestions are on by default (2026-12-05) and send what is typed
+to the chosen engine, Google unless a test changes it. Every test launch
+starts with `-settings.searchSuggestions NO`, so no run depends on the
+network or on Google's rate limits, and the app's back-off
+(`SuggestionThrottle`) never starts partway through one. UI tests write
+`app.launchArguments = TestLaunch.arguments + …`
+(`BrowserUITests/TestLaunch.swift`); the scripts take `testLaunchArgs`
+from `scripts/test-launch.mts`, and `scripts/sim/relaunch.mts` adds it to
+every simulator relaunch (e2e, e2e-secure, wb). `mise run
+lint:test-launches` fails on a UI test or script launch without it. No
+test is about suggestions; one that is turns them on itself and says it
+reaches the engine, since only the built-in engines have a suggestion
+endpoint and the test server cannot stand in for one.
+
 ## Launch flags in Release builds
 
 These testing flags are compiled into every build, Release included, so
@@ -2196,8 +2212,8 @@ Guard rails:
 - Local pages only. The app runs with `-WBLocalOnly YES`, which refuses
   every page and frame load and every userscript request that is not to a
   loopback address, and with `-settings.searchSuggestions NO` in the
-  argument domain, so a press in Settings cannot turn suggestions on for
-  the run. Typed text is a test page's address. `/trackers` and `/embeds`
+  argument domain, so suggestions, on by default, stay off for the run
+  and a press in Settings cannot turn them on. Typed text is a test page's address. `/trackers` and `/embeds`
   are not in the page list. App-level fetches that do not go through a page
   (block list refreshes, userscript update checks for scripts installed
   before) are not covered by the switch.
@@ -2800,3 +2816,26 @@ the wrong certificate hash keeps a fixed 8 s: WebKit leaves that
 handshake pending, with no failure to wait for. The reopened page of check
 1 leaves one session the TV ends 10 s later ("no token in time"), so that
 check runs after check 5, where the line cannot fall inside its 8 s.
+
+### One group alone
+
+To repeat one of `e2e-secure`'s checks, for a flaky one or a change it
+covers, run only its group:
+
+```bash
+mise run e2e-secure -- --sim <sim-udid> --only "profiles on the phone"
+```
+
+`--only` takes words of a group's name, in any case: the groups run over
+the secure transport after the pairing (`profiles on the phone`,
+`managing profiles`, `bookmarks`, `the address from the phone`,
+`site CSS that loads an address`, `the Library`, `Settings on the phone`,
+`Add-ons on the phone`, `My Filters on the phone`,
+`subtitles from the phone`, `Send to Phone and Diagnostics`, `Open on TV`).
+The launch and the pairing's checks still run, since every group needs
+them; every group whose name lacks the words, and everything after the
+groups (the refusals, the TV's own copy, the typed code, backup and
+restore, the PIN lock, offline), is skipped. A run whose words match no
+group fails. With `--quick` it picks among the quick tier's groups only.
+A run of the profiles group alone took 21 s on 2026-12-05, 6 s of it the
+group itself.

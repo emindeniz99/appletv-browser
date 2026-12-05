@@ -8,6 +8,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import { homeRequests, relaunch, streamReady, type RelaunchTools } from './relaunch.mts';
+import { testLaunchArgs } from '../test-launch.mts';
 
 /** A simulator where the app runs (or not), and tvOS asks for the Home screen `homeAfter` ms after
  *  a terminate. The calls are recorded with the fake clock's time. */
@@ -63,6 +64,23 @@ describe('relaunch', () => {
     const { tools, calls } = fakeSim(true, 400, 1);
     expect(relaunch('UDID', 'app', [], tools)).toBe('home');
     expect(Number(calls[1].split(' ')[0])).toBeGreaterThanOrEqual(400);
+  });
+});
+
+describe('test launch arguments', () => {
+  // Search suggestions are on by default (2026-12-05): a test launch that left them on would send
+  // what the test types to Google (scripts/test-launch.mts).
+  test('every relaunch turns suggestions off before the caller\'s own arguments', () => {
+    let launched: string[] = [];
+    const { tools } = fakeSim(false, null);
+    const run = tools.run;
+    tools.run = (args) => {
+      if (args[1] === 'launch') launched = args;
+      return run(args);
+    };
+    relaunch('UDID', 'app', ['-a', '1'], tools);
+    expect(launched).toEqual(['simctl', 'launch', 'UDID', 'app', ...testLaunchArgs, '-a', '1']);
+    expect(testLaunchArgs).toEqual(['-settings.searchSuggestions', 'NO']);
   });
 });
 

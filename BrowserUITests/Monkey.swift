@@ -102,8 +102,8 @@ nonisolated final class Monkey: XCTestCase {
         if environment["WB_MONKEY_ATTACH"] == "1" {
             app.activate()
         } else {
-            app.launchArguments = [
-                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.searchSuggestions", "NO",
+            app.launchArguments = TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO",
                 "-WBLocalOnly", "YES", "-WBOpenURL", server + "/find",
             ]
             app.launchArguments += (environment["WB_LAUNCH_ARGS"] ?? "").split(separator: " ").map(String.init)

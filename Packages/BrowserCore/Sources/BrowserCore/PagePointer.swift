@@ -192,7 +192,8 @@ extension PageFunctions {
     /// of a double click) goes on mousedown, mouseup and click, and a second click ends with a
     /// `dblclick`. Pointer events are mouse-type and primary. The events come from the frame's
     /// own constructors (`view`), compose out of shadow roots, and are untrusted (`isTrusted`
-    /// false), so a site that checks for that ignores them.
+    /// false), so a site that checks for that ignores them. Returns true when the page cancelled
+    /// the click (`preventDefault`), so a link's own navigation did not happen (`PopupGuard`).
     public static let mouseClick = """
         function(el, view, x, y, detail) {
           var Mouse = (view && view.MouseEvent) || MouseEvent;
@@ -203,7 +204,7 @@ extension PageFunctions {
                     pointerId: 1, pointerType: 'mouse', isPrimary: true, width: 1, height: 1, pressure: buttons ? 0.5 : 0};
           }
           function pointer(type, buttons) { if (Pointer) { el.dispatchEvent(new Pointer(type, init(buttons, 0))); } }
-          function mouse(type, buttons, count) { el.dispatchEvent(new Mouse(type, init(buttons, count))); }
+          function mouse(type, buttons, count) { return el.dispatchEvent(new Mouse(type, init(buttons, count))); }
           pointer('pointerover', 0);
           mouse('mouseover', 0, 0);
           pointer('pointermove', 0);
@@ -213,8 +214,28 @@ extension PageFunctions {
           try { if (el.focus) { el.focus(); } } catch (err) {}
           pointer('pointerup', 0);
           mouse('mouseup', 0, detail);
-          mouse('click', 0, detail);
+          var done = mouse('click', 0, detail);
           if (detail === 2) { mouse('dblclick', 0, 2); }
+          return done === false;
+        }
+        """
+
+    /// `function(element) -> {href, doc} | null`: the link a click on `element` follows, the
+    /// nearest `a` or `area` with an `href` from the element up, through slots and out of shadow
+    /// roots as the click's own path goes. `href` is the link's resolved address, `doc` the
+    /// address of the document it is in; Swift decides what counts as a link (`ClickedLink`).
+    /// Run in the browser's own world, where the page cannot see the lookup or change what it
+    /// reads (`PopupGuard`).
+    public static let clickedLink = """
+        function(el) {
+          for (var n = el; n; n = n.assignedSlot || n.parentNode || n.host || null) {
+            if (n.nodeType !== 1) { continue; }
+            var tag = String(n.localName || n.tagName || '').toLowerCase();
+            if ((tag === 'a' || tag === 'area') && typeof n.href === 'string' && n.hasAttribute('href')) {
+              return {href: n.href, doc: String((n.ownerDocument && n.ownerDocument.URL) || '')};
+            }
+          }
+          return null;
         }
         """
 

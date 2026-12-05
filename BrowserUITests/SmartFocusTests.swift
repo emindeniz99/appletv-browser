@@ -504,7 +504,7 @@ nonisolated final class SmartFocusTests: XCTestCase {
     @MainActor
     private func launch(page: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [
+        app.launchArguments = TestLaunch.arguments + [
             "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page,
         ]
         app.launchEnvironment = Monkey.appEnvironment()

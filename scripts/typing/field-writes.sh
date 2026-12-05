@@ -22,7 +22,8 @@ WORK="$(mktemp -d)"
 trap 'pkill -f "lldb -s $WORK/" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
 xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true
-xcrun simctl launch "$SIM" "$BUNDLE" -settings.showHints NO -settings.restoreTabs NO >/dev/null
+# Suggestions off, as every test launch (scripts/test-launch.mts).
+xcrun simctl launch "$SIM" "$BUNDLE" -settings.searchSuggestions NO -settings.showHints NO -settings.restoreTabs NO >/dev/null
 sleep 4
 PID="$(pgrep -f "Devices/$SIM/.*Browser.app/Browser" | head -1)"
 [[ -n "$PID" ]] || { echo "the app is not running in $SIM" >&2; exit 2; }

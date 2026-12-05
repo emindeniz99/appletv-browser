@@ -20,7 +20,7 @@ nonisolated final class ExtensionPagesTests: XCTestCase {
     @MainActor
     func testOptionsAndPopupOpenOnePageEach() {
         let app = XCUIApplication()
-        app.launchArguments = [
+        app.launchArguments = TestLaunch.arguments + [
             "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", "5a5a0004",
             "-WBOpenURL", server + "/extension/extras.crx",
         ]

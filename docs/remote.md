@@ -1614,7 +1614,8 @@ that only the TV's remote can confirm. A paired phone never approves code
 Install: [bug](bugs/2026-11-15-phone-approves-own-addons.md)): the sheet's
 Install, Save Changes, Cancel and Close
 are `tvOnly.installSheet.*`, so the screen list leaves them out and agent
-access refuses them, and while a sheet is up every phone's commands
+access refuses them, and while a sheet is up the screen list has no control
+at all and every phone's commands
 answer `busy` (`tvOnlyQuestion`, `PhoneRemote.perform`), as for "Install
 Restored Add-ons?" (`tvOnly.restoredAddOns.*`), except those that only
 read: the keepalive, agent access's `ui`, the add-ons' `list` and My
@@ -2001,6 +2002,22 @@ lists them; as system alerts they would lose that. `mise run lint:alerts`
 identifiers, and on an alert action whose title is not the app's own words
 (a localized string or a plain literal) in a function without
 `markPageWords`.
+
+The prefix is not the whole rule. While one of those questions or an
+install sheet is up (`PhoneRemote.isAsking`), the TV sends the list with
+no control at all, whatever the controls' identifiers say when they are
+read, and never a list read before the question came up
+(`RemoteScreen.sent`): on 2026-12-04 a phone's list once named the install
+sheet's Install, Save Changes or Cancel
+([bug](bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md)). The
+panel shows "Nothing to press on this screen" meanwhile. `mise run
+lint:tv-only` (`scripts/lint/tv-only.py`) fails on a `tvOnly.` identifier
+in a view `isAsking` does not see: one not marked `.tvOnlyQuestion()`, not
+presented by `TVQuestions.present(…, tvOnly: true)` and not held in
+`PhoneRemote`'s `approvalQuestions` or `sharePrompt`. A lone TV-only
+control on a page the phones may list (Run Among the Page's Scripts on an
+installed userscript) is listed in `scripts/lint/tv-only.allow` with the
+reason.
 
 A phone cannot hold Select, so what holding it offers is listed as rows. A
 control with accessibility custom actions (an All Tabs card: Close Tab, Close

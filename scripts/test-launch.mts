@@ -1,0 +1,11 @@
+// The launch arguments every scripted test launch of the app starts with: e2e, e2e-secure and wb
+// (through scripts/sim/relaunch.mts in a simulator, and their devicectl launches on a TV), the
+// monkey and the smoke run. The UI tests take the same from BrowserUITests/TestLaunch.swift, and
+// scripts/lint/test-launches.py fails on a launch that leaves them out.
+//
+// Search suggestions are on by default since 2026-12-05 and send what is typed to the chosen
+// engine, Google unless a test changes it. A run that types words would then depend on the
+// network and on Google's rate limits, and the app's back-off (`SuggestionThrottle`) would start
+// partway through it. These are launch arguments: they hold for that launch only, and nothing is
+// written to the profile.
+export const testLaunchArgs = ['-settings.searchSuggestions', 'NO'];

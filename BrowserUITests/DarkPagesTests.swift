@@ -106,7 +106,7 @@ nonisolated final class DarkPagesTests: XCTestCase {
     private func launch(page: String, _ extra: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBAppearance", "dark", "-WBOpenURL", server + page]
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBAppearance", "dark", "-WBOpenURL", server + page]
             + extra
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

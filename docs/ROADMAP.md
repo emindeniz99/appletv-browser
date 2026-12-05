@@ -115,19 +115,63 @@ items 1, 2 and 5):
   (the TV sends no controls while a TV-only sheet is up, with a test that
   opens the sheet while the phone watches) and
   [`e2e-secure-pin-sheet-closed-by-real-state`](bugs/2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md)
-  (ten runs of the check on a loaded Mac; closed if none fails).
+  (ten runs of the check on a loaded Mac; closed if none fails). Merged
+  as `451017ae`: both closed, with `lint:tv-only` and `e2e-secure --only`;
+  the ten runs passed at loads of 82 to 118, and the sheet bug was never
+  caught in the act.
 - **Remove History Items** in Settings > Privacy: After One Day, One Week,
   Two Weeks, One Month, One Year or Manually, as Safari on the Mac offers.
   The default is After One Year; Manually keeps the 5,000-page cap alone.
-  Continue Watching's video positions follow the same limit (owner).
+  Continue Watching's video positions follow the same limit, and so do
+  subtitle delays and subtitle files from the phone, whose keys name the
+  page (owner). A page goes within the hour after it passes the limit, so
+  history's large blob is not rewritten on every visit (owner: fine).
 - **An error screen for a blank error page:** a main-frame 4xx or 5xx
   whose page shows nothing gets the native error screen with the status,
-  Reload and Edit Address. A site's own error page stays.
+  Reload and Edit Address. A site's own error page stays. The screen comes
+  after two looks, 1 s and 2 s after the load ends (owner: keep 2 s).
+  Merged as `ca5cb035`.
+- **The search screen, friendlier** (owner, later the same evening):
+  search suggestions on by default, in private tabs too (owner: what you
+  type goes to the engine anyway when you search), with Google still the
+  default engine; a back-off of 10 minutes after the engine answers 429 or
+  403 and at most 30 requests a minute (tracked-sources item 6); one line
+  saying that holding the Siri button dictates; and one line on the phone
+  remote: how to turn it on when no phone is paired, "Type on your iPhone"
+  when one is. A profile that turned suggestions off keeps them off. The
+  README's "Search suggestions stay off until you turn them on" goes.
+  With it, recent searches before you type (owner: in normal tabs only,
+  per profile, cleared with history and under Remove History Items).
+- **Send Feedback** (owner, the same evening, as proposed): Settings >
+  General > Send Feedback with Report a Problem, Suggest an Idea and Report
+  a Security Problem. The TV shows a QR code, and Open on iPhone when a
+  phone is paired, for GitHub's issue form filled in with the app version,
+  build, tvOS version and language; the page's address only when the user
+  turns it on, never from a private tab. Ideas are issues labelled
+  `enhancement`; security reports go to private vulnerability reporting.
+  The app sends nothing itself. Email (a public address), a form service
+  (a third party reads it) and a server of ours were turned down.
+- **Suggested sites on a new profile's start page** (owner, the same
+  evening): a shelf of well-known sites while the profile has no
+  favourites, YouTube among them, weighted to sites with no Apple TV app,
+  and a line on how to add a favourite. Research first
+  (`research/2026-12-05-start-page-suggested-sites.md`): which sites, which
+  play without MediaSource, and icons without contacting any site before
+  it is opened.
 - **The pop-up guard:** when the click landed on a link, a window to any
   other address is refused and the link opens; right after a page opens a
   window, a jump of its own tab to another site is refused (a tab-under).
   A click on anything else keeps today's rule (one window within 2 s), and
-  This Site's Allow and Block are unchanged (owner).
+  This Site's Allow and Block are unchanged (owner). Built: the tab-under
+  guard holds for 10 s or until the next click, Allow turns it off too, and
+  a refused tab-under shows the pop-up toast without an Open It (the
+  coordinator's pick, left standing by the owner).
+
+Also answered by the owner on 2026-12-05: New Tab stays the start page;
+page translation waits ("not yet"); the passkey spike, fingerprinting
+protection and bookmarks behind the PIN wait; "Sonraya Kaydet" stays the
+Turkish Save for Later; the Open on TV Shortcut's link, the TV checks, the
+Design Options picks and deleting the old repository wait for the owner.
 
 Started on 2026-12-03. The Mac was overloaded for most of the evening
 (two sessions building at once), so the branches finish one at a time.
@@ -997,7 +1041,7 @@ Apple TV and pushed before the next starts. Open bugs
       the phone's Library, per profile, in backups and iCloud (`fe67419`).
     - The owner left the open questions of these merges to the
       coordinator on 2026-11-16 (each done entry says which); the Turkish
-      name "Sonraya Kaydet" waits for the owner.
+      name "Sonraya Kaydet" stays (owner, 2026-12-05).
     - The four userscripts that lost features got them back: `GM_openInTab`
       counts as page-safe, a read-only view of page values, and a per-script
       "Run Among the Page's Scripts" switch, off by default (`a6c7ecf`).
@@ -1294,6 +1338,20 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
 
 ## Later
 
+### After the 2026-12-05 batch (owner)
+
+- **A first-time user's walkthrough.** An agent installs the app fresh on
+  a slim simulator with no profile and uses it as a new user would: the
+  first launch and the start page, a search with the Siri Remote and with
+  dictation, a video on YouTube and on a site that plays through the
+  native player, pairing a phone and typing from it, Settings, a second
+  profile with a PIN, a private tab. Every place where it had to guess,
+  read a document, or press more than it expected is written down with a
+  screenshot and the steps, in `docs/research/`, and filed as a candidate
+  or a bug. The owner picks what to change. About one to two hours for
+  one agent; run it after this batch merges, so it sees the new defaults
+  (owner, 2026-12-05: later).
+
 ### Parked by the owner (2026-11-22)
 
 - **The name and the icon.** Five names and three icons in
@@ -1409,27 +1467,19 @@ and dictation at the top, and the app fills the results below
 - **Search: Switch to Tab.** When what you type matches a page open in
   another tab, a row that goes to that tab instead of opening it again, as
   Safari does. Small.
-- **Search: a dictation hint.** One line before you type saying that
-  holding the Siri button dictates. Very small.
-- **Search: recent searches.** Your last few searches before you type.
-  This reverses the decision not to store searches, so it needs the
-  owner's privacy call first (for example only in normal tabs, per
-  profile). Small.
-- **Search: "Type on your iPhone".** A line saying the paired phone can
-  type, when one is paired. Small.
 - **Start page: a "From your iPhone" shelf.** The pages sent to the TV
   from the phone (Send to TV, Open on TV). Medium.
 - **Start page: Edit.** Show, hide and order the shelves, as Safari's
   start page does. Medium.
-- **Start page: a first-launch screen.** A new profile has no favourites
-  yet: say how to add them and offer a few sites. Small.
 - **Start page: a background picture**, as Safari has. Low value: it
   fights the contrast that stage 7 balanced. Medium.
 
+The dictation hint, "Type on your iPhone", the first-launch sites and
+recent searches moved to In progress on 2026-12-05, by the owner's choice.
+
 Not possible on tvOS: iCloud Tabs, Shared with You and Siri Suggestions
-have no API for apps. New Tab itself stays the start page for now; the
-owner has not chosen between that and opening the search screen straight
-away, as iPhone Safari does.
+have no API for apps. New Tab stays the start page rather than opening the
+search screen straight away, as iPhone Safari does (owner, 2026-12-05).
 
 Moved here by the owner on 2026-11-12, from the design pass:
 

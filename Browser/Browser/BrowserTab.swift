@@ -105,6 +105,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// the user to reload it. The browser covers the page with the error screen while it is set
     /// (`BrowserViewController.syncContent`).
     private(set) var failure: PageFailure?
+    /// The main frame's error answer for the load in progress (`HTTPErrorPage`), from WebKit's
+    /// response to the load's end, when the tab looks whether the page shows anything.
+    private var errorAnswer: HTTPErrorPage?
+    /// The looks at an error answer's page after its load (`checkErrorPage`), cancelled when the
+    /// next load starts.
+    private var errorPageCheck: Task<Void, Never>?
     /// The page's own colour for the status capsule (`SiteColor.tint`), nil
     /// for none, one too light or too dark, and the start page. Set for private tabs too; the
     /// chrome leaves a private tab purple.
@@ -154,8 +160,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// back there when this tab does, if the page is the same (`BrowserViewController`,
     /// `displaySelectedTab`). In memory only.
     @ObservationIgnored var leftLinkFocus: (url: URL?, candidate: LinkCandidate)?
-    /// The same click, for one window the page may open right after it (`PopupPolicy`).
-    @ObservationIgnored private var popupActivation: Date?
+    /// The same click, for the window the page may open right after it, and the tab-under guard
+    /// after a window (`PopupGuard`).
+    @ObservationIgnored private var popupGuard = PopupGuard()
     /// What the user started, for Block Automatic Redirects (`RedirectGuard`): their clicks and
     /// the browser's own loads, the load in progress and the sites they came through.
     @ObservationIgnored private var redirectGuard = RedirectGuard()
@@ -169,9 +176,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The address Block Automatic Redirects last stopped on this page, for the page menu's Open
     /// and Allow Redirects on This Site; nil once a new page commits.
     @ObservationIgnored private(set) var stoppedRedirect: URL?
-    /// The click whose window the page already used. More windows from the same burst are
-    /// dropped quietly, so their toasts do not hide what became of the first one.
-    @ObservationIgnored private var usedPopupActivation: Date?
     /// The media addresses the current page loaded, the native player's fallback for a video
     /// without an address of its own. In memory only, cleared on every new document.
     @ObservationIgnored private(set) var streams = StreamCapture()
@@ -614,8 +618,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // The user went somewhere else before the saved list was put back.
         historyRestore?.cancel()
         historyRestore = nil
-        // The browser's own load is the user's: its redirects go through (`RedirectGuard`).
+        // The browser's own load is the user's: its redirects go through (`RedirectGuard`), and
+        // the tab-under guard lets it pass (`PopupGuard`).
         redirectGuard.userActed(at: Date(), on: committedPage)
+        popupGuard.browserLoads(url)
         if scrollRestore?.belongs(to: url) != true { scrollRestore = nil }
         httpFallback = nil
         typedInput = nil
@@ -884,6 +890,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         webView?.stopLoading()
         resetProgress()
         failure = nil
+        errorPageCheck?.cancel()
+        errorPageCheck = nil
         url = nil
         title = ""
         pendingURL = nil
@@ -995,17 +1003,30 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// With `asUserAt` (Trusted Clicks, a point in the web view's coordinates) the script finds
     /// what is under the pointer without dispatching, and WebKit clicks there itself when
     /// `TrustedClick` says so; if WebKit cannot, the script clicks as before.
+    ///
+    /// Every click runs the script first without dispatching, to learn what it lands on before
+    /// the page can act on it: the link a window the page asks for is judged against
+    /// (`PopupGuard`). Then it clicks.
     func click(x: Double, y: Double, detail: Int, asUserAt viewPoint: CGPoint? = nil) async -> String? {
         // The script only dispatches for `click` and `toggle`, so for any other answer the run
         // without dispatching already did all the script would have done.
-        if let viewPoint, detail == 1, let webView {
-            let found = await evaluatePointer(
-                PageScripts.click(x: x, y: y, detail: detail, dispatch: false), fallback: .client)
-            let kind = TrustedClick.kind(ofClickResult: found)
-            guard TrustedClick.dispatchesNatively(kind: kind, detail: detail) else { return found }
-            if await webView.clickAsUser(at: viewPoint) { return kind == "frame" ? #"{"kind":"click"}"# : found }
+        let found = await evaluatePointer(
+            PageScripts.click(x: x, y: y, detail: detail, dispatch: false), fallback: .client)
+        let kind = TrustedClick.kind(ofClickResult: found)
+        if let viewPoint, let webView, TrustedClick.dispatchesNatively(kind: kind, detail: detail) {
+            // WebKit clicks as the user; whether the page cancelled the click cannot be read.
+            popupGuard.clickFound(link: ClickedLink.address(inClickResult: found))
+            if await webView.clickAsUser(at: viewPoint) {
+                landClick(cancelled: nil)
+                return kind == "frame" ? #"{"kind":"click"}"# : found
+            }
         }
-        var result = await evaluatePointer(PageScripts.click(x: x, y: y, detail: detail), fallback: .client)
+        var result = found
+        if kind == "click" || kind == "toggle" {
+            popupGuard.clickFound(link: ClickedLink.address(inClickResult: found))
+            result = await evaluatePointer(PageScripts.click(x: x, y: y, detail: detail), fallback: .client)
+            landClick(cancelled: ClickedLink.cancelled(inClickResult: result))
+        }
         var depth = 0
         while let target = FrameClickTarget(clickResult: result), depth < FrameClickTarget.maxDepth {
             depth += 1
@@ -1018,10 +1039,25 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return result
     }
 
-    /// Runs `PageScripts.frameClick` in the frame at `target.path` (`runInFrame`). Nil when no
-    /// frame took it.
+    /// The click's events went out: the browser opens the clicked link itself when the page
+    /// cancelled it after a window elsewhere was refused (`PopupGuard.clickLanded`).
+    private func landClick(cancelled: Bool?) {
+        if let link = popupGuard.clickLanded(cancelled: cancelled) { openClickedLink(link) }
+    }
+
+    /// Runs `PageScripts.frameClick` in the frame at `target.path` (`runInFrame`), first without
+    /// dispatching to learn the link it lands on, as `click` does. Nil when no frame took it.
     private func clickInFrame(_ target: FrameClickTarget, detail: Int) async -> String? {
-        await runInFrame(path: target.path, PageScripts.frameClick(target, detail: detail))?.answer
+        let lookup = PageScripts.frameClick(target, detail: detail, dispatch: false)
+        guard let (frame, found) = await runInFrame(path: target.path, lookup) else { return nil }
+        let kind = TrustedClick.kind(ofClickResult: found)
+        guard kind == "click" || kind == "toggle", let webView else { return found }
+        popupGuard.clickFound(link: ClickedLink.address(inClickResult: found))
+        // The frame that answered clicks; if another took its path meanwhile, it answers
+        // `wrongFrame` and nothing is clicked.
+        let answer = await webView.evaluateIsolated(PageScripts.frameClick(target, detail: detail), in: frame)
+        landClick(cancelled: ClickedLink.cancelled(inClickResult: answer))
+        return answer
     }
 
     /// Runs `script` in the client world of the frame at `path`: the frame that last reported that
@@ -1534,7 +1570,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func noteUserClick() {
         let now = Date()
         lastPageClick = now
-        popupActivation = lastPageClick
+        popupGuard.clicked(at: now)
         lastMediaGesture = lastPageClick
         redirectGuard.userActed(at: now, on: committedPage)
     }
@@ -1753,6 +1789,21 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             return false
         }
         guard NavigationPolicy.allows(target) else { return false }
+        // A tab-under: right after the page opened a window, it sends this tab to another site
+        // the user did not choose (`PopupGuard`). Refused like the window rule's refusals.
+        if destination == .mainFrame,
+            !popupGuard.allowsNavigation(to: target, from: committedPage, kind: kind, at: Date())
+        {
+            Diagnostics.log(
+                .navigation,
+                "Pop-up guard: stopped a tab-under (\(kind)) from \(DiagnosticsLog.page(committedPage, isPrivate: isPrivate)) to \(DiagnosticsLog.page(target, isPrivate: isPrivate))"
+            )
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.delegate?.tabDidBlockPopup(self)
+            }
+            return false
+        }
         // Block Automatic Redirects: a main-frame navigation to another site that the user did
         // not start stops here, on the sites where it is on (`RedirectGuard`). First, so nothing
         // below loads it some other way.
@@ -1832,11 +1883,59 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func webViewDidStartLoad(_ webView: BrowserWebView) {
         lastError = nil
         failure = nil
+        errorAnswer = nil
+        errorPageCheck?.cancel()
+        errorPageCheck = nil
         syncFromEngine()
+    }
+
+    func webView(_ webView: BrowserWebView, willShowMainFrameAnswer response: URLResponse) {
+        errorAnswer = HTTPErrorPage(
+            status: (response as? HTTPURLResponse)?.statusCode, expectedLength: response.expectedContentLength,
+            isMainFrame: true)
+    }
+
+    /// An error answer's page that shows nothing gets the error screen with the status
+    /// (`HTTPErrorPage`); a site's own error page stays. The looks run in WebKit's client world, so
+    /// the page can neither see them nor change what they read; a WebKit without it gives no
+    /// answer, and the page stays as it is.
+    private func checkErrorPage(in webView: BrowserWebView) {
+        guard let answer = errorAnswer else { return }
+        errorAnswer = nil
+        guard failure == nil, !isReaderActive, let address = webView.url else { return }
+        errorPageCheck = Task { [weak self, weak webView] in
+            var looks = 0
+            var last: HTTPErrorPage.Look?
+            while true {
+                switch answer.next(looksDone: looks, last: last) {
+                case .leave:
+                    return
+                case .look(let wait):
+                    try? await Task.sleep(for: wait)
+                    guard !Task.isCancelled, let webView, webView.url == address else { return }
+                    let found = await webView.evaluateIsolated(HTTPErrorPage.contentCheck, in: nil)
+                    last = HTTPErrorPage.Look(answer: found)
+                    looks += 1
+                case .showScreen:
+                    // The start page shown meanwhile keeps the engine's page underneath.
+                    guard !Task.isCancelled, let self, self.failure == nil, self.url == address,
+                        webView?.url == address
+                    else { return }
+                    self.failure = PageFailure(httpStatus: answer.status, address: address)
+                    Diagnostics.log(
+                        .navigation,
+                        "Error status \(answer.status) with nothing to show on "
+                            + DiagnosticsLog.page(address, isPrivate: self.isPrivate))
+                    self.delegate?.tabDidUpdate(self)
+                    return
+                }
+            }
+        }
     }
 
     func webViewDidFinishLoad(_ webView: BrowserWebView) {
         syncFromEngine()
+        checkErrorPage(in: webView)
         zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
         showZoom(cssEvenAt100: false)
         if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) }
@@ -1867,6 +1966,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webView(_ webView: BrowserWebView, didFailLoad error: any Error) {
         redirectGuard.loadEnded()
+        popupGuard.loadEnded()
         syncFromEngine()
         let nsError = error as NSError
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
@@ -2169,7 +2269,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The user ran a script's menu command (This Site): one tab it opens is let through, as
     /// after a click into the page.
     func noteScriptCommand() {
-        popupActivation = Date()
+        popupGuard.clicked(at: Date())
     }
 
     /// `GM_openInTab`, under the same rule as a page's windows: one tab right after a click into
@@ -2178,17 +2278,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func userscriptOpensTab(_ url: URL, active: Bool, insert: Bool, script: String) -> BrowserTab? {
         let now = Date()
         // The page on screen's choice, and the one of any site it started loading (`ShownPage`).
-        let allowed = shownPage.allows {
-            PopupPolicy.allowsScriptTab(
-                at: now, lastClick: popupActivation,
-                site: settings.sitePreferences(for: $0, isPrivate: isPrivate).popups)
-        }
-        guard allowed else {
+        guard popupGuard.scriptTab(at: now, site: popupChoice) else {
             delegate?.tab(self, showsNotice: String(localized: "Blocked a tab \(script) tried to open"))
             return nil
         }
-        usedPopupActivation = popupActivation
-        popupActivation = nil
         return delegate?.tab(self, opensScriptTab: url, active: active, insert: insert)
     }
 
@@ -2211,34 +2304,44 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    /// This Site > Pop-ups for the page on screen, and for the load waiting to replace it: a page
+    /// that started a load of a site whose Pop-ups is Allow does not borrow it while it waits
+    /// (`ShownPage`, `PopupGuard.strictest`).
+    private var popupChoice: SitePopups? {
+        let page = shownPage
+        let pages = [page.committed] + (page.loading.map { [$0] } ?? [])
+        return PopupGuard.strictest(pages.map { settings.sitePreferences(for: $0, isPrivate: isPrivate).popups })
+    }
+
     /// A page's window, honoured only right after the browser clicked into the page, and only
-    /// once per click: a page cannot open windows from a timer, a load or a loop. This Site >
-    /// Pop-ups changes that for one site: Block refuses every window, Allow takes windows
-    /// without a click too, in tabs that stay in the background, so they load only when shown
-    /// and a page that opens itself again cannot multiply.
+    /// once per click: a page cannot open windows from a timer, a load or a loop. After a click
+    /// on a link, only a window to that link's own address (`PopupGuard`): a pop-under riding on
+    /// a thumbnail press is refused and the link opens. This Site > Pop-ups changes that for one
+    /// site: Block refuses every window, Allow takes windows without a click too, in tabs that
+    /// stay in the background, so they load only when shown and a page that opens itself again
+    /// cannot multiply.
     func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL) {
-        let now = Date()
-        // The page on screen asks, so its choice; and a page that started a load of a site whose
-        // Pop-ups is Allow does not borrow it while it waits (`ShownPage`).
-        let allowed = shownPage.allows {
-            PopupPolicy.allows(
-                at: now, lastClick: popupActivation,
-                site: settings.sitePreferences(for: $0, isPrivate: isPrivate).popups)
+        switch popupGuard.window(to: url, at: Date(), site: popupChoice) {
+        case .refuse(let notice, let openLink):
+            if notice { delegate?.tabDidBlockPopup(self) }
+            if let openLink { openClickedLink(openLink) }
+        case .open(let inBackground):
+            if settings.openPopupsInNewTab {
+                delegate?.tab(self, requestsNewTabWith: url, inBackground: inBackground)
+            } else {
+                load(url)
+            }
         }
-        guard allowed else {
-            if !PopupPolicy.allows(at: now, lastClick: usedPopupActivation) { delegate?.tabDidBlockPopup(self) }
-            return
-        }
-        let clicked = PopupPolicy.allows(at: now, lastClick: popupActivation)
-        if clicked {
-            usedPopupActivation = popupActivation
-            popupActivation = nil
-        }
-        if settings.openPopupsInNewTab {
-            delegate?.tab(self, requestsNewTabWith: url, inBackground: !clicked)
-        } else {
-            load(url)
-        }
+    }
+
+    /// The page cancelled the clicked link's own navigation and asked for a window elsewhere,
+    /// which was refused: the browser opens the link in this tab, as the user asked, unless the
+    /// page already shows it (a page's own router moved there).
+    private func openClickedLink(_ link: URL) {
+        guard !PopupGuard.sameAddress(webView?.url, link) else { return }
+        Diagnostics.log(
+            .navigation, "Pop-up guard: opened the clicked link \(DiagnosticsLog.page(link, isPrivate: isPrivate))")
+        load(link)
     }
 
     /// A client-world script's message: a media address the page loaded, kept in memory for this
@@ -2358,6 +2461,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         ruleQuestion = nil
         committedPage = webView.url
         redirectGuard.committed(webView.url)
+        popupGuard.committed()
         stoppedRedirect = nil
         blockReports.reset()
         // Reflow zoom goes on before the new document's first layout, so a page of a zoomed site

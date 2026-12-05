@@ -70,6 +70,10 @@ final class PhoneRemote {
 
     var isOn: Bool { settings.phoneRemote || testPairing != nil }
 
+    /// Whether a phone can type for the TV now: the remote is on and a phone is paired (a test
+    /// launch's unlisted phone counts). The search screen's line on the phone remote reads it.
+    var phoneCanType: Bool { isOn && (testPairing != nil || !pairedPhones.isEmpty) }
+
     /// This Network, as the code uses it: Shared only when this launch has a public loader.
     var network: PhoneRemoteNetwork { Self.loaderURL == nil ? .home : settings.phoneRemoteNetwork }
 
@@ -198,6 +202,7 @@ final class PhoneRemote {
         }
         agentAccess = testPairing != nil && TestMode.agentAccess
         screen.onChange = { [weak self] in self?.schedulePublish() }
+        screen.isTVOnlyQuestionUp = { [weak self] in self?.isAsking ?? false }
     }
 
     /// The test phone's credential from a valid `-WBPhoneRemoteSecret` (`TestMode`), or nil.
@@ -634,7 +639,9 @@ final class PhoneRemote {
     @ObservationIgnored private var sharePrompt: (id: Int, controller: UIViewController)?
 
     /// The TV asks a question only the Siri Remote answers: these, and `TVQuestions`' (its own
-    /// questions and the install sheets).
+    /// questions and the install sheets). Meanwhile the phones' commands answer `busy` and their
+    /// screen list has no control (`PhoneScreen.isTVOnlyQuestionUp`); every view with `tvOnly.`
+    /// identifiers is on screen through one of these (`scripts/lint/tv-only.py`).
     private var isAsking: Bool {
         !approvalQuestions.isEmpty || sharePrompt != nil || TVQuestions.shared.isAskingTVOnly
     }

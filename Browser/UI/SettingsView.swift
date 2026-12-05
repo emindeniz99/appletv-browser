@@ -470,7 +470,7 @@ struct SettingsView: View {
             FormNote {
                 if settings.searchEngine.offersSuggestions {
                     Text(
-                        "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
+                        "Suggestions send what you type to \(settings.searchEngine.name) as you type, in private tabs too."
                     )
                 } else {
                     Text("\(settings.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
@@ -799,6 +799,12 @@ struct SettingsView: View {
                 status = String(localized: "History cleared.")
             }
             .accessibilityIdentifier("settings.clearHistory.destructive")
+            ChoiceRow(
+                "Remove History Items", selection: $settings.historyLimit,
+                choices: HistoryLimit.allCases.map { ($0.localizedName, $0) },
+                about: "History and Continue Watching keep nothing older than this. Bookmarks and Save for Later stay."
+            )
+            .accessibilityIdentifier("settings.historyLimit")
             Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                 .accessibilityIdentifier("settings.clearHistoryOnExit")
         } footer: {
@@ -866,6 +872,19 @@ struct SettingsView: View {
                 "Engine", value: BrowserWebView.isEngineAvailable ? "WebKit" : String(localized: "Unavailable"))
         }
         UpdatesSection()
+        // The update check's repository, so a build points both at the same one; a build with no
+        // feed has no repository to send feedback to.
+        if let feed = UpdateChecker.feed, let (owner, repo) = UpdateCheck.repository(of: feed) {
+            Section {
+                NavigationLink {
+                    FeedbackPage(
+                        owner: owner, repo: repo, currentPage: currentPage, currentPageIsPrivate: currentPageIsPrivate)
+                } label: {
+                    Text("Send Feedback")
+                }
+                .accessibilityIdentifier("settings.sendFeedback")
+            }
+        }
     }
 
     /// What describes the engine and not a choice (DESIGN.md, Panels and Settings).
