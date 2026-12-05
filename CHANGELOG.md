@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0](https://github.com/emindeniz99/appletv-browser/compare/v0.1.1...v0.2.0) (2026-12-05)
+
+
+### Features
+
+* **cookie-banners:** leave notices that offer no choice unless asked ([2fe5b72](https://github.com/emindeniz99/appletv-browser/commit/2fe5b7277075b6f74d972bf5800eb90ab8d323e5))
+* **distribution:** register the Apple TV in the distribution build ([2983a72](https://github.com/emindeniz99/appletv-browser/commit/2983a723b148b66a384baf6fcabe169ef5a08b35))
+* **video:** log the stream loader's addresses behind a test flag ([d9086e3](https://github.com/emindeniz99/appletv-browser/commit/d9086e3bee7b98a21f2e0186d86810e71c1b8076))
+
+
+### Bug Fixes
+
+* **deps:** name PunycodeSwift where swift-psl names it ([9cc25dd](https://github.com/emindeniz99/appletv-browser/commit/9cc25ddc9b36e550d02edf6094e77cfdc98b4885))
+* **test-server:** give a device a second name that resolves both ways ([c098eb1](https://github.com/emindeniz99/appletv-browser/commit/c098eb161e9bce7cf570b140945ca20d9dff398b))
+* **video:** tell AVFoundation when the stream loader's address is a playlist ([20e6763](https://github.com/emindeniz99/appletv-browser/commit/20e676367455787646087844be8f42da9ce4c48d))
+
 ## [0.1.1](https://github.com/emindeniz99/appletv-browser/compare/v0.1.0...v0.1.1) (2026-12-04)
 
 
