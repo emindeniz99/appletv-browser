@@ -137,7 +137,7 @@ import Synchronization
     var delays: [DelayRow] = []
     var subtitleRows: [SubtitleRow] = []
     /// Recent Searches, oldest first like the lists above (`RecentSearches`).
-    var searches: [SearchRow] = []
+    var searches: [RecentSearchRow] = []
     /// Owner to key to JSON text, for the owners read so far.
     var addOnValues: [String: [String: String]] = [:]
     /// Owners' blobs not yet read (an owner is read at its first use).
@@ -264,7 +264,7 @@ import Synchronization
             case .positions: positions = read(blob, list, PositionRow.self, merge: { Self.newestByKey($0, \.k) })
             case .delays: delays = read(blob, list, DelayRow.self, merge: { Self.newestByKey($0, \.k) })
             case .subtitles: subtitleRows = read(blob, list, SubtitleRow.self, merge: { Self.newestByKey($0, \.k) })
-            case .searches: searches = read(blob, list, SearchRow.self, merge: { $0 })
+            case .searches: searches = read(blob, list, RecentSearchRow.self, merge: { $0 })
             }
             loadLines.append(Self.line(list.rawValue, rows: count(list), bytes: blob.count, since: start))
         }
@@ -724,7 +724,7 @@ import Synchronization
     }
 
     func setRecentSearches(_ list: [RecentSearch]) {
-        let rows = list.reversed().map { SearchRow(t: $0.text, u: StoredTime.seconds($0.searched)) }
+        let rows = list.reversed().map { RecentSearchRow(t: $0.text, u: StoredTime.seconds($0.searched)) }
         guard rows != searches else { return }
         searches = rows
         changed(.searches)

@@ -219,7 +219,7 @@ struct DelayRow: Codable, Sendable, Equatable {
 }
 
 /// One of Recent Searches (`RecentSearch`): what was searched and when.
-struct SearchRow: Codable, Sendable, Equatable {
+struct RecentSearchRow: Codable, Sendable, Equatable {
     var t: String
     var u: Int
 }
