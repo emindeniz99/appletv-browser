@@ -55,3 +55,4 @@ Not on the Apple TV.
 Commits:
 
 - `a7604db5` feat(history): remove history items after a chosen age
+- `0d2305cc` feat(history): remove old subtitle delays and files with the limit
