@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.0](https://github.com/emindeniz99/appletv-browser/compare/v0.4.0...v0.5.0) (2026-12-05)
+
+
+### Features
+
+* **engine:** let a link's click open only the link's window ([8cd8b2e](https://github.com/emindeniz99/appletv-browser/commit/8cd8b2e605da55beac0196b76ab2c81c43db9450))
+* **engine:** show the error screen for an error status with nothing to show ([b672c63](https://github.com/emindeniz99/appletv-browser/commit/b672c6329ae42a45c5ec32ab737fd8e78af07077))
+* **history:** remove history items after a chosen age ([a7604db](https://github.com/emindeniz99/appletv-browser/commit/a7604db5b41ec2d7cb59113194184a941c64de7c))
+* **history:** remove old subtitle delays and files with the limit ([0d2305c](https://github.com/emindeniz99/appletv-browser/commit/0d2305cc36c4201940b3780116b4b9d1fea7c764))
+* **search:** age recent searches out with remove history items ([7e16a7d](https://github.com/emindeniz99/appletv-browser/commit/7e16a7dc52034c939e06656e2510e42c7ff88642))
+* **search:** show recent searches before anything is typed ([faccf9d](https://github.com/emindeniz99/appletv-browser/commit/faccf9df1628c07580b682d69e3f0d15223e83fd))
+* **search:** turn suggestions on by default and add typing hints ([e33d3c5](https://github.com/emindeniz99/appletv-browser/commit/e33d3c5e75c451cfa14e72fd00678933afd5e194))
+* **settings:** send feedback through GitHub from Settings &gt; About ([4df52fb](https://github.com/emindeniz99/appletv-browser/commit/4df52fb0c9638232869ce35aa75dc1ae05d998eb))
+* **start-page:** suggest TV-friendly sites and seed eight of them ([7d8fb80](https://github.com/emindeniz99/appletv-browser/commit/7d8fb809f35398669f4af727c980594f6fbf49af))
+
+
+### Bug Fixes
+
+* **remote:** list no controls on the phone while a TV-only question is up ([09d2ec2](https://github.com/emindeniz99/appletv-browser/commit/09d2ec261c2ce4da5f8310fc6c13bf8f333fd532))
+* **search:** drop the dictation line from the search screen ([e289d0d](https://github.com/emindeniz99/appletv-browser/commit/e289d0df462fd1308fd1260d99da0dc816591d9a))
+* **settings:** keep a page's query and fragment out of feedback ([b06e93e](https://github.com/emindeniz99/appletv-browser/commit/b06e93e3f0709d47ef1122693387220180539555))
+* **settings:** leave the Send Feedback row out of the phone catalog ([b3a7d33](https://github.com/emindeniz99/appletv-browser/commit/b3a7d33a31ed578361d33fdee3d7bda7a5b34b8e))
+* **settings:** put Suggested Sites on Start Page on the phone ([d79599c](https://github.com/emindeniz99/appletv-browser/commit/d79599c71ff1c1d906a17225343c1473a1af035c))
+* **video:** find videos in shadow roots for Play Video and starts ([4d9602a](https://github.com/emindeniz99/appletv-browser/commit/4d9602a17f511261ccddb348b324a51097e8ef86))
+* **video:** open a slow film whose playing comes after the click window ([511b67b](https://github.com/emindeniz99/appletv-browser/commit/511b67b70ec5a6c51d0fb30ed220927d46bc10b0))
+
 ## [0.4.0](https://github.com/emindeniz99/appletv-browser/compare/v0.3.0...v0.4.0) (2026-12-05)
 
 
