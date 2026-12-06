@@ -104,6 +104,9 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
+Released as [0.5.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.0)
+on 2026-12-06 (`8522640a`), everything below up to the 2026-12-03 round.
+
 Started on 2026-12-05, the owner's choices the same day. The two test
 bugs merge first, as open bugs come before features; then the three items
 from the tracked-sources review
@@ -1313,9 +1316,6 @@ Open:
   Python packages followed on 2026-12-05
   ([audit](audits/2026-12-05-tv-script-deps.md)): ten of eleven, with
   srptools held below 2, which breaks pyatv's pairing.
-- **Flakes to look at:**
-  [`phone-screen-list-shows-tv-only-sheet`](bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md),
-  [`e2e-secure-pin-sheet-closed-by-real-state`](bugs/2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md).
 - **A film source stalls after a long seek**, with Check Video Streams on
   and off, so not the loader
   ([`film-source-stalls-after-seek`](bugs/2026-12-05-film-source-stalls-after-seek.md)).
@@ -1362,8 +1362,8 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
 - **Siri and the new name.** If the app is renamed, try "open <name>" on
   the TV (device checklist 34); Siri matches the display name.
 - **Candidates worth a decision:** passkeys (C54, a spike first),
-  fingerprinting protection (C57), bookmarks hidden behind the PIN (C56),
-  Send Feedback (C50).
+  fingerprinting protection (C57) and bookmarks hidden behind the PIN
+  (C56); the owner keeps all three waiting (2026-12-05).
 
 ## Later
 
