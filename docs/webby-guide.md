@@ -459,7 +459,7 @@ Found by reading the code. None are marked `TODO`/`FIXME` in the source (there a
 
 ### Settings and behaviour mismatches
 
-- **Default user agent is Desktop,** but `UserAgentMode.appleTV.name` is "Apple TV (default)". `BrowserSettings.init` registers `UserAgentMode.desktop` as the default.
+- **Default user agent is Desktop,** but Webby named `UserAgentMode.appleTV` "Apple TV (default)". `BrowserSettings.init` registers `UserAgentMode.desktop` as the default; this browser dropped the "(default)" (2026-12-07).
 - **Switching back to Apple TV UA** in the same session registers a hard-coded placeholder string (`systemUserAgentPlaceholder`, "CPU OS 18_0"), not the real system UA. The real one only comes back after a relaunch.
 - **The menu's Desktop/Mobile button** toggles Desktop ↔ iPad only; it labels the non-desktop option "Mobile Site" but picks iPad, not iPhone.
 - **Suggestions always come from Google,** whichever search engine is selected, though the section header says "<engine> Suggestions". They are fetched in private mode too.

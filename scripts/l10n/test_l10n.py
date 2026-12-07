@@ -263,6 +263,15 @@ class RepositoryTests(unittest.TestCase):
         found, _ = l10n.validate_sources(self.root)
         self.assertEqual(found, ["Localizable: \"Couldn't save the setting\" has no Turkish"])
 
+    def test_a_choice_that_claims_to_be_the_default_is_an_error(self):
+        # Why: the label is a fixed word, the default lives in BrowserSettings; they drifted apart once.
+        doc = json.loads(self.read("Browser/Resources/Localizable.xcstrings"))
+        doc["strings"]["Apple TV (default)"] = {"localizations": {"tr": unit("Apple TV (varsayılan)")}}
+        self.write("Browser/Resources/Localizable.xcstrings", l10n.catalog_dump(doc))
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(len(found), 1)
+        self.assertIn('says "(default)"', found[0])
+
     def test_a_value_not_marked_translated_is_an_error(self):
         doc = json.loads(self.read("Browser/Resources/Localizable.xcstrings"))
         doc["strings"]["Bookmarks"]["localizations"]["tr"] = unit("Yer İmleri", "needs_review")
