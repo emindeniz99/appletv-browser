@@ -19,7 +19,7 @@ public enum UserAgentMode: String, CaseIterable, Identifiable, Codable, Sendable
         case .desktop: return "Desktop (Mac)"
         case .iPad: return "iPad"
         case .iPhone: return "iPhone"
-        case .appleTV: return "Apple TV (default)"
+        case .appleTV: return "Apple TV"
         }
     }
 

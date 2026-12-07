@@ -450,6 +450,9 @@ def label(entry):
 # ---- validate -----------------------------------------------------------------------------------
 
 
+DEFAULT_CLAIM = re.compile(r"\(default\)", re.IGNORECASE)
+
+
 def validate_sources(root):
     """Errors and warnings for every shipped language in every place."""
     languages = shipped(root)
@@ -461,6 +464,15 @@ def validate_sources(root):
     for where, langs in files.items():
         for lang in sorted(langs - set(languages)):
             errors.append(f"{where} has languages/{lang}.ts but {lang} is not in knownRegions")
+    # A choice whose name says "(default)" is a claim nothing checks: Webby's "Apple TV (default)"
+    # named one user agent while Settings registered another (2026-12-07). Name the choice alone,
+    # or show the real default as "Default (%@)" filled from the setting.
+    for entry in entries:
+        english = entry["values"].get("en")
+        texts = [english] if isinstance(english, str) else list((english or {}).values())
+        if any(isinstance(t, str) and DEFAULT_CLAIM.search(t) for t in texts):
+            errors.append(f"{label(entry)} says \"(default)\"; nothing checks that claim, so name the choice "
+                          "alone or use \"Default (%@)\" filled from the setting")
     for lang in languages:
         name = NAMES.get(lang, lang)
         for where, langs in files.items():

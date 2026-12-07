@@ -159,7 +159,7 @@ extension UserAgentMode {
         switch self {
         case .desktop: String(localized: "Desktop (Mac)")
         case .iPad, .iPhone: name
-        case .appleTV: String(localized: "Apple TV (default)")
+        case .appleTV: String(localized: "Apple TV")
         }
     }
 
