@@ -1614,6 +1614,21 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
 - **Not presented.** It is a hosting controller added to the browser's view
   under the toasts and the pointer, so a page's media plays on under it and
   the browser's Play/Pause recognizers still see every press.
+- **The address while a load waits** names the page on screen unless the
+  browser started the load (`ShownAddress` in BrowserCore, tested there;
+  Chromium's `GetVisibleEntry` rule). WebKit's `url` names the address
+  being loaded as soon as a load starts, while the old page stays on screen
+  and keeps running until the next one commits. A typed address, a
+  bookmark, the phone's link, a new tab's page, and Back, Forward or Reload
+  from the remote are named at once, through their server redirects
+  (`-[WKNavigationAction _isRedirect]`; without it a redirect leaves the
+  page on screen named). A load the page starts, a link click included, is
+  named once it commits, and the pill shows its progress meanwhile: the
+  browser's click is a script's `click()`, which WebKit cannot tell from a
+  page's own. Before 2026-12-08 a page that sent itself to a host that never
+  answered sat under that host's name and lock
+  (docs/bugs/2026-12-07-toolbar-names-pending-load.md;
+  `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`).
 - **When it shows** is `ToolbarMachine` in BrowserCore (`ToolbarState.swift`):
   hidden, the pill, expanded, expanded with the sidebar; the remote's inputs
   and the page's changes are its events, each giving the next state and

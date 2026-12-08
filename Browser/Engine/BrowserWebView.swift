@@ -11,9 +11,11 @@ import UIKit
 
 protocol BrowserWebViewDelegate: AnyObject {
     /// Asked before every navigation: in the main frame, in subframes, and for a new window.
+    /// `isRedirect`: a server redirect of a load already under way (false where WebKit cannot
+    /// say).
     func webView(
         _ webView: BrowserWebView, shouldStartLoad request: URLRequest, kind: NavigationKind,
-        destination: NavigationTarget
+        destination: NavigationTarget, isRedirect: Bool
     ) -> Bool
     func webViewDidStartLoad(_ webView: BrowserWebView)
     func webViewDidFinishLoad(_ webView: BrowserWebView)
@@ -1354,7 +1356,8 @@ final class BrowserWebView: UIView {
             guard let owner, let delegate = owner.delegate else { return true }
             let allow = delegate.webView(
                 owner, shouldStartLoad: action.request, kind: NavigationKind(webKitValue: action.navigationType),
-                destination: NavigationTarget(targetFrameIsMain: action.targetFrame?.isMainFrame))
+                destination: NavigationTarget(targetFrameIsMain: action.targetFrame?.isMainFrame),
+                isRedirect: (action as? WebKitNavigationActionRedirect)?.isRedirect ?? false)
             if allow, action.targetFrame?.isMainFrame == true {
                 owner.willLoadPage(action.request.url, kind: NavigationKind(webKitValue: action.navigationType))
             }
