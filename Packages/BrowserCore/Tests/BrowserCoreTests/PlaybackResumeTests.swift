@@ -21,6 +21,9 @@ import Testing
         #expect(PlaybackResume.key(pageURL: page, videoURL: URL(string: "https://cdn.example.com/v/43.mp4")!) != key)
         #expect(PlaybackResume.key(pageURL: URL(string: "https://example.com/watch/43")!, videoURL: video) != key)
         #expect(PlaybackResume.key(pageURL: nil, videoURL: video) == nil)
+        // A page whose path differs only in case is another page (docs/bugs/2026-12-07-address-case-merges-pages.md).
+        #expect(PlaybackResume.key(pageURL: URL(string: "https://www.example.com/Watch/42/")!, videoURL: video) != key)
+        #expect(PlaybackResume.key(pageURL: URL(string: "HTTPS://WWW.EXAMPLE.COM/watch/42")!, videoURL: video) == key)
     }
 
     @Test("A source signed afresh on every visit, or served from another host of its CDN, is the same video")

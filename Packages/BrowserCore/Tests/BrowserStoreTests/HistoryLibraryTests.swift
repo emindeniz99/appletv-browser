@@ -122,4 +122,20 @@ extension BrowserStore {
         #expect(searched.count == 51 && searched.allSatisfy { $0.url.host == "site7.example" })
         #expect(searched.first?.title == "Article number \(4_982 - 50 * 25) about something")
     }
+
+    /// docs/bugs/2026-12-07-address-case-merges-pages.md: two articles whose addresses differ only in
+    /// the case of the path are two rows of history, and a visit to one does not count for the other.
+    @Test("Pages whose paths differ only in case keep their own rows; the host's case still merges")
+    func pathCaseKeepsRowsApart() throws {
+        let store = BrowserStore.inMemory()
+        let series = try #require(URL(string: "https://en.wikipedia.org/wiki/Red_Dwarf"))
+        let star = try #require(URL(string: "https://en.wikipedia.org/wiki/Red_dwarf"))
+        store.recordVisit(title: "Red Dwarf (series)", url: series, at: start)
+        store.recordVisit(title: "Red dwarf (star)", url: star, at: start + 60)
+        store.recordVisit(
+            title: "", url: try #require(URL(string: "https://EN.Wikipedia.org/wiki/Red_Dwarf")), at: start + 120)
+        let rows = store.recentHistory(limit: 10)
+        #expect(rows.map(\.title) == ["Red Dwarf (series)", "Red dwarf (star)"])
+        #expect(rows.map(\.visitCount) == [2, 1])
+    }
 }
