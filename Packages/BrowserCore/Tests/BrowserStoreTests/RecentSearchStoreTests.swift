@@ -25,7 +25,7 @@ import Testing
         #expect(reopened.recentSearches().first?.searched == date + 3)
     }
 
-    @Test("Clear History, and so Clear History On Exit and Reset Everything, takes the searches")
+    @Test("Clear History, and so Clear History On Exit and Clear History & Website Data, takes the searches")
     func clearHistoryTakesThem() {
         let folder = TestSuites()
         let store = BrowserStore.open(suites: folder.suites)

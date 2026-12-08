@@ -1321,76 +1321,6 @@
         }
       }
     },
-    "%@ has been reset." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ wurde zurückgesetzt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se ha restablecido %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ a été réinitialisé."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ è stato ripristinato."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@をリセットしました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@을(를) 재설정했습니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ is opnieuw ingesteld."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ foi redefinido."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сброшено: %@."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ sıfırlandı."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@已还原。"
-          }
-        }
-      }
-    },
     "%@ has no secure connection" : {
       "localizations" : {
         "de" : {
@@ -18707,6 +18637,146 @@
         }
       }
     },
+    "Clear History & Website Data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf & Websitedaten löschen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar historial y datos de sitios web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer l’historique et les données de sites"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancella cronologia e dati dei siti web"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴とウェブサイトデータを消去"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방문 기록 및 웹사이트 데이터 지우기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wis geschiedenis en websitedata"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar Histórico e Dados de Sites"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить историю и данные сайтов"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçmişi ve Site Verilerini Temizle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除历史记录和网站数据"
+          }
+        }
+      }
+    },
+    "Clear History & Website Data?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf & Websitedaten löschen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Borrar historial y datos de sitios web?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer l’historique et les données de sites ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuoi cancellare cronologia e dati dei siti web?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴とウェブサイトデータを消去しますか?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방문 기록 및 웹사이트 데이터를 지우겠습니까?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschiedenis en websitedata wissen?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar Histórico e Dados de Sites?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить историю и данные сайтов?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçmiş ve Site Verileri Temizlensin mi?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要清除历史记录和网站数据吗？"
+          }
+        }
+      }
+    },
     "Clear History On Exit" : {
       "localizations" : {
         "de" : {
@@ -19641,76 +19711,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Clears cookies, caches, website data and history. Bookmarks are kept." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löscht Cookies, Caches, Websitedaten und Verlauf. Lesezeichen bleiben."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Borra las cookies, las cachés, los datos de sitios web y el historial. Los marcadores se conservan."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Efface les cookies, les caches, les données de sites et l’historique. Les signets sont conservés."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancella cookie, cache, dati dei siti web e cronologia. I segnalibri restano."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cookie、キャッシュ、ウェブサイトデータ、履歴を消去します。ブックマークは残ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "쿠키, 캐시, 웹사이트 데이터 및 방문 기록을 지웁니다. 북마크는 유지됩니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wist cookies, caches, websitedata en geschiedenis. Bladwijzers blijven bewaard."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apaga cookies, caches, dados de sites e o histórico. Os favoritos são mantidos."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удаляет файлы cookie, кэш, данные сайтов и историю. Закладки сохраняются."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Çerezler, önbellekler, site verileri ve geçmiş silinir. Yer imleri kalır."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除Cookie、缓存、网站数据和历史记录。书签会保留。"
           }
         }
       }
@@ -31947,6 +31947,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "早于此时间的内容会从历史记录和“继续观看”中移除。书签和“稍后再看”会保留。"
+          }
+        }
+      }
+    },
+    "History and website data cleared." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf und Websitedaten gelöscht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historial y datos de sitios web borrados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historique et données de sites effacés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cronologia e dati dei siti web cancellati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴とウェブサイトデータを消去しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방문 기록 및 웹사이트 데이터를 지웠습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschiedenis en websitedata gewist."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Histórico e dados de sites limpos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "История и данные сайтов удалены."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçmiş ve site verileri temizlendi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "历史记录和网站数据已清除。"
           }
         }
       }
@@ -50111,6 +50181,76 @@
         }
       }
     },
+    "Previous 7 Days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige 7 Tage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 días anteriores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 jours précédents"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 giorni precedenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去7日間"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지난 7일"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorige 7 dagen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 Dias Anteriores"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущие 7 дней"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki 7 Gün"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "过去 7 天"
+          }
+        }
+      }
+    },
     "Previous Match" : {
       "localizations" : {
         "de" : {
@@ -55434,76 +55574,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要还原%@吗？"
-          }
-        }
-      }
-    },
-    "Reset Everything" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alles zurücksetzen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restablecer todo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tout réinitialiser"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ripristina tutto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべてをリセット"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모두 재설정"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Herstel alles"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Redefinir Tudo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сбросить все"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Her Şeyi Sıfırla"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部还原"
           }
         }
       }
@@ -61107,6 +61177,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录%@"
+          }
+        }
+      }
+    },
+    "Signs you out of every site and removes what sites stored, your history and recent searches, Continue Watching, Recently Closed, Website Settings, and the languages and speeds the player remembered. Open tabs, bookmarks, Save for Later, settings, userscripts and extensions stay. Other profiles are not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meldet dich von jeder Website ab und entfernt, was Websites gespeichert haben, deinen Verlauf und die letzten Sucheinträge, „Weiterschauen“, „Zuletzt geschlossen“, die Website-Einstellungen und die Sprachen und Geschwindigkeiten, die sich der Player gemerkt hat. Offene Tabs, Lesezeichen, „Für später“, Einstellungen, Userscripts und Erweiterungen bleiben. Andere Profile ändern sich nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra tu sesión en todos los sitios y elimina lo que guardaron, tu historial y tus búsquedas recientes, Seguir viendo, Cerradas recientemente, los ajustes del sitio web y los idiomas y velocidades que recordó el reproductor. Las pestañas abiertas, los marcadores, Para más tarde, los ajustes, los scripts de usuario y las extensiones se conservan. Los demás perfiles no cambian."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous déconnecte de tous les sites et supprime ce que les sites ont stocké, votre historique et vos recherches récentes, Continuer à regarder, Récemment fermés, les réglages des sites web, ainsi que les langues et vitesses mémorisées par le lecteur. Les onglets ouverts, les signets, Pour plus tard, les réglages, les scripts utilisateur et les extensions sont conservés. Les autres profils ne changent pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esegue il logout da tutti i siti e rimuove ciò che i siti hanno memorizzato, la cronologia e le ricerche recenti, Continua a guardare, Chiusi di recente, le impostazioni dei siti web e le lingue e le velocità ricordate dal player. Le schede aperte, i segnalibri, Per dopo, le impostazioni, gli userscript e le estensioni restano. Gli altri profili non cambiano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのサイトからサインアウトし、サイトが保存したもの、履歴と検索履歴、「続きを観る」、「最近閉じたタブ」、ウェブサイトの設定、プレーヤーが記憶した言語と速度を削除します。開いているタブ、ブックマーク、「あとで見る」、設定、ユーザスクリプト、機能拡張は残ります。ほかのプロフィールは変わりません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 사이트에서 로그아웃되고 사이트가 저장한 데이터, 방문 기록과 최근 검색, 계속 보기, 최근에 닫은 항목, 웹사이트 설정, 플레이어가 기억한 언어와 속도가 제거됩니다. 열린 탭, 북마크, 나중에 보기, 설정, 사용자 스크립트와 확장 프로그램은 유지됩니다. 다른 프로필은 변경되지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logt je uit bij elke website en verwijdert wat websites hebben opgeslagen, je geschiedenis en recente zoekopdrachten, Kijk verder, Onlangs gesloten, de website-instellingen en de talen en snelheden die de speler onthield. Open tabbladen, bladwijzers, Voor later, instellingen, userscripts en extensies blijven. Andere profielen veranderen niet."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerra a sua sessão em todos os sites e remove o que eles armazenaram, o seu histórico e as buscas recentes, Continue Assistindo, Fechadas Recentemente, os Ajustes do Site e os idiomas e velocidades que o reprodutor memorizou. As abas abertas, os favoritos, Ver Depois, os ajustes, os userscripts e as extensões permanecem. Os outros perfis não mudam."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполняет выход со всех сайтов и удаляет сохраненные ими данные, историю и недавние поиски, «Продолжить просмотр», «Недавно закрытые», настройки сайтов, а также языки и скорости, запомненные плеером. Открытые вкладки, закладки, «На потом», настройки, пользовательские скрипты и расширения остаются. Другие профили не меняются."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm sitelerden çıkış yapar ve sitelerin sakladıklarını, geçmişi ve son aramaları, İzlemeye Devam Et'i, Son Kapatılanlar'ı, web sitesi ayarlarını ve oynatıcının hatırladığı dilleri ve hızları siler. Açık sekmeler, yer imleri, Sonraya Kaydet, ayarlar, kullanıcı betikleri ve eklentiler kalır. Diğer profiller değişmez."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出所有网站的登录，并移除网站存储的内容、历史记录和最近搜索、“继续观看”、“最近关闭”、网站设置，以及播放器记住的语言和速度。打开的标签页、书签、“稍后再看”、设置、用户脚本和扩展会保留。其他个人资料不受影响。"
           }
         }
       }
@@ -70153,76 +70293,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此网站已被拦截"
-          }
-        }
-      }
-    },
-    "This Week" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Woche"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta semana"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette semaine"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questa settimana"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今週"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이번 주"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deze week"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta Semana"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На этой неделе"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu Hafta"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本周"
           }
         }
       }

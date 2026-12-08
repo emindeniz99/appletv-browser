@@ -464,9 +464,9 @@ Found by reading the code. None are marked `TODO`/`FIXME` in the source (there a
 
 - **Default user agent is Desktop,** but Webby named `UserAgentMode.appleTV` "Apple TV (default)". `BrowserSettings.init` registers `UserAgentMode.desktop` as the default; this browser dropped the "(default)" (2026-12-07).
 - **Switching back to Apple TV UA** in the same session registers a hard-coded placeholder string (`systemUserAgentPlaceholder`, "CPU OS 18_0"), not the real system UA. The real one only comes back after a relaunch.
-- **The menu's Desktop/Mobile button** toggles Desktop ↔ iPad only; it labels the non-desktop option "Mobile Site" but picks iPad, not iPhone.
+- **The menu's Desktop/Mobile button** toggles Desktop ↔ iPad only; it labels the non-desktop option "Mobile Site" but picks iPad, not iPhone. This browser's Request Desktop Website turns off to the iPhone agent when Default is Desktop (2026-12-08).
 - **Suggestions always come from Google,** whichever search engine is selected, though the section header says "<engine> Suggestions". They are fetched in private mode too.
-- **"Reset Everything"** clears website data and history but keeps bookmarks *and all settings*.
+- **"Reset Everything"** clears website data and history but keeps bookmarks *and all settings*. This browser renamed it Clear History & Website Data, and its question names what stays (2026-12-08).
 
 ### Private browsing
 
@@ -483,7 +483,7 @@ Found by reading the code. None are marked `TODO`/`FIXME` in the source (there a
 - Third-party cookies are rejected (`.onlyFromMainDocumentDomain`), which can break embedded or cross-site sign-ins.
 - Login detection needs exactly one visible password field; sign-up forms with a "confirm password" field fall back to per-field text dialogs.
 - iCloud sync is last-writer-wins for the whole bookmark list, using each device's clock. Edits made on two Apple TVs close together can be lost.
-- Top Shelf tiles are cached by URL forever. If the favicon fetch failed the first time, that favourite keeps its monogram tile until it's removed and re-added.
+- Top Shelf tiles are cached by URL forever. If the favicon fetch failed the first time, that favourite keeps its monogram tile until it's removed and re-added. This browser names each tile with the icon it shows, so the tile is drawn again once the icon comes (2026-12-08).
 - Top Shelf item identifiers include the list index, so reordering favourites changes every identifier.
 
 ### Dead or unused code

@@ -373,9 +373,9 @@ final class LibraryStore {
 
     // MARK: History
 
-    func recordVisit(title: String, url: URL) {
+    func recordVisit(title: String, url: URL, at date: Date = Date()) {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
-        store.recordVisit(title: title, url: url)
+        store.recordVisit(title: title, url: url, at: date)
         historyChanged()
     }
 

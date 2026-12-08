@@ -638,7 +638,7 @@ struct HistoryView: View {
                                 .padding(.top, SpacingToken.lg.value)
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(group.entries) { entry in
-                                row(entry)
+                                row(entry, stamp: group.period.stamp)
                                     .onAppear {
                                         if readAllIDs.contains(entry.id), !library.isAllHistoryLoaded {
                                             library.loadAllHistory()
@@ -686,45 +686,39 @@ struct HistoryView: View {
         readAllIDs = Set(entries.dropFirst(min(Self.readAllFrom, max(0, entries.count - 1))).map(\.id))
     }
 
-    /// A visit on the search screen's card (`SiteRowCard`), with the time it was last visited.
-    private func row(_ entry: HistoryEntry) -> some View {
+    /// A visit on the search screen's card (`SiteRowCard`), with when it was last visited: the time,
+    /// the weekday or the date, as its group needs (`HistoryPeriod.stamp`).
+    private func row(_ entry: HistoryEntry, stamp: HistoryStamp) -> some View {
         SiteRowCard(url: entry.url, title: entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title) {
             onOpen(entry.url)
         } trailing: {
-            Text(entry.lastVisited, style: .time).font(.caption2).onFocusPlatter(.secondary)
+            Text(verbatim: stamp.text(entry.lastVisited, calendar: .current, locale: .current))
+                .font(.caption2).onFocusPlatter(.secondary)
         }
     }
 
     private struct HistoryGroup {
-        let title: String
+        let period: HistoryPeriod
         let entries: [HistoryEntry]
+
+        var title: String {
+            switch period {
+            case .today: String(localized: "Today")
+            case .yesterday: String(localized: "Yesterday")
+            case .previousSevenDays: String(localized: "Previous 7 Days")
+            case .older: String(localized: "Older")
+            }
+        }
     }
 
     private var groups: [HistoryGroup] {
-        let calendar = Calendar.current
-        var today: [HistoryEntry] = []
-        var yesterday: [HistoryEntry] = []
-        var week: [HistoryEntry] = []
-        var older: [HistoryEntry] = []
-        let weekAgo = calendar.date(byAdding: .day, value: -7, to: Date()) ?? Date()
-        for entry in entries {
-            if calendar.isDateInToday(entry.lastVisited) {
-                today.append(entry)
-            } else if calendar.isDateInYesterday(entry.lastVisited) {
-                yesterday.append(entry)
-            } else if entry.lastVisited > weekAgo {
-                week.append(entry)
-            } else {
-                older.append(entry)
-            }
+        let now = Date()
+        let byPeriod = Dictionary(grouping: entries) {
+            HistoryPeriod.of($0.lastVisited, now: now, calendar: .current)
         }
-        return [
-            HistoryGroup(title: String(localized: "Today"), entries: today),
-            HistoryGroup(title: String(localized: "Yesterday"), entries: yesterday),
-            HistoryGroup(title: String(localized: "This Week"), entries: week),
-            HistoryGroup(title: String(localized: "Older"), entries: older),
-        ]
-        .filter { !$0.entries.isEmpty }
+        return HistoryPeriod.allCases.compactMap { period in
+            byPeriod[period].map { HistoryGroup(period: period, entries: $0) }
+        }
     }
 }
 

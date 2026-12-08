@@ -1,6 +1,6 @@
 # Turning off Request Desktop Website still sends a Mac user agent
 
-Status: open
+Status: fixed (97e6dbec)
 
 Found in the audit of what came from Webby
 ([`2026-12-07-webby-audit-ui.md`](../research/2026-12-07-webby-audit-ui.md), M8).
@@ -22,10 +22,18 @@ said "Mobile Site" and sent an iPad agent.
 
 ## Evidence
 
-Read, with the agents `engine.md` measured on tvOS 27.2.
+Read, with the agents `engine.md` measured on tvOS 27.2. Confirmed by a
+failing test: `SiteSwitches.toggled(requestDesktop: nil, fallback:
+.desktop)` gave `.appleTV`.
 
-## Fix
+## The fix (97e6dbec)
 
-When Default is Desktop, turn the switch off to the iPhone agent; or name
-the Apple TV choice for what it sends. Decide it together with the
-"(default)" label fix on `fix/agent-default-label`.
+The owner's choice: with Default at Desktop, off now asks as an iPhone,
+so the site serves its mobile page. With Default iPad or iPhone, off goes
+back to Default; with Default Apple TV the switch starts off, and on is
+Desktop. The "(default)" label fix is on main (`6730f90d`).
+
+`SiteSwitchesTests` checks each default, and for every default and site
+choice that turning the switch off never leaves a Mac string the user did
+not choose as Default. That check fails on the old code. Not checked in
+the simulator.

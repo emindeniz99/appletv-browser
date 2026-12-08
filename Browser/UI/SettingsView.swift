@@ -64,19 +64,25 @@ struct SettingsView: View {
             PanelBackground()
             form
         }
-        .alert("Reset \(AppInfo.displayName)?", isPresented: $confirmClearAll) {
-            Button("Reset", role: .destructive) {
+        // Clear Cookies & Website Data and Clear History in one. Webby called it Reset Everything
+        // and named only the bookmarks as kept, though every setting and list stays
+        // (docs/bugs/2026-12-07-reset-everything-keeps-most.md). The message follows privacy.md's
+        // "What stays on the TV".
+        .alert("Clear History & Website Data?", isPresented: $confirmClearAll) {
+            Button("Clear", role: .destructive) {
                 Task {
                     await DataCleaner.clearWebsiteData()
                     onClearHistory()
                     onClearData()
-                    status = String(localized: "\(AppInfo.displayName) has been reset.")
+                    status = String(localized: "History and website data cleared.")
                 }
             }
-            .accessibilityIdentifier("settings.resetConfirm.destructive")
+            .accessibilityIdentifier("settings.clearAllConfirm.destructive")
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Clears cookies, caches, website data and history. Bookmarks are kept.")
+            Text(
+                "Signs you out of every site and removes what sites stored, your history and recent searches, Continue Watching, Recently Closed, Website Settings, and the languages and speeds the player remembered. Open tabs, bookmarks, Save for Later, settings, userscripts and extensions stay. Other profiles are not changed."
+            )
         }
         .alert("Forget All Phones?", isPresented: $confirmForgetPhones) {
             Button("Forget", role: .destructive) {
@@ -862,9 +868,9 @@ struct SettingsView: View {
             Button(role: .destructive) {
                 confirmClearAll = true
             } label: {
-                DestructiveLabel("Reset Everything", systemImage: "exclamationmark.arrow.trianglehead.counterclockwise")
+                DestructiveLabel("Clear History & Website Data", systemImage: "trash")
             }
-            .accessibilityIdentifier("settings.resetEverything.destructive")
+            .accessibilityIdentifier("settings.clearAll.destructive")
         }
     }
 

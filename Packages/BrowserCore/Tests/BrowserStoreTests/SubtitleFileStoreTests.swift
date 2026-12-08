@@ -51,7 +51,7 @@ import Testing
         #expect(store.subtitleFile(forKey: "v3") != nil)
     }
 
-    @Test("Clear History (and so Clear History On Exit and Reset Everything) clears the files")
+    @Test("Clear History (and so Clear History On Exit and Clear History & Website Data) clears the files")
     func clearHistory() {
         let store = BrowserStore.inMemory()
         store.setSubtitleFile(entry("a.srt"), forKey: "a")

@@ -197,7 +197,7 @@ import Testing
         snapshots.retain(tabs: [other])
         #expect(snapshots.preview(tab: third) == nil)
         #expect(files(in: place).sorted() == ["\(other.uuidString)-0.jpg", "\(other.uuidString).jpg"].sorted())
-        // Clear History, Reset Everything.
+        // Clear History, Clear History & Website Data.
         snapshots.removeAll()
         #expect(files(in: place).isEmpty)
         #expect(PageSnapshots(folder: place).preview(tab: other) == nil)

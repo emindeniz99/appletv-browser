@@ -67,7 +67,7 @@ public enum ProfileManagement {
         case guest = "guest-profiles"
         /// The id names no profile.
         case gone = "profile-gone"
-        /// The default profile is never deleted (Reset Everything covers it).
+        /// The default profile is never deleted.
         case isDefault = "profile-default"
         /// A copy from a profile into itself.
         case same = "copy-same"

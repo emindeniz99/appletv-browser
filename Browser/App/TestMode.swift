@@ -164,6 +164,11 @@ enum TestMode {
     /// has tiles to move. 0 without the flag.
     static let bookmarks = LaunchArguments.current.integer("WBTestBookmarks")
 
+    /// `-WBTestHistory YES`: at launch, a visit to `https://visit<i>.example/` now and 1, 3, 6, 30
+    /// and 200 days ago, so History has a row in each of its groups (`HistoryPeriod`). Not older:
+    /// Remove History Items drops a visit past one year by default.
+    static let history = LaunchArguments.current.bool("WBTestHistory")
+
     /// `-WBLocalOnly YES`: pages, frames and userscript requests reach only this machine
     /// (loopback addresses and `localhost`). The monkey test passes it so random presses never
     /// open a real site (docs/testing.md#monkey-test).

@@ -41,6 +41,8 @@ final class TopShelfPublisher {
 
     private struct Observed: Equatable {
         var favorites: [ShelfFavorites.Item]
+        /// Each favourite's large icon, so one that arrives publishes the shelf again.
+        var icons: [FavoriteIcon?]
         var layout: ShelfLayout
     }
 
@@ -60,11 +62,10 @@ final class TopShelfPublisher {
         }
         observation = Task { [weak self, maxItems] in
             let changes = Observations {
-                Observed(
-                    favorites: library.favorites.prefix(maxItems).map {
-                        ShelfFavorites.Item(title: $0.title, url: $0.url)
-                    },
-                    layout: settings.topShelf)
+                let favorites = library.favorites.prefix(maxItems)
+                return Observed(
+                    favorites: favorites.map { ShelfFavorites.Item(title: $0.title, url: $0.url) },
+                    icons: favorites.map(\.icon), layout: settings.topShelf)
             }
             for await value in changes where value != self?.observed {
                 self?.observed = value
@@ -203,9 +204,11 @@ final class TopShelfPublisher {
     }
 
     /// The picture's file name in `folder`, drawn when it is not there yet; nil when it could not
-    /// be made. The name changes with what the picture shows: the site's tiles are shared by its
-    /// pages, a snapshot's picture is the snapshot's, and a carousel picture carries its caption
-    /// (so it is drawn again as the progress moves, about once per percent).
+    /// be made. The name changes with what the picture shows (`ShelfPictureName`): the site's tiles
+    /// are shared by its pages and carry the icon they show (a monogram tile is named apart, so
+    /// it is drawn again once an icon comes), a snapshot's picture is the snapshot's, and a
+    /// carousel picture carries its caption (so it is drawn again as the progress moves, about
+    /// once per percent).
     private func picture(
         _ kind: PictureKind, _ url: URL, _ caption: Caption?, _ snapshot: (PageSnapshots.Key, UIImage)?,
         in folder: URL
@@ -221,11 +224,15 @@ final class TopShelfPublisher {
             seed += "\n\(caption.title)\n\(caption.progress.map { String($0) } ?? "")\n\(caption.minutesLeft ?? 0)"
         }
         let jpeg = kind == .carousel || snapshot != nil
-        let name = Self.fileName(for: "\(Self.drawingVersion)\n" + seed) + (jpeg ? ".jpg" : ".png")
+        // Looked up for every publish: a site icon comes from the cache once fetched, and a site
+        // with none is asked again (once a session, `FaviconStore`).
+        let icon = snapshot == nil ? await siteIcon(for: url) : nil
+        guard !Task.isCancelled else { return nil }
+        let name = ShelfPictureName.make(
+            seed: seed, icon: snapshot == nil ? icon?.tile ?? .monogram : nil, version: Self.drawingVersion,
+            jpeg: jpeg)
         let file = folder.appendingPathComponent(name)
         if !FileManager.default.fileExists(atPath: file.path) {
-            let icon = snapshot == nil ? await siteIcon(for: url) : nil
-            guard !Task.isCancelled else { return nil }
             // Drawn once and kept, so in one appearance: the tokens' colours are dynamic, and the
             // renderer would otherwise take whatever its environment says.
             let view = ShelfPicture(kind: kind, host: host, caption: caption, icon: icon, snapshot: snapshot?.1)
@@ -243,24 +250,19 @@ final class TopShelfPublisher {
     private func siteIcon(for url: URL) async -> ShelfIcon? {
         let favorite = library?.favorites.first { $0.url.normalizedForComparison == url.normalizedForComparison }
         if let large = favorite?.icon, let image = FavoriteIconStore.shared.image(file: large.file) {
-            return ShelfIcon(image: image, isLarge: true, color: large.color.flatMap(SiteColor.init(hex:)))
+            return ShelfIcon(
+                image: image, isLarge: true, color: large.color.flatMap(SiteColor.init(hex:)),
+                tile: .large(file: large.file, color: large.color))
         }
-        guard let image = await FaviconStore.shared.image(for: url, allowsNetwork: true) else { return nil }
-        return ShelfIcon(image: image, isLarge: false, color: nil)
+        guard let image = await FaviconStore.shared.image(for: url, allowsNetwork: true), let png = image.pngData()
+        else { return nil }
+        return ShelfIcon(image: image, isLarge: false, color: nil, tile: .siteIcon(png: png))
     }
 
     /// Part of every picture's name. tvOS keeps a shelf picture by its address and does not read
     /// the file again (seen in the simulator: a picture drawn anew under the same name kept
     /// showing the old one), so a change to how pictures are drawn must change their names.
     private static let drawingVersion = 5
-
-    /// Stable per seed, so pictures are only drawn once.
-    private static func fileName(for key: String) -> String {
-        let hash = key.unicodeScalars.reduce(UInt64(5381)) {
-            ($0 << 5) &+ $0 &+ UInt64($1.value)
-        }
-        return String(hash, radix: 16)
-    }
 
     private static func removeUnused(in folder: URL, keeping names: Set<String>) {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
@@ -277,6 +279,8 @@ struct ShelfIcon {
     let isLarge: Bool
     /// The site's own colour (its manifest's `theme_color`), behind a large icon's transparent parts.
     let color: SiteColor?
+    /// What the tile shows, for its name.
+    let tile: ShelfTileIcon
 }
 
 /// A Top Shelf picture: the page's snapshot filling it, or the site's tile (DESIGN.md, Top Shelf):
