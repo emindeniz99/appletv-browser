@@ -10,6 +10,13 @@ import Foundation
 
 public enum PageFunctions {
 
+    /// The selector for an element marked editable: `contenteditable` with no value, `true` or
+    /// `plaintext-only` (any value but `false`, in any case). `[contenteditable=true]` missed the
+    /// first and the last; `[contenteditable]` alone took `false` too
+    /// (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md, `lint:editable`). An element
+    /// inside one is editable as well: a script that has the element asks `isContentEditable`.
+    public static let editableSelector = "[contenteditable]:not([contenteditable=false i])"
+
     /// `function(element) -> bool`: whether a form field can take input. A field counts when
     /// it is enabled, writable and rendered: it has a layout box (`getClientRects`) and is not
     /// `visibility: hidden`. `offsetParent` is not used, because it is null for every

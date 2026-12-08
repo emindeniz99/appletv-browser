@@ -72,7 +72,7 @@ description = "An AVFoundation asset made from an address only in PlaybackLoader
 run = "python -I scripts/lint/player-assets.py"
 
 [tasks."lint:editable"]
-description = "Page scripts find editable elements by isContentEditable, never by contenteditable being true, which misses the bare attribute and plaintext-only (scripts/lint/editable-fields.py, docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md)"
+description = "Page scripts find editable elements by isContentEditable, never by contenteditable being true, which misses the bare attribute and plaintext-only, nor by a bare [contenteditable], which takes false too (scripts/lint/editable-fields.py, docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md)"
 run = "python -I scripts/lint/editable-fields.py"
 
 [tasks."lint:launch-flags"]

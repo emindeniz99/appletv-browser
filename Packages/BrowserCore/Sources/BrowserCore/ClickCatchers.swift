@@ -53,7 +53,8 @@ public enum ClickCatchers {
     /// What counts as something to press or watch inside a layer.
     public static let controlSelector =
         "a[href],button,input,select,textarea,label,summary,video,audio,iframe,embed,object,"
-        + "[onclick],[role=button],[role=link],[role=checkbox],[role=tab],[tabindex],[contenteditable]"
+        + "[onclick],[role=button],[role=link],[role=checkbox],[role=tab],[tabindex],"
+        + PageFunctions.editableSelector
 
     /// Starts the sweep in the main frame (or starts it again after `stopScript`). It looks at
     /// what a hit test finds at five points of the viewport and their ancestors, so a page of

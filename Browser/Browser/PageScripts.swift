@@ -766,7 +766,7 @@ enum PageScripts {
 
     /// What the hover test and link magnetism count as clickable.
     static let clickableSelector =
-        "a[href],button,input,select,textarea,label,summary,[onclick],[role=button],[role=link],[role=tab],[role=menuitem],[contenteditable],[tabindex]"
+        "a[href],button,input,select,textarea,label,summary,[onclick],[role=button],[role=link],[role=tab],[role=menuitem],\(PageFunctions.editableSelector),[tabindex]"
 
     /// Returns "1" when the element at page point (x, y), in CSS pixels, is interactive. It looks
     /// into open shadow roots and same-origin frames (`PageFunctions.deepElement`).

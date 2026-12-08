@@ -12,12 +12,11 @@ import Foundation
 
 extension PageFunctions {
     /// What the ring can always reach: links, buttons, fields, players, and elements with a
-    /// role that clicks. Kept free of `:not()` and other selector features the tests' stand-in
-    /// cannot read; `linkTargets` applies the finer rules itself. `[contenteditable]` with any
-    /// value: an empty one and `plaintext-only` are editable too, and `kind` asks
-    /// `isContentEditable` (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md).
+    /// role that clicks. Kept free of selector features the tests' stand-in cannot read (it
+    /// reads `editableSelector`'s one `:not()`); `linkTargets` applies the finer rules itself.
+    /// `kind` asks an editable element's `isContentEditable`.
     public static let linkSelector =
-        "a[href],button,input,select,textarea,summary,label,video,audio[controls],[contenteditable],"
+        "a[href],button,input,select,textarea,summary,label,video,audio[controls],\(editableSelector),"
         + "[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=switch],"
         + "[role=radio],[role=treeitem]"
 

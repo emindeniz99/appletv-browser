@@ -30,6 +30,9 @@ class EditableFieldsTests(unittest.TestCase):
             ("if (tag === 'SELECT' || attr(el, 'contenteditable') === 'true') { return 'f'; }\n",
              "Packages/BrowserCore/Sources/BrowserCore/PageLinks.swift"),
             ('let selector = "[contenteditable=\\"true\\"]"\n', "Browser/Browser/PageScripts.swift"),
+            # The widened selector before the false exclusion: it took an island marked false.
+            ('    + "[onclick],[tabindex],[contenteditable]"\n', "Packages/BrowserCore/Sources/BrowserCore/ClickCatchers.swift"),
+            ('    "a[href],[contenteditable]:not([contenteditable=true]),"\n', "Browser/Browser/PageScripts.swift"),
         ):
             with self.subTest(code=code):
                 found = editable_fields.findings(checkout(code, path))
@@ -38,7 +41,8 @@ class EditableFieldsTests(unittest.TestCase):
     def test_the_ways_that_find_every_editable_element_pass(self):
         for code in (
             "var editable = e.isContentEditable;\n",
-            '    "a[href],button,[contenteditable],"\n',
+            '    public static let editableSelector = "[contenteditable]:not([contenteditable=false i])"\n',
+            '    "a[href],[contenteditable]:not([contenteditable=\\"false\\" i]),"\n',
             "// [contenteditable=true] matched only the first.\n",
         ):
             with self.subTest(code=code):

@@ -50,8 +50,10 @@ The click script asks the clicked element's `isContentEditable` and fills
 the outermost editable ancestor, so `contenteditable` with no value,
 `plaintext-only`, and a click on an element inside an editable one all open
 the prompt. The selectors the hover test, smart focus and Let Clicks Through
-use take `[contenteditable]` with any value, and smart focus counts an
-element as a field when it `isContentEditable`.
+use take `PageFunctions.editableSelector`,
+`[contenteditable]:not([contenteditable=false i])`: any value but `false`,
+so an island marked `false` inside an editor is no field of its own. Smart
+focus counts an element as a field when it `isContentEditable`.
 
 ### Date and time fields
 
@@ -86,11 +88,11 @@ open and the field unchanged, a week typed `2026 w 53` arrives as
 
 `mise run lint:editable` (`scripts/lint/editable-fields.py`, tested in
 `scripts/lint/test_editable_fields.py`) fails on a script in the app or the
-packages that finds editable elements by `contenteditable` being `true`.
-Run before the fix, it found the click script's selector and the hover
-test's; the two selectors in BrowserCore and smart focus's attribute check
-were changed with them.
-
-Left: a `contenteditable=false` element now matches the three selectors as
-well. The click script and smart focus's field check ask `isContentEditable`,
-so it gets no prompt; smart focus may stop on it as a plain element.
+packages that finds editable elements by `contenteditable` being `true`, or
+by a bare `[contenteditable]` with no `false` exclusion after it. Run before
+the fix, it found the click script's selector and the hover test's; the two
+selectors in BrowserCore and smart focus's attribute check were changed with
+them. Run on the first version of the fix, which widened the three selectors
+to a bare `[contenteditable]`, it found all three. `LinkTargetsScriptTests`
+lists an editor with an island marked `False` and a lone `false` element:
+neither is a target.

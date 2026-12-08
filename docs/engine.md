@@ -816,8 +816,10 @@ so the value was empty).
   docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md). An element
   is editable when the clicked element or an ancestor `isContentEditable`,
   so `contenteditable` with no value and `plaintext-only` count, and the
-  prompt fills the outermost editable ancestor. `lint:editable` fails on a
-  script that looks for `contenteditable=true` instead. tvOS has no date
+  prompt fills the outermost editable ancestor. Selectors use
+  `PageFunctions.editableSelector` (any value but `false`). `lint:editable`
+  fails on a script that looks for `contenteditable=true`, or for a bare
+  `[contenteditable]` that would take `false` too. tvOS has no date
   picker (UIDatePicker, UIPickerView and SwiftUI's DatePicker are
   unavailable in the tvOS 27.2 SDK). One built from SwiftUI's `Picker` (a list
   per part) or from steppers takes a press per day or per year, so the
