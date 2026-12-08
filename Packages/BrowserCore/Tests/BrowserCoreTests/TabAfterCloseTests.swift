@@ -63,14 +63,17 @@ import Testing
     func closeAllNormalStaysNormal() {
         let tabs = [(p1, true), (n1, false), (n2, false), (p2, true)]
         #expect(
-            next(closing: [n1, n2], tabs, shown: n2, recentlyUsed: [n2, p1, n1], wholeSide: true) == .newTab(.normal))
+            next(closing: [n1, n2], tabs, shown: n2, recentlyUsed: [n2, p1, n1], wholeSide: true) == .newTab)
     }
 
-    @Test("Close All Tabs on the private side opens a new private tab rather than showing a normal one")
-    func closeAllPrivateStaysPrivate() {
-        let tabs = [(n1, false), (p1, true), (p2, true)]
+    /// Closing every private tab is the viewer leaving private browsing, which leaks nothing.
+    @Test("Close All Tabs on the private side shows the most recently used normal tab, or a new normal one")
+    func closeAllPrivateLeavesPrivate() {
+        let tabs = [(n1, false), (p1, true), (n2, false), (p2, true)]
+        #expect(next(closing: [p1, p2], tabs, shown: p1, recentlyUsed: [p1, n2, n1], wholeSide: true) == .tab(n2))
         #expect(
-            next(closing: [p1, p2], tabs, shown: p1, recentlyUsed: [p1, n1], wholeSide: true) == .newTab(.private))
+            next(closing: [p1, p2], [(p1, true), (p2, true)], shown: p2, recentlyUsed: [p2], wholeSide: true)
+                == .newTab)
     }
 
     @Test("Close All Tabs on the side not on screen leaves the shown tab")
@@ -85,10 +88,9 @@ import Testing
         #expect(next(closing: [n2], tabs, shown: n1, recentlyUsed: [n1, n2]) == nil)
     }
 
-    @Test("Closing the only tab opens a new normal tab, a private one only for Close All on the private side")
+    @Test("Closing the only tab opens a new normal tab")
     func noTabLeft() {
-        #expect(next(closing: [p1], [(p1, true)], shown: p1, recentlyUsed: [p1]) == .newTab(.normal))
-        #expect(next(closing: [n1], [(n1, false)], shown: n1, recentlyUsed: [n1]) == .newTab(.normal))
-        #expect(next(closing: [p1], [(p1, true)], shown: p1, recentlyUsed: [p1], wholeSide: true) == .newTab(.private))
+        #expect(next(closing: [p1], [(p1, true)], shown: p1, recentlyUsed: [p1]) == .newTab)
+        #expect(next(closing: [n1], [(n1, false)], shown: n1, recentlyUsed: [n1]) == .newTab)
     }
 }

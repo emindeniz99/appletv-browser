@@ -891,7 +891,10 @@ side has a tab (`TabAfterClose`). The next tab on the same side shows,
 else the side's most recently used tab, else the one before it. Only when
 the side is empty does the other side show: its most recently used tab,
 else its first. With no tab left, a new normal tab opens. Close All Tabs on
-one side opens a new tab on that side rather than showing the other. Before
+the normal side opens a new normal tab and never shows a private one. Close
+All Tabs on the private side shows the most recently used normal tab, or a
+new normal tab: closing every private tab is leaving private browsing,
+which leaks nothing. Before
 2026-12-08, closing a private tab showed whichever tab took its place in
 the list, so with private tabs open you could land in a normal tab and
 send the next pages into history

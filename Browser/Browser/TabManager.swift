@@ -315,7 +315,8 @@ final class TabManager {
         closeTabs(tabs(on: side), wholeSide: true)
     }
 
-    /// `wholeSide`: Close All Tabs on one side, which never shows the other side (`TabAfterClose`).
+    /// `wholeSide`: Close All Tabs on one side; on the normal side it never shows a private tab
+    /// (`TabAfterClose`).
     private func closeTabs(_ closing: [BrowserTab], wholeSide: Bool) {
         guard !closing.isEmpty else { return }
         let ids = Set(closing.map(\.id))
@@ -342,8 +343,8 @@ final class TabManager {
         switch next {
         case .tab(let id)?:
             if let tab = tabs.first(where: { $0.id == id }) { select(tab) }
-        case .newTab(let side)?:
-            newTab(url: nil, select: true, isPrivate: side == .private)
+        case .newTab?:
+            newTab(url: nil, select: true)
             return
         case nil:
             break

@@ -16,8 +16,8 @@ public enum TabAfterClose {
     public enum Next: Equatable, Sendable {
         /// This open tab.
         case tab(UUID)
-        /// A new tab on this side: no tab is left that may show.
-        case newTab(TabSide)
+        /// A new normal tab: no tab is left that may show.
+        case newTab
     }
 
     /// What to show after `closing` close, or nil when the tab on screen stays open.
@@ -26,19 +26,19 @@ public enum TabAfterClose {
     ///   - order: every tab before the close, in order (`TabOrder`).
     ///   - shown: the tab on screen.
     ///   - recentlyUsed: tabs by most recent use, newest first (`LiveEngines.order`).
-    ///   - wholeSide: Close All Tabs on one side: when that side has no tab left, a new tab on it
-    ///     rather than a tab of the other side.
+    ///   - wholeSide: Close All Tabs on one side. On the normal side it opens a new normal tab rather
+    ///     than show a private one. On the private side it is the viewer leaving private browsing, which
+    ///     leaks nothing, so the normal side shows as after the last private tab closes.
     ///
     /// In turn: the tab after the shown one on its side, the most recently used tab on its side, the
-    /// tab before it on its side; then, unless `wholeSide`, the most recently used tab on the other
-    /// side and that side's first tab. With no tab left at all, a new tab: a normal one, or one on
-    /// the closed side for `wholeSide`.
+    /// tab before it on its side; then the most recently used tab on the other side and that side's
+    /// first tab (never a private one for `wholeSide`). With no tab to show, a new normal tab.
     public static func next(
         closing: Set<UUID>, order: TabOrder, shown: UUID?, recentlyUsed: [UUID], wholeSide: Bool = false
     ) -> Next? {
         let side = shown.flatMap(order.side(of:)) ?? .normal
         let open = order.entries.filter { !closing.contains($0.id) }
-        if open.isEmpty { return .newTab(wholeSide ? side : .normal) }
+        if open.isEmpty { return .newTab }
         guard let shown, closing.contains(shown) else { return nil }
         let sameSide = order.ids(on: side)
         if let at = sameSide.firstIndex(of: shown),
@@ -50,7 +50,7 @@ public enum TabAfterClose {
         if let recent = recentlyUsed.first(where: left.contains) { return .tab(recent) }
         // Nothing after the shown tab is open, so what is left on its side came before it.
         if let before = left.last { return .tab(before) }
-        if wholeSide { return .newTab(side) }
+        if wholeSide, side == .normal { return .newTab }
         let other = open.map(\.id)
         if let recent = recentlyUsed.first(where: other.contains) { return .tab(recent) }
         return other.first.map(Next.tab)
