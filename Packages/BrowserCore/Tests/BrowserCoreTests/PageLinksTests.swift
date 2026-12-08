@@ -225,6 +225,22 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(listed.hidden.allSatisfy { !$0 })
     }
 
+    @Test("Every editable element is a field: contenteditable with no value and plaintext-only too")
+    func editableElements() throws {
+        // `[contenteditable=true]` matched only the first, so the ring never reached the others
+        // (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md).
+        let (listed, _) = try list(
+            """
+            var t = El('div', {rect: [10, 10, 300, 60], attrs: {id: 'true', contenteditable: 'true'}});
+            var bare = El('div', {rect: [10, 90, 300, 60], attrs: {id: 'bare', contenteditable: ''}});
+            var plain = El('div', {rect: [10, 170, 300, 60], attrs: {id: 'plain', contenteditable: 'plaintext-only'}});
+            [t, bare, plain].forEach(function(e) { e.isContentEditable = true; });
+            return Win(1000, 600, [t, bare, plain]);
+            """)
+        #expect(listed.names == ["true", "bare", "plain"])
+        #expect(listed.kinds == ["f", "f", "f"])
+    }
+
     @Test("Transparent, inert and clipped-away elements are left out; a fixed element escapes its parent's clip")
     func hiddenByAncestors() throws {
         let (listed, _) = try list(

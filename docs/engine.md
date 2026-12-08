@@ -810,6 +810,27 @@ so the value was empty).
 - Text fields, sign-in forms, `<select>`, Send Enter, the client world and
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
+- Date and time fields (`date`, `time`, `datetime-local`, `month`, `week`)
+  and every editable element open the text prompt too (since 2026-12-08;
+  before, they got the mouse events and nothing else:
+  docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md). An element
+  is editable when the clicked element or an ancestor `isContentEditable`,
+  so `contenteditable` with no value and `plaintext-only` count, and the
+  prompt fills the outermost editable ancestor. `lint:editable` fails on a
+  script that looks for `contenteditable=true` instead. tvOS has no date
+  picker (UIDatePicker, UIPickerView and SwiftUI's DatePicker are
+  unavailable in the tvOS 27.2 SDK). One built from SwiftUI's `Picker` (a list
+  per part) or from steppers takes a press per day or per year, so the
+  prompt asks for text: its
+  placeholder is an example in the field's form (`2027-03-25`, `14:30`,
+  `2027-03-25 14:30`, `2027-03`, `2027-W12`), with the day above 12 so the
+  order is plain. It takes the digits in that order with any separators
+  (`2027 3 5`) and writes the field's own form (`DateFieldText` in
+  BrowserCore); a value the field would drop (`25.03.2027`, 31 April, week
+  53 of 2027) keeps the prompt open with the example in a line under the
+  field. The prompt takes the phone's typing and dictation, which a picker
+  would not. The value goes in through the `value` setter with `input` and
+  `change`, as for a text field (`PageFieldTests`, test page 10f).
 - Since 2026-12-05 each click first runs the click script without
   dispatching, to learn the link it lands on before the page acts on it,
   then clicks ([Pop-ups and tab-unders](#pop-ups-and-tab-unders)).

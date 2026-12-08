@@ -3334,6 +3334,15 @@ final class BrowserViewController: UIViewController {
         case "number", "tel": field.keyboardType = .numbersAndPunctuation
         default: break
         }
+        // A date or time field keeps only its own form: the prompt shows an example of it and
+        // writes what was typed in that form, or asks again (`DateFieldText`).
+        if let example = DateFieldText.example(for: inputType) {
+            field.placeholder = example
+            field.keyboardType = .numbersAndPunctuation
+            field.isLiteral = true
+            field.check = { DateFieldText.value($0, type: inputType) }
+            field.hint = String(localized: "Type it in this form: \(example)")
+        }
         // Lets tvOS offer AutoFill from a nearby iPhone, e.g. the username step of a two-page
         // sign-in, or a code sent by text message.
         switch autocomplete {

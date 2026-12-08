@@ -13,9 +13,11 @@ import Foundation
 extension PageFunctions {
     /// What the ring can always reach: links, buttons, fields, players, and elements with a
     /// role that clicks. Kept free of `:not()` and other selector features the tests' stand-in
-    /// cannot read; `linkTargets` applies the finer rules itself.
+    /// cannot read; `linkTargets` applies the finer rules itself. `[contenteditable]` with any
+    /// value: an empty one and `plaintext-only` are editable too, and `kind` asks
+    /// `isContentEditable` (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md).
     public static let linkSelector =
-        "a[href],button,input,select,textarea,summary,label,video,audio[controls],[contenteditable=true],"
+        "a[href],button,input,select,textarea,summary,label,video,audio[controls],[contenteditable],"
         + "[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=switch],"
         + "[role=radio],[role=treeitem]"
 
@@ -236,7 +238,7 @@ extension PageFunctions {
           function kind(el, tag) {
             if (tag === 'A') { return 'l'; }
             if (tag === 'VIDEO' || tag === 'AUDIO') { return 'm'; }
-            if (tag === 'SELECT' || tag === 'TEXTAREA' || attr(el, 'contenteditable') === 'true') { return 'f'; }
+            if (tag === 'SELECT' || tag === 'TEXTAREA' || el.isContentEditable === true) { return 'f'; }
             if (tag === 'INPUT') {
               var type = (attr(el, 'type') || 'text').toLowerCase();
               return /^(button|submit|reset|image|checkbox|radio|range|color|file)$/.test(type) ? 'b' : 'f';
