@@ -6316,8 +6316,14 @@ untrusted or expired one), the tab loads the same address over http and
 shows "<host> has no secure connection. Opened over HTTP." That http load
 is marked as the tab's allowed http host, so WebKit does not try https a
 second time. A host that does not exist fails the same way over http, so
-it does not fall back. `localhost`, IP addresses and `.local` names typed
-bare open over http directly.
+it does not fall back. `localhost`, IP addresses (IPv6 with or without
+brackets: `[::1]:8080`, `fe80::1`), `.local` names and a single name with a
+port (`nas:5000`, `homeassistant:8123/lovelace`) typed bare open over http
+directly. A single name without a port (`nas`) is a search, and so is text
+whose part after the colon is not a port (`note:to self`, `time:10:30`).
+When a name with a port turns out to be a search (`psalm:23`), the host is
+not found and the error offers a search for the typed text
+(`URLResolver.searchOffer`).
 
 Settings > Privacy > HTTPS-Only (off by default) asks WebKit for an error
 instead of the fallback. A page without https then does not open: an
