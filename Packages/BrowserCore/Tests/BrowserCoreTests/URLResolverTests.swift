@@ -70,6 +70,62 @@ import Testing
         #expect(!URLResolver.fallsBackToHTTP(errorDomain: "WebKitErrorDomain", code: NSURLErrorCannotConnectToHost))
     }
 
+    /// A NAS, a router or a home server is reached by its bare name and a port. Without the port the
+    /// name is a word like any other, so it stays a search.
+    @Test(
+        "A device name with a port, and an IPv6 address, open over http instead of being searched",
+        arguments: [
+            ("nas:5000", "http://nas:5000"),
+            ("raspberrypi:8080", "http://raspberrypi:8080"),
+            ("homeassistant:8123/lovelace", "http://homeassistant:8123/lovelace"),
+            ("NAS:5000/web", "http://NAS:5000/web"),
+            ("my-box:65535", "http://my-box:65535"),
+            ("[::1]:8080", "http://[::1]:8080"),
+            ("[2001:db8::1]:8080/x", "http://[2001:db8::1]:8080/x"),
+            ("[fe80::1]", "http://[fe80::1]"),
+            // Unbracketed it cannot carry a port, and no search looks like it, so it opens too.
+            ("fe80::1", "http://[fe80::1]"),
+            ("2001:db8::8a2e:370:7334/status", "http://[2001:db8::8a2e:370:7334]/status"),
+            ("::1", "http://[::1]"),
+            // A link-local address with its zone, which the address writes as %25.
+            ("fe80::1%en0", "http://[fe80::1%25en0]"),
+        ])
+    func lanNameWithPortOpens(input: String, expected: String) {
+        let resolution = URLResolver.resolve(input, engine: .google)
+        #expect(resolution.url.absoluteString == expected)
+        #expect(resolution.httpFallback == nil, "a LAN device is tried over http only")
+    }
+
+    /// The rule above must not catch a search that happens to hold a colon.
+    @Test(
+        "A word without a port, and a search with a colon, stay searches",
+        arguments: [
+            "nas", "homeassistant/lovelace", "note:to self", "c++:tips", "time:10:30", "10:30", "re:invent",
+            "nas:0", "nas:65536", "nas:80x", "-nas:5000", "nas-:5000", "std::vector", "[::1", "[nas]:8080",
+            "[::1]x",
+        ])
+    func colonSearchesStaySearches(input: String) throws {
+        let url = URLResolver.url(from: input, engine: .duckDuckGo)
+        #expect(url.host() == "duckduckgo.com")
+        #expect(try query(of: url) == ["q": input])
+    }
+
+    /// The class behind the LAN-name bug: an input the resolver opens must open the host that was typed.
+    /// A rule that accepted text Foundation then read differently (a scheme, another host) would open
+    /// something the user never typed.
+    @Test(
+        "Every typed address that opens keeps the typed host",
+        arguments: [
+            ("nas:5000", "nas"), ("homeassistant:8123/lovelace", "homeassistant"), ("[::1]:8080", "::1"),
+            ("fe80::1", "fe80::1"), ("printer.local", "printer.local"), ("192.168.1.10:80", "192.168.1.10"),
+            ("example.com:8443/path", "example.com"),
+        ])
+    func openedAddressKeepsTypedHost(input: String, host: String) {
+        let url = URLResolver.url(from: input, engine: .google)
+        #expect(url.host(percentEncoded: false)?.lowercased() == host)
+        #expect(url.scheme == "http" || url.scheme == "https")
+    }
+
     @Test(
         "Only localhost itself gets http; a public domain that merely starts with \"localhost\" keeps https",
         arguments: [
@@ -134,6 +190,43 @@ import Testing
         let other = try #require(URL(string: "https://example.com/other"))
         #expect(a.normalizedForComparison == b.normalizedForComparison)
         #expect(a.normalizedForComparison != other.normalizedForComparison)
+        let shouting = try #require(URL(string: "HTTPS://WWW.EXAMPLE.COM/other"))
+        #expect(shouting.normalizedForComparison == other.normalizedForComparison, "scheme and host ignore case")
+    }
+
+    /// docs/bugs/2026-12-07-address-case-merges-pages.md: Wikipedia's Red_Dwarf (the TV series) and
+    /// Red_dwarf (the star) are two articles. A key that lowered the path made one a bookmark of the
+    /// other, and History kept one row for both.
+    @Test(
+        "Addresses that differ in the case of the path, query or fragment are different pages",
+        arguments: [
+            ("https://en.wikipedia.org/wiki/Red_Dwarf", "https://en.wikipedia.org/wiki/Red_dwarf"),
+            ("https://www.youtube.com/watch?v=AbCdEf", "https://www.youtube.com/watch?v=abcdef"),
+            ("https://example.com/Docs/", "https://example.com/docs"),
+            ("https://example.com/a#Intro", "https://example.com/a#intro"),
+            ("https://user@Example.com/A", "https://user@example.com/a"),
+        ])
+    func pathCaseKeepsPagesApart(first: String, second: String) throws {
+        let a = try #require(URL(string: first))
+        let b = try #require(URL(string: second))
+        #expect(a.normalizedForComparison != b.normalizedForComparison)
+    }
+
+    /// The key is what every store compares by (bookmarks, history, Save for Later, video positions),
+    /// so it must ignore exactly what does not change the page: the scheme's and host's case, http
+    /// against https, `www.` and a trailing slash. Everything else is kept byte for byte.
+    @Test(
+        "The comparison key lowers only the scheme and the host",
+        arguments: [
+            ("HTTPS://Example.COM/Path/To?Q=Yes#Top", "example.com/Path/To?Q=Yes#Top"),
+            ("http://WWW.Example.com:8080/A/", "example.com:8080/A"),
+            ("https://User:Pw@Example.com/A", "User:Pw@example.com/A"),
+            ("http://[2001:DB8::1]:8080/X", "[2001:db8::1]:8080/X"),
+            ("ABOUT:Blank", "about:Blank"),
+            ("file:///Users/Shared/A.pdf", "file:///Users/Shared/A.pdf"),
+        ])
+    func keyLowersOnlySchemeAndHost(address: String, key: String) {
+        #expect(URL.normalizedForComparison(address) == key)
     }
 
     /// Words that look like hosts ("node.js", "tv.show") open as addresses and fail. The user

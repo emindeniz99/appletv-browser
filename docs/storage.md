@@ -1796,6 +1796,25 @@ not reach, so `BackupFile` and `ICloudRecords` stay at version 1. Dropping
 the sheet would delete what the user typed although it no longer reaches
 a page.
 
+**Case in the page key (2026-12-08): no step, the old rows are left.**
+`URL.normalizedForComparison` lowered the whole address, so pages whose
+paths differ only in case counted as one
+(docs/bugs/2026-12-07-address-case-merges-pages.md). It now lowers only the
+scheme and the host. Bookmarks, History, Save for Later and the Top Shelf
+store the address and make the key when they read it, so they follow at
+once; a History row that had already merged two such pages stays one row,
+under the address visited last. Video positions, subtitle delays and
+subtitle files from the phone store `PlaybackResume.key`, whose first line
+is that key. For a page with capitals after its host, the rows stored
+before this build no longer match: its video starts from the beginning and
+its delay is 0. Continue Watching still lists such a row (it reads the
+page address `a`), and the rows go as the oldest of 500, with the History
+limit, Clear History, Delete All from This Site or a time-range delete; a
+delete of that one page from History misses them. A step could rebuild a
+position's key from `a`, but delays and subtitle files keep no page
+address, and the app is unreleased (owner, 2026-12-07: old test data may
+go).
+
 **Save for Later (2026-11-15): no step.** It is a new key in the keep
 suite (`library.savedPages`), a new optional section field in a backup
 (`savedPages`, read as absent from older files) and a new iCloud key, so

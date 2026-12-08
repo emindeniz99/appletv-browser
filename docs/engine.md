@@ -2623,8 +2623,18 @@ in [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-p
   `data-wb-dark="on"`. A script in the browser's isolated world sets it
   from document start on a page Dark Pages darkens (`PageAddOns`), so the
   page is never drawn light first; when the document is parsed it tests the
-  page as before (a body or root background darker than 40% luminance) and
-  turns it to `own` for a page dark by itself, which is then left alone.
+  page and turns the attribute to `own` for a page dark by itself, which is
+  then left alone. A page is dark by itself when the first painted
+  background of the body, the root, or the lowest element under the
+  screen's centre that covers three quarters of the screen (a full-page
+  wrapper over a transparent body) is darker than 40% luminance. The
+  script fills a 1×1 canvas, which the page never sees, with the computed
+  colour and reads the pixel back, so WebKit converts `oklch()`, `lab()`
+  and `color(display-p3 …)` to sRGB; reading the first three numbers of
+  the computed value as sRGB found every light `oklch()` background dark
+  until 2026-12-08 (docs/bugs/2026-12-07-dark-pages-misreads-modern-colours.md).
+  A wrapper that a script adds after the document is parsed is not seen:
+  such a dark page is darkened, as before.
   `BrowserTab.applyDarkPages` sets or removes it on the page on screen,
   with no reload. The page can see the attribute, and so learn that Dark
   Pages is on, but not the rule; and since every web view parses
@@ -6316,8 +6326,14 @@ untrusted or expired one), the tab loads the same address over http and
 shows "<host> has no secure connection. Opened over HTTP." That http load
 is marked as the tab's allowed http host, so WebKit does not try https a
 second time. A host that does not exist fails the same way over http, so
-it does not fall back. `localhost`, IP addresses and `.local` names typed
-bare open over http directly.
+it does not fall back. `localhost`, IP addresses (IPv6 with or without
+brackets: `[::1]:8080`, `fe80::1`), `.local` names and a single name with a
+port (`nas:5000`, `homeassistant:8123/lovelace`) typed bare open over http
+directly. A single name without a port (`nas`) is a search, and so is text
+whose part after the colon is not a port (`note:to self`, `time:10:30`).
+When a name with a port turns out to be a search (`psalm:23`), the host is
+not found and the error offers a search for the typed text
+(`URLResolver.searchOffer`).
 
 Settings > Privacy > HTTPS-Only (off by default) asks WebKit for an error
 instead of the fallback. A page without https then does not open: an
@@ -7236,6 +7252,21 @@ much of its body it sent: a body without a length stops a few chunks past
 the cap, a declared one before its body, a trickling server at the resource
 timeout. A block list that passes its cap now fails with "over the N KB
 cap" without the size, since the rest is never read.
+
+## Our own requests over http
+
+App Transport Security covers every request the app makes itself through
+URLSession and AVFoundation: site icons, block lists, userscripts and
+extensions, and the native player's streams. The app's Info.plist sets
+`NSAllowsArbitraryLoads` alone, which allows http for these and for web
+content. Apple ignores that key when `NSAllowsArbitraryLoadsInWebContent`,
+`NSAllowsArbitraryLoadsForMedia` or `NSAllowsLocalNetworking` sits beside
+it. Webby set the first of them too, so until 2026-12-08 pages loaded over
+http while every request of the app's own to a named http host failed with
+-1022 (docs/bugs/2026-12-07-ats-blocks-own-http-requests.md). IP addresses,
+`localhost` and `.local` names are exempt from ATS, which is why the test
+server never showed it. `AppTransportSecurityTests` fails when one of those
+keys comes back into either target's Info.plist.
 
 ## Our own downloads and TLS 1.2
 
