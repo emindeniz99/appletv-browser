@@ -1,6 +1,6 @@
 # A favourite's Top Shelf tile keeps its monogram after its icon arrives
 
-Status: open
+Status: fixed (ad42c335)
 
 Found in the audit of what came from Webby
 ([`2026-12-07-webby-audit-ui.md`](../research/2026-12-07-webby-audit-ui.md), M5).
@@ -23,10 +23,23 @@ large icon does not even publish the shelf again.
 
 ## Evidence
 
-Read only. Not reproduced in the simulator.
+Read, then confirmed in the code: `picture` checked for the file before it
+looked up the icon, so a tile that had a file was never drawn again.
+Not reproduced in the simulator.
 
-## Fix
+## The fix (ad42c335)
 
-Put what the tile shows into its name (the large icon's file, or a mark
-for the monogram), add the icon to `Observed`, and let a tile drawn
-without an icon try again on the next publish.
+`ShelfPictureName` in BrowserCore names a picture. A tile drawn from its
+site carries the icon it shows: the large icon's file and colour, the
+SHA-256 of the site icon's PNG, or a monogram mark. The publisher looks up
+the icon on every publish, before it checks for the file, so a monogram
+tile gets a new name and is drawn again once an icon comes. `Observed`
+holds each favourite's large icon, so a manifest icon that arrives
+publishes the shelf. The 16:9 and carousel tiles drawn from a site follow
+the same rule. Each publish deletes the files it no longer names
+(`removeUnused`), so old tiles do not pile up.
+
+`ShelfPictureNameTests` checks that the name changes when an icon arrives,
+when a large icon replaces it and when its file or colour changes, and
+that the same tile keeps its name. Not checked in the simulator or on the
+TV: the tests cover the name, not tvOS reading the new picture.
