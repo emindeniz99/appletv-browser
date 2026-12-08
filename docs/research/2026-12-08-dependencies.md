@@ -24,8 +24,8 @@ job today.
 | --- | --- |
 | PR #8, jdx/mise-action 5.3.0 to 5.4.0 | **Merge** (through `mise run gate`). Released 2026-11-28, read below |
 | uv 0.13.6 | **Take 0.13.12 after 2026-12-08 22:26 UTC**, as the roadmap planned. 0.13.10, the first with the advisory fix, passed on 2026-12-01 if you want it sooner |
-| autoconsent 18.13.0 | **Take 18.15.0 now** (read below). A release comes out daily; 18.16.0 passes at 2026-12-09 00:17 UTC but nobody has read it |
-| swift-psl 1.1.209 | Take 1.1.212 now, low priority: three list updates, data only |
+| autoconsent 18.13.0 | **Taken: 18.15.0 in `13a0eb25`** (read below). A release comes out daily; 18.16.0 passes at 2026-12-09 00:17 UTC but nobody has read it |
+| swift-psl 1.1.209 | **Taken: 1.1.212 in `7e5704cc`**: three list updates, data only |
 | React Aria (four packages in the phone panel) | Take after 2026-12-09 17:20 UTC |
 | cryptography 51.0.1, idna 3.21 (TV scripts' lock) | Take after 2026-12-11 04:08 UTC |
 | ClearURLs rules | Take `c10b137` after 2026-12-14 19:51 UTC: one LinkedIn exception |
@@ -71,7 +71,7 @@ does.
 
 | Dependency | Pinned | Newest (released) | Passes | Recommendation |
 | --- | --- | --- | --- | --- |
-| swift-psl | 1.1.209 | 1.1.217 (2026-12-08) | 1.1.212 yes | Take 1.1.212, low priority (below) |
+| swift-psl | 1.1.209 | 1.1.217 (2026-12-08) | 1.1.212 yes | Taken: 1.1.212 in `7e5704cc` (below) |
 | PunycodeSwift (`gumob` address, published as `futamura`) | 3.0.0 | 5.0.0 (2026-11-23) | yes | Hold: swift-psl pins exactly 3.0.0 ([audit](../audits/2026-12-04-punycodeswift-5.0.0.md)) |
 
 ### Vendored and fetched code
@@ -81,7 +81,7 @@ does.
 | SafariConverterLib | 4.3.2 | 4.3.2 (2026-11-19) | yes | Current |
 | @adguard/scriptlets | 2.6.0 | 2.6.0 (2026-11-13) | yes | Current |
 | @adguard/extended-css | 2.3.0 | 2.3.0 (2026-10-15) | yes | Current |
-| @duckduckgo/autoconsent | 18.13.0 | 18.20.0 (2026-12-08) | 18.15.0 yes | Take 18.15.0 (below) |
+| @duckduckgo/autoconsent | 18.13.0 | 18.20.0 (2026-12-08) | 18.15.0 yes | Taken: 18.15.0 in `13a0eb25` (below) |
 | @mozilla/readability | 0.6.0 | 0.6.0 (2025-03-03) | yes | Current |
 | PopupBlocker userscript | 2.5.117 | 2.5.117 (2026-07-06) | yes | Current |
 | AdGuard Extra (fetched on install) | 1.1.41 reviewed | 1.1.41 (Last-Modified 2026-11-19) | yes | Current |
