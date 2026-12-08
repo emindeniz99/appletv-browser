@@ -2391,8 +2391,11 @@ value the note, which is how the phone's screen list shows it.
 - **Request Desktop Website** is checked while the site gets the desktop
   agent. Pressing it switches the site between the desktop agent and what
   Default gives; when Default is the desktop agent too (Settings' Request
-  Websites As, Desktop out of the box), off asks as an Apple TV
-  (`SiteSwitches.toggled(requestDesktop:fallback:)`).
+  Websites As, Desktop out of the box), off asks as an iPhone, so the site
+  serves its mobile page (`SiteSwitches.toggled(requestDesktop:fallback:)`).
+  Until 2026-12-08 off asked as an Apple TV, whose agent is a Mac string
+  too, so sites kept their desktop page
+  ([bug](bugs/2026-12-07-request-desktop-off-stays-desktop.md)).
 - **Pointer Mode** opens Smart Focus, Pointer and Click Only beside the
   menu, 8 points from its trailing edge (they overlapped it by 24 until stage
   6a), focus on the site's one; Back returns to the row. A choice equal
