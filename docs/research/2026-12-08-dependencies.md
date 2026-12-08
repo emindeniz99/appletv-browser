@@ -29,7 +29,7 @@ job today.
 | React Aria (four packages in the phone panel) | Take after 2026-12-09 17:20 UTC |
 | cryptography 51.0.1, idna 3.21 (TV scripts' lock) | Take after 2026-12-11 04:08 UTC |
 | ClearURLs rules | Take `c10b137` after 2026-12-14 19:51 UTC: one LinkedIn exception |
-| mise in CI, 2026.11.14 | Hold until CI runs at the public flip (below) |
+| mise in CI, 2026.11.14 | Read 2026.11.16's code, then take it (below) |
 | Everything else | Current, or held on purpose (below) |
 
 Two corrections to the 2026-12-04 note
@@ -265,12 +265,13 @@ resolved files keep `gumob`.
 
 ## Held, with reasons
 
-- **mise in CI (2026.11.14).** 2026.11.16 passes, but CI does not run while
-  the repository is private, so a move changes nothing yet. 2026.11.15
-  tightens trust and download checks, removes the `ubi:` backend and starts
-  lock format 5; we use no `ubi:` tool and keep no `mise.lock`. Its code is
-  a large Rust diff that I read through the release notes only. Move it at
-  the public flip to the newest release then seven days old.
+- **mise in CI (2026.11.14).** 2026.11.16 passes. The repository has been
+  public since 2026-12-04 and CI runs on every push, so the pin matters now
+  (corrected by the coordinator; the first draft said CI waits for the
+  public flip). 2026.11.15 tightens trust and download checks, removes the
+  `ubi:` backend and starts lock format 5; we use no `ubi:` tool and keep no
+  `mise.lock`. Its code is a large Rust diff that I read through the
+  release notes only, so read the code before moving the pin.
 - **lucide-react.** 1.84.0 changes `Icon.mjs` only in its licence comment,
   adds icons and redraws `hockey-stick`, `list-clock`, `party-popper` and
   `rugby-ball`; the panel imports none of the four, so nothing the panel
