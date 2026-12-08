@@ -192,7 +192,9 @@ extension ExtensionHost {
             guard let browser = ExtensionAPIState.browser else { return fail("No window.") }
             guard let url = (details["url"] as? String).flatMap({ URL(string: $0, relativeTo: nil) }) else {
                 // A new tab with nothing in it: the start page.
-                let tab = browser.tabManager.newTab(url: nil, select: details["active"] as? Bool ?? true)
+                let tab = browser.tabManager.newTab(
+                    url: nil, select: details["active"] as? Bool ?? true,
+                    isPrivate: browser.tabManager.opensPrivate(.extension, from: browser.currentTab))
                 return reply(tab.makeWebViewIfNeeded().map { tabInfo(tabID(for: $0), view: $0, for: loaded) })
             }
             // The extension's own page opens in a panel, as its options page does.
@@ -209,7 +211,8 @@ extension ExtensionHost {
                 return fail("Too many tabs opened.")
             }
             let tab = browser.tabManager.newTab(
-                url: url, select: details["active"] as? Bool ?? true, after: browser.currentTab)
+                url: url, select: details["active"] as? Bool ?? true, after: browser.currentTab,
+                isPrivate: browser.tabManager.opensPrivate(.extension, from: browser.currentTab))
             reply(tab.makeWebViewIfNeeded().map { tabInfo(tabID(for: $0), view: $0, for: loaded) })
         case "update":
             guard let (number, target) = view(tabId) else { return fail("No tab with id: \(tabId ?? -1).") }

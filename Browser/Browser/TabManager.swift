@@ -254,6 +254,12 @@ final class TabManager {
         return tab
     }
 
+    /// Whether a tab that `opener` opens from `tab` is private (`NewTabSide`): New Tab in a private
+    /// tab opens a private one.
+    func opensPrivate(_ opener: NewTabSide.Opener, from tab: BrowserTab?) -> Bool {
+        NewTabSide.side(for: opener, from: tab.map { $0.isPrivate ? .private : .normal }) == .private
+    }
+
     func select(_ tab: BrowserTab) {
         if let previous = selectedTab, previous !== tab {
             // Only the tab that was on screen is being left: after the shown tab closed,
@@ -403,7 +409,8 @@ final class TabManager {
         recentlyClosed.removeAll { $0.id == target.id }
         // A lone blank start page tab is replaced rather than kept beside the reopened one.
         let blank = tabs.count == 1 && tabs[0].isStartPage && tabs[0].webView == nil ? tabs[0] : nil
-        let tab = newTab(url: target.url, select: true, after: selectedTab)
+        let tab = newTab(
+            url: target.url, select: true, after: selectedTab, isPrivate: opensPrivate(.reopen, from: selectedTab))
         if let blank, let index = tabs.firstIndex(where: { $0 === blank }) {
             tabs.remove(at: index)
             liveEngines.remove(blank.id)

@@ -870,7 +870,15 @@ Caches in the simulator).
 
 Open one with Private Tab in the menu or on the start page, or New Tab on the
 Private side of All Tabs. A link a private tab opens in a new tab stays
-private. A purple Private pill marks the tab in the status capsule (which
+private, and so does New Tab pressed in a private tab, as Safari's + does in
+private browsing: one rule, `NewTabSide`, picks the side for every way a tab
+opens. A page from outside (Top Shelf, Siri, the phone) opens on the side of
+the tab on screen. Only picking the normal side, Reopen Closed Tab and an
+extension open a normal tab from a private one. Until 2026-12-08 New Tab in a
+private tab opened a normal tab
+([bug](bugs/2026-12-08-new-tab-from-private-opens-normal.md)).
+
+A purple Private pill marks the tab in the status capsule (which
 turns purple) and the menu header until the toolbar replaces them (stage 6);
 its start page is on the grey private backdrop under "Private Browsing"
 (stage 3 of the redesign).
