@@ -886,6 +886,17 @@ card out, its action rows with it. The search screen of a private tab is on the 
 "Private", shows no Recent and sends nothing to the engine. Tab History marks a
 private tab with the hand symbol and "Private · not saved", not a purple pill.
 
+Closing the tab on screen never moves you to the other side while your
+side has a tab (`TabAfterClose`). The next tab on the same side shows,
+else the side's most recently used tab, else the one before it. Only when
+the side is empty does the other side show: its most recently used tab,
+else its first. With no tab left, a new normal tab opens. Close All Tabs on
+one side opens a new tab on that side rather than showing the other. Before
+2026-12-08, closing a private tab showed whichever tab took its place in
+the list, so with private tabs open you could land in a normal tab and
+send the next pages into history
+([bug](bugs/2026-12-07-close-tab-switches-side.md)).
+
 - A PDF a private tab opens is on disk only while it downloads: once the
   download is checked, it lives in memory and its file in `tmp/PDFs/` is
   gone, before the reader opens ([`engine.md`](engine.md#pdfs)).

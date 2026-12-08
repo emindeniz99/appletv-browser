@@ -276,7 +276,8 @@ final class TabManager {
 
     func close(_ tab: BrowserTab) {
         guard let index = tabs.firstIndex(where: { $0 === tab }) else { return }
-        let wasSelected = tab.id == selectedID
+        let next = TabAfterClose.next(
+            closing: [tab.id], order: order, shown: selectedID, recentlyUsed: recentlyUsedIDs)
         remember(tab)
         openers.closed(tab.id)
         onClose?(tab)
@@ -288,31 +289,25 @@ final class TabManager {
         liveEngines.remove(tab.id)
         playingBehind.removeAll { $0 == tab.id }
         endPrivateSessionIfUnused()
-        if tabs.isEmpty {
-            newTab(url: nil, select: true)
-            return
-        }
-        if wasSelected {
-            let next = tabs[min(index, tabs.count - 1)]
-            select(next)
-        }
-        saveSession()
+        showAfterClose(next)
     }
 
     func closeAll() {
-        closeTabs(tabs)
+        closeTabs(tabs, wholeSide: false)
     }
 
     /// Closes the tabs of one side of All Tabs' switch: "Close All Tabs" on the private side leaves
     /// the normal tabs alone, and the other way round.
     func closeAll(on side: TabSide) {
-        closeTabs(tabs(on: side))
+        closeTabs(tabs(on: side), wholeSide: true)
     }
 
-    private func closeTabs(_ closing: [BrowserTab]) {
+    /// `wholeSide`: Close All Tabs on one side, which never shows the other side (`TabAfterClose`).
+    private func closeTabs(_ closing: [BrowserTab], wholeSide: Bool) {
         guard !closing.isEmpty else { return }
-        let selectedWasClosed = closing.contains { $0.id == selectedID }
         let ids = Set(closing.map(\.id))
+        let next = TabAfterClose.next(
+            closing: ids, order: order, shown: selectedID, recentlyUsed: recentlyUsedIDs, wholeSide: wholeSide)
         closing.reversed().forEach(remember)
         Self.checkReleased(
             closing.compactMap(\.webView), "Closed \(closing.count) \(closing.count == 1 ? "tab" : "tabs")")
@@ -326,13 +321,21 @@ final class TabManager {
         for id in ids { liveEngines.remove(id) }
         playingBehind.removeAll { ids.contains($0) }
         endPrivateSessionIfUnused()
-        if tabs.isEmpty {
-            newTab(url: nil, select: true)
-        } else if selectedWasClosed {
-            select(tabs[0])
-        } else {
-            saveSession()
+        showAfterClose(next)
+    }
+
+    /// Shows what `TabAfterClose` chose once tabs closed, and saves the session.
+    private func showAfterClose(_ next: TabAfterClose.Next?) {
+        switch next {
+        case .tab(let id)?:
+            if let tab = tabs.first(where: { $0.id == id }) { select(tab) }
+        case .newTab(let side)?:
+            newTab(url: nil, select: true, isPrivate: side == .private)
+            return
+        case nil:
+            break
         }
+        saveSession()
     }
 
     /// The open tab that opened `tab`, while `tab` is on its first page (`TabOpeners`).
