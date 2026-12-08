@@ -107,6 +107,40 @@ These are choices or platform limits, not planned work:
 Released as [0.5.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.0)
 on 2026-12-06 (`8522640a`), everything below up to the 2026-12-03 round.
 
+**What came from Webby, checked** (owner, 2026-12-07: "check everything
+that came from Webby"). Two audits read every line `git blame` still gives
+Webby's 13 commits and every item in its guide's known issues
+([UI and data](research/2026-12-07-webby-audit-ui.md),
+[browser core](research/2026-12-07-webby-audit-core.md)): of 28 gotchas,
+15 were already fixed and 5 no longer applied; nothing was high, 14
+findings were medium and went to bug files, and 17 low ones stay in the
+reports. The owner said fix them all, and on 2026-12-08 four branches did,
+each bug with a test that failed first:
+
+- Addresses and http, merged as `83254552`: the app's own http requests
+  pass App Transport Security again (`AppTransportSecurityTests` keeps the
+  key alone); page keys keep the path's case; `nas:5000` and IPv6
+  addresses open; Dark Pages reads modern colour syntax and a dark wrapper.
+  Video positions and subtitle settings stored under the old lowercased
+  key stop matching pages with capitals after the host and age out.
+- Page loads and fields, merged as `f415d267`: the toolbar names a page's
+  own load only once it commits (Chromium's rule, `ShownAddress`); Home's
+  start page silences the page under it and refuses loads it starts; date,
+  time and every editable field get a prompt (`DateFieldText`,
+  `lint:editable`).
+- Tabs, merged as `ed7f5ef0` with e2e: a close stays on its side
+  (`TabAfterClose`), Close All on the private side returns to the normal
+  tabs, the launch tab counts as used, the engine cap keeps what the idle
+  rule keeps up to two past the four, and New Tab from a private tab stays
+  private (`NewTabSide`, a bug found during the work).
+- Small UI, merged as `0e5fafd6`: Top Shelf tiles redraw when the icon
+  arrives, History rows say the day or date, Reset Everything is Clear
+  History & Website Data with an alert that says what stays, and Request
+  Desktop Website off sends the iPhone agent.
+
+The translations of the new strings have had no native speaker's look.
+Device checklists 85 and 86 hold the TV checks.
+
 Started on 2026-12-05, the owner's choices the same day. The two test
 bugs merge first, as open bugs come before features; then the three items
 from the tracked-sources review
@@ -556,13 +590,15 @@ On 2026-11-22 the owner answered the translation plan's questions (above)
 and parked the name and icon and the picker-hole check (Later, Parked by
 the owner).
 
-Waiting on the owner, on the TV: device checklist 75 (languages), 24a to
+Waiting on the owner, on the TV: device checklist 85 and 86 (the Webby
+fixes), 75 (languages), 24a to
 24d (Dark Pages),
 5d (the lists' CSS), 26 (a page's windows), 76 (Find on Page's overlay),
 77 (the rule guard's question), 78 (extensions' CSS) and 79 (Answer Cookie
 Banners), a look at Reader with smart focus on one of its links, and the
 first open of `29ae3bc` or later, which moves the stored settings to format
-4. The TV has `6ae9426` since 2026-12-04 (it had `87c47ac` from 2026-11-22). Added on 2026-12-01, for the
+4. The TV has `0e5fafd6`, with every Webby fix, since 2026-12-08 (it had
+0.5.0, `0817f996`, from 2026-12-06). Added on 2026-12-01, for the
 next install: 80 (a profile switch silences the old profile) and 26's five
 video checks after the bridge moved. Also the owner's: an icon and a name
 (Later, Parked by the owner), and deleting the old build folder on the
