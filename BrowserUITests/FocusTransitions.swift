@@ -205,6 +205,35 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(ToolbarPath.waitForSidebar(app), "Back in Bookmarks did not return to the sidebar")
     }
 
+    /// A History row says the day whenever its group does not: the time under Today, the weekday
+    /// under Previous 7 Days, the date under Older. Every row once showed only the time
+    /// (docs/bugs/2026-12-07-history-rows-show-only-time.md). A profile of its own, so the seeded
+    /// visits stay out of the other tests' history.
+    @MainActor
+    func testHistoryRowsSayTheDay() {
+        let app = launch(page: "/find", arguments: ["-WBProfile", "5a5a0e02", "-WBTestHistory", "YES"])
+        ToolbarPath.openSidebar(app)
+        ToolbarPath.chooseInSidebar(app, app.buttons["sidebar.history"])
+        for header in ["Today", "Yesterday", "Previous 7 Days", "Older"] {
+            XCTAssertTrue(app.staticTexts[header].waitForExistence(timeout: 5), "History has no \(header) group")
+        }
+        let day: TimeInterval = 86_400
+        let expected = [
+            ("Visit 3", Date().addingTimeInterval(-3 * day).formatted(.dateTime.weekday(.wide))),
+            ("Visit 6", Date().addingTimeInterval(-200 * day).formatted(date: .abbreviated, time: .omitted)),
+        ]
+        for (title, stamp) in expected {
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            // The list draws its rows as they scroll in: Down until the row is there.
+            for _ in 0..<8 where !row.waitForExistence(timeout: 1) { XCUIRemote.shared.press(.down) }
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "History lists no \(title)")
+            moveFocus(app, to: row)
+            XCTAssertTrue(
+                row.label.contains(stamp) || app.staticTexts[stamp].exists,
+                "\(title) does not say \(stamp): \(row.label)")
+        }
+    }
+
     /// History is a list in the 1160 pt column, and with nothing to list its message centres on the
     /// screen, not in the column.
     @MainActor

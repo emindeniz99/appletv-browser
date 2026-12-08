@@ -70,6 +70,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 _ = LibraryStore.shared.addBookmark(title: "Bookmark \(index)", url: url)
             }
         }
+        // `-WBTestHistory YES`: a visit in each History group, the oldest first, since the visit
+        // recorded last is the newest whatever its date.
+        if TestMode.history, browser != nil {
+            for (index, days) in [0, 1, 3, 6, 30, 200].enumerated().reversed() {
+                guard let url = URL(string: "https://visit\(index + 1).example/") else { continue }
+                LibraryStore.shared.recordVisit(
+                    title: "Visit \(index + 1)", url: url, at: Date().addingTimeInterval(-Double(days) * 86_400))
+            }
+        }
         // Userscripts' update check, once a day, a little after launch so it does not compete
         // with the first page.
         Task { [weak self] in
