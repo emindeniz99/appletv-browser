@@ -36,11 +36,11 @@ memory warning can still drop them. Test the choice in BrowserCore
 
 ## Fixed
 
-`LiveEngines.trim` takes a keep rule, `IdleTabs.keepsPastCap`: the native
-player's tab, media left playing and typed text keep their web view past the
-four. A kept tab inside the four takes one of the places, so the browser holds
-four plus the kept tabs past the four. A memory warning still frees them. The
-memory cost on a 3 GB Apple TV is in [engine.md](../engine.md#idle-tabs).
+`LiveEngines.trim` takes a keep rule, `IdleTabs.capKeep`: media left playing
+and typed text keep their web view past the four, up to two such tabs (six web
+views in all), the oldest going first beyond that. The native player's tab
+keeps its web view even past the six. A memory warning still frees them. The
+ceiling and its reasons are in [engine.md](../engine.md#idle-tabs).
 
 `IdleTabsTests/testATabLeftPlayingKeepsItsWebViewPastTheFourEngines` leaves a
 tab playing, opens four tabs from it and goes back with Back. Before the fix

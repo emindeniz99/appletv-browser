@@ -26,8 +26,11 @@ final class TabManager {
     }
 
     /// Apple TV memory is tight; tabs beyond this many live engines are suspended, except what
-    /// `IdleTabs.keepsPastCap` keeps (docs/engine.md, Idle tabs).
+    /// `IdleTabs.capKeep` keeps (docs/engine.md, Idle tabs).
     let maxLiveEngines = 4
+    /// How many kept tabs may hold an engine past `maxLiveEngines`, six in all; the native player's
+    /// tab stays even past them. The TV warned of memory with two to four tabs open.
+    let maxKeptPastLimit = 2
 
     /// How long a tab may go unseen before its engine is freed (`IdleTabs.limit`, five minutes);
     /// `-WBIdleTabSeconds` shortens it for a test.
@@ -37,7 +40,7 @@ final class TabManager {
     /// Holds the whole session; tvOS may empty it (docs/storage.md).
     @ObservationIgnored private let store: BrowserStore
     @ObservationIgnored private let settings = BrowserSettings.shared
-    @ObservationIgnored private lazy var liveEngines = LiveEngines<UUID>(limit: maxLiveEngines)
+    @ObservationIgnored private lazy var liveEngines = LiveEngines<UUID>(limit: maxLiveEngines, extra: maxKeptPastLimit)
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
     @ObservationIgnored private var saveSchedule = SaveSchedule(delay: 2, maxWait: 10)
     /// The next tab's `opened`.
@@ -491,15 +494,14 @@ final class TabManager {
     }
 
     /// Suspends the tabs past `maxLiveEngines`. A tab still loading cannot let go yet; it stays
-    /// tracked and goes on a later call (the next tab switch, or when a page finishes loading). So do
-    /// the native player's tab, a tab with typed text and one left with its media playing, while they
-    /// are (`IdleTabs.keepsPastCap`); a memory warning still takes theirs.
+    /// tracked and goes on a later call (the next tab switch, or when a page finishes loading). The
+    /// native player's tab stays too, and so do up to `maxKeptPastLimit` tabs with typed text or
+    /// media left playing, the newest first (`IdleTabs.capKeep`); a memory warning still takes theirs.
     func suspendSurplusEngines() {
         let player = nativePlayerTab()
         liveEngines.trim(
             keeping: { id in
-                tabs.first { $0.id == id }.map { IdleTabs.keepsPastCap(idleState(of: $0, nativePlayer: player)) }
-                    ?? false
+                tabs.first { $0.id == id }.map { IdleTabs.capKeep(idleState(of: $0, nativePlayer: player)) } ?? .no
             },
             suspending: { id in tabs.first { $0.id == id }?.suspend() ?? true })
     }

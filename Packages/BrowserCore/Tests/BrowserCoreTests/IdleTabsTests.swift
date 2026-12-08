@@ -79,23 +79,24 @@ import Testing
 
     /// The four-engine cap took these tabs' web views while the idle rule kept them
     /// (docs/bugs/2026-12-07-engine-cap-drops-kept-tabs.md).
-    @Test("The four-engine cap keeps the native player's tab, typed text and media left playing")
+    @Test("The cap always keeps the native player's tab, and typed text and media left playing while it has room")
     func capKeepsWhatTheViewerWouldLose() {
         // Seen a moment ago: the cap does not wait five minutes, so only the reasons count.
         let recent = idle(0.1)
-        #expect(!IdleTabs.keepsPastCap(recent))
+        #expect(IdleTabs.capKeep(recent) == .no)
         var player = recent
         player.holdsNativePlayer = true
-        #expect(IdleTabs.keepsPastCap(player))
+        player.hasPlayingMedia = true
+        #expect(IdleTabs.capKeep(player) == .always)
         var media = recent
         media.hasPlayingMedia = true
-        #expect(IdleTabs.keepsPastCap(media))
+        #expect(IdleTabs.capKeep(media) == .kept)
         var typed = recent
         typed.hasTypedText = true
-        #expect(IdleTabs.keepsPastCap(typed))
-        var gone = typed
+        #expect(IdleTabs.capKeep(typed) == .kept)
+        var gone = player
         gone.hasWebView = false
-        #expect(!IdleTabs.keepsPastCap(gone))
+        #expect(IdleTabs.capKeep(gone) == .no)
     }
 
     @Test("A shorter limit from the test flag frees sooner, and the check comes often enough for it")
