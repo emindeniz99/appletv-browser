@@ -969,6 +969,20 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     placeholder; type `2027 3 5` on the TV's keyboard and with the iPhone
     keyboard, and the page's `/fields/state` shows `2027-03-05`
     (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md).
+86. **The rest of the Webby fixes on the TV** (2026-12-08, simulator and
+    package tests only; about five minutes). Open an http-only site that has
+    an icon: its icon shows on the start page and in the tab list
+    (docs/bugs/2026-12-07-ats-blocks-own-http-requests.md). Type a LAN
+    device's name with its port, such as `nas:5000`: the device's page
+    opens, not a search. With a normal tab and two private tabs open, close
+    the private tab on screen: the other private tab shows; New Tab on the
+    toolbar from it opens a private tab
+    (docs/bugs/2026-12-07-close-tab-switches-side.md,
+    docs/bugs/2026-12-08-new-tab-from-private-opens-normal.md). History
+    shows a weekday on rows from the last week and a date on older ones.
+    Settings > Privacy shows Clear History & Website Data, and its alert
+    fits the screen. A favourite whose tile showed a letter shows its icon
+    on the Top Shelf after the next publish.
 
 ## Results
 
