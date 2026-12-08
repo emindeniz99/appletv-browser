@@ -379,7 +379,7 @@ There is no analytics, crash reporting or account system.
 | `com.apple.developer.user-management: runs-as-current-user` | Both targets | Per-user profiles |
 | `com.apple.developer.ubiquity-kvstore-identifier` | App | iCloud bookmark sync (remove for free Apple IDs) |
 | `com.apple.security.application-groups: group.app.webby` | Both targets | Share Top Shelf data |
-| `NSAllowsArbitraryLoads`, `NSAllowsArbitraryLoadsInWebContent` | `Webby/Resources/Info.plist` | Allow plain-HTTP sites |
+| `NSAllowsArbitraryLoads`, `NSAllowsArbitraryLoadsInWebContent` | `Webby/Resources/Info.plist` | Allow plain-HTTP sites. The second key makes ATS ignore the first, so the app's own http requests failed; this browser keeps the first alone (2026-12-08, docs/bugs/2026-12-07-ats-blocks-own-http-requests.md) |
 | `UIBackgroundModes: audio` | App `Info.plist` | Background audio playback |
 | `CFBundleURLTypes: webbytv` | App `Info.plist` | Top Shelf deep links |
 | `UIUserInterfaceStyle: Dark`, `ITSAppUsesNonExemptEncryption: false`, `UIRequiredDeviceCapabilities: arm64` | Both | Dark UI; export compliance; the extension needs `arm64` or App Store export rejects it |

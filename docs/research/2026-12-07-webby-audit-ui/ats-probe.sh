@@ -3,22 +3,28 @@
 # dictionary each, and runs them: on the Mac, and with a simulator UDID also in a tvOS simulator.
 # Each prints OK or FAIL for an http request to a named host (example.com).
 #
-#   bash docs/research/2026-12-07-webby-audit-ui/ats-probe.sh [<tvos-sim-udid>]
+#   bash docs/research/2026-12-07-webby-audit-ui/ats-probe.sh [<tvos-sim-udid>] [<built Browser.app>]
 #
+# With a built app, a fourth variant, `built`, carries that app's own ATS dictionary as the build
+# wrote it into its Info.plist (added 2026-12-08 to check the fix on the built app).
 # The simulator apps are uninstalled again at the end. Results of 2026-12-07 are in
 # ../2026-12-07-webby-audit-ui.md (finding M1).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 sim=${1:-}
+built=${2:-}
 
 names="none arbitraryOnly both"
-# The ATS dictionary of each variant; `both` is the app's own (Browser/Resources/Info.plist).
+[ -z "$built" ] || names="$names built"
+# The ATS dictionary of each variant; `both` is what Browser/Resources/Info.plist held until
+# 2026-12-08.
 ats() {
     case $1 in
     none) ;;
     arbitraryOnly) echo "<key>NSAllowsArbitraryLoads</key><true/>" ;;
     both) echo "<key>NSAllowsArbitraryLoads</key><true/><key>NSAllowsArbitraryLoadsInWebContent</key><true/>" ;;
+    built) plutil -extract NSAppTransportSecurity xml1 -o - "$built/Info.plist" | sed -n '/^<dict>/,/^<\/dict>/p' | sed '1d;$d' ;;
     esac
 }
 

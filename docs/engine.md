@@ -7243,6 +7243,21 @@ the cap, a declared one before its body, a trickling server at the resource
 timeout. A block list that passes its cap now fails with "over the N KB
 cap" without the size, since the rest is never read.
 
+## Our own requests over http
+
+App Transport Security covers every request the app makes itself through
+URLSession and AVFoundation: site icons, block lists, userscripts and
+extensions, and the native player's streams. The app's Info.plist sets
+`NSAllowsArbitraryLoads` alone, which allows http for these and for web
+content. Apple ignores that key when `NSAllowsArbitraryLoadsInWebContent`,
+`NSAllowsArbitraryLoadsForMedia` or `NSAllowsLocalNetworking` sits beside
+it. Webby set the first of them too, so until 2026-12-08 pages loaded over
+http while every request of the app's own to a named http host failed with
+-1022 (docs/bugs/2026-12-07-ats-blocks-own-http-requests.md). IP addresses,
+`localhost` and `.local` names are exempt from ATS, which is why the test
+server never showed it. `AppTransportSecurityTests` fails when one of those
+keys comes back into either target's Info.plist.
+
 ## Our own downloads and TLS 1.2
 
 An app built with the tvOS 26 SDK gets TLS 1.2 as URLSession's lowest
