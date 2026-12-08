@@ -1,10 +1,10 @@
 # Back on a new tab after launch shows the wrong tab
 
-Status: open
+Status: fixed (8233307b)
 
 Found in the Webby audit
 ([`research/2026-12-07-webby-audit-core.md`](../research/2026-12-07-webby-audit-core.md),
-finding 3). Read from the code; not run.
+finding 3). Read from the code, then reproduced in the simulator (below).
 
 ## What happens
 
@@ -32,3 +32,12 @@ index.
 Call `touch(_:)` for the selected tab at the end of `restoreSession`. A test
 should restore a session with the shown tab not last, open a tab without an
 opener and check which tab Back shows.
+
+## Fixed
+
+`restoreSession` touches the tab it shows, as `select(_:)` does.
+`IdleTabsTests/testBackOnANewTabAfterARelaunchShowsTheTabThatWasShown`
+relaunches with tabs a, b (shown) and c, opens New Tab from the sidebar and
+presses Back on its start page. Before the fix it failed in the tvOS 27.2
+simulator: Back showed c, whose page the test server saw load. With the fix
+b shows and no page loads (2026-12-08).

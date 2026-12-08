@@ -95,7 +95,9 @@ extension BrowserViewController {
             },
             onNewTab: { [weak self] isPrivate in
                 guard let self else { return }
-                tabManager.newTab(url: BrowserSettings.shared.homePageURL, select: true, isPrivate: isPrivate)
+                tabManager.newTab(
+                    url: BrowserSettings.shared.homePageURL, select: true,
+                    isPrivate: tabManager.opensPrivate(.picked(isPrivate ? .private : .normal), from: currentTab))
                 pageChosen()
                 // A new tab starts on the first item of its first shelf (DESIGN.md, Focus).
                 if isStartPageVisible { applyToolbar(.page) }

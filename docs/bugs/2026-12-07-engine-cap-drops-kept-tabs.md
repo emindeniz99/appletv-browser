@@ -1,10 +1,10 @@
 # The four-engine cap drops tabs the idle rule keeps
 
-Status: open
+Status: fixed (1b9d1953, 1504fe74)
 
 Found in the Webby audit
 ([`research/2026-12-07-webby-audit-core.md`](../research/2026-12-07-webby-audit-core.md),
-finding 4). Read from the code; not run.
+finding 4). Read from the code, then reproduced in the simulator (below).
 
 ## What happens
 
@@ -33,3 +33,22 @@ Let `suspendSurplusEngines` skip a tab that `IdleTabs` keeps for the native
 player, typed text or media that played, as it skips one playing behind; a
 memory warning can still drop them. Test the choice in BrowserCore
 (`LiveEngines.trim` with a keep rule).
+
+## Fixed
+
+`LiveEngines.trim` takes a keep rule, `IdleTabs.capKeep`: media left playing
+and typed text keep their web view past the four, up to two such tabs (six web
+views in all), the oldest going first beyond that. The native player's tab
+keeps its web view even past the six. A memory warning still frees them. The
+ceiling and its reasons are in [engine.md](../engine.md#idle-tabs).
+
+`IdleTabsTests/testATabLeftPlayingKeepsItsWebViewPastTheFourEngines` leaves a
+tab playing, opens four tabs from it and goes back with Back. Before the fix
+it failed in the tvOS 27.2 simulator: the playing tab's page loaded a second
+time. With the fix it loads once (2026-12-08). `LiveEnginesTests` and
+`IdleTabsTests` in BrowserCore cover the rule; the native player and typed
+text cases are tested there only, not in the simulator.
+
+`1504fe74` added the ceiling of two kept tabs past the four. `LiveEnginesTests`
+checks that seven kept tabs keep six web views and that the native player's
+tab survives as the oldest.

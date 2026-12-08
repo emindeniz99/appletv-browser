@@ -870,7 +870,15 @@ Caches in the simulator).
 
 Open one with Private Tab in the menu or on the start page, or New Tab on the
 Private side of All Tabs. A link a private tab opens in a new tab stays
-private. A purple Private pill marks the tab in the status capsule (which
+private, and so does New Tab pressed in a private tab, as Safari's + does in
+private browsing: one rule, `NewTabSide`, picks the side for every way a tab
+opens. A page from outside (Top Shelf, Siri, the phone) opens on the side of
+the tab on screen. Only picking the normal side, Reopen Closed Tab and an
+extension open a normal tab from a private one. Until 2026-12-08 New Tab in a
+private tab opened a normal tab
+([bug](bugs/2026-12-08-new-tab-from-private-opens-normal.md)).
+
+A purple Private pill marks the tab in the status capsule (which
 turns purple) and the menu header until the toolbar replaces them (stage 6);
 its start page is on the grey private backdrop under "Private Browsing"
 (stage 3 of the redesign).
@@ -885,6 +893,20 @@ card has no Add Bookmark in its held menu, and the phone's list leaves a private
 card out, its action rows with it. The search screen of a private tab is on the same surface, says
 "Private", shows no Recent and sends nothing to the engine. Tab History marks a
 private tab with the hand symbol and "Private · not saved", not a purple pill.
+
+Closing the tab on screen never moves you to the other side while your
+side has a tab (`TabAfterClose`). The next tab on the same side shows,
+else the side's most recently used tab, else the one before it. Only when
+the side is empty does the other side show: its most recently used tab,
+else its first. With no tab left, a new normal tab opens. Close All Tabs on
+the normal side opens a new normal tab and never shows a private one. Close
+All Tabs on the private side shows the most recently used normal tab, or a
+new normal tab: closing every private tab is leaving private browsing,
+which leaks nothing. Before
+2026-12-08, closing a private tab showed whichever tab took its place in
+the list, so with private tabs open you could land in a normal tab and
+send the next pages into history
+([bug](bugs/2026-12-07-close-tab-switches-side.md)).
 
 - A PDF a private tab opens is on disk only while it downloads: once the
   download is checked, it lives in memory and its file in `tmp/PDFs/` is

@@ -200,8 +200,10 @@ relaunch or a crash, gets its Back and Forward list and session storage
 back (`WKWebView.interactionState`, `fetchDataOfTypes:` and `restoreData:`,
 each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab past the limit that is still loading keeps its web
 view for now but stays in the order, and is suspended on the next tab
-switch or when its page finishes loading. Idle tabs give theirs up sooner
-([Idle tabs](#idle-tabs)).
+switch or when its page finishes loading. Three kinds of tab keep their
+web view past the four, up to six web views: the native player's tab,
+media left playing and typed text ([Idle tabs](#idle-tabs)). Idle tabs
+give theirs up sooner.
 
 ### User agent
 
@@ -388,6 +390,32 @@ What keeps its web view however long it waits:
   reload would empty the field. The app writes every typed text into
   pages itself (`PageFill`), so it knows without asking WebKit; text a
   page script put there, or a choice in a `<select>`, does not count.
+
+The four-engine cap keeps the last three too, within a ceiling
+(`IdleTabs.capKeep`, `LiveEngines.trim`, `TabManager.suspendSurplusEngines`).
+Until 2026-12-08 the cap took them: after four other tabs, a page whose
+video played in Picture in Picture could not take its time back
+([bug](bugs/2026-12-07-engine-cap-drops-kept-tabs.md)).
+
+- A kept tab inside the four takes one of the four places.
+- Past the four, at most two kept tabs (`TabManager.maxKeptPastLimit`)
+  hold a web view, six in all. With more, the oldest kept one goes, as any
+  tab past the four did before.
+- The native player's tab keeps its web view even past the six, since the
+  player hands the video's time back to it. There is one player, so the
+  browser holds at most seven, besides pages still loading.
+- A memory warning frees every background tab, kept ones included.
+
+Why two: the TV warned of memory with two to four tabs open (its log of
+2026-11-07, above), and a heavy page's web content process reached 375 to
+506 MB in the simulators. Without a ceiling, a viewer who watched one video
+after another kept an engine for each until a memory warning took them
+all, the player's tab with them. Two covers the usual cases (a video left
+playing, a form left half-filled) and stops the growth. The numbers are
+estimates, not measured on the TV; the app's own footprint stays small (9
+to 127 MB in that log), and under pressure the system ends page processes
+first. A background tab whose process ended loads its page again when
+shown.
 
 Private tabs are freed like the others, and nothing about them reaches the
 disk. Their Back and Forward list (`interactionState`) waits in the tab's
@@ -1691,7 +1719,10 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   page. On a tab's first page a tab another tab opened closes and that tab
   shows again; any other tab raises the toolbar, and a Back right after it
   leaves the app. An empty tab returns to its opener, else closes to the tab
-  used before it, else leaves the app. Which tab opened which
+  used before it, else leaves the app. After a relaunch the tab on screen
+  counts as used: until 2026-12-08 it did not, and Back on a New Tab showed
+  the tab beside the new one
+  ([bug](bugs/2026-12-07-launch-tab-not-recently-used.md)). Which tab opened which
   (`TabOpeners`, in `TabManager`) is kept in memory only: a link in a new
   tab and `window.open` keep their opener while the tab stays on its first
   page, a New Tab only until it loads a page. Before, Back on a first page

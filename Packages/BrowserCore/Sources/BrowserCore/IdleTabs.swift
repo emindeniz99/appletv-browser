@@ -83,4 +83,16 @@ public enum IdleTabs {
         if tab.hasTypedText { return .typedText }
         return nil
     }
+
+    /// Whether the four-engine cap (`LiveEngines`) leaves `tab`'s web view alone past the four: the
+    /// native player's tab always, media playing when it was left and typed text while there is
+    /// room (`LiveEngines.extra`). The cap took them until 2026-12-08
+    /// (docs/bugs/2026-12-07-engine-cap-drops-kept-tabs.md). Time plays no part. A page loading
+    /// and sound playing behind refuse by themselves (`BrowserTab.suspend`), and a memory warning
+    /// still frees every background tab.
+    public static func capKeep(_ tab: Tab) -> LiveEngineKeep {
+        guard tab.hasWebView else { return .no }
+        if tab.holdsNativePlayer { return .always }
+        return tab.hasPlayingMedia || tab.hasTypedText ? .kept : .no
+    }
 }

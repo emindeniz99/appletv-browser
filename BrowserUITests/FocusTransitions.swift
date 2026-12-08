@@ -251,6 +251,21 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertFalse(app.searchFields.firstMatch.exists, "a new tab opened the search screen")
     }
 
+    /// New Tab in a private tab opens a private tab, as Safari's + does in private browsing: it opened
+    /// a normal one, and the pages opened next went into history
+    /// (docs/bugs/2026-12-08-new-tab-from-private-opens-normal.md).
+    @MainActor
+    func testNewTabFromAPrivateTabStaysPrivate() {
+        let app = launch(page: "/find", arguments: ["-WBTestPrivate", "YES"])
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.newTab")
+        expectFocus(app, on: "start.first", "the new tab's start page")
+        let notice = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Private Browsing")
+        ).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 3), "New Tab in a private tab opened a normal tab")
+    }
+
     /// The first time All Tabs opens, a hint teaches the hold; the launch argument clears the memory
     /// of it (`-hints.seen ""`), so a fresh simulator and a used one see the same. Hints on: with them
     /// off no hint shows (SidebarTests.testTeachesTheHoldOnlyWithHintsOn).

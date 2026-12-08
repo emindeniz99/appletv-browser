@@ -755,7 +755,8 @@ final class PhoneRemote {
             let current = browser.currentTab
             if link.newTab || current == nil {
                 _ = browser.tabManager.newTab(
-                    url: link.url, select: true, after: current, isPrivate: current?.isPrivate ?? false)
+                    url: link.url, select: true, after: current,
+                    isPrivate: browser.tabManager.opensPrivate(.outside, from: current))
             } else {
                 current?.load(link.url)
             }
@@ -857,7 +858,10 @@ final class PhoneRemote {
         case .open(let text, let newTab):
             whenFree(browser, client) { browser in
                 if newTab {
-                    browser.tabManager.newTab(select: true, after: browser.currentTab).load(input: text)
+                    let shown = browser.currentTab
+                    browser.tabManager.newTab(
+                        select: true, after: shown, isPrivate: browser.tabManager.opensPrivate(.newTab, from: shown)
+                    ).load(input: text)
                 } else {
                     browser.currentTab?.load(input: text)
                 }
@@ -875,7 +879,10 @@ final class PhoneRemote {
             browser.tabManager.close(tab)
         case .newTab:
             whenFree(browser, client) { browser in
-                _ = browser.tabManager.newTab(url: self.settings.homePageURL, select: true, after: browser.currentTab)
+                let shown = browser.currentTab
+                _ = browser.tabManager.newTab(
+                    url: self.settings.homePageURL, select: true, after: shown,
+                    isPrivate: browser.tabManager.opensPrivate(.newTab, from: shown))
             }
         case .openFavorite(let id):
             guard let favorite = LibraryStore.shared.favorites.first(where: { $0.id == id }) else {

@@ -518,6 +518,10 @@ final class BrowserViewController: UIViewController {
             guard tab === self.nativePlayerTab else { return }
             self.nativePlayer?.handle(.ownerTabClosed)
         }
+        tabManager.nativePlayerTab = { [weak self] in
+            guard let self, self.nativePlayer != nil else { return nil }
+            return self.nativePlayerTab
+        }
         readAloud.onChange = { [weak self] in self?.refreshMenu() }
         observe(
             { [tabManager] in tabManager.selectedID },
@@ -651,9 +655,9 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Frees idle tabs' engines; the native player's tab keeps its own while the player is open,
-    /// full screen or in Picture in Picture.
+    /// full screen or in Picture in Picture (`TabManager.nativePlayerTab`).
     private func freeIdleTabs() {
-        tabManager.freeIdleTabs(nativePlayerTab: nativePlayer == nil ? nil : nativePlayerTab)
+        tabManager.freeIdleTabs()
     }
 
     override func didReceiveMemoryWarning() {
@@ -1569,7 +1573,8 @@ final class BrowserViewController: UIViewController {
             // After this tab and switched to, as a link the page opens in a new tab: Back on its
             // first page closes it and returns here (`TabOpeners`).
             tabManager.newTab(
-                url: link.url, select: true, after: tab, isPrivate: row == .openInNewPrivateTab || tab.isPrivate,
+                url: link.url, select: true, after: tab,
+                isPrivate: tabManager.opensPrivate(row == .openInNewPrivateTab ? .picked(.private) : .link, from: tab),
                 openedBy: (tab, .link))
         case .addBookmark:
             switch library.addBookmark(title: link.name, url: link.url) {
@@ -4077,7 +4082,9 @@ final class BrowserViewController: UIViewController {
                 current.load(url)
                 tab = current
             } else {
-                tab = self.tabManager.newTab(url: url)
+                // A private tab on screen opens it in a private tab (`NewTabSide`).
+                tab = self.tabManager.newTab(
+                    url: url, isPrivate: self.tabManager.opensPrivate(.outside, from: self.currentTab))
             }
             if resume {
                 self.resumeTab = tab
@@ -4116,7 +4123,9 @@ final class BrowserViewController: UIViewController {
                     guard let self else { return }
                     // Counts as opened by the tab that was shown until it loads a page (`TabOpeners`).
                     self.tabManager.newTab(
-                        url: self.settings.homePageURL, select: true, isPrivate: isPrivate,
+                        url: self.settings.homePageURL, select: true,
+                        isPrivate: self.tabManager.opensPrivate(
+                            .picked(isPrivate ? .private : .normal), from: self.currentTab),
                         openedBy: self.currentTab.map { ($0, .newTab) })
                     self.dismiss(animated: true)
                 },
@@ -4143,7 +4152,10 @@ final class BrowserViewController: UIViewController {
         case .newTab:
             // A new tab shows the start page (DESIGN.md, The start page), with focus on its first item.
             // It counts as opened by this tab until it loads a page (`TabOpeners`).
-            tabManager.newTab(url: settings.homePageURL, select: true, after: tab, openedBy: (tab, .newTab))
+            // On the shown tab's side: from a private tab, a private one (`NewTabSide`).
+            tabManager.newTab(
+                url: settings.homePageURL, select: true, after: tab,
+                isPrivate: tabManager.opensPrivate(.newTab, from: tab), openedBy: (tab, .newTab))
         case .closeTab:
             tabManager.close(tab)
         case .reopenTab:
@@ -4294,7 +4306,8 @@ final class BrowserViewController: UIViewController {
             toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .newPrivateTab:
             tabManager.newTab(
-                url: settings.homePageURL, select: true, after: tab, isPrivate: true, openedBy: (tab, .newTab))
+                url: settings.homePageURL, select: true, after: tab,
+                isPrivate: tabManager.opensPrivate(.picked(.private), from: tab), openedBy: (tab, .newTab))
         case .toggleSiteBlocking:
             // In a private tab the choice is for private tabs only, until they are closed.
             guard let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
@@ -4388,7 +4401,8 @@ final class BrowserViewController: UIViewController {
                         self?.dismiss(animated: true) {
                             guard let self else { return }
                             self.tabManager.newTab(
-                                url: url, select: true, after: tab, isPrivate: tab?.isPrivate ?? false)
+                                url: url, select: true, after: tab,
+                                isPrivate: self.tabManager.opensPrivate(.link, from: tab))
                             self.pageChosen()
                         }
                     },
@@ -5188,13 +5202,15 @@ extension BrowserViewController: BrowserTabDelegate {
     /// A link a private tab opens in a new tab stays private.
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool) {
         tabManager.newTab(
-            url: url, select: !inBackground, after: tab, isPrivate: tab.isPrivate, openedBy: (tab, .link))
+            url: url, select: !inBackground, after: tab, isPrivate: tabManager.opensPrivate(.link, from: tab),
+            openedBy: (tab, .link))
         toast.show(String(localized: "Opened in New Tab"))
     }
 
     func tab(_ tab: BrowserTab, opensScriptTab url: URL, active: Bool, insert: Bool) -> BrowserTab? {
         let opened = tabManager.newTab(
-            url: url, select: active, after: insert ? tab : nil, isPrivate: tab.isPrivate, openedBy: (tab, .link))
+            url: url, select: active, after: insert ? tab : nil, isPrivate: tabManager.opensPrivate(.link, from: tab),
+            openedBy: (tab, .link))
         if !active { toast.show(String(localized: "Opened in New Tab")) }
         return opened
     }

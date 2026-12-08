@@ -25,8 +25,12 @@ final class TabManager {
         var title: String
     }
 
-    /// Apple TV memory is tight; tabs beyond this many live engines are suspended.
+    /// Apple TV memory is tight; tabs beyond this many live engines are suspended, except what
+    /// `IdleTabs.capKeep` keeps (docs/engine.md, Idle tabs).
     let maxLiveEngines = 4
+    /// How many kept tabs may hold an engine past `maxLiveEngines`, six in all; the native player's
+    /// tab stays even past them. The TV warned of memory with two to four tabs open.
+    let maxKeptPastLimit = 2
 
     /// How long a tab may go unseen before its engine is freed (`IdleTabs.limit`, five minutes);
     /// `-WBIdleTabSeconds` shortens it for a test.
@@ -36,7 +40,7 @@ final class TabManager {
     /// Holds the whole session; tvOS may empty it (docs/storage.md).
     @ObservationIgnored private let store: BrowserStore
     @ObservationIgnored private let settings = BrowserSettings.shared
-    @ObservationIgnored private lazy var liveEngines = LiveEngines<UUID>(limit: maxLiveEngines)
+    @ObservationIgnored private lazy var liveEngines = LiveEngines<UUID>(limit: maxLiveEngines, extra: maxKeptPastLimit)
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
     @ObservationIgnored private var saveSchedule = SaveSchedule(delay: 2, maxWait: 10)
     /// The next tab's `opened`.
@@ -58,6 +62,10 @@ final class TabManager {
     /// Which tab opened which, for Back on a tab's first page (`BackPress`); in memory only, so a
     /// relaunch forgets it (owner, 2026-11-12).
     @ObservationIgnored private(set) var openers = TabOpeners<UUID>()
+
+    /// The tab whose video the native player shows, full screen or in Picture in Picture; set by the
+    /// browser. Its page takes the video's time back when the player closes, so it keeps its engine.
+    @ObservationIgnored var nativePlayerTab: () -> BrowserTab? = { nil }
 
     /// Called with each tab as it closes (not for a profile switch, which ends everything).
     @ObservationIgnored var onClose: ((BrowserTab) -> Void)?
@@ -120,7 +128,12 @@ final class TabManager {
             }
             nextOpened = (tabs.map(\.opened).max() ?? -1) + 1
             for tab in tabs { tab.delegate = tabDelegate }
-            selectedID = session.selected.flatMap { id in tabs.contains { $0.id == id } ? id : nil } ?? tabs.first?.id
+            let shown = tabs.first { $0.id == session.selected } ?? tabs.first
+            selectedID = shown?.id
+            // The tab on screen is the most recently used one, as after `select(_:)`: Back on a new
+            // tab returns to it, and it is one of the live engines
+            // (docs/bugs/2026-12-07-launch-tab-not-recently-used.md).
+            if let shown { touch(shown) }
         }
         if tabs.isEmpty {
             _ = newTab(url: settings.homePageURL, select: true, isPrivate: settings.openedWithLegacyPrivateBrowsing)
@@ -241,6 +254,12 @@ final class TabManager {
         return tab
     }
 
+    /// Whether a tab that `opener` opens from `tab` is private (`NewTabSide`): New Tab in a private
+    /// tab opens a private one.
+    func opensPrivate(_ opener: NewTabSide.Opener, from tab: BrowserTab?) -> Bool {
+        NewTabSide.side(for: opener, from: tab.map { $0.isPrivate ? .private : .normal }) == .private
+    }
+
     func select(_ tab: BrowserTab) {
         if let previous = selectedTab, previous !== tab {
             // Only the tab that was on screen is being left: after the shown tab closed,
@@ -276,7 +295,8 @@ final class TabManager {
 
     func close(_ tab: BrowserTab) {
         guard let index = tabs.firstIndex(where: { $0 === tab }) else { return }
-        let wasSelected = tab.id == selectedID
+        let next = TabAfterClose.next(
+            closing: [tab.id], order: order, shown: selectedID, recentlyUsed: recentlyUsedIDs)
         remember(tab)
         openers.closed(tab.id)
         onClose?(tab)
@@ -288,31 +308,26 @@ final class TabManager {
         liveEngines.remove(tab.id)
         playingBehind.removeAll { $0 == tab.id }
         endPrivateSessionIfUnused()
-        if tabs.isEmpty {
-            newTab(url: nil, select: true)
-            return
-        }
-        if wasSelected {
-            let next = tabs[min(index, tabs.count - 1)]
-            select(next)
-        }
-        saveSession()
+        showAfterClose(next)
     }
 
     func closeAll() {
-        closeTabs(tabs)
+        closeTabs(tabs, wholeSide: false)
     }
 
     /// Closes the tabs of one side of All Tabs' switch: "Close All Tabs" on the private side leaves
     /// the normal tabs alone, and the other way round.
     func closeAll(on side: TabSide) {
-        closeTabs(tabs(on: side))
+        closeTabs(tabs(on: side), wholeSide: true)
     }
 
-    private func closeTabs(_ closing: [BrowserTab]) {
+    /// `wholeSide`: Close All Tabs on one side; on the normal side it never shows a private tab
+    /// (`TabAfterClose`).
+    private func closeTabs(_ closing: [BrowserTab], wholeSide: Bool) {
         guard !closing.isEmpty else { return }
-        let selectedWasClosed = closing.contains { $0.id == selectedID }
         let ids = Set(closing.map(\.id))
+        let next = TabAfterClose.next(
+            closing: ids, order: order, shown: selectedID, recentlyUsed: recentlyUsedIDs, wholeSide: wholeSide)
         closing.reversed().forEach(remember)
         Self.checkReleased(
             closing.compactMap(\.webView), "Closed \(closing.count) \(closing.count == 1 ? "tab" : "tabs")")
@@ -326,13 +341,21 @@ final class TabManager {
         for id in ids { liveEngines.remove(id) }
         playingBehind.removeAll { ids.contains($0) }
         endPrivateSessionIfUnused()
-        if tabs.isEmpty {
+        showAfterClose(next)
+    }
+
+    /// Shows what `TabAfterClose` chose once tabs closed, and saves the session.
+    private func showAfterClose(_ next: TabAfterClose.Next?) {
+        switch next {
+        case .tab(let id)?:
+            if let tab = tabs.first(where: { $0.id == id }) { select(tab) }
+        case .newTab?:
             newTab(url: nil, select: true)
-        } else if selectedWasClosed {
-            select(tabs[0])
-        } else {
-            saveSession()
+            return
+        case nil:
+            break
         }
+        saveSession()
     }
 
     /// The open tab that opened `tab`, while `tab` is on its first page (`TabOpeners`).
@@ -386,7 +409,8 @@ final class TabManager {
         recentlyClosed.removeAll { $0.id == target.id }
         // A lone blank start page tab is replaced rather than kept beside the reopened one.
         let blank = tabs.count == 1 && tabs[0].isStartPage && tabs[0].webView == nil ? tabs[0] : nil
-        let tab = newTab(url: target.url, select: true, after: selectedTab)
+        let tab = newTab(
+            url: target.url, select: true, after: selectedTab, isPrivate: opensPrivate(.reopen, from: selectedTab))
         if let blank, let index = tabs.firstIndex(where: { $0 === blank }) {
             tabs.remove(at: index)
             liveEngines.remove(blank.id)
@@ -478,9 +502,25 @@ final class TabManager {
     }
 
     /// Suspends the tabs past `maxLiveEngines`. A tab still loading cannot let go yet; it stays
-    /// tracked and goes on a later call (the next tab switch, or when a page finishes loading).
+    /// tracked and goes on a later call (the next tab switch, or when a page finishes loading). The
+    /// native player's tab stays too, and so do up to `maxKeptPastLimit` tabs with typed text or
+    /// media left playing, the newest first (`IdleTabs.capKeep`); a memory warning still takes theirs.
     func suspendSurplusEngines() {
-        liveEngines.trim { id in tabs.first { $0.id == id }?.suspend() ?? true }
+        let player = nativePlayerTab()
+        liveEngines.trim(
+            keeping: { id in
+                tabs.first { $0.id == id }.map { IdleTabs.capKeep(idleState(of: $0, nativePlayer: player)) } ?? .no
+            },
+            suspending: { id in tabs.first { $0.id == id }?.suspend() ?? true })
+    }
+
+    /// What `IdleTabs` needs to know about a background tab.
+    private func idleState(of tab: BrowserTab, nativePlayer: BrowserTab?) -> IdleTabs.Tab {
+        IdleTabs.Tab(
+            hasWebView: tab.webView != nil, isShown: false, lastShown: tab.lastShown,
+            isLoading: tab.webView?.isLoading ?? false, playsBehind: tab.playsBehind,
+            hasPlayingMedia: tab.mediaPlayedWhenLeft, holdsNativePlayer: tab === nativePlayer,
+            hasTypedText: tab.hasTypedText)
     }
 
     /// Frees the engines of tabs nobody has looked at for `idleLimit`, as a memory warning does
@@ -489,15 +529,12 @@ final class TabManager {
     /// too: their Back and Forward list waits in memory (`BrowserTab.keepPrivateHistory`), and
     /// their cookies and storage in the private store, which lasts while any private tab is open.
     /// A freed tab keeps its order in `liveEngines`, as after a memory warning.
-    func freeIdleTabs(nativePlayerTab: BrowserTab?, now: Date = Date()) {
+    func freeIdleTabs(now: Date = Date()) {
         let shown = selectedTab
+        let player = nativePlayerTab()
         var freed = 0
         for tab in tabs where tab !== shown {
-            let state = IdleTabs.Tab(
-                hasWebView: tab.webView != nil, isShown: false, lastShown: tab.lastShown,
-                isLoading: tab.webView?.isLoading ?? false, playsBehind: tab.playsBehind,
-                hasPlayingMedia: tab.mediaPlayedWhenLeft, holdsNativePlayer: tab === nativePlayerTab,
-                hasTypedText: tab.hasTypedText)
+            let state = idleState(of: tab, nativePlayer: player)
             guard IdleTabs.keep(state, now: now, limit: Self.idleLimit) == nil, tab.suspend() else { continue }
             freed += 1
         }
