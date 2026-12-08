@@ -1,6 +1,6 @@
 # The start page from Home leaves the page playing and navigating under it
 
-Status: open
+Status: fixed (3dc0765d, 21ced81a)
 
 Found in the Webby audit
 ([`research/2026-12-07-webby-audit-core.md`](../research/2026-12-07-webby-audit-core.md),

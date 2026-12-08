@@ -1,6 +1,6 @@
 # Date, time and some editable fields cannot be filled
 
-Status: open
+Status: fixed (2cd64f1e)
 
 Found in the Webby audit
 ([`research/2026-12-07-webby-audit-core.md`](../research/2026-12-07-webby-audit-core.md),

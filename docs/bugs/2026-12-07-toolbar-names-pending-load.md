@@ -1,6 +1,6 @@
 # The toolbar names a site whose page is not on screen yet
 
-Status: open
+Status: fixed (3dc0765d)
 
 Found in the Webby audit
 ([`research/2026-12-07-webby-audit-core.md`](../research/2026-12-07-webby-audit-core.md),
