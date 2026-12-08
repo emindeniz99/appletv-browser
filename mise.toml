@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:editable", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -70,6 +70,10 @@ run = "python -I scripts/lint/pending-page.py"
 [tasks."lint:player-assets"]
 description = "An AVFoundation asset made from an address only in PlaybackLoader.makeAsset, so the native player's loader is never skipped without a decision (scripts/lint/player-assets.py, docs/bugs/2026-12-04-playlist-file-addresses.md)"
 run = "python -I scripts/lint/player-assets.py"
+
+[tasks."lint:editable"]
+description = "Page scripts find editable elements by isContentEditable, never by contenteditable being true, which misses the bare attribute and plaintext-only, nor by a bare [contenteditable], which takes false too (scripts/lint/editable-fields.py, docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md)"
+run = "python -I scripts/lint/editable-fields.py"
 
 [tasks."lint:launch-flags"]
 description = "Testing flags read only from the launch arguments, each one listed in docs/testing.md, Launch flags in Release builds, and each TestMode member in its distribution stand-in (scripts/lint/launch-flags.py)"

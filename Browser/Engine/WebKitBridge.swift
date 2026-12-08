@@ -192,6 +192,9 @@ enum WebKitRuntime {
             className: "WKWebView", proto: WebKitWebViewCommittedURL.self, isRequired: false,
             feature: "the committed page's address (the address at the last commit instead)"),
         .init(
+            className: "WKNavigationAction", proto: WebKitNavigationActionRedirect.self, isRequired: false,
+            feature: "the toolbar naming the browser's own load after a server redirect (the page on screen instead)"),
+        .init(
             className: "WKHTTPCookieStore", proto: WebKitHTTPCookiePolicy.self, isRequired: false,
             feature: "Block All Cookies"),
         .init(
@@ -1149,6 +1152,14 @@ enum WebKitRuntime {
     @objc(navigationType) var navigationType: Int { get }
     /// Nil when the navigation opens a new window.
     @objc(targetFrame) var targetFrame: WebKitFrameInfo? { get }
+}
+
+/// `-[WKNavigationAction _isRedirect]` (WKNavigationActionPrivate.h, private, iOS 11), checked on
+/// its own: the navigation is a server redirect of a load already under way. The toolbar follows
+/// the browser's own load through its redirects with it (`ShownAddress`); without it a redirect
+/// counts as the page's, and the toolbar keeps the page on screen named until the commit.
+@objc protocol WebKitNavigationActionRedirect: NSObjectProtocol {
+    @objc(_isRedirect) var isRedirect: Bool { get }
 }
 
 /// `WKNavigationResponse` (WKNavigationResponse.h): a response WebKit asks about before it shows

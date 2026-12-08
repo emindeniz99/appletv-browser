@@ -766,7 +766,7 @@ enum PageScripts {
 
     /// What the hover test and link magnetism count as clickable.
     static let clickableSelector =
-        "a[href],button,input,select,textarea,label,summary,[onclick],[role=button],[role=link],[role=tab],[role=menuitem],[contenteditable=true],[tabindex]"
+        "a[href],button,input,select,textarea,label,summary,[onclick],[role=button],[role=link],[role=tab],[role=menuitem],\(PageFunctions.editableSelector),[tabindex]"
 
     /// Returns "1" when the element at page point (x, y), in CSS pixels, is interactive. It looks
     /// into open shadow roots and same-origin frames (`PageFunctions.deepElement`).
@@ -1179,7 +1179,19 @@ enum PageScripts {
             }
           }
           var textTypes = ['text','search','email','url','tel','password','number',''];
-          var field = e.closest ? e.closest('input,textarea,select,[contenteditable=true]') : null;
+          // Date and time fields get the same prompt, which writes the field's own form
+          // (`DateFieldText`): tvOS has no date picker for them.
+          var dateTypes = ['date','time','datetime-local','month','week'];
+          var field = e.closest ? e.closest('input,textarea,select') : null;
+          // An editable element as the page renders it: contenteditable with no value, true or
+          // plaintext-only, or inside one. The prompt fills the outermost editable ancestor.
+          if (!field && e.isContentEditable) {
+            field = e;
+            var root = (field.ownerDocument || document).documentElement;
+            while (field.parentElement && field.parentElement !== root && field.parentElement.isContentEditable) {
+              field = field.parentElement;
+            }
+          }
           if (field && fields) {
             var tag = field.tagName.toLowerCase();
             var type = (field.getAttribute('type') || '').toLowerCase();
@@ -1198,7 +1210,8 @@ enum PageScripts {
                                        origin: location.origin});
               }
             }
-            if (tag === 'textarea' || field.isContentEditable || (tag === 'input' && textTypes.indexOf(type) >= 0)) {
+            var typed = tag === 'input' && (textTypes.indexOf(type) >= 0 || dateTypes.indexOf(type) >= 0);
+            if (tag === 'textarea' || field.isContentEditable || typed) {
               window.__wbFocused = field;
               try { field.focus(); } catch (err) {}
               var label = field.getAttribute('aria-label') || field.getAttribute('placeholder') || field.getAttribute('name') || field.getAttribute('title') || '';

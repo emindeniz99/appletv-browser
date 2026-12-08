@@ -20,6 +20,9 @@
 //  simulator's Now Playing still shows, which the test server reads from mediaremoted's log
 //  (`--now-playing-sim`, as `mise run ui:only` starts it).
 //
+//  The start page from Home covers the page without closing it: the page goes quiet there and
+//  keeps its document until Back (`/audio?go=<s>`, docs/bugs/2026-12-07-start-page-over-live-page.md).
+//
 //  Needs the test server (`mise run ui:only` starts one). Simulator only.
 //
 
@@ -289,6 +292,48 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         expectNowPlayingClear("after the lock")
         XCTAssertEqual(
             tmpFiles(in: container).map(\.lastPathComponent), [], "the temporary folder holds files after the lock")
+        app.terminate()
+    }
+
+    // MARK: The start page from Home
+
+    /// Home, with no home page set, shows the start page over the tab and keeps the page under it
+    /// for Back. The page must go quiet and stay where it is: before 2026-12-08 its sound played on
+    /// under the start page, and a load the page started by itself (here 20 s after its load, as a
+    /// meta refresh or a player's next item would) took the start page away
+    /// (docs/bugs/2026-12-07-start-page-over-live-page.md). Back brings the page back, playing.
+    @MainActor
+    func testStartPageFromHomeHoldsThePageUnderIt() async throws {
+        let id = "home\(Int.random(in: 1000...9999))"
+        let pairing = RemotePairing.generate()
+        let app = launch(
+            profile: "default", page: "/audio?autoplay=1&report=\(id)&go=20",
+            arguments: ["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)])
+        guard expectAudio(id, "playing", "the page's sound before Home") != nil,
+            let phone = await connect(pairing)
+        else { return }
+
+        let sent = Date().timeIntervalSince1970
+        await phone.send(["t": "btn", "b": "home"])
+        FocusLook.wait(app, "the start page after Home", timeout: 10) { $0.hasPrefix("start.") }
+        try await Task.sleep(for: .seconds(3))
+        let quiet = audioReport() ?? [:]
+        XCTAssertNotEqual(quiet["e"] as? String, "go", "the page left before the sound was checked: \(quiet)")
+        XCTAssertLessThan(
+            quiet["at"] as? Double ?? .infinity, sent + Self.grace,
+            "the page under the start page played on: \(quiet)")
+
+        // The page's own load: it reports `go`, then the load it starts would report `ready`.
+        guard expectAudio(id, "go", "the page's own load under the start page") != nil else { return }
+        try await Task.sleep(for: .seconds(4))
+        XCTAssertEqual(
+            audioReport()?["e"] as? String, "go",
+            "the page's own load went ahead under the start page: \(audioReport() ?? [:])")
+        FocusLook.wait(app, "the start page after the page's load", timeout: 3) { $0.hasPrefix("start.") }
+
+        await phone.send(["t": "btn", "b": "back"])
+        XCTAssertNotNil(expectAudio(id, "playing", "the page back from the start page"))
+        phone.close()
         app.terminate()
     }
 

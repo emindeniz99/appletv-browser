@@ -1,6 +1,6 @@
 # The toolbar names a site whose page is not on screen yet
 
-Status: open
+Status: fixed (3dc0765d)
 
 Found in the Webby audit
 ([`research/2026-12-07-webby-audit-core.md`](../research/2026-12-07-webby-audit-core.md),
@@ -37,3 +37,49 @@ Show `committedPage` while a load the page started is pending, and the
 target only for a load the browser started (`load(_:)`, a typed address, a
 link the user clicked). A test should load a page that navigates itself to a
 host that never answers and check the toolbar's host.
+
+## Reproduced
+
+On 2026-12-08 in the tvOS 27.2 simulator, with the app built from main
+(`c804d1a7`): `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`
+opens `/pending-blocking?s=12` on `127.0.0.1`, which sends itself to
+`localhost` 0.3 s after its load, and reads the toolbar once the page has
+reported 2.7 s later. It failed: "the toolbar does not name the page on
+screen: localhost, Not Secure".
+
+## Fix
+
+Compared:
+
+- **Chromium** (`NavigationControllerImpl::GetVisibleEntry`) shows the
+  address being loaded only for a load the browser started, and for one the
+  page started only in a new tab nothing has touched; otherwise the last
+  committed page. A link click is the page's (renderer-initiated) there.
+- **This bug's suggestion** also named a link the user clicked at once. Here
+  the browser's click is a script's `click()`, so WebKit reports the user's
+  click and a page timer's `click()` alike (`RedirectGuard`'s note). The
+  click script does read the link before the page's handlers run, but the
+  page chooses where that link points, so naming it before it commits is
+  the spoof again with one press of the user. Not taken: the pill shows the
+  load's progress meanwhile.
+
+Chosen, Chromium's rule (`ShownAddress` in BrowserCore, tested in
+`ShownAddressTests`). The tab records what the browser asked WebKit for
+(`load(_:)`, a new tab's page, a restored list, Back, Forward, Reload, a
+step in Tab History) and judges each main-frame navigation in
+`shouldStartLoad`: the browser's own load, or a server redirect of it
+(`-[WKNavigationAction _isRedirect]`, private, checked by the bridge), sets
+the tab's address at once; anything else leaves it on the page on screen
+(`-[WKWebView _committedURL]`) until the commit. A page's load that replaces
+the browser's takes the name away again. A clicked link reloaded without its
+tracking parameters keeps the click's side: it is not the browser's.
+
+Afterwards the same test passes, and after localhost's page commits the
+toolbar names it.
+
+### The class
+
+The tab's `url` now names only what the toolbar may show, so every reader of
+it (the toolbar, the pill, `hasSite`, Share, the history's title update)
+follows the rule without a change of its own. `lint:pending-page` already
+fails on a site's choice read for WebKit's address; it passes.

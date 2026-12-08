@@ -16,9 +16,12 @@ private func context() throws -> JSContext {
     }
     context.evaluateScript(
         #"""
+        // `tag[attr=value]`, and one `:not([attr=value i])` after it (`editableSelector`).
         function parseSimple(sel) {
-          var m = /^([a-zA-Z0-9-]*)(?:\[([a-z-]+)(?:=(.+))?\])?$/.exec(sel.trim());
-          return m ? {tag: m[1].toUpperCase(), attr: m[2] || null, value: m[3] === undefined ? null : m[3]} : null;
+          var m = /^([a-zA-Z0-9-]*)(?:\[([a-z-]+)(?:=([^\]\s]+))?\])?(?::not\(\[([a-z-]+)=([^\]\s]+)( i)?\]\))?$/.exec(sel.trim());
+          if (!m) { return null; }
+          return {tag: m[1].toUpperCase(), attr: m[2] || null, value: m[3] === undefined ? null : m[3],
+                  not: m[4] ? {attr: m[4], value: m[5], fold: !!m[6]} : null};
         }
         function El(tag, props, kids) {
           props = props || {};
@@ -64,6 +67,10 @@ private func context() throws -> JSContext {
                 var v = self.getAttribute(p.attr);
                 if (v === null) { return false; }
                 if (p.value !== null && v !== p.value) { return false; }
+              }
+              if (p.not) {
+                var n = self.getAttribute(p.not.attr);
+                if (n !== null && (p.not.fold ? n.toLowerCase() === p.not.value : n === p.not.value)) { return false; }
               }
               return true;
             });
@@ -223,6 +230,26 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(listed.names == ["link", "button", "field", "box", "select", "video"])
         #expect(listed.kinds == ["l", "b", "f", "b", "f", "m"])
         #expect(listed.hidden.allSatisfy { !$0 })
+    }
+
+    @Test("Every editable element is a field: contenteditable with no value and plaintext-only too")
+    func editableElements() throws {
+        // `[contenteditable=true]` matched only the first, so the ring never reached the others
+        // (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md). An island marked `false`
+        // inside an editor, in any case, is no target of its own: the editor around it is.
+        let (listed, _) = try list(
+            """
+            var island = El('span', {rect: [20, 20, 100, 30], attrs: {id: 'island', contenteditable: 'False'}});
+            var t = El('div', {rect: [10, 10, 300, 60], attrs: {id: 'true', contenteditable: 'true'}}, [island]);
+            var bare = El('div', {rect: [10, 90, 300, 60], attrs: {id: 'bare', contenteditable: ''}});
+            var plain = El('div', {rect: [10, 170, 300, 60], attrs: {id: 'plain', contenteditable: 'plaintext-only'}});
+            var off = El('div', {rect: [10, 250, 300, 60], attrs: {id: 'off', contenteditable: 'false'}});
+            [t, bare, plain].forEach(function(e) { e.isContentEditable = true; });
+            [island, off].forEach(function(e) { e.isContentEditable = false; });
+            return Win(1000, 600, [t, bare, plain, off]);
+            """)
+        #expect(listed.names == ["true", "bare", "plain"])
+        #expect(listed.kinds == ["f", "f", "f"])
     }
 
     @Test("Transparent, inert and clipped-away elements are left out; a fixed element escapes its parent's clip")

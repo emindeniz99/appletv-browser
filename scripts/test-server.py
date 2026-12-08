@@ -128,6 +128,7 @@ def index(handler, query):
             ("/signin","Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
             ("/auth/basic", "HTTP Basic sign-in (user wb, password test; /auth/digest: the same with Digest)"),
+            ("/fields?only=date", "One field where the pointer starts: date, time, month, week, contenteditable (?only=)"),
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
             ("/popup-guard?kind=ad", "Pop-up guard: a thumbnail link whose click opens an ad window (?kind=ad-cancel, blank, own, button, tabunder, tabunder-same)"),
@@ -1098,6 +1099,39 @@ def hang(handler, query):
         "document.addEventListener('input', function() {"
         "document.getElementById('got').textContent = 'Received: ' + document.getElementById('u').value; });</script>"
         "<p>Expect: Nothing received, whatever the prompt opened on the earlier page sends.</p>",
+    )
+
+
+@route("/fields")
+def fields(handler, query):
+    # One field in the middle of the screen, where the pointer starts, so a click needs no aim:
+    # ?only=date, time, datetime-local, month or week (an <input> of that type), text (a plain
+    # field), editable (<div contenteditable> with no value), plaintext (contenteditable=
+    # plaintext-only) or nested (a <b> inside an editable <div>: the click lands on the <b>). Each
+    # input, change and click goes to /fields/report (GET /fields/state lists them, ?reset=1 empties
+    # it), with the field's value or text. Before 2026-12-08 only the plain field opened the
+    # browser's prompt (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md).
+    only = query.get("only", ["text"])[0]
+    box = ('style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); width:900px;'
+           ' min-height:120px; font-size:48px; border:3px solid #333; background:#fff"')
+    if only in ("date", "time", "datetime-local", "month", "week", "text"):
+        field = f'<input id=f type={only} aria-label="The {only} field" {box}>'
+    elif only == "editable":
+        field = f"<div id=f contenteditable {box}></div>"
+    elif only == "plaintext":
+        field = f"<div id=f contenteditable=plaintext-only {box}></div>"
+    elif only == "nested":
+        field = f"<div id=f contenteditable=true {box}><b style='display:block; min-height:120px'>bold</b></div>"
+    else:
+        return page("Fields", "<p>Unknown field.</p>")
+    return page(
+        f"Fields: {only}",
+        field
+        + "<script>var f = document.getElementById('f');"
+        "function report(ev) { var v = f.tagName === 'INPUT' ? f.value : f.innerText;"
+        f" fetch('/fields/report?only={html.escape(only)}&ev=' + ev + '&value=' + encodeURIComponent(v)); }}"
+        "['input', 'change', 'click'].forEach(function (ev) { f.addEventListener(ev, function () { report(ev); }); });"
+        "</script>",
     )
 
 
@@ -2443,6 +2477,16 @@ def audio(handler, query):
     start = query.get("start", [""])[0]
     if reports and start.isdigit():
         reports += f"setTimeout(function() {{ report('try'); a.play(); }}, {int(start) * 1000});"
+    # ?go=<s> reports `go` that many seconds after load and sends the page to itself again,
+    # without autoplay, whose load reports `ready`: a page that navigates on its own, as a meta
+    # refresh or a player's next item does. Under the start page the load must not happen
+    # (docs/bugs/2026-12-07-start-page-over-live-page.md).
+    go = query.get("go", [""])[0]
+    if reports and go.isdigit():
+        reports += (
+            f"setTimeout(function() {{ report('go'); location.href = '/audio?report={report_id}&left=1'; }},"
+            f" {int(go) * 1000});"
+        )
     return page(
         "Audio page",
         f'<audio id=a controls loop{autoplay} src="/test.mp4"></audio>'
@@ -6510,6 +6554,13 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
+        if url.path == "/fields/report":
+            STATE.setdefault("fields", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/fields/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("fields", None)
+            return self.send(200, json.dumps(STATE.get("fields", [])), "application/json")
         if url.path == "/popup-guard/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
             STATE.setdefault("popup-guard", []).append(entry)

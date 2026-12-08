@@ -294,7 +294,7 @@ Runs every frame while no panel is presented and the start page is hidden:
 |---|---|---|
 | `select` | A `<select>` | `presentSelect`: action sheet of options → `PageScripts.selectOption` |
 | `login` | A text/password input in a form with **exactly one** visible password field (the clicked field is that password or the text field before it) | `presentLogin`: one alert with username (`.username`) and password (`.password` or `.newPassword`) fields so tvOS offers AutoFill → `PageScripts.setLogin` |
-| `text` | Other text inputs, textareas, contenteditable | `presentTextInput`: alert with a keyboard type and `textContentType` from the input's `type`/`autocomplete` → `PageScripts.setFocusedValue` |
+| `text` | Other text inputs, textareas, `[contenteditable=true]` (this browser: also date and time inputs, and any element whose ancestor `isContentEditable`, since 2026-12-08) | `presentTextInput`: alert with a keyboard type and `textContentType` from the input's `type`/`autocomplete` → `PageScripts.setFocusedValue` |
 | `click` / `toggle` | Anything else | The script already dispatched `pointerover/down`, `mouseover/down`, `focus`, `pointerup`, `mouseup` then `element.click()` |
 
 Writing values uses the native `value` property setter and fires `input` and `change` events so React/Vue-style frameworks notice. **Go/Sign In** additionally dispatches Enter `keydown/keypress/keyup` and, if not prevented, `form.requestSubmit()` (or `submit()`); **Done** fills without submitting.
@@ -456,6 +456,9 @@ Found by reading the code. None are marked `TODO`/`FIXME` in the source (there a
 - **Every JS call is synchronous on the main thread.** Hover tests run up to ~8 times a second, each also evaluating `layoutMetrics`. A heavy page can make the pointer feel sticky.
 - **Native video only finds direct files.** `blob:` URLs (Media Source streams, e.g. YouTube) are skipped, so many video sites report "No playable video found". Only the first URL found is played.
 - **Error 102** is filtered by number alone (`nsError.code != 102`) regardless of domain.
+- **The address names a load before it commits.** `shouldStartLoad` sets the tab's `url` to every main-frame navigation's target, so a page that sends itself to a host that never answers stays on screen under that host's name and lock. This browser names a page's own load only once it commits (2026-12-08, `ShownAddress`).
+- **Home's start page leaves the page running.** `showStartPage()` keeps the engine's page for Back but neither silences it nor stops its own navigation, which takes the start page away. This browser suspends its media and refuses the page's own loads there (2026-12-08).
+- **Date, time and some editable fields get no prompt.** The click script's type list leaves out `date`, `time`, `datetime-local`, `month` and `week`, and `[contenteditable=true]` misses the bare attribute and `plaintext-only`. This browser prompts for both (2026-12-08, `DateFieldText`).
 
 ### Settings and behaviour mismatches
 

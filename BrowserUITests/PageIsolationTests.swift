@@ -13,6 +13,8 @@
 //    The block lists themselves: a page that starts a load of another site keeps its own site's
 //    blocking for its requests while it waits, and the new page has its own from its first
 //    request (docs/bugs/2026-12-04-pending-load-reaches-old-page.md; `/pending-blocking`).
+//    The toolbar names the page on screen, not the site its own load waits for
+//    (docs/bugs/2026-12-07-toolbar-names-pending-load.md; `/pending-blocking?s=12`).
 //  - A site's hidden elements and CSS: the page must not read them (which selectors, what CSS) or
 //    undo them (docs/bugs/2026-11-16-page-sees-site-rules-style.md). The test seeds the rules of
 //    the server's host, `#plain` hidden and a colour for `#styled`, and opens
@@ -103,6 +105,37 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertNotNil(done, "the second page never reported: \(all)")
         let hits = all.compactMap { $0["hit"] == "1" ? $0["from"] : nil }.filter { $0 != "probe" }
         return (hits, all)
+    }
+
+    /// A page of 127.0.0.1 sends itself to localhost, which answers 12 s later. Meanwhile the page
+    /// stays on screen and running, so the toolbar must name it, not the site it waits for: a
+    /// page could otherwise sit under the name and lock of any site that never answers. Before
+    /// 2026-12-08 the toolbar named localhost at once
+    /// (docs/bugs/2026-12-07-toolbar-names-pending-load.md). Once localhost's page commits, the
+    /// toolbar names it.
+    @MainActor
+    func testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits() throws {
+        XCTAssertNotNil(reports("pending-blocking", reset: true), "No test server answers at \(server)")
+        let host = try XCTUnwrap(URL(string: server)?.host())
+        XCTAssertEqual(host, "127.0.0.1", "the page must leave for the server's other name")
+        let app = launch(page: "/pending-blocking?s=12", extra: [])
+        // The page reports `done=a` 2.7 s after it started the load of localhost.
+        XCTAssertNotNil(waitForReport("pending-blocking") { $0["done"] == "a" }, "the page never reported")
+        XCTAssertNil(
+            reports("pending-blocking")?.first { $0["done"] == "b" }, "localhost answered before the check")
+        XCUIRemote.shared.press(.menu)
+        FocusLook.wait(app, "the toolbar over the waiting page", timeout: 5) { $0 == "toolbar.address" }
+        let waiting = app.buttons["toolbar.address"].label
+        XCTAssertTrue(waiting.contains("127.0.0.1"), "the toolbar does not name the page on screen: \(waiting)")
+        XCTAssertFalse(waiting.contains("localhost"), "the toolbar names the load the page started: \(waiting)")
+
+        XCTAssertNotNil(
+            waitForReport("pending-blocking", timeout: 30) { $0["done"] == "b" }, "localhost's page never loaded")
+        let address = app.buttons["toolbar.address"]
+        let arrived = NSPredicate(format: "label CONTAINS 'localhost'")
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: arrived, object: address)], timeout: 5),
+            .completed, "the toolbar does not name the page that committed: \(address.label)")
     }
 
     /// The rules apply, the page finds no trace of them, and its attempt to undo them changes

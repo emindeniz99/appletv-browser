@@ -173,6 +173,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// request reaches: a window, media that starts by itself, the guard's question, the native
     /// player's cookies (`ShownPage`).
     var shownPage: ShownPage { ShownPage(committed: committedPage, loading: webView?.url) }
+    /// Who started the main-frame load waiting to commit, and so whether the toolbar may name it
+    /// yet (`ShownAddress`): only the browser's own load is named before it commits.
+    @ObservationIgnored private var addressRule = ShownAddress()
     /// The address Block Automatic Redirects last stopped on this page, for the page menu's Open
     /// and Allow Redirects on This Site; nil once a new page commits.
     @ObservationIgnored private(set) var stoppedRedirect: URL?
@@ -312,6 +315,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if !mediaSuspensions.isEmpty { view.setMediaSuspended(true) }
         if let pendingURL {
             self.pendingURL = nil
+            addressRule.browserStarts(.address(pendingURL))
             if !restoreHistory(in: view, page: pendingURL) { view.load(URLRequest(url: pendingURL)) }
         }
         return view
@@ -338,6 +342,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 view.url?.normalizedForComparison == page.normalizedForComparison
             else {
                 Diagnostics.log(.storage, "A tab's saved history did not match its page; loaded the page")
+                self.addressRule.browserStarts(.address(page))
                 view.load(URLRequest(url: page))
                 return
             }
@@ -418,6 +423,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         switch choice {
         case .backForward(let offset, let url):
             guard offset != 0 else { return true }
+            addressRule.browserStarts(.history)
             if webView?.goToBackForward(offset: offset, expecting: url) != true {
                 navigationTree.expectLoad(of: id)
                 load(url)
@@ -550,6 +556,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard webView.customUserAgent != wanted else { return false }
         webView.customUserAgent = wanted
         guard url != nil else { return false }
+        addressRule.browserStarts(.history)
         webView.reload()
         return true
     }
@@ -613,6 +620,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
+        load(url, byBrowser: true)
+    }
+
+    /// `byBrowser` false: the load stands in for a navigation the page started (a clicked link
+    /// loaded again without its tracking parameters), so the toolbar keeps naming the page on
+    /// screen until it commits (`ShownAddress`).
+    private func load(_ url: URL, byBrowser: Bool) {
         closeDocument(showingPage: false)
         let url = TrackingParameterRemoval.cleaned(url, isPrivate: isPrivate)
         // The user went somewhere else before the saved list was put back.
@@ -627,9 +641,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         typedInput = nil
         lastError = nil
         failure = nil
-        self.url = url
+        if byBrowser { self.url = url }
         if let webView {
             webView.customUserAgent = userAgent(for: url)
+            if byBrowser { addressRule.browserStarts(.address(url)) }
             webView.load(URLRequest(url: url))
         } else {
             pendingURL = url
@@ -672,6 +687,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         captureSnapshot()
         if let parent = navigationTree.backTarget, go(toNode: parent) { return }
+        addressRule.browserStarts(.history)
         webView?.goBack()
     }
 
@@ -681,6 +697,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         closeDocument(showingPage: true)
         captureSnapshot()
         if let child = navigationTree.forwardTarget, go(toNode: child) { return }
+        addressRule.browserStarts(.history)
         webView?.goForward()
     }
 
@@ -697,6 +714,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         case background, covered, nativePlayer
         /// Reader shows over the page, which is hidden under it.
         case reader
+        /// The start page from Home covers the page, which stays under it for Back
+        /// (`showStartPage`). Lifted when the page comes back or a new document commits.
+        case startPage
         /// The profile locked again: whoever listened may have gone, so the tabs playing behind
         /// stop too. The right PIN lifts it (`BrowserViewController.profileDidUnlock`).
         case locked
@@ -818,7 +838,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // The reader's document is fetched again, and opens where the reader was.
         if let document {
             closeDocument(showingPage: true)
-            if let webView { webView.load(URLRequest(url: document.address)) } else { load(document.address) }
+            if let webView {
+                addressRule.browserStarts(.address(document.address))
+                webView.load(URLRequest(url: document.address))
+            } else {
+                load(document.address)
+            }
             return
         }
         // The page under Reader reloads from where it was, not from the reader's place.
@@ -830,7 +855,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             return
         }
         rememberScroll()
-        if webView?.url == nil, let url { load(url) } else { webView?.reload() }
+        if webView?.url == nil, let url {
+            load(url)
+        } else {
+            addressRule.browserStarts(.history)
+            webView?.reload()
+        }
     }
 
     /// Keeps where the page is scrolled, to put it back after a reload or a new engine.
@@ -884,9 +914,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Shows the native start page. The engine keeps its page underneath so Menu can return to it.
+    /// The page stays quiet and where it is meanwhile: its media is suspended, and a load it
+    /// starts is refused (`webView(_:shouldStartLoad:…)`;
+    /// docs/bugs/2026-12-07-start-page-over-live-page.md).
     func showStartPage() {
         closeDocument(showingPage: false)
         captureSnapshot()
+        if webView != nil, !suspendMedia(true, for: .startPage) { pauseMedia() }
         webView?.stopLoading()
         resetProgress()
         failure = nil
@@ -932,6 +966,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let scheme = current.scheme, scheme == "http" || scheme == "https"
         else { return false }
         url = current
+        suspendMedia(false, for: .startPage)
         syncFromEngine()
         return true
     }
@@ -1749,8 +1784,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         isLoading = webView.isLoading || documentProgress != nil
         progress =
             webView.isLoading ? max(0.08, webView.estimatedProgress) : documentProgress.map { max(0.08, $0) } ?? 0
-        if let current = webView.url, let scheme = current.scheme?.lowercased(),
-            scheme == "http" || scheme == "https"
+        // The page on screen while a load it started waits; the browser's own load at once.
+        if let current = addressRule.address(committed: webView.committedURL, loading: webView.url),
+            let scheme = current.scheme?.lowercased(), scheme == "http" || scheme == "https"
         {
             url = current
         }
@@ -1772,9 +1808,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webView(
         _ webView: BrowserWebView, shouldStartLoad request: URLRequest, kind: NavigationKind,
-        destination: NavigationTarget
+        destination: NavigationTarget, isRedirect: Bool
     ) -> Bool {
         guard let target = request.url else { return true }
+        let byBrowser =
+            destination == .mainFrame && addressRule.isBrowsers(target, kind: kind, isRedirect: isRedirect)
+        // The start page covers the page, which stays under it for Back: a load the page starts
+        // (a meta refresh, a redirect, the next item of a player) would take the start page away.
+        // Refused; the page is where it was when the user goes back to it.
+        if destination == .mainFrame, url == nil, webView.url != nil, !byBrowser {
+            Diagnostics.log(.navigation, "Start page: refused a load the page under it started (\(kind))")
+            return false
+        }
         // YouTube's own Open App buttons (`youtube:`, `vnd.youtube:`, a YouTube `intent:`) open the
         // YouTube app, when the user pressed them; any other address of an app is cancelled below.
         if destination != .subframe, let app = YouTubeLink.appAddress(forNavigationTo: target) {
@@ -1847,7 +1892,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if destination == .mainFrame, kind == .linkActivated, request.httpMethod ?? "GET" == "GET" {
             let cleaned = TrackingParameterRemoval.cleaned(target, isPrivate: isPrivate)
             if cleaned != target {
-                DispatchQueue.main.async { [weak self] in self?.load(cleaned) }
+                DispatchQueue.main.async { [weak self] in self?.load(cleaned, byBrowser: byBrowser) }
                 return false
             }
         }
@@ -1868,14 +1913,22 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 // A link from another site into YouTube, say: send the request again with the
                 // mobile agent, so the server answers with the page that plays.
                 webView.customUserAgent = wanted
-                DispatchQueue.main.async { [weak webView] in webView?.load(request) }
+                DispatchQueue.main.async { [weak self, weak webView] in
+                    if byBrowser { self?.addressRule.browserStarts(.address(target)) }
+                    webView?.load(request)
+                }
                 return false
             }
+        }
+        if isMainFrame {
+            addressRule.started(byBrowser: byBrowser, isRedirect: isRedirect)
         }
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             if kind.isUserNavigation { httpFallback = nil }
             if url?.host != target.host { resetBlockedCount() }
-            url = target
+            // Only the browser's own load is named before it commits (`ShownAddress`): a page that
+            // sends itself to a host that never answers stays named as itself.
+            if byBrowser { url = target }
         }
         return true
     }
@@ -2179,6 +2232,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if let current = webView?.url, let scheme = current.scheme?.lowercased(), scheme == "http" || scheme == "https"
         {
             url = current
+            suspendMedia(false, for: .startPage)
             syncFromEngine()
         } else {
             url = nil
@@ -2239,6 +2293,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         case .reload:
             Diagnostics.log(.engine, "Web content process ended on \(page); reloading")
             rememberScroll()
+            addressRule.browserStarts(.history)
             webView.reload()
         case .showStopped:
             Diagnostics.log(.engine, "Web content process ended again on \(page); stopped until the user reloads")
@@ -2460,6 +2515,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // The guard's question was about the document that has gone; the next one is measured anew.
         ruleQuestion = nil
         committedPage = webView.url
+        addressRule.committed()
+        // The new document is on screen: the tab names it from here (the page's own load was not
+        // named while it waited), and the start page's suspension ends with the page it covered.
+        if url != nil, let current = webView.url, let scheme = current.scheme?.lowercased(),
+            scheme == "http" || scheme == "https"
+        {
+            url = current
+        }
+        suspendMedia(false, for: .startPage)
         redirectGuard.committed(webView.url)
         popupGuard.committed()
         stoppedRedirect = nil

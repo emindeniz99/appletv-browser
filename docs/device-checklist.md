@@ -954,6 +954,21 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     app on 47801, and the next normal launch is back on the TV's port with
     the phone still paired. Add the Open on TV Shortcut again and send a
     link with it.
+85. **The address, the start page and date fields on the TV** (2026-12-08,
+    simulator only; about five minutes). The diagnostics log's engine check
+    names no missing `_isRedirect`. Test page 12l with `?s=12`, by the
+    Mac's LAN address: until the other site's page shows, the toolbar and
+    the pill name the LAN address
+    (docs/bugs/2026-12-07-toolbar-names-pending-load.md). Type an address
+    that redirects (`http://` to `https://`, say): the toolbar names it at
+    once and follows the redirect. Test page 24 with
+    `?autoplay=1&report=tv&go=20`, then Home from the phone: the tone stops,
+    the start page stays past 20 s, and Back brings the tone back
+    (docs/bugs/2026-12-07-start-page-over-live-page.md). Test page 10f with
+    `?only=date`: Select opens the prompt with `2027-03-25` as its
+    placeholder; type `2027 3 5` on the TV's keyboard and with the iPhone
+    keyboard, and the page's `/fields/state` shows `2027-03-05`
+    (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md).
 
 ## Results
 

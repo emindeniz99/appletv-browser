@@ -22,6 +22,11 @@ final class PageEntryViewController: UIViewController {
         var isSecure = false
         /// No capitalisation or autocorrection (addresses, user names, passwords).
         var isLiteral = false
+        /// What goes into the page for the typed text, or nil when the page's field would drop
+        /// it (a date field takes only its own form: `DateFieldText`). The prompt then stays open
+        /// and shows `hint`.
+        var check: ((String) -> String?)?
+        var hint = ""
     }
 
     private let heading: String
@@ -31,6 +36,8 @@ final class PageEntryViewController: UIViewController {
     /// The values in field order, and whether the user asked to submit the form.
     private let onFinish: ([String], Bool) -> Void
     private var textFields: [SiteBoundTextField] = []
+    /// Shown under the fields when a value fails its field's `check`.
+    private let hintLabel = UILabel()
 
     init(title: String, site: URL?, fields: [Field], primaryTitle: String, onFinish: @escaping ([String], Bool) -> Void)
     {
@@ -70,7 +77,14 @@ final class PageEntryViewController: UIViewController {
         buttons.spacing = 40
         buttons.distribution = .fillEqually
 
-        let stack = UIStackView(arrangedSubviews: [titleLabel, makeSiteRow()] + textFields + [buttons])
+        hintLabel.font = .preferredFont(forTextStyle: .callout)
+        hintLabel.textColor = Theme.uiColor(.warning)
+        hintLabel.textAlignment = .center
+        hintLabel.numberOfLines = 0
+        hintLabel.isHidden = true
+        hintLabel.accessibilityIdentifier = "pageEntry.hint"
+
+        let stack = UIStackView(arrangedSubviews: [titleLabel, makeSiteRow()] + textFields + [hintLabel, buttons])
         stack.axis = .vertical
         stack.alignment = .fill
         stack.spacing = 30
@@ -119,7 +133,20 @@ final class PageEntryViewController: UIViewController {
     }
 
     private func finish(submit: Bool) {
-        let values = textFields.map { $0.text ?? "" }
+        var values: [String] = []
+        for (field, textField) in zip(fields, textFields) {
+            var value = textField.text ?? ""
+            if let check = field.check {
+                guard let checked = check(value) else {
+                    hintLabel.text = field.hint
+                    hintLabel.isHidden = false
+                    UIAccessibility.post(notification: .announcement, argument: field.hint)
+                    return
+                }
+                value = checked
+            }
+            values.append(value)
+        }
         dismiss(animated: true) { [onFinish] in onFinish(values, submit) }
     }
 

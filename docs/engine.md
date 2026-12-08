@@ -810,6 +810,29 @@ so the value was empty).
 - Text fields, sign-in forms, `<select>`, Send Enter, the client world and
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
+- Date and time fields (`date`, `time`, `datetime-local`, `month`, `week`)
+  and every editable element open the text prompt too (since 2026-12-08;
+  before, they got the mouse events and nothing else:
+  docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md). An element
+  is editable when the clicked element or an ancestor `isContentEditable`,
+  so `contenteditable` with no value and `plaintext-only` count, and the
+  prompt fills the outermost editable ancestor. Selectors use
+  `PageFunctions.editableSelector` (any value but `false`). `lint:editable`
+  fails on a script that looks for `contenteditable=true`, or for a bare
+  `[contenteditable]` that would take `false` too. tvOS has no date
+  picker (UIDatePicker, UIPickerView and SwiftUI's DatePicker are
+  unavailable in the tvOS 27.2 SDK). One built from SwiftUI's `Picker` (a list
+  per part) or from steppers takes a press per day or per year, so the
+  prompt asks for text: its
+  placeholder is an example in the field's form (`2027-03-25`, `14:30`,
+  `2027-03-25 14:30`, `2027-03`, `2027-W12`), with the day above 12 so the
+  order is plain. It takes the digits in that order with any separators
+  (`2027 3 5`) and writes the field's own form (`DateFieldText` in
+  BrowserCore); a value the field would drop (`25.03.2027`, 31 April, week
+  53 of 2027) keeps the prompt open with the example in a line under the
+  field. The prompt takes the phone's typing and dictation, which a picker
+  would not. The value goes in through the `value` setter with `input` and
+  `change`, as for a text field (`PageFieldTests`, test page 10f).
 - Since 2026-12-05 each click first runs the click script without
   dispatching, to learn the link it lands on before the page acts on it,
   then clicks ([Pop-ups and tab-unders](#pop-ups-and-tab-unders)).
@@ -1302,6 +1325,18 @@ The toolbar stands over the start page, expanded, and the shelves start
 under it ([The toolbar](#the-toolbar)); its address took the place of the
 search field the page had until stage 6a.
 
+**Home shows this page over the tab's page** when no home page is set (Siri's
+Start Page, the phone's Home): the page stays in the engine, so Back shows it
+again where it was (`BrowserTab.showStartPage`, `resumeFromStartPage`). Since
+2026-12-08 it waits there quietly. Its media is suspended for the start page
+(`MediaSuspension.startPage`), lifted by Back or the next document's commit,
+and a main-frame load the page starts by itself (a meta refresh, a script
+redirect, a player's next item) is refused; only the browser's own loads go
+ahead (`ShownAddress`). Before, Webby's start page left the page playing under
+it, and the page's own navigation took the start page away
+(docs/bugs/2026-12-07-start-page-over-live-page.md;
+`ClosedPagesTests/testStartPageFromHomeHoldsThePageUnderIt`).
+
 **A new tab shows this page, not the search screen,** with focus on the first
 item of the first shelf (design stage 4): the item carries the identifier
 `start.first`, which the focus UI tests and `wb` name; with no shelf, focus is on
@@ -1614,6 +1649,21 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
 - **Not presented.** It is a hosting controller added to the browser's view
   under the toasts and the pointer, so a page's media plays on under it and
   the browser's Play/Pause recognizers still see every press.
+- **The address while a load waits** names the page on screen unless the
+  browser started the load (`ShownAddress` in BrowserCore, tested there;
+  Chromium's `GetVisibleEntry` rule). WebKit's `url` names the address
+  being loaded as soon as a load starts, while the old page stays on screen
+  and keeps running until the next one commits. A typed address, a
+  bookmark, the phone's link, a new tab's page, and Back, Forward or Reload
+  from the remote are named at once, through their server redirects
+  (`-[WKNavigationAction _isRedirect]`; without it a redirect leaves the
+  page on screen named). A load the page starts, a link click included, is
+  named once it commits, and the pill shows its progress meanwhile: the
+  browser's click is a script's `click()`, which WebKit cannot tell from a
+  page's own. Before 2026-12-08 a page that sent itself to a host that never
+  answered sat under that host's name and lock
+  (docs/bugs/2026-12-07-toolbar-names-pending-load.md;
+  `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`).
 - **When it shows** is `ToolbarMachine` in BrowserCore (`ToolbarState.swift`):
   hidden, the pill, expanded, expanded with the sidebar; the remote's inputs
   and the page's changes are its events, each giving the next state and
@@ -6491,7 +6541,8 @@ idle timer changes. Interruptions of the app's audio session are logged
 too.
 
 **Suspended, not paused.** A tab that goes to the background, and the page
-under the menu, a panel or the search screen, have their media suspended
+under the menu, a panel, the search screen or the start page from Home, have
+their media suspended
 (`setAllMediaPlaybackSuspended:completionHandler:`): it stops where it is,
 the page cannot start it again, and it plays on from there when the tab is
 shown or the screen closes. Before, a background tab's media was paused
@@ -6503,8 +6554,8 @@ again within a second, which played and decoded it under AVKit with the
 sound doubled (docs/bugs/2026-11-08-watchdog-replay-under-player.md). The pause comes first, so the video
 stays paused when the player closes and is moved to the player's position
 as before; the suspension ends before that move. Suspensions come in pairs:
-the tab keeps its reasons (background, covered, native player, Reader, a
-locked profile, closing) and resumes when none is left, so a menu opened
+the tab keeps its reasons (background, covered, native player, Reader, the
+start page, a locked profile, closing) and resumes when none is left, so a menu opened
 and closed during Picture in Picture does not wake the page. Nothing lifts
 closing ([Closing a page](#closing-a-page)). Keep Playing is not affected: the player's tab
 reports nothing playing while suspended, so it is never kept playing
