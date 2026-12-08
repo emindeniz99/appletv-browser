@@ -1,6 +1,6 @@
 # New Tab in a private tab opens a normal tab
 
-Status: open
+Status: fixed (82e3adff)
 
 Seen in the tvOS 27.2 simulator on 2026-12-08, while checking
 [`2026-12-07-close-tab-switches-side.md`](2026-12-07-close-tab-switches-side.md)
@@ -37,3 +37,13 @@ without one got the default.
 | Sidebar and All Tabs: New Tab on one side; New Private Tab; Open in New Private Tab | the side picked |
 | Reopen Closed Tab | normal: only normal tabs are kept as closed |
 | An extension's `tabs.create` | normal: extensions never reach a private tab |
+
+## Fixed
+
+`NewTabSide` in BrowserCore picks the side for every entry point in the table,
+through `TabManager.opensPrivate`; `NewTabSideTests` holds each rule.
+`FocusTransitions/testNewTabFromAPrivateTabStaysPrivate` presses New Tab in a
+private tab and looks for the private start page's notice. With the old line
+put back it failed in the tvOS 27.2 simulator; with the fix it passes
+(2026-12-08). The phone, Top Shelf, Siri and extension paths are covered by the
+core tests only.

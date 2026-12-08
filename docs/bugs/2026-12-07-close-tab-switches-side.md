@@ -1,6 +1,6 @@
 # Closing a private tab can show a normal tab while private tabs remain
 
-Status: fixed (cec44e18)
+Status: fixed (cec44e18, 7619d7ce)
 
 Found in the Webby audit
 ([`research/2026-12-07-webby-audit-core.md`](../research/2026-12-07-webby-audit-core.md),
@@ -36,8 +36,10 @@ one. Put the choice in BrowserCore with a test for each case.
 and `closeTabs` only show what it chose: the next tab on the same side, then
 that side's most recently used tab, then the one before it, then the other
 side's most recently used tab or its first. With no tab left, a new normal
-tab. Close All Tabs on one side opens a new tab on that side and never shows
-the other side.
+tab. Close All Tabs on the normal side opens a new normal tab and never shows a
+private one. Close All Tabs on the private side shows the most recently used
+normal tab, or a new normal tab: closing every private tab is leaving private
+browsing (`7619d7ce`; at first it opened a new private tab).
 
 `TabAfterCloseTests` holds one case per rule, the N1, P1, P2, N2 case above
 among them. Run first against Webby's rule, extracted as it was, nine of its

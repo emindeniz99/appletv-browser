@@ -1,6 +1,6 @@
 # The four-engine cap drops tabs the idle rule keeps
 
-Status: fixed (1b9d1953)
+Status: fixed (1b9d1953, 1504fe74)
 
 Found in the Webby audit
 ([`research/2026-12-07-webby-audit-core.md`](../research/2026-12-07-webby-audit-core.md),
@@ -48,3 +48,7 @@ it failed in the tvOS 27.2 simulator: the playing tab's page loaded a second
 time. With the fix it loads once (2026-12-08). `LiveEnginesTests` and
 `IdleTabsTests` in BrowserCore cover the rule; the native player and typed
 text cases are tested there only, not in the simulator.
+
+`1504fe74` added the ceiling of two kept tabs past the four. `LiveEnginesTests`
+checks that seven kept tabs keep six web views and that the native player's
+tab survives as the oldest.
