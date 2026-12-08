@@ -1,10 +1,10 @@
 # Closing a private tab can show a normal tab while private tabs remain
 
-Status: open
+Status: fixed (cec44e18)
 
 Found in the Webby audit
 ([`research/2026-12-07-webby-audit-core.md`](../research/2026-12-07-webby-audit-core.md),
-finding 5). Read from the code; not run.
+finding 5). Read from the code; the tests below confirm the rule.
 
 ## What happens
 
@@ -29,3 +29,19 @@ the tab that opened them.
 After a close, show the next tab on the same side (`TabOrder`), then the most
 recently used tab on that side, and only then a tab on the other side or a new
 one. Put the choice in BrowserCore with a test for each case.
+
+## Fixed
+
+`TabAfterClose.next` in BrowserCore chooses the tab, and `TabManager.close`
+and `closeTabs` only show what it chose: the next tab on the same side, then
+that side's most recently used tab, then the one before it, then the other
+side's most recently used tab or its first. With no tab left, a new normal
+tab. Close All Tabs on one side opens a new tab on that side and never shows
+the other side.
+
+`TabAfterCloseTests` holds one case per rule, the N1, P1, P2, N2 case above
+among them. Run first against Webby's rule, extracted as it was, nine of its
+eleven tests failed. Not reproduced in the simulator: agent access cannot
+run a tab row's Close Tab. `SidebarTests/testCloseTabOnTheCurrentRowKeepsTheSidebarOpen`,
+`SidebarTests/testPrivateSide` and `ClosedPagesTests/testClosingAPlayingTabSilencesIt`
+pass with the fix (tvOS 27.2 simulator, 2026-12-08).
