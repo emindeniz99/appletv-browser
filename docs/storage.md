@@ -306,7 +306,7 @@ profile's store to the Keychain:
   changes, so one profile's copy is never compared with another's or
   written under another's service.
 - Private tabs use another store, which the copy never reads.
-- Clear Cookies & Website Data and Reset Everything delete the active
+- Clear Cookies & Website Data and Clear History & Website Data delete the active
   profile's copy; deleting a profile deletes its own (`ProfileSecrets`).
   Clear Cache leaves it, and WebKit's cookies, alone.
 - Deleting the app deletes every profile's copy and every PIN too, at the
@@ -1033,7 +1033,7 @@ that was left (2026-12-05), as five rows of at most 200 characters.
   without it never wrote the key, and an older build ignores the key. They
   are the profile's, never a private tab's or Guest's. Remove History Items
   ages them out by when they were made; Clear History, Clear History On
-  Exit, Reset Everything and deleting the pages visited since a moment take
+  Exit, Clear History & Website Data and deleting the pages visited since a moment take
   them with history; Clear Recent Searches on the search screen
   takes only them. They go in a backup's History section, never into
   iCloud ([`engine.md`](engine.md#the-search-screen)).
@@ -1473,7 +1473,7 @@ crash goes back as it did before; before, it came back with its page alone.
 - When a tab's web view is made, the saved list goes to it instead of a
   load; when the list's current page is not the tab's page, the page loads
   on top of it. A load the user starts first wins.
-- Private tabs never write either. Clear History, Reset Everything and
+- Private tabs never write either. Clear History, Clear History & Website Data and
   Clear History On Exit drop every saved list; a tab whose engine is live
   then keeps its list in memory, as before, but it is not saved again until
   its engine is replaced. Clear Cookies & Website Data and Clear Site Data
@@ -1486,7 +1486,7 @@ ago go. It is read back allowing only links to nodes that are there, so a
 damaged record cannot point anywhere. A private tab's tree lives in memory
 only and goes with the tab (`NavigationTree.stored(isPrivate:)` gives the
 store nothing for it, and private tabs have no row anyway); it is never
-logged. Clear History, Reset Everything and Clear History On Exit drop
+logged. Clear History, Clear History & Website Data and Clear History On Exit drop
 every tree with the lists; a live tab then starts its tree again from
 what WebKit's list still holds in memory.
 
@@ -1510,7 +1510,7 @@ at Tab History's quality 0.6, encoded off the main thread, at most 512 KB.
 A new picture of the tab replaces it, so there is one file per tab; it
 counts against the folder's 50 MB with the page snapshots and goes with
 them, written longest ago first. It goes when the tab closes, with Clear
-History, Reset Everything and Clear History On Exit, at launch when its
+History, Clear History & Website Data and Clear History On Exit, at launch when its
 tab is no longer in the session, and with the profile's folder. At
 launch, once the session is back, each restored tab gets its file as
 its picture (`TabManager.showSavedPreviews`), decoded only when a card

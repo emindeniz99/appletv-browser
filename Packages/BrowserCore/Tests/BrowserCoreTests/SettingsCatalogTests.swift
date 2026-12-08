@@ -72,7 +72,7 @@ import Testing
         let rows = Set(SettingID.allCases.map(\.row))
         for tvOnly in [
             "phoneRemote", "phoneRemoteNetwork", "askBeforeSharedLinks", "pairedPhone", "forgetPairedPhones",
-            "clearWebsiteData", "clearHistory", "resetEverything", "addProfile", "lockAfter", "askAtLaunch",
+            "clearWebsiteData", "clearHistory", "clearAll", "addProfile", "lockAfter", "askAtLaunch",
         ] {
             #expect(!rows.contains(tvOnly), "\(tvOnly) must stay on the TV")
         }

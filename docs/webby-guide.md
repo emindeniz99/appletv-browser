@@ -463,7 +463,7 @@ Found by reading the code. None are marked `TODO`/`FIXME` in the source (there a
 - **Switching back to Apple TV UA** in the same session registers a hard-coded placeholder string (`systemUserAgentPlaceholder`, "CPU OS 18_0"), not the real system UA. The real one only comes back after a relaunch.
 - **The menu's Desktop/Mobile button** toggles Desktop ↔ iPad only; it labels the non-desktop option "Mobile Site" but picks iPad, not iPhone. This browser's Request Desktop Website turns off to the iPhone agent when Default is Desktop (2026-12-08).
 - **Suggestions always come from Google,** whichever search engine is selected, though the section header says "<engine> Suggestions". They are fetched in private mode too.
-- **"Reset Everything"** clears website data and history but keeps bookmarks *and all settings*.
+- **"Reset Everything"** clears website data and history but keeps bookmarks *and all settings*. This browser renamed it Clear History & Website Data, and its question names what stays (2026-12-08).
 
 ### Private browsing
 

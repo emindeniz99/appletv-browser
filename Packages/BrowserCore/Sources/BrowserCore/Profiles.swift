@@ -223,7 +223,7 @@ public struct ProfileList: Sendable, Equatable {
         profiles[index].hasPIN = hasPIN
     }
 
-    /// Takes a profile out of the list. The default profile cannot go (Reset Everything covers it).
+    /// Takes a profile out of the list. The default profile cannot go.
     @discardableResult
     public mutating func remove(_ id: String) -> Bool {
         guard id != Profile.defaultID, let index = profiles.firstIndex(where: { $0.id == id }) else { return false }
@@ -243,7 +243,7 @@ public struct ProfilePaths: Sendable, Equatable {
 
     public init(id: String) { self.id = id }
 
-    /// The default profile is never deleted (Reset Everything covers it).
+    /// The default profile is never deleted.
     public var isDefault: Bool { id == Profile.defaultID }
 
     /// The stem the profile's suites are named after. Builds before the keep suite kept the

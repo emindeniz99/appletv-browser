@@ -271,7 +271,7 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.session()?.tabs == [tab])
     }
 
-    @Test("Clear History (and so Reset Everything) clears the positions")
+    @Test("Clear History (and so Clear History & Website Data) clears the positions")
     func clearHistoryClearsPositions() {
         let store = BrowserStore.inMemory()
         store.setPlaybackPosition(120, forKey: "a")
@@ -297,7 +297,7 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(changes == 4, "watched to the end")
         store.setPlaybackPosition(700, forKey: "a", page: page, title: "Film", duration: 1_800)
         store.clearHistory()
-        #expect(changes == 6, "Clear History, Reset Everything and Clear History On Exit")
+        #expect(changes == 6, "Clear History, Clear History & Website Data and Clear History On Exit")
         #expect(ShelfWatching.items(from: store.continueWatching(limit: ShelfWatching.maxItems)).isEmpty)
     }
 
@@ -357,7 +357,7 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.subtitleDelay(forKey: "v5") == 1)
     }
 
-    @Test("Clear History (and so Clear History On Exit and Reset Everything) clears the delays")
+    @Test("Clear History (and so Clear History On Exit and Clear History & Website Data) clears the delays")
     func clearHistoryClearsDelays() {
         let store = BrowserStore.inMemory()
         store.setSubtitleDelay(-2, forKey: "a")

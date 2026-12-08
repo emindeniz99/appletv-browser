@@ -1464,7 +1464,7 @@ switch, This Network, Ask Before Opening Shared Links and the paired
 phones; the profiles, their PINs, Ask at Launch, Lock After and Recently
 Deleted with its Restore; agent
 access; and the buttons that clear or reset (Clear Cookies & Website
-Data, Clear Cache, Clear History, Reset Everything, Clear Log), and Read
+Data, Clear Cache, Clear History, Clear History & Website Data, Clear Log), and Read
 Aloud's Play Sample, which plays on the TV. Add-ons
 and Website Settings have pages of their own.
 

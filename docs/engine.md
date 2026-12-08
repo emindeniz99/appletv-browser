@@ -3535,7 +3535,7 @@ silently overlook sites tricking us"). The question is a system alert:
   rule) in the profile's keep suite, `blocking.advancedRulesOff`, the newest
   40 in a 2 KB share. A list that changes the rule's text makes another
   digest, so the rule applies again and the TV may ask again. Reset This
-  Site, Clear History and Reset Everything take it back. It is in no backup.
+  Site, Clear History and Clear History & Website Data take it back. It is in no backup.
 
 The question waits until the page is on screen with nothing over it: not
 for a tab in the background, nor over the start page, a reader, Reader,
