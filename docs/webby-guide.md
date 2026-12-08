@@ -480,7 +480,7 @@ Found by reading the code. None are marked `TODO`/`FIXME` in the source (there a
 - Third-party cookies are rejected (`.onlyFromMainDocumentDomain`), which can break embedded or cross-site sign-ins.
 - Login detection needs exactly one visible password field; sign-up forms with a "confirm password" field fall back to per-field text dialogs.
 - iCloud sync is last-writer-wins for the whole bookmark list, using each device's clock. Edits made on two Apple TVs close together can be lost.
-- Top Shelf tiles are cached by URL forever. If the favicon fetch failed the first time, that favourite keeps its monogram tile until it's removed and re-added.
+- Top Shelf tiles are cached by URL forever. If the favicon fetch failed the first time, that favourite keeps its monogram tile until it's removed and re-added. This browser names each tile with the icon it shows, so the tile is drawn again once the icon comes (2026-12-08).
 - Top Shelf item identifiers include the list index, so reordering favourites changes every identifier.
 
 ### Dead or unused code

@@ -1891,7 +1891,13 @@ Play and More Info buttons. A video's picture is its page's snapshot when an
 open normal tab has the page in its history (`ShelfSnapshot`, the visit seen
 last; never a private tab's), else the site's tile. tvOS keeps a shelf
 picture by its file name and did not read a file drawn again under the same
-name, so the names carry what the picture shows and a drawing version. Seen
+name, so the names carry what the picture shows and a drawing version
+(`ShelfPictureName`). A site's tile is named with the icon it shows: the
+large icon's file, the site icon's hash, or the monogram. Each publish
+looks up the icon again, so a tile drawn before its icon arrived is drawn
+again with it, and a large icon added to a favourite publishes the shelf.
+Until 2026-12-08 the name held the host alone and such a tile kept its
+monogram ([bug](bugs/2026-12-07-top-shelf-tile-keeps-monogram.md)). Seen
 in the simulator: 11 pictures for 10 favourites and one video took 1.2 MB.
 
 Only the active profile's are written, and only when it is not Guest and
