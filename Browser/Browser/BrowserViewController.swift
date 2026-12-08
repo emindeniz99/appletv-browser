@@ -518,6 +518,10 @@ final class BrowserViewController: UIViewController {
             guard tab === self.nativePlayerTab else { return }
             self.nativePlayer?.handle(.ownerTabClosed)
         }
+        tabManager.nativePlayerTab = { [weak self] in
+            guard let self, self.nativePlayer != nil else { return nil }
+            return self.nativePlayerTab
+        }
         readAloud.onChange = { [weak self] in self?.refreshMenu() }
         observe(
             { [tabManager] in tabManager.selectedID },
@@ -651,9 +655,9 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Frees idle tabs' engines; the native player's tab keeps its own while the player is open,
-    /// full screen or in Picture in Picture.
+    /// full screen or in Picture in Picture (`TabManager.nativePlayerTab`).
     private func freeIdleTabs() {
-        tabManager.freeIdleTabs(nativePlayerTab: nativePlayer == nil ? nil : nativePlayerTab)
+        tabManager.freeIdleTabs()
     }
 
     override func didReceiveMemoryWarning() {

@@ -200,8 +200,9 @@ relaunch or a crash, gets its Back and Forward list and session storage
 back (`WKWebView.interactionState`, `fetchDataOfTypes:` and `restoreData:`,
 each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab past the limit that is still loading keeps its web
 view for now but stays in the order, and is suspended on the next tab
-switch or when its page finishes loading. Idle tabs give theirs up sooner
-([Idle tabs](#idle-tabs)).
+switch or when its page finishes loading. Three kinds of tab keep their
+web view past the four: the native player's tab, media left playing and
+typed text ([Idle tabs](#idle-tabs)). Idle tabs give theirs up sooner.
 
 ### User agent
 
@@ -388,6 +389,30 @@ What keeps its web view however long it waits:
   reload would empty the field. The app writes every typed text into
   pages itself (`PageFill`), so it knows without asking WebKit; text a
   page script put there, or a choice in a `<select>`, does not count.
+
+The four-engine cap keeps the last three too (`IdleTabs.keepsPastCap`,
+`TabManager.suspendSurplusEngines`): media left playing, the native
+player's tab and typed text keep their web view however far back in the
+order of use the tab falls. Until 2026-12-08 the cap took them: after
+four other tabs, a page whose video played in Picture in Picture could not
+take its time back ([bug](bugs/2026-12-07-engine-cap-drops-kept-tabs.md)).
+Such a tab inside
+the four takes one of the four places. Past them it adds a web view, so
+the browser holds four plus the kept tabs past the four: one for the
+native player at most, and one per video left playing or form left
+half-filled. Nothing else caps that number. A memory warning frees
+every background tab, kept ones included.
+
+The memory cost, estimated, not measured on the TV: each extra web view
+is one more web content process, up to the 375 to 506 MB a heavy page
+reached in the simulators (above). The TV warned of memory with two to
+four tabs open, so on a 3 GB Apple TV a fifth engine makes the next
+warning likely, and that warning leaves only the shown tab's engine. The
+app's own footprint stays small (9 to 127 MB in that log); under pressure
+the system ends page processes, and a background tab whose process ended
+loads its page again when shown. A viewer who watches a video in one tab
+after another keeps an engine for each, and that is the case to watch on
+the TV.
 
 Private tabs are freed like the others, and nothing about them reaches the
 disk. Their Back and Forward list (`interactionState`) waits in the tab's

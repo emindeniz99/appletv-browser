@@ -35,9 +35,12 @@ public struct LiveEngines<ID: Hashable>: Sendable where ID: Sendable {
     }
 
     /// Asks each tab past the limit to give up its web view. `suspend` returns false for a tab
-    /// that cannot yet; that tab stays tracked for the next pass.
-    public mutating func trim(suspending suspend: (ID) -> Bool) {
-        for id in order.dropFirst(limit) where suspend(id) {
+    /// that cannot yet; that tab stays tracked for the next pass. A tab `keep` keeps is not asked: it
+    /// stays in the order with its web view. So the web views number at most the limit plus the kept
+    /// tabs past it (and the tabs that could not let go yet); a kept tab inside the limit takes one
+    /// of its places.
+    public mutating func trim(keeping keep: (ID) -> Bool = { _ in false }, suspending suspend: (ID) -> Bool) {
+        for id in order.dropFirst(limit) where !keep(id) && suspend(id) {
             order.removeAll { $0 == id }
         }
     }

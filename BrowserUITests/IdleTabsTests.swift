@@ -8,8 +8,9 @@
 //  seconds here. What the page did comes from the test server (`/idle-probe` counts its loads in
 //  `/test-state`), because nothing of the page shows in the accessibility tree.
 //
-//  The same probe checks that the tab shown after a relaunch is the most recently used one, so Back
-//  on a new tab returns to it.
+//  The same probe checks the four live engines (docs/engine.md, Web view): a tab left playing keeps
+//  its web view past them too, and the tab shown after a relaunch is the most recently used one, so
+//  Back on a new tab returns to it.
 //
 //  Needs the test server, as FocusTransitions does (`mise run ui:only` starts one). Simulator only.
 //
@@ -40,6 +41,30 @@ nonisolated final class IdleTabsTests: XCTestCase {
         XCTAssertEqual(loads(of: probe), 1, "the page did not load once at launch")
         leaveAndComeBack(app, probe: probe)
         XCTAssertEqual(loads(of: probe), 1, "a tab left with its media playing gave up its web view")
+    }
+
+    /// A tab left with its media playing keeps its web view past the four live engines, as past the
+    /// idle limit: four tabs opened after it push it fifth in the order of use, and shown again its
+    /// page has not loaded again, so the media plays on from where it was
+    /// (docs/bugs/2026-12-07-engine-cap-drops-kept-tabs.md).
+    @MainActor
+    func testATabLeftPlayingKeepsItsWebViewPastTheFourEngines() {
+        // Short, so four "-opened" fit the probe's 60 characters.
+        let probe = String(UUID().uuidString.prefix(8))
+        let app = launch(page: "/idle-probe?id=\(probe)&audio=1", idleSeconds: nil)
+        XCTAssertEqual(loads(of: probe), 1, "the page did not load once at launch")
+        var id = probe
+        for _ in 0..<4 { id = openLinkedTab(from: id) }
+        // Back on each opened tab's first page closes it and shows the tab that opened it.
+        for _ in 0..<4 {
+            XCUIRemote.shared.press(.menu)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTAssertTrue(
+            app.descendants(matching: .any)["browser.surface"].firstMatch.waitForExistence(timeout: 5),
+            "Back did not return to the first tab")
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertEqual(loads(of: probe), 1, "the four-engine cap took the web view of a tab left playing")
     }
 
     /// After a relaunch, the tab on screen is the most recently used one: a New Tab opened from the

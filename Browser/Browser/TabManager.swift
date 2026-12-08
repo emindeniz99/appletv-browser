@@ -25,7 +25,8 @@ final class TabManager {
         var title: String
     }
 
-    /// Apple TV memory is tight; tabs beyond this many live engines are suspended.
+    /// Apple TV memory is tight; tabs beyond this many live engines are suspended, except what
+    /// `IdleTabs.keepsPastCap` keeps (docs/engine.md, Idle tabs).
     let maxLiveEngines = 4
 
     /// How long a tab may go unseen before its engine is freed (`IdleTabs.limit`, five minutes);
@@ -58,6 +59,10 @@ final class TabManager {
     /// Which tab opened which, for Back on a tab's first page (`BackPress`); in memory only, so a
     /// relaunch forgets it (owner, 2026-11-12).
     @ObservationIgnored private(set) var openers = TabOpeners<UUID>()
+
+    /// The tab whose video the native player shows, full screen or in Picture in Picture; set by the
+    /// browser. Its page takes the video's time back when the player closes, so it keeps its engine.
+    @ObservationIgnored var nativePlayerTab: () -> BrowserTab? = { nil }
 
     /// Called with each tab as it closes (not for a profile switch, which ends everything).
     @ObservationIgnored var onClose: ((BrowserTab) -> Void)?
@@ -486,9 +491,26 @@ final class TabManager {
     }
 
     /// Suspends the tabs past `maxLiveEngines`. A tab still loading cannot let go yet; it stays
-    /// tracked and goes on a later call (the next tab switch, or when a page finishes loading).
+    /// tracked and goes on a later call (the next tab switch, or when a page finishes loading). So do
+    /// the native player's tab, a tab with typed text and one left with its media playing, while they
+    /// are (`IdleTabs.keepsPastCap`); a memory warning still takes theirs.
     func suspendSurplusEngines() {
-        liveEngines.trim { id in tabs.first { $0.id == id }?.suspend() ?? true }
+        let player = nativePlayerTab()
+        liveEngines.trim(
+            keeping: { id in
+                tabs.first { $0.id == id }.map { IdleTabs.keepsPastCap(idleState(of: $0, nativePlayer: player)) }
+                    ?? false
+            },
+            suspending: { id in tabs.first { $0.id == id }?.suspend() ?? true })
+    }
+
+    /// What `IdleTabs` needs to know about a background tab.
+    private func idleState(of tab: BrowserTab, nativePlayer: BrowserTab?) -> IdleTabs.Tab {
+        IdleTabs.Tab(
+            hasWebView: tab.webView != nil, isShown: false, lastShown: tab.lastShown,
+            isLoading: tab.webView?.isLoading ?? false, playsBehind: tab.playsBehind,
+            hasPlayingMedia: tab.mediaPlayedWhenLeft, holdsNativePlayer: tab === nativePlayer,
+            hasTypedText: tab.hasTypedText)
     }
 
     /// Frees the engines of tabs nobody has looked at for `idleLimit`, as a memory warning does
@@ -497,15 +519,12 @@ final class TabManager {
     /// too: their Back and Forward list waits in memory (`BrowserTab.keepPrivateHistory`), and
     /// their cookies and storage in the private store, which lasts while any private tab is open.
     /// A freed tab keeps its order in `liveEngines`, as after a memory warning.
-    func freeIdleTabs(nativePlayerTab: BrowserTab?, now: Date = Date()) {
+    func freeIdleTabs(now: Date = Date()) {
         let shown = selectedTab
+        let player = nativePlayerTab()
         var freed = 0
         for tab in tabs where tab !== shown {
-            let state = IdleTabs.Tab(
-                hasWebView: tab.webView != nil, isShown: false, lastShown: tab.lastShown,
-                isLoading: tab.webView?.isLoading ?? false, playsBehind: tab.playsBehind,
-                hasPlayingMedia: tab.mediaPlayedWhenLeft, holdsNativePlayer: tab === nativePlayerTab,
-                hasTypedText: tab.hasTypedText)
+            let state = idleState(of: tab, nativePlayer: player)
             guard IdleTabs.keep(state, now: now, limit: Self.idleLimit) == nil, tab.suspend() else { continue }
             freed += 1
         }
