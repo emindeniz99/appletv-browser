@@ -104,7 +104,15 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Released as [0.5.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.0)
+Released as [0.5.1](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.1)
+on 2026-12-08 (`4e4f2dd4`): the Webby fixes below, with the dependency
+updates the same day's check
+([`research/2026-12-08-dependencies.md`](research/2026-12-08-dependencies.md))
+cleared: autoconsent 18.15.0, swift-psl 1.1.212, jdx/mise-action 5.4.0 and
+mise 2026.11.16 in CI. Waiting for the seven days: uv 0.13.12 (after 22:26
+UTC on 2026-12-08), React Aria (2026-12-09), cryptography and idna
+(2026-12-11), ClearURLs `c10b137` (2026-12-14). Released as
+[0.5.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.0)
 on 2026-12-06 (`8522640a`), everything below up to the 2026-12-03 round.
 
 **What came from Webby, checked** (owner, 2026-12-07: "check everything
@@ -597,8 +605,8 @@ fixes), 75 (languages), 24a to
 77 (the rule guard's question), 78 (extensions' CSS) and 79 (Answer Cookie
 Banners), a look at Reader with smart focus on one of its links, and the
 first open of `29ae3bc` or later, which moves the stored settings to format
-4. The TV has `0e5fafd6`, with every Webby fix, since 2026-12-08 (it had
-0.5.0, `0817f996`, from 2026-12-06). Added on 2026-12-01, for the
+4. The TV has 0.5.1, `4e4f2dd4`, with every Webby fix, since 2026-12-08
+(it had 0.5.0, `0817f996`, from 2026-12-06). Added on 2026-12-01, for the
 next install: 80 (a profile switch silences the old profile) and 26's five
 video checks after the bridge moved. Also the owner's: an icon and a name
 (Later, Parked by the owner), and deleting the old build folder on the
