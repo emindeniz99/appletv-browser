@@ -78,6 +78,26 @@ nonisolated final class DarkPagesTests: XCTestCase {
         XCTAssertTrue(screen.isPaleYellow(Spot.photo), "the picture changed: \(screen.colour(Spot.photo))")
     }
 
+    /// Whether a page is dark already, judged by this WebKit on real computed colours: a light
+    /// background written as `oklch()`, `lab()` or `color(display-p3 …)` is darkened, and a dark
+    /// wrapper over a transparent body is the page's own theme
+    /// (docs/bugs/2026-12-07-dark-pages-misreads-modern-colours.md). `/dark-syntax` puts the
+    /// decision, the root's `data-wb-dark`, in the title.
+    @MainActor
+    func testEveryColourSyntaxIsJudgedByItsColour() {
+        let cases = [
+            ("white", "on"), ("oklch-light", "on"), ("lab-light", "on"), ("p3-white", "on"),
+            ("dark", "own"), ("oklch-dark", "own"), ("wrapper-dark", "own"),
+        ]
+        for (name, expected) in cases {
+            let app = launch(page: "/dark-syntax?case=\(name)", ["-settings.darkPages", "on"])
+            XCTAssertTrue(
+                ToolbarPath.waitForTitle(app, containing: "Dark syntax \(name) dark=\(expected)", timeout: 15),
+                "\(name): \(ToolbarPath.pageTitle(app))")
+            app.terminate()
+        }
+    }
+
     /// The colour filter's rule is a WebKit user style sheet: a page that looks through every style
     /// sheet and style element it can reach finds nothing of it, though the page is darkened.
     @MainActor

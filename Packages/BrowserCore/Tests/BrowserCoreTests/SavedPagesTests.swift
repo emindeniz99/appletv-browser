@@ -50,6 +50,18 @@ private func page(_ number: Int, _ address: String, read: Bool = false) -> Saved
         #expect(!list.pages[0].isRead, "saved again means to read again")
     }
 
+    /// docs/bugs/2026-12-07-address-case-merges-pages.md: the series and the star are two articles.
+    @Test("Two pages whose paths differ only in case are saved as two rows")
+    func pathCaseIsAnotherPage() {
+        var list = SavedPages()
+        _ = list.save(title: "Series", url: url("https://en.wikipedia.org/wiki/Red_Dwarf"), now: day)
+        let second = list.save(title: "Star", url: url("https://en.wikipedia.org/wiki/Red_dwarf"), now: day)
+        #expect(second != .again)
+        #expect(list.pages.count == 2)
+        #expect(list.contains(url("https://en.wikipedia.org/wiki/Red_dwarf")))
+        #expect(!list.contains(url("https://en.wikipedia.org/wiki/RED_DWARF")))
+    }
+
     @Test("Only web pages can be saved: there is nothing to open again for another address")
     func webPagesOnly() {
         var list = SavedPages()

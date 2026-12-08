@@ -1,6 +1,6 @@
 # The app's own requests to an http site fail App Transport Security
 
-Status: open
+Status: fixed (16356a75)
 
 Found in the audit of what came from Webby
 ([`2026-12-07-webby-audit-ui.md`](../research/2026-12-07-webby-audit-ui.md), M1).
@@ -36,3 +36,17 @@ the native player was not played; that failure is inferred.
 Keep `NSAllowsArbitraryLoads` alone, which also covers web content and
 media. Add a test that reads Info.plist and fails when a key that turns it
 off is present.
+
+## Fixed
+
+Info.plist keeps `NSAllowsArbitraryLoads` alone.
+`AppTransportSecurityTests` reads both targets' Info.plist and fails when
+`NSAllowsArbitraryLoadsInWebContent`, `NSAllowsArbitraryLoadsForMedia` or
+`NSAllowsLocalNetworking` sits beside it; it failed on the old plist.
+
+`ats-probe.sh` now takes a built app and adds a variant with the ATS
+dictionary the build wrote into that app's Info.plist. With the Debug
+simulator build of the fix (2026-12-08), on macOS 27.2 and in a tvOS 27.2
+simulator alike, `none` and `both` fail with -1022 and `arbitraryOnly`
+and `built` get 200 from `http://example.com/`. Not checked: an http
+icon, list or video through the app itself, and the Apple TV.
