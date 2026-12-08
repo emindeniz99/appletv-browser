@@ -1664,14 +1664,18 @@ smart focus (step 14).
 
 ## Ongoing
 
-- Watch wBlock's own Rust engine, `wbe` (unreleased on 2026-11-21, three
-  weeks old, 22,792 lines). Once it is released and has settled for a few
-  months, judge it against SafariConverterLib on the comparison's criteria,
-  with its output on our lists measured
+- Watch wBlock's own Rust engine, `wbe`. It shipped in wBlock 4.0.0 on
+  2026-12-05 ([`research/2026-12-08-tracked-sources.md`](research/2026-12-08-tracked-sources.md)).
+  Once it has settled for a few months, not before March 2027, judge it
+  against SafariConverterLib on the comparison's criteria, with its output
+  on our lists measured
   ([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md#recommendation-keep-ours)).
   Rust now builds for the TV (`aarch64-apple-tvos`, Tier 2).
-- Review new Webby and Nebula commits line by line before taking anything
-  from them.
+- Review new Webby commits line by line before taking anything from them.
+  Nebula's own repository has been gone since some time after 2026-12-04;
+  the commit we cite, `0185dba`, lives on in
+  `jacknjill1689/appletv-nebula-browser`, now the root of its forks. Review
+  that copy's commits the same way.
 - Run [`test-pages.md`](test-pages.md) after engine and input changes.
 - CI runs on GitHub's `xcode-27` runner (`.github/workflows/ci.yml`); the
   merge gate on the owner's Mac stays the way into main.
