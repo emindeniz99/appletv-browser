@@ -120,7 +120,12 @@ final class TabManager {
             }
             nextOpened = (tabs.map(\.opened).max() ?? -1) + 1
             for tab in tabs { tab.delegate = tabDelegate }
-            selectedID = session.selected.flatMap { id in tabs.contains { $0.id == id } ? id : nil } ?? tabs.first?.id
+            let shown = tabs.first { $0.id == session.selected } ?? tabs.first
+            selectedID = shown?.id
+            // The tab on screen is the most recently used one, as after `select(_:)`: Back on a new
+            // tab returns to it, and it is one of the live engines
+            // (docs/bugs/2026-12-07-launch-tab-not-recently-used.md).
+            if let shown { touch(shown) }
         }
         if tabs.isEmpty {
             _ = newTab(url: settings.homePageURL, select: true, isPrivate: settings.openedWithLegacyPrivateBrowsing)

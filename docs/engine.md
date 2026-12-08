@@ -1641,7 +1641,10 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   page. On a tab's first page a tab another tab opened closes and that tab
   shows again; any other tab raises the toolbar, and a Back right after it
   leaves the app. An empty tab returns to its opener, else closes to the tab
-  used before it, else leaves the app. Which tab opened which
+  used before it, else leaves the app. After a relaunch the tab on screen
+  counts as used: until 2026-12-08 it did not, and Back on a New Tab showed
+  the tab beside the new one
+  ([bug](bugs/2026-12-07-launch-tab-not-recently-used.md)). Which tab opened which
   (`TabOpeners`, in `TabManager`) is kept in memory only: a link in a new
   tab and `window.open` keep their opener while the tab stays on its first
   page, a New Tab only until it loads a page. Before, Back on a first page
