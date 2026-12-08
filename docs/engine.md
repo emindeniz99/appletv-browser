@@ -6227,12 +6227,12 @@ its handler. The app plays the part of autoconsent's background worker:
   stays on screen unless the EasyList Cookie List hides it. Reject or
   Dismiss lists none and lets them press it. A rule counts when what its
   opt-out clicks, one way through its opt-in clicks too (steps that wait
-  are left out; an `if` gives one way per branch): 168 rules in 18.13.0, 54
+  are left out; an `if` gives one way per branch): 192 rules in 18.15.0, 65
   of them generic. `rules.json` holds the opt-in and the app does not ship
   it, so `scripts/vendor/autoconsent_notices.py` writes the names into
   `CookieBannerNotices.swift` at each update with the SHA-256 of the
   compact set, and `CookieBannerNoticesTests` fails when the compact set
-  changed without it. The list costs 2.7 KB in every `init` answer. A rule
+  changed without it. The list costs 3.1 KB in every `init` answer. A rule
   that presses the same button under another selector is missed
   (`remove-cookie-notice` names its OK button by XPath in the opt-out and
   by CSS in the opt-in). Hiding such a notice instead of leaving it was
