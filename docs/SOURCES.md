@@ -12,8 +12,8 @@ own understanding.
 
 | Repository | License | How we use it |
 | --- | --- | --- |
-| [soitswxlfee/Webby](https://github.com/soitswxlfee/Webby) (`jleybourne/Webby` until its owner renamed the account; that name is free now, so links and the `upstream` remote should move) | MIT | **Base.** We merge its updates after review. Its copyright notice stays in `LICENSE`. |
-| [alan-maldonado/appletv-nebula-browser](https://github.com/alan-maldonado/appletv-nebula-browser) | none | Ideas and behaviour only: WKWebView engine, video player, favorites grid, themes, and settings (Set Current Page as Home Page, a cache clear, the "about this setting" line, Text Size from 50%, and its Full Screen Player switch, which became When You Start a Video). |
+| [soitswxlfee/Webby](https://github.com/soitswxlfee/Webby) (`jleybourne/Webby` until its owner renamed the account; the `upstream` remote and our links use the new address, and `jleybourne` was still unregistered on 2026-12-08) | MIT | **Base.** We merge its updates after review. Its copyright notice stays in `LICENSE`. |
+| alan-maldonado/appletv-nebula-browser (deleted or made private between 2026-12-04 and 2026-12-08; the commit we read, `0185dba`, is still in [jacknjill1689's copy](https://github.com/jacknjill1689/appletv-nebula-browser/tree/0185dba)) | none | Ideas and behaviour only: WKWebView engine, video player, favorites grid, themes, and settings (Set Current Page as Home Page, a cache clear, the "about this setting" line, Text Size from 50%, and its Full Screen Player switch, which became When You Start a Video). |
 | [jvanakker/tvOSBrowser](https://github.com/jvanakker/tvOSBrowser) | none | The WKWebView line Nebula grew from. |
 | [jacknjill1689/appletv-nebula-browser](https://github.com/jacknjill1689/appletv-nebula-browser) | none | A public Nebula fork with video playback changes. We don't install its prebuilt builds. Ideas only, from branch `contrib/06-clicks-and-watched-live` (`d4b63bc`, `70b407a`): a window after a click on a link must go where the link goes, and a refused one leaves the link to open (`PopupGuard`, [`engine.md`](engine.md#pop-ups-and-tab-unders)). Its page-world script and its prompt per window were not taken. |
 | [sonalder-darlene/sofa-tv-browser](https://github.com/sonalder-darlene/sofa-tv-browser) | GPL-3.0 | Android TV browser with its own 4K player and a console pad layout. Ideas only, no code: a pop-under riding on a press on a picture link is refused because the window does not go where the pressed link goes (`63e7fff`; `PopupGuard`, [`engine.md`](engine.md#pop-ups-and-tab-unders)). Also looked at for remembered player choices and "says why". |
@@ -104,6 +104,7 @@ from it. The comparison's candidates (C1 to C57) say what each could give.
 | [vlad-chibisov/AirSurf](https://github.com/vlad-chibisov/AirSurf) | MIT (its layout follows jvanakker's unlicensed code; check file by file) | New browser, 2026-11-17 | A `MediaSource` stand-in for hls.js players; page subtitles in the system menu; a chooser of the page's videos. |
 | [timi2506/tvOS-Browser](https://github.com/timi2506/tvOS-Browser), [z3b3n/Navegador-TVOS](https://github.com/z3b3n/Navegador-TVOS), [Leo9481/tvOSBrowser-Swift](https://github.com/Leo9481/tvOSBrowser-Swift) | none | New browsers, 2026-11 | A Bluetooth mouse; web apps without browser chrome; adblock-rust built for tvOS. |
 | [akkanferhan/pano](https://github.com/akkanferhan/pano) | MIT | New browser, 2026-11-05 | OpenSubtitles search with the user's key. |
+| [Joshlucpoll/luna-atv](https://github.com/Joshlucpoll/luna-atv) | none | Amazon Luna's TV web app in tvOS's private `WKWebView`, 2026-12-07 | WebRTC for pages through a native bridge (its library is a 2.1 GB prebuilt framework, not to be taken); a W3C gamepad from GameController; the Siri Remote read through its physical input profile ([research/2026-12-08-tracked-sources.md](research/2026-12-08-tracked-sources.md#joshlucpollluna-atv-new-no-licence)). |
 | [irchriscott/tvOSBrowser](https://github.com/irchriscott/tvOSBrowser), [shishiv30/tvOSBrowser](https://github.com/shishiv30/tvOSBrowser), [blue0rabbit/appletv-casiopea](https://github.com/blue0rabbit/appletv-casiopea) | none | jvanakker and Nebula forks with real changes after 2026-11-08 | A Quality menu in the native player; a Gamepad API bridge; a POST endpoint a Shortcut can call. |
 
 ## Watching for new commits
@@ -116,27 +117,30 @@ browser rows were checked on 2026-11-08 for the comparison
 ([`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md));
 the library and list rows on 2026-11-07. Every row was checked again on
 2026-12-04 ([`research/2026-12-04-tracked-sources.md`](research/2026-12-04-tracked-sources.md)),
-which also added the rows from dennisek-lab down.
+which also added the rows from dennisek-lab down. The browser rows and
+wBlock were checked on 2026-12-08
+([`research/2026-12-08-tracked-sources.md`](research/2026-12-08-tracked-sources.md)),
+which added luna-atv; the library and list rows still show 2026-12-04.
 
 | Repository | Branch | Head when checked | Read through |
 | --- | --- | --- | --- |
-| soitswxlfee/Webby (was jleybourne) | main | `994fc15` (2026-10-30), same on 2026-12-04 | `994fc15` (our base; nothing newer) |
-| alan-maldonado/appletv-nebula-browser | main | `0185dba` (2026-11-03), same on 2026-12-04 | `0185dba` (settings 2026-11-07, every area 2026-11-08; file headers cite this commit) |
-| jvanakker/tvOSBrowser | master | `9b90e0e` (2026-03-08), same on 2026-12-04 | `9b90e0e` (2026-11-08, the code; its forks pushed since compared with it on 2026-12-04) |
-| jacknjill1689/appletv-nebula-browser | main and `contrib/01..06` | `de98faa` (2026-11-18, README only); branch heads `68289e6`, `acd390d`, `0dc3092`, `5641a82`, `546e071`, `6bc4540` (`contrib/06`, 2026-11-19) | every branch commit, 2026-12-04 |
-| merttmugras0-dotcom/appletv-nebula-browser | main | `adfb6a5` (2026-11-06), same on 2026-12-04 | `adfb6a5` (a workflow only) |
-| stormychel/AeroTV | master | `be43dfc` (2026-02-04), same on 2026-12-04 | `be43dfc`, every Swift file (2026-11-08) |
-| eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21), same on 2026-12-04 | `1e4fb82` (all 10 of Eugene's commits read 2026-11-07; the rest 2026-11-08) |
-| johncapfull/tvbro | jay | `2cfd08e` (2026-05-16), same on 2026-12-04 | `2cfd08e` |
-| fdm96/Orbrisa | main | `cd0efa3` (2026-11-06), same on 2026-12-04 | `cd0efa3` |
-| just-better-code/tvOSofaBrowse | master | `3ed848d` (2026-11-29, v2.22.5) | `3ed848d`: messages, file lists and the changelog of the 8 commits after `70f74eb` (2026-12-04); the VLC code not read line by line |
-| never88gone/HSBTVBrowser | main | `06798dd` (2026-10-01), same on 2026-12-04 | `06798dd` (docs only; the app is closed) |
-| never88gone/HSBRemoteBrowserTV | main | `9c22fbe` (2026-11-19) | `9c22fbe`, titles only for the 14 commits after `cf72daf` (2026-12-04) |
-| leehao178/tvOSBrowser | master | `3f5e7f7` (2026-11-07), same on 2026-12-04 | `3f5e7f7` |
-| truefedex/tv-bro (Android TV Bro) | master | `4cc2040` (2026-12-01) | `4cc2040`: the feature commits of the 81 after `ddffb8c` (2026-12-04); its D-pad pointer is the model for ours |
-| m-salehi-v/mrowser | main | `1639d3a` (2026-11-14) | `1639d3a`: the feature commits of the 85 after `dcfdcb6` (2026-12-04) |
-| NoMercyLabs/Arrowz-Browser | master | `7767c75` (2026-09-12), same on 2026-12-04 | `7767c75`, README and focus rules |
-| sonalder-darlene/sofa-tv-browser | main | `37a9ea8` (2026-11-23) | `37a9ea8`: the feature commits of the 51 after `6b3afc9` (2026-12-04) |
+| soitswxlfee/Webby (was jleybourne) | main | `994fc15` (2026-10-30), same on 2026-12-08 | `994fc15` (our base, `fcbffaa` in our history after the rewrite that removed the author's team and key IDs; nothing newer) |
+| alan-maldonado/appletv-nebula-browser | main | gone on 2026-12-08 (404); `0185dba` (2026-11-03) was the head on 2026-12-04 and is in jacknjill1689's copy | `0185dba` (settings 2026-11-07, every area 2026-11-08; file headers cite this commit) |
+| jvanakker/tvOSBrowser | master | `9b90e0e` (2026-03-08), same on 2026-12-08 | `9b90e0e` (2026-11-08, the code; its forks pushed since compared with it on 2026-12-04 and 2026-12-08) |
+| jacknjill1689/appletv-nebula-browser | main and `contrib/01..06` | `de98faa` (2026-11-18, README only); branch heads `68289e6`, `acd390d`, `0dc3092`, `5641a82`, `546e071`, `6bc4540` (`contrib/06`, 2026-11-19); same on 2026-12-08, now the root of Nebula's fork network | every branch commit, 2026-12-04 |
+| merttmugras0-dotcom/appletv-nebula-browser | main | `adfb6a5` (2026-11-06), same on 2026-12-08 | `adfb6a5` (a workflow only) |
+| stormychel/AeroTV | master | `be43dfc` (2026-02-04), same on 2026-12-08 | `be43dfc`, every Swift file (2026-11-08) |
+| eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21), same on 2026-12-08 | `1e4fb82` (all 10 of Eugene's commits read 2026-11-07; the rest 2026-11-08) |
+| johncapfull/tvbro | jay | `2cfd08e` (2026-05-16), same on 2026-12-08 | `2cfd08e` |
+| fdm96/Orbrisa | main | `cd0efa3` (2026-11-06), same on 2026-12-08 | `cd0efa3` |
+| just-better-code/tvOSofaBrowse | master | `c6d7bc6` (2026-12-06, v2.22.6) | `c6d7bc6`: its message, file list, changelog and plan (2026-12-08); before it, the 8 commits after `70f74eb` (2026-12-04), the VLC code not read line by line |
+| never88gone/HSBTVBrowser | main | `06798dd` (2026-10-01), same on 2026-12-08 | `06798dd` (docs only; the app is closed) |
+| never88gone/HSBRemoteBrowserTV | main | `e634cdb` (2026-12-07) | `e634cdb`: titles; the connection patch of `7af5f6a` (2026-12-08) |
+| leehao178/tvOSBrowser | master | `3f5e7f7` (2026-11-07), same on 2026-12-08 | `3f5e7f7` |
+| truefedex/tv-bro (Android TV Bro) | master | `4cc2040` (2026-12-01), same on 2026-12-08 | `4cc2040`: the feature commits of the 81 after `ddffb8c` (2026-12-04); its D-pad pointer is the model for ours |
+| m-salehi-v/mrowser | main | `1639d3a` (2026-11-14), same on 2026-12-08 (only its weekly block-list branches moved) | `1639d3a`: the feature commits of the 85 after `dcfdcb6` (2026-12-04) |
+| NoMercyLabs/Arrowz-Browser | master | `7767c75` (2026-09-12), same on 2026-12-08 | `7767c75`, README and focus rules |
+| sonalder-darlene/sofa-tv-browser | main | `29549f2` (2026-12-07, 1.3.2) | `29549f2`: the five feature commits of the 10 after `37a9ea8`, messages and file lists (2026-12-08) |
 | AdguardTeam/SafariConverterLib | master | `175c4b8` (2026-11-19, v4.3.2), same on 2026-12-04 | `175c4b8`: every line of `ContentBlockerConverter`, `FilterEngine` and the build plugin at `1cfdcaf`, then the whole diff to `175c4b8` ([audit](audits/2026-11-07-safariconverterlib.md#v432-2026-11-21)). To move: `scripts/vendor/update-safariconverter.sh`, read its diff, add to the audit. |
 | futamura/PunycodeSwift (was gumob) | main | `810da54` (5.0.0, 2026-11-23), 80 commits after `30a462b` | `30a462b`, all of it (audit above); then every line to `810da54` ([audit](audits/2026-12-04-punycodeswift-5.0.0.md), 2026-12-04). The pin stays at 3.0.0: swift-psl's manifest asks for exactly 3.0.0 (at the `gumob` address), and SwiftPM cannot resolve 4.x or 5.x beside it. Move when swift-psl does, with the steps at the end of that audit. |
 | ameshkov/swift-psl | master | `39b7536` (v1.1.213, 2026-12-02) | `c370fb7`, the code; the data files rebuilt from the Public Suffix List and compared (audit above). The 21 commits since change only the data (2026-12-04). Pinned at `efc24b5` (v1.1.209) on 2026-12-04, after checking that the 17 commits from `c370fb7` change only the three resource files. A newer release only changes the data: move the exact pin in both `Package.swift` files and resolve again. A new resolve writes `gumob/PunycodeSwift` into the `Package.resolved` files, because swift-psl's own manifest still names that address; put `futamura` back by hand (`lint:package-urls` fails until then). |
@@ -151,18 +155,19 @@ which also added the rows from dennisek-lab down.
 | darkreader/darkreader | main | `v4.9.136` (2026-12-03) | the `v4.9.135` release zip's manifest and the `chrome.*` calls of its background and content scripts |
 | dchest/tweetnacl-js | master | `e6141a2` (2025-08-15, README); npm 1.0.3 (`5bf1ff5`) still the latest release | 1.0.3's `nacl.js`, the parts the panel uses (above); the 16 commits after it are README and a test fix (2026-12-04). To move: replace the file from the npm tarball after checking its integrity, read the diff, run `mise run vectors` (its output must match `interop-vectors.json`) and the BrowserRemote tests. |
 | uBlockOrigin/uAssets | master | `d7e656b` (2026-12-04) | lists only, no code |
-| dennisek-lab/tvOSBrowser | main | `97257b7` (2026-11-21; 235 commits on jvanakker) | `97257b7`: titles, README, the YouTube HD bridge, DNS relay and translator (2026-12-04) |
-| vlad-chibisov/AirSurf | main | `8d4a423` (2026-11-17) | `8d4a423`: README, runtime files, the page agent's bridge, the subtitle injector header (2026-12-04) |
-| timi2506/tvOS-Browser | main | `e4c08c3` (2026-11-15) | `e4c08c3`: README, AirDrop, input, file server and controller code (2026-12-04) |
-| z3b3n/Navegador-TVOS | main | `01d2010` (2026-11-21) | `01d2010`: README and file tree only |
-| Leo9481/tvOSBrowser-Swift | swift | `c2071f4` (2026-12-02) | `c2071f4`: README and file tree only |
-| akkanferhan/pano | main | `6caf6bd` (2026-11-06) | `6caf6bd`: README only |
-| irchriscott/tvOSBrowser | master | `e346963` (2026-11-14; 6 commits on jvanakker) | `e346963` (2026-12-04) |
-| shishiv30/tvOSBrowser | master | `f30ad29` (2026-12-01; 5 commits on jvanakker) | `f30ad29` (2026-12-04) |
-| blue0rabbit/appletv-casiopea | main | `d67b3c7` (2026-11-26; 5 commits on Nebula) | `d67b3c7` (2026-12-04) |
-| halgurdh/tv-akhi | master | `fd58b13` | `fd58b13`, the 6 commits since 2026-11-08 |
-| wishissue/WishyBrowser | main | `5e7671a` | `5e7671a` (README and icons since 2026-11-08) |
-| 0xCUB3/wBlock | main | `d8b81ef` (2026-12-04); latest release 3.2.3, a 4.0 beta untagged | titles since 2026-11-21 and the engine's file list (the roadmap's Ongoing watch on `wbe`) |
+| dennisek-lab/tvOSBrowser | main | `97257b7` (2026-11-21; 235 commits on jvanakker), same on 2026-12-08 | `97257b7`: titles, README, the YouTube HD bridge, DNS relay and translator (2026-12-04) |
+| vlad-chibisov/AirSurf | main | `8d4a423` (2026-11-17), same on 2026-12-08 | `8d4a423`: README, runtime files, the page agent's bridge, the subtitle injector header (2026-12-04) |
+| timi2506/tvOS-Browser | main | `e4c08c3` (2026-11-15), same on 2026-12-08 | `e4c08c3`: README, AirDrop, input, file server and controller code (2026-12-04) |
+| z3b3n/Navegador-TVOS | main | `01d2010` (2026-11-21), same on 2026-12-08 | `01d2010`: README and file tree only |
+| Leo9481/tvOSBrowser-Swift | swift | `c2071f4` (2026-12-02), same on 2026-12-08 | `c2071f4`: README and file tree only |
+| akkanferhan/pano | main | `6caf6bd` (2026-11-06), same on 2026-12-08 | `6caf6bd`: README only |
+| irchriscott/tvOSBrowser | master | `e346963` (2026-11-14; 6 commits on jvanakker), same on 2026-12-08 | `e346963` (2026-12-04) |
+| shishiv30/tvOSBrowser | master | `d06b5dc` (2026-12-05; 7 commits on jvanakker) | `d06b5dc`: the input patch of `9896141` and the feature notes (2026-12-08) |
+| blue0rabbit/appletv-casiopea | main | `d67b3c7` (2026-11-26; 5 commits on Nebula), same on 2026-12-08 | `d67b3c7` (2026-12-04) |
+| halgurdh/tv-akhi | master | `fd58b13`, same on 2026-12-08 | `fd58b13`, the 6 commits since 2026-11-08 |
+| wishissue/WishyBrowser | main | `5e7671a`, same on 2026-12-08 | `5e7671a` (README and icons since 2026-11-08) |
+| 0xCUB3/wBlock | main | `bde0ffa` (2026-12-08); release 4.0.0 (2026-12-05), the first with `wbe` | the release notes of 4.0.0 and the titles of the 43 commits after `d8b81ef`; the messages and file lists of `b9d3f01`, `c565690`, `71a14b2`, `b655c90`, `0c4243b` (2026-12-08; the roadmap's Ongoing watch on `wbe`) |
+| Joshlucpoll/luna-atv | main | `d67de3f` (2026-12-07) | `d67de3f`: README, titles, the message and file list of `b48383e` (2026-12-08) |
 
 To see what is new since the commit we read through:
 
