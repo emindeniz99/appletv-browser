@@ -2623,8 +2623,18 @@ in [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-p
   `data-wb-dark="on"`. A script in the browser's isolated world sets it
   from document start on a page Dark Pages darkens (`PageAddOns`), so the
   page is never drawn light first; when the document is parsed it tests the
-  page as before (a body or root background darker than 40% luminance) and
-  turns it to `own` for a page dark by itself, which is then left alone.
+  page and turns the attribute to `own` for a page dark by itself, which is
+  then left alone. A page is dark by itself when the first painted
+  background of the body, the root, or the lowest element under the
+  screen's centre that covers three quarters of the screen (a full-page
+  wrapper over a transparent body) is darker than 40% luminance. The
+  script fills a 1×1 canvas, which the page never sees, with the computed
+  colour and reads the pixel back, so WebKit converts `oklch()`, `lab()`
+  and `color(display-p3 …)` to sRGB; reading the first three numbers of
+  the computed value as sRGB found every light `oklch()` background dark
+  until 2026-12-08 (docs/bugs/2026-12-07-dark-pages-misreads-modern-colours.md).
+  A wrapper that a script adds after the document is parsed is not seen:
+  such a dark page is darkened, as before.
   `BrowserTab.applyDarkPages` sets or removes it on the page on screen,
   with no reload. The page can see the attribute, and so learn that Dark
   Pages is on, but not the rule; and since every web view parses

@@ -76,14 +76,44 @@ public enum DarkPagesStyle {
         (function(on, fallback, early){
           var root = document.documentElement, attr = '\(attribute)';
           if (!root) { return 'off'; }
+          var probe;
+          // The luminance of a computed colour, 0 to 1, or null when it is fully transparent.
+          // WebKit converts any CSS colour (oklch(), lab(), color(display-p3 …)) to sRGB when it
+          // fills a 1×1 canvas, which is then read back; the canvas is never in the page.
           function lum(c) {
-            var m = (c || '').match(/[\\d.]+/g);
-            if (!m || m.length < 3 || (m.length > 3 && parseFloat(m[3]) === 0)) { return null; }
-            return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255;
+            if (probe === undefined) {
+              var canvas = document.createElement('canvas');
+              canvas.width = canvas.height = 1;
+              probe = canvas.getContext('2d', {willReadFrequently: true});
+            }
+            if (!c || !probe) { return null; }
+            probe.clearRect(0, 0, 1, 1);
+            probe.fillStyle = 'rgba(0, 0, 0, 0)';
+            probe.fillStyle = c;
+            probe.fillRect(0, 0, 1, 1);
+            var d = probe.getImageData(0, 0, 1, 1).data;
+            if (!d || d[3] === 0) { return null; }
+            return (0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2]) / 255;
+          }
+          // A page that paints its background on a wrapper over a transparent body and root: the
+          // lowest painted element at the screen's centre that covers most of the screen.
+          function wrapper() {
+            if (!document.elementsFromPoint) { return null; }
+            var stack = document.elementsFromPoint(innerWidth / 2, innerHeight / 2);
+            for (var i = stack.length - 1; i >= 0; i--) {
+              var e = stack[i];
+              if (e === root || e === document.body) { continue; }
+              var box = e.getBoundingClientRect();
+              if (box.width < innerWidth * 0.75 || box.height < innerHeight * 0.75) { continue; }
+              var bg = lum(getComputedStyle(e).backgroundColor);
+              if (bg !== null) { return bg; }
+            }
+            return null;
           }
           function ownDark() {
             var bg = document.body ? lum(getComputedStyle(document.body).backgroundColor) : null;
             if (bg === null) { bg = lum(getComputedStyle(root).backgroundColor); }
+            if (bg === null) { bg = wrapper(); }
             return bg !== null && bg < 0.4;
           }
           function shadows(each) {

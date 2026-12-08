@@ -153,6 +153,7 @@ def index(handler, query):
             ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
             ("/dark-sample", "Dark Pages' sampling page: default-coloured text, a black box, a picture, one in a shadow root, one in a background shorthand (?own=1: its own dark theme)"),
             ("/dark-attack", "A light page that looks for Dark Pages' colour filter rule in every style sheet it can reach"),
+            ("/dark-syntax", "Dark Pages' test of whether a page is dark already, one background per ?case= (white, oklch-light, lab-light, p3-white, dark, oklch-dark, wrapper-dark); the title reports on, own or none"),
             ("/dark-mix", "Dark Pages' hard cases: a dark logo, pictures, inline styles, a canvas, a video, a card styled from another origin without CORS (?cors=1 with it; ?images=N pictures)"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
@@ -4027,6 +4028,40 @@ def dark_state(handler, query):
         "new MutationObserver(report).observe(document.documentElement,{attributes:true});</script>"
     )
     return page("Dark state", "<p>A white page with dark text.</p>" + script)
+
+
+# The backgrounds Dark Pages must judge, by their colour syntax and where they are painted
+# (docs/bugs/2026-12-07-dark-pages-misreads-modern-colours.md): the light ones it darkens (`on`),
+# the dark ones it leaves as the page's own (`own`).
+DARK_SYNTAX = {
+    "white": "body{background:#fff}",
+    "oklch-light": "body{background:oklch(98.5% 0.002 247.8)}",
+    "lab-light": "body{background:lab(98 0 0)}",
+    "p3-white": "body{background:color(display-p3 1 1 1)}",
+    "dark": "body{background:#111;color:#eee}",
+    "oklch-dark": "body{background:oklch(20% 0.01 250);color:#eee}",
+    "wrapper-dark": "html,body{background:transparent;margin:0}#app{position:fixed;inset:0;background:#111;color:#eee}",
+}
+
+
+@route("/dark-syntax")
+def dark_syntax(handler, query):
+    # The title reads `Dark syntax <case> dark=<on|own|none>`, the root's data-wb-dark, so a UI test
+    # reads Dark Pages' decision from the sidebar's tab (DarkPagesTests).
+    case = query.get("case", ["white"])[0]
+    css = DARK_SYNTAX.get(case)
+    if css is None:
+        return handler.send(404, "unknown case", "text/plain")
+    script = (
+        "<script>function report(){var t='Dark syntax " + case + " dark='+"
+        "(document.documentElement.getAttribute('data-wb-dark')||'none');"
+        "if(document.title!==t){document.title=t;}}report();"
+        "new MutationObserver(report).observe(document.documentElement,{attributes:true});</script>"
+    )
+    return (
+        f"<!doctype html><html><head><meta charset=utf-8><title>Dark syntax {case}</title>"
+        f"<style>{css}</style></head><body><div id=app><p>Dark Pages test: {case}.</p></div>{script}</body></html>"
+    )
 
 
 @route("/dark-sample")
