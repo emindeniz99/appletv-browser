@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.1](https://github.com/emindeniz99/appletv-browser/compare/v0.5.0...v0.5.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **addresses:** keep path case in page keys, open LAN names with ports ([63529c9](https://github.com/emindeniz99/appletv-browser/commit/63529c9a1c21f9ef051d96b1a3e62f003c7f527e))
+* **ats:** allow the app's own http requests again ([16356a7](https://github.com/emindeniz99/appletv-browser/commit/16356a75a32c4f7d129fc4075f3a52b9df98d0ef))
+* **dark-pages:** judge a page's own dark theme by its real colour ([df70db7](https://github.com/emindeniz99/appletv-browser/commit/df70db7c0893382204b99719f2a8b58864ba62f2))
+* **history:** say the weekday or date on rows from earlier days ([634fe47](https://github.com/emindeniz99/appletv-browser/commit/634fe47b6dec2b215a7eeb64d988f3c619ec5682))
+* **page-input:** keep contenteditable=false out of the editable selectors ([87e849f](https://github.com/emindeniz99/appletv-browser/commit/87e849fc9ebc9e74afdc6dc9d6616f0d2c4ad85c))
+* **page-input:** prompt for date, time and every editable field ([2cd64f1](https://github.com/emindeniz99/appletv-browser/commit/2cd64f1ee5a1d82eafcdc3ce249a53908d2d60f5))
+* **settings:** name Reset Everything for what it clears ([31fe313](https://github.com/emindeniz99/appletv-browser/commit/31fe3137db46eb1c654df8f4d66cfe7543c4b9dc))
+* **settings:** stop calling Apple TV the default user agent ([29d2bc1](https://github.com/emindeniz99/appletv-browser/commit/29d2bc10f64d72a706c3111658354c3b19fce92a))
+* **start-page:** keep the page under Home's start page quiet and still ([21ced81](https://github.com/emindeniz99/appletv-browser/commit/21ced81aa9883767230102bf834664af526a3e9c))
+* **tabs:** cap the engines kept past the four at two ([1504fe7](https://github.com/emindeniz99/appletv-browser/commit/1504fe74b98a969b3abf2a30d0c0f57c3cf0bc01))
+* **tabs:** count the tab shown after a relaunch as recently used ([8233307](https://github.com/emindeniz99/appletv-browser/commit/8233307bc2911075c9ed00f6cc99b9435aee56b1))
+* **tabs:** keep the next tab on the closed tab's side ([cec44e1](https://github.com/emindeniz99/appletv-browser/commit/cec44e188e2c1c5e2dd1b23fc8580cf61b2cad76))
+* **tabs:** leave private browsing when Close All closes the private side ([7619d7c](https://github.com/emindeniz99/appletv-browser/commit/7619d7cebf4ee70320cf87758d30a3543eb52da7))
+* **tabs:** let the engine cap keep what the idle rule keeps ([1b9d195](https://github.com/emindeniz99/appletv-browser/commit/1b9d19539f0906eb26a3bf31fc62bca1d2651a29))
+* **tabs:** open a new tab on the private side from a private tab ([82e3adf](https://github.com/emindeniz99/appletv-browser/commit/82e3adff45727ec3d179f94067be693dc89e80f4))
+* **toolbar:** name a page's own load only once it commits ([3dc0765](https://github.com/emindeniz99/appletv-browser/commit/3dc0765dd1ed64b652d6d664859de63bf8642457))
+* **top-shelf:** draw a favourite's tile again once its icon arrives ([ad42c33](https://github.com/emindeniz99/appletv-browser/commit/ad42c335b52ba7f80ef132c8f5c9ceba85f47e85))
+* **user-agent:** turn Request Desktop Website off to the iPhone agent ([97e6dbe](https://github.com/emindeniz99/appletv-browser/commit/97e6dbec9e53cf66d15fbe16adfdb657027157d1))
+
 ## [0.5.0](https://github.com/emindeniz99/appletv-browser/compare/v0.4.0...v0.5.0) (2026-12-05)
 
 
