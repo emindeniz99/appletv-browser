@@ -29,7 +29,7 @@ job today.
 | React Aria (four packages in the phone panel) | Take after 2026-12-09 17:20 UTC |
 | cryptography 51.0.1, idna 3.21 (TV scripts' lock) | Take after 2026-12-11 04:08 UTC |
 | ClearURLs rules | Take `c10b137` after 2026-12-14 19:51 UTC: one LinkedIn exception |
-| mise in CI, 2026.11.14 | Read 2026.11.16's code, then take it (below) |
+| mise in CI, 2026.11.14 | **Take 2026.11.16**: code read after the check (below) |
 | Everything else | Current, or held on purpose (below) |
 
 Two corrections to the 2026-12-04 note
@@ -61,7 +61,7 @@ does.
 | Python | `.python-version` | 3.14.10 | 3.14.10 (2026-10-25) | yes | Current |
 | Bun | `mise.toml` | 1.4.5 | 1.4.5 (2026-11-19) | yes | Current. Its four advisories of Oct and Nov are fixed in 1.4.4 and 1.4.5 |
 | uv | `mise.toml` | 0.13.6 | 0.13.13 (2026-12-04) | 0.13.10 yes, 0.13.12 at 22:26 UTC today | Take 0.13.12 tonight; 0.13.13 passes 2026-12-11 |
-| mise (CI) | `ci.yml` | 2026.11.14 | 2026.12.5 (2026-12-07) | 2026.11.16 yes | Hold (below) |
+| mise (CI) | `ci.yml` | 2026.11.14 | 2026.12.5 (2026-12-07) | 2026.11.16 yes | Take 2026.11.16 (code read, below). 2026.12.5 passes 2026-12-14 |
 | actions/checkout | `ci.yml` | 7.0.1 | 7.0.1 (2026-07-20) | yes | Current |
 | actions/cache | `ci.yml` | 6.1.0 | 6.1.0 (2026-06-26) | yes | Current |
 | jdx/mise-action | `ci.yml` | 5.3.0 | 5.6.0 (2026-12-07) | 5.4.0 yes, 5.5.0 at 18:24 UTC today | Merge PR #8 (5.4.0). 5.5.0 adds a `min_version` input, 5.6.0 a `cache_tasks` input; we use neither |
@@ -263,15 +263,106 @@ swift-psl row in `SOURCES.md` for the steps. One sentence there is out of
 date: it says to put `futamura` back by hand, but since `9cc25ddc` the
 resolved files keep `gumob`.
 
+### mise in CI, 2026.11.14 to 2026.11.16: take
+
+Read after the check, the same day. The check held this pin because it had
+read only the release notes. The repository is public and CI runs this
+binary on every push.
+
+**The release.** Tag `v2026.11.16` is an annotated tag GitHub verifies as
+signed, on commit `446c1308`, published 2026-11-30 11:32 UTC (2026.11.15:
+2026-11-29). The release ships `packslip.sigstore.json`; its certificate
+names `jdx/mise/.github/workflows/release.yml@refs/tags/v2026.11.16` and
+source commit `446c1308`, and it lists
+`mise-v2026.11.16-macos-arm64.tar.zst`, the asset the action downloads.
+mise-action 5.4.0 (`src/packslip.ts`) checks that bundle against that exact
+workflow identity and tag, and refuses a release from 2026.9.3 on that
+ships none. `ci.yml` sets no `sha256` input, which would skip the check.
+
+**What I read.** The diff from `v2026.11.14` to `v2026.11.16` is 164
+commits and 894 files, +133,148/−11,588 lines, from shallow clones in the
+downloads folder. Nothing from it was built or run. Three reviewers read
+the parts our CI runs, each against its own question list, and I checked
+their key claims in the source:
+
+- **Installing our three tools** (`core:bun`, `aqua:astral-sh/uv`,
+  `core:python` from `.python-version`): `bun.rs`, `python.rs`, `uv.rs`,
+  the `aqua.rs` diff, `mise-sigstore`, the GitHub, token, netrc, HTTP and
+  archive code in `mise-util`, both `versions_host.rs`, the toolset install
+  code. About 10,000 changed lines read in full. Skimmed: the rest of the
+  attestation cache (`sigstore.rs`), `backend/mod.rs`, `static_helpers.rs`,
+  `packslip.rs`. Not read: `src/backend/github.rs` and `asset_matcher.rs`
+  (aqua and the core plugins do not import them), lock generation.
+- **Config, trust and env**: `cli/trust.rs`, `typed_consent.rs`,
+  `settings.toml`, `settings.rs`, `src/env.rs`, the trust parts of
+  `config_file/mod.rs` and `config/mod.rs`, env directives, age decryption.
+  About 7,500 lines in full. Skimmed: `mise_toml.rs`, `miserc.rs`, the
+  task-include half of `config/mod.rs`. Not read: `mise-util/src/tera.rs`
+  and the env glob helpers, which only run for templates and env files we
+  do not have.
+- **Tasks and exec**: `task_executor.rs`, `task/mod.rs`,
+  `task_script_parser.rs`, `cli/run.rs`, `cli/exec.rs`, `shims.rs`, both
+  `path_env.rs`, the shells, `sandbox/mod.rs`, daemons. About 9,700 lines,
+  all non-test code in full.
+- **Skimmed by file, one line each:** `crates/mise-system` (25,800 lines),
+  `mise-system-packages` and `src/cli/bootstrap*` are `mise bootstrap`
+  (remote hosts, pull mode, macOS users, firewall, power), which only
+  `mise bootstrap` and `mise system` reach. `crates/vfox`, the go, conda,
+  npm, cargo, spm, java, ruby, node and s3 backends, `mise-oci`,
+  `mise-lsp` and `mise-brew-relocation` serve tools we do not install.
+  `src/lockfile*` only runs for a project with a `mise.lock` or the
+  `lockfile` setting. The rest is tests, docs, e2e scripts and upstream CI.
+- **Dependencies:** `Cargo.lock` moves about 100 crates, almost all patch
+  releases. New: `jiff` 1, `faster-hex` 2, `maybe-dangling`, `winreg`,
+  `age-core`, `jdx-tar` (bootstrap). Removed: `ubi`, `binstall-tar`, the
+  vendored OpenSSL. I read the version list, not the crates.
+
+**What changed for us.**
+
+- One request stops: mise no longer reports each install to
+  `mise-versions.jdx.dev/t` (#16119). The version lists and Python build
+  index still come from mise-versions, as before. A diff of every host in
+  the code found no new one; the new GitHub API calls are fallbacks for a
+  failed Bun download and for an attestation set mise-versions returns
+  that fails the check.
+- Tokens: `GITHUB_TOKEN` still goes only to GitHub's API and raw-content
+  hosts. Credentials now stay with the scheme, host and port they belong
+  to, and `credential_command` runs from `$HOME`.
+- Verification got stricter, none of it weaker. uv's attestations must name
+  tag `0.13.6`, and its download URL must name the asset; the
+  `astral-sh/uv` registry entry is byte-identical. Python's attestations
+  must name the build's tag, and its URL must be python-build-standalone's.
+  Bun's check is unchanged: the zip against `SHASUMS256.txt` from the same
+  release, unsigned. Archive extraction refuses link chains over 40 and
+  paths that leave the install folder through `..`.
+- Trust: CI still trusts the checkout. `config_file/mod.rs` keeps "in
+  tests/CI we trust everything", and the action's absolute
+  `MISE_TRUSTED_CONFIG_PATHS` matches too; 2026.11.15 drops only relative
+  entries. The new gates on task scripts pass through the same check.
+- Tasks: a `run` string with no forwarded arguments reaches `sh -c` byte
+  for byte, as before. `depends` order and parallelism are unchanged. The
+  command-wrapper folder now leads `PATH` (#16070), but mise adds it only
+  for a `[wrappers]` table or `core:rust`, and we have neither.
+- No `mise.lock` appears. `mise install`, `ls` and `env` create one only
+  with the `lockfile` setting, as in 2026.11.14, so lock format 5 does not
+  reach us. We name no `ubi:` tool.
+- New defaults: `tool_request_limit = 1000` (we request three versions) and
+  `task.ls_global = true` (listing only).
+
+Verdict: clean. The change is the one line in `ci.yml`. CI shows whether
+it installs; the gate does not run CI.
+
+**The Mac's mise** (2026.10.24, Homebrew) needs nothing for this change.
+If it moves to 2026.11.15 or later, know one changed default (#16096): a
+mise command you type in a terminal, `mise ls` or `mise env` included,
+trusts that folder's config without asking, when you own every file on the
+way. Before, only `run`, `exec`, `install` and `watch` did that. So
+`mise ls` in a fresh clone of someone else's branch now runs that config's
+templates. Worktrees of this checkout were trusted already. Setting
+`paranoid` keeps the prompt.
+
 ## Held, with reasons
 
-- **mise in CI (2026.11.14).** 2026.11.16 passes. The repository has been
-  public since 2026-12-04 and CI runs on every push, so the pin matters now
-  (corrected by the coordinator; the first draft said CI waits for the
-  public flip). 2026.11.15 tightens trust and download checks, removes the
-  `ubi:` backend and starts lock format 5; we use no `ubi:` tool and keep no
-  `mise.lock`. Its code is a large Rust diff that I read through the
-  release notes only, so read the code before moving the pin.
 - **lucide-react.** 1.84.0 changes `Icon.mjs` only in its licence comment,
   adds icons and redraws `hockey-stick`, `list-clock`, `party-popper` and
   `rugby-ball`; the panel imports none of the four, so nothing the panel
