@@ -457,6 +457,7 @@ Found by reading the code. None are marked `TODO`/`FIXME` in the source (there a
 - **Native video only finds direct files.** `blob:` URLs (Media Source streams, e.g. YouTube) are skipped, so many video sites report "No playable video found". Only the first URL found is played.
 - **Error 102** is filtered by number alone (`nsError.code != 102`) regardless of domain.
 - **The address names a load before it commits.** `shouldStartLoad` sets the tab's `url` to every main-frame navigation's target, so a page that sends itself to a host that never answers stays on screen under that host's name and lock. This browser names a page's own load only once it commits (2026-12-08, `ShownAddress`).
+- **Home's start page leaves the page running.** `showStartPage()` keeps the engine's page for Back but neither silences it nor stops its own navigation, which takes the start page away. This browser suspends its media and refuses the page's own loads there (2026-12-08).
 
 ### Settings and behaviour mismatches
 

@@ -2442,6 +2442,16 @@ def audio(handler, query):
     start = query.get("start", [""])[0]
     if reports and start.isdigit():
         reports += f"setTimeout(function() {{ report('try'); a.play(); }}, {int(start) * 1000});"
+    # ?go=<s> reports `go` that many seconds after load and sends the page to itself again,
+    # without autoplay, whose load reports `ready`: a page that navigates on its own, as a meta
+    # refresh or a player's next item does. Under the start page the load must not happen
+    # (docs/bugs/2026-12-07-start-page-over-live-page.md).
+    go = query.get("go", [""])[0]
+    if reports and go.isdigit():
+        reports += (
+            f"setTimeout(function() {{ report('go'); location.href = '/audio?report={report_id}&left=1'; }},"
+            f" {int(go) * 1000});"
+        )
     return page(
         "Audio page",
         f'<audio id=a controls loop{autoplay} src="/test.mp4"></audio>'

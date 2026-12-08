@@ -714,6 +714,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         case background, covered, nativePlayer
         /// Reader shows over the page, which is hidden under it.
         case reader
+        /// The start page from Home covers the page, which stays under it for Back
+        /// (`showStartPage`). Lifted when the page comes back or a new document commits.
+        case startPage
         /// The profile locked again: whoever listened may have gone, so the tabs playing behind
         /// stop too. The right PIN lifts it (`BrowserViewController.profileDidUnlock`).
         case locked
@@ -911,9 +914,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Shows the native start page. The engine keeps its page underneath so Menu can return to it.
+    /// The page stays quiet and where it is meanwhile: its media is suspended, and a load it
+    /// starts is refused (`webView(_:shouldStartLoad:…)`;
+    /// docs/bugs/2026-12-07-start-page-over-live-page.md).
     func showStartPage() {
         closeDocument(showingPage: false)
         captureSnapshot()
+        if webView != nil, !suspendMedia(true, for: .startPage) { pauseMedia() }
         webView?.stopLoading()
         resetProgress()
         failure = nil
@@ -959,6 +966,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let scheme = current.scheme, scheme == "http" || scheme == "https"
         else { return false }
         url = current
+        suspendMedia(false, for: .startPage)
         syncFromEngine()
         return true
     }
@@ -1805,6 +1813,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard let target = request.url else { return true }
         let byBrowser =
             destination == .mainFrame && addressRule.isBrowsers(target, kind: kind, isRedirect: isRedirect)
+        // The start page covers the page, which stays under it for Back: a load the page starts
+        // (a meta refresh, a redirect, the next item of a player) would take the start page away.
+        // Refused; the page is where it was when the user goes back to it.
+        if destination == .mainFrame, url == nil, webView.url != nil, !byBrowser {
+            Diagnostics.log(.navigation, "Start page: refused a load the page under it started (\(kind))")
+            return false
+        }
         // YouTube's own Open App buttons (`youtube:`, `vnd.youtube:`, a YouTube `intent:`) open the
         // YouTube app, when the user pressed them; any other address of an app is cancelled below.
         if destination != .subframe, let app = YouTubeLink.appAddress(forNavigationTo: target) {
@@ -2217,6 +2232,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if let current = webView?.url, let scheme = current.scheme?.lowercased(), scheme == "http" || scheme == "https"
         {
             url = current
+            suspendMedia(false, for: .startPage)
             syncFromEngine()
         } else {
             url = nil
@@ -2501,12 +2517,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         committedPage = webView.url
         addressRule.committed()
         // The new document is on screen: the tab names it from here (the page's own load was not
-        // named while it waited).
+        // named while it waited), and the start page's suspension ends with the page it covered.
         if url != nil, let current = webView.url, let scheme = current.scheme?.lowercased(),
             scheme == "http" || scheme == "https"
         {
             url = current
         }
+        suspendMedia(false, for: .startPage)
         redirectGuard.committed(webView.url)
         popupGuard.committed()
         stoppedRedirect = nil

@@ -1302,6 +1302,18 @@ The toolbar stands over the start page, expanded, and the shelves start
 under it ([The toolbar](#the-toolbar)); its address took the place of the
 search field the page had until stage 6a.
 
+**Home shows this page over the tab's page** when no home page is set (Siri's
+Start Page, the phone's Home): the page stays in the engine, so Back shows it
+again where it was (`BrowserTab.showStartPage`, `resumeFromStartPage`). Since
+2026-12-08 it waits there quietly. Its media is suspended for the start page
+(`MediaSuspension.startPage`), lifted by Back or the next document's commit,
+and a main-frame load the page starts by itself (a meta refresh, a script
+redirect, a player's next item) is refused; only the browser's own loads go
+ahead (`ShownAddress`). Before, Webby's start page left the page playing under
+it, and the page's own navigation took the start page away
+(docs/bugs/2026-12-07-start-page-over-live-page.md;
+`ClosedPagesTests/testStartPageFromHomeHoldsThePageUnderIt`).
+
 **A new tab shows this page, not the search screen,** with focus on the first
 item of the first shelf (design stage 4): the item carries the identifier
 `start.first`, which the focus UI tests and `wb` name; with no shelf, focus is on
@@ -6490,7 +6502,8 @@ idle timer changes. Interruptions of the app's audio session are logged
 too.
 
 **Suspended, not paused.** A tab that goes to the background, and the page
-under the menu, a panel or the search screen, have their media suspended
+under the menu, a panel, the search screen or the start page from Home, have
+their media suspended
 (`setAllMediaPlaybackSuspended:completionHandler:`): it stops where it is,
 the page cannot start it again, and it plays on from there when the tab is
 shown or the screen closes. Before, a background tab's media was paused
@@ -6502,8 +6515,8 @@ again within a second, which played and decoded it under AVKit with the
 sound doubled (docs/bugs/2026-11-08-watchdog-replay-under-player.md). The pause comes first, so the video
 stays paused when the player closes and is moved to the player's position
 as before; the suspension ends before that move. Suspensions come in pairs:
-the tab keeps its reasons (background, covered, native player, Reader, a
-locked profile, closing) and resumes when none is left, so a menu opened
+the tab keeps its reasons (background, covered, native player, Reader, the
+start page, a locked profile, closing) and resumes when none is left, so a menu opened
 and closed during Picture in Picture does not wake the page. Nothing lifts
 closing ([Closing a page](#closing-a-page)). Keep Playing is not affected: the player's tab
 reports nothing playing while suspended, so it is never kept playing

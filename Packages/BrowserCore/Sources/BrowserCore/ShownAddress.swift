@@ -16,6 +16,9 @@
 //  clicked and one a page's timer clicked reach WebKit alike (`RedirectGuard`); both count as the
 //  page's. The status capsule shows the load's progress either way.
 //
+//  The same record lets the start page hold the page under it: a load the page starts there is
+//  refused (`BrowserTab`, docs/bugs/2026-12-07-start-page-over-live-page.md).
+//
 
 import Foundation
 
