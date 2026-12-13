@@ -15,15 +15,45 @@ public struct PlaybackFailure: Equatable, Sendable {
     public var reason: String
     /// The host the video came from, or empty when it has none.
     public var host: String
+    /// The HTTP status a server answered, when AVFoundation's error names one (`httpStatus`).
+    public var status: Int?
+    /// The host whose server answered `status`, when the player knows it: a segment's host, which
+    /// may not be the video's own.
+    public var failingHost: String?
 
-    public init(reason: String, url: URL?) {
+    public init(reason: String, url: URL?, status: Int? = nil, failingHost: String? = nil) {
         self.reason = reason
         host = url?.host() ?? ""
+        self.status = status
+        self.failingHost = failingHost
     }
 
     /// The alert's message: the reason, then the host on its own line.
     public var message: String {
         host.isEmpty ? reason : "\(reason)\n\(host)"
+    }
+
+    /// The message with `statusLine` (what the server answered, in the viewer's language) after
+    /// the reason, and the host that answered in place of the video's.
+    public func message(statusLine: String?) -> String {
+        guard let statusLine else { return message }
+        let shown = failingHost ?? host
+        return shown.isEmpty ? "\(reason)\n\(statusLine)" : "\(reason)\n\(statusLine)\n\(shown)"
+    }
+
+    /// The HTTP status AVFoundation's texts name: `HTTP 429: (unhandled)` in a CoreMedia error's
+    /// description or an error log event's comment. A failed segment reaches the player as a
+    /// generic URL error (`-1008` for 429, `-1100` for 404) wrapping one of these.
+    public static func httpStatus(in texts: [String]) -> Int? {
+        for text in texts {
+            var rest = text[...]
+            while let found = rest.range(of: "HTTP ") {
+                let digits = rest[found.upperBound...].prefix(while: \.isNumber)
+                if digits.count == 3, let status = Int(digits), (100..<600).contains(status) { return status }
+                rest = rest[found.upperBound...]
+            }
+        }
+        return nil
     }
 
     /// Holds a failure until the player is on screen, and lets one alert through per session:

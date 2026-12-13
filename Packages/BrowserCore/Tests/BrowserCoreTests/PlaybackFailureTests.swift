@@ -48,6 +48,39 @@ import Testing
         #expect(pending.failed(again) == nil)
     }
 
+    /// AVFoundation hides a segment server's answer behind a generic error (`NSURLErrorDomain
+    /// -1008 resource unavailable` for a 429), with the status only in the text of the error it
+    /// wraps or of the item's error log. The alert and the log say what the server answered.
+    @Test("The HTTP status is read from AVFoundation's texts; none when no text names one")
+    func httpStatus() {
+        #expect(PlaybackFailure.httpStatus(in: ["HTTP 429: (unhandled)"]) == 429)
+        #expect(
+            PlaybackFailure.httpStatus(in: [
+                "resource unavailable",
+                "The operation couldn’t be completed. (CoreMediaErrorDomain error -16845 - HTTP 404: File Not Found)",
+            ]) == 404)
+        #expect(PlaybackFailure.httpStatus(in: ["Segment exceeds specified bandwidth for variant"]) == nil)
+        #expect(PlaybackFailure.httpStatus(in: ["HTTP 99: x", "HTTP 1000: y"]) == nil)
+        #expect(PlaybackFailure.httpStatus(in: []) == nil)
+    }
+
+    /// "Not found" with the video's host read as if the player's own address were gone, while the
+    /// server that failed was a segment host the viewer never sees: the alert names that host and
+    /// the status it answered.
+    @Test("With a server's answer, the message names its status and the host that answered")
+    func statusAndFailingHost() {
+        var failed = failure
+        failed.failingHost = "mirror.example"
+        #expect(
+            failed.message(statusLine: "The server answered 429.")
+                == "Cannot Open\nThe server answered 429.\nmirror.example")
+        failed.failingHost = nil
+        #expect(
+            failed.message(statusLine: "The server answered 429.")
+                == "Cannot Open\nThe server answered 429.\ncdn.example.com")
+        #expect(failure.message(statusLine: nil) == failure.message)
+    }
+
     /// Play Without Checking hands the stream to AVFoundation unchecked. After the loader refused
     /// what a playlist named (a `file:` key, a redirect to `file:`), that is exactly what a hostile
     /// page wants the viewer to press, so the alert does not offer it; with the setting off there

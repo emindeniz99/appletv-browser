@@ -264,7 +264,7 @@ final class NativeVideoPlayer: NSObject {
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             Task { @MainActor in
                 if item.status == .failed, let error = item.error {
-                    self?.playbackFailed(error)
+                    self?.playbackFailed(error, item: item)
                 }
                 guard let self, item.status == .readyToPlay, self.statusObservation != nil else { return }
                 self.statusObservation = nil
@@ -281,7 +281,7 @@ final class NativeVideoPlayer: NSObject {
         ) { [weak self] notification in
             let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? any Error
             MainActor.assumeIsolated {
-                self?.playbackFailed(error ?? CocoaError(.fileReadUnknown))
+                self?.playbackFailed(error ?? CocoaError(.fileReadUnknown), item: item)
             }
         }
         if let mediaSelectionObserver { NotificationCenter.default.removeObserver(mediaSelectionObserver) }
@@ -332,12 +332,24 @@ final class NativeVideoPlayer: NSObject {
                 + "the TV's Match Content \(matching.map { $0 ? "on" : "off" } ?? "unknown")")
     }
 
-    /// AVPlayer cannot play the video: logs it and tells the user, once, with the reason and the
-    /// host, as soon as the player is on screen.
-    private func playbackFailed(_ error: any Error) {
+    /// AVPlayer cannot play the video: logs it and tells the user, once, with the reason, what the
+    /// server answered and the host, as soon as the player is on screen. A segment that failed on
+    /// one of the hosts a stream spreads its segments over plays on from where it stopped, with the
+    /// stream's other hosts (`PlaybackLoader.segmentFailed`), once per host.
+    private func playbackFailed(_ error: any Error, item: AVPlayerItem) {
+        // A failure of an item replaced since (playing on, Play Without Checking) is old news.
+        guard item === player.currentItem else { return }
         let nsError = error as NSError
         Diagnostics.log(
             .video, "Native player failed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)")
+        let answer = Self.serverAnswer(to: nsError, in: item)
+        if let status = answer.status {
+            Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
+        }
+        if let url = answer.url, let loader, !hasFinished, loader.segmentFailed(url, status: answer.status) {
+            playOnWithOtherHosts()
+            return
+        }
         if TestMode.mediaAddressLog {
             // What AVFoundation itself fetched and failed on: segments and redirects never reach the loader.
             var underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
@@ -357,10 +369,54 @@ final class NativeVideoPlayer: NSObject {
                     .video, "Media address log: access log \(event.uri ?? "") server \(event.serverAddress ?? "")")
             }
         }
+        let failingHost = answer.url.flatMap { MediaLoaderAddress.original(of: $0)?.url ?? $0 }?.host()
         guard !hasFinished,
-            let failure = failures.failed(PlaybackFailure(reason: nsError.localizedDescription, url: sourceURL))
+            let failure = failures.failed(
+                PlaybackFailure(
+                    reason: nsError.localizedDescription, url: sourceURL, status: answer.status,
+                    failingHost: failingHost))
         else { return }
         showFailure(failure)
+    }
+
+    /// What a server answered, as far as AVFoundation tells: the HTTP status in the error's texts
+    /// or its error log (`PlaybackFailure.httpStatus`), and the address of the request it answered
+    /// with the kind of request, from the newest error log event that names a status.
+    private static func serverAnswer(
+        to error: NSError, in item: AVPlayerItem
+    ) -> (status: Int?, url: URL?, kind: String) {
+        var texts = [error.localizedDescription]
+        var underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
+        while let next = underlying {
+            texts.append(next.localizedDescription)
+            underlying = next.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        let events = item.errorLog()?.events ?? []
+        let failed = events.last { PlaybackFailure.httpStatus(in: [$0.errorComment ?? ""]) != nil }
+        let status =
+            PlaybackFailure.httpStatus(in: texts)
+            ?? failed.flatMap { PlaybackFailure.httpStatus(in: [$0.errorComment ?? ""]) }
+        let url = failed?.uri.flatMap(URL.init(string:))
+        let kind =
+            url.flatMap { MediaLoaderAddress.original(of: $0)?.kind.rawValue }
+            ?? (url.map { ["m3u8", "m3u"].contains($0.pathExtension.lowercased()) ? "playlist" : "segment" }
+                ?? "request")
+        return (status, url, kind)
+    }
+
+    /// Plays the same video again in this player, through the same loader, from where it stopped:
+    /// the loader now sends the failed host's segments to the stream's other hosts.
+    private func playOnWithOtherHosts() {
+        guard let loader else { return }
+        let failed = player.currentItem
+        let position = player.currentTime().seconds
+        let start = position.isFinite && position > startTime ? position : startTime
+        Diagnostics.log(.video, "Native player: playing on from \(Int(start)) s with the stream's other hosts")
+        let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
+        let item = AVPlayerItem(asset: asset)
+        item.externalMetadata = failed?.externalMetadata ?? []
+        observe(item, start: start, isResuming: false)
+        player.replaceCurrentItem(with: item)
     }
 
     /// An alert over the player; OK closes the player too, since there is nothing to watch. With
@@ -377,7 +433,14 @@ final class NativeVideoPlayer: NSObject {
         if loader?.hasRefused == true {
             Diagnostics.log(.video, "Native player: no Play Without Checking, the loader refused part of the stream")
         }
-        var message = failure.message
+        var message = failure.message(
+            statusLine: failure.status.map {
+                String(
+                    localized: "The server answered \($0): \(HTTPURLResponse.localizedString(forStatusCode: $0)).",
+                    comment:
+                        "Can't Play This Video: the HTTP status a video server answered, such as 429, then the system's name for it, such as too many requests"
+                )
+            })
         if unchecked {
             message +=
                 "\n\n"

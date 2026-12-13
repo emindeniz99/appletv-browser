@@ -5822,6 +5822,67 @@ own AVPlayerViewController
     and one to another host keeps the Referer, as a segment did before. An
     initialization section is fetched by the loader (AVFoundation takes it
     as data).
+  - **Segments on several hosts** (2026-12-13,
+    [bug](bugs/2026-12-13-segment-mirror-rate-limited.md)). A film site's
+    embedded player spreads one media playlist's segments over nine hosts
+    that hold the same files under the same path, and its own player
+    fetches a refused segment from another host. One host answered 429
+    (rate limited) to every request. AVFoundation has no such fallback: it
+    ended playback at the first segment there with `NSURLErrorDomain -1008`,
+    and a 404 gives `-1100`, "The requested URL was not found on this
+    server", under the video's host. The rewrite now notes the hosts each
+    media playlist puts its segments on (`PlaylistRewrite.Result.segmentOrigins`),
+    and the loader keeps them as groups (`SegmentMirrors`). A segment on a
+    host of a group waits for a check of that host: the loader asks for its
+    first byte (`Range: bytes=0-0`, the player's request rules, 6 s), once
+    per host, and every segment on that host waits on the same check.
+    A host that answers outside 2xx, or not at all, has failed; its
+    segments go to the same path and query on the next host of the group
+    that answered, then on one not checked yet. Only hosts the playlist
+    named count, with the segment's own scheme, so the player contacts no
+    host the stream did not name and never drops from https to http. When
+    every host failed, the segment keeps its address and AVFoundation
+    meets the server's answer. A stream on one host gets no check and no
+    wait.
+    A host that starts refusing later (a rate limit reached midway) fails
+    the player once: the player reads the failed request from the item's
+    error log, the loader marks that host failed
+    (`PlaybackLoader.segmentFailed`), and the player makes a new item
+    through the same loader and plays on from where it stopped, once per
+    host. The log says `Native player: one of the stream's segment hosts
+    answered 429; its segments come from the others` and `playing on from
+    <n> s with the stream's other hosts`, without hosts or addresses.
+    Simulator (tvOS 27.2, `/mirrors`, segments alternating between the test
+    server's two names, the other one refusing):
+    `PlaybackHardening.testSegmentOnARefusingHostPlaysFromAnother`
+    (`?bad=429`, `?bad=404`), `testHostThatStartsRefusingMidwayPlaysOn`
+    (`?bad=later`), `testSeekIntoASegmentOnARefusingHostPlays` (`&start=17`)
+    and `testCantPlayThisVideoSaysWhatTheServerAnswered` (`?bad=single`).
+    AirSurf reopens a stream that broke off at the same position, the
+    first time with a fresh address from the page, for signed links that
+    expire. That covers an expired token. This site had none (its first
+    master address still answered five minutes later), and taking a fresh
+    address from the page is not built here.
+  - **What the server answered** (same day). AVFoundation reports a failed
+    segment as a generic URL error and keeps the HTTP status in the text of
+    the error it wraps (`CoreMediaErrorDomain -16845`, "HTTP 429:
+    (unhandled)") and in the item's error log. Can't Play This Video now
+    reads it (`PlaybackFailure.httpStatus`) and shows "The server answered
+    429: too many requests." over the host that answered, which for a
+    segment is not the video's own host. The log says `Native player: the
+    server answered 429 for a segment`. The loader logs its first 12 data
+    requests (range asked, status, range answered, bytes) and after that
+    only unusual ones: an error, a range other than the one asked, fewer
+    bytes than asked. A film makes hundreds of requests and the log keeps
+    128 KB. No line names an address.
+  - **Byte ranges answered badly** (same day, checked by hand in the
+    simulator, no UI test). `/hostile-range?mode=cap` serves the
+    three-minute film in answers of at most 64 KB, whatever was asked: the
+    loader ends each request short and AVFoundation asks again from where
+    the answer stopped, so the film played from 62 s to 104 s with no
+    alert. `?mode=ignore` answers every range with 200 and the whole file;
+    the toolbar offered no Play Video for it, so the loader's skip over a
+    200 answer is still unchecked.
   - Off, the player loads as before: AVFoundation fetches the playlist and
     everything in it, and the playlist sniff below gives a playlist served
     as text its type. Turning it off is for a site whose video breaks with

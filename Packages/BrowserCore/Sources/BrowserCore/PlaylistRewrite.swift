@@ -90,6 +90,9 @@ public enum PlaylistRewrite {
         public var dropped: [String]
         /// How many plain http addresses in an https playlist were upgraded to https (`upgraded`).
         public var upgraded = 0
+        /// The origins of the segments a media playlist names, each once, in order: the hosts the
+        /// loader may send a failed segment to (`SegmentMirrors`).
+        public var segmentOrigins: [String] = []
     }
 
     /// Tags only a master playlist has. `#EXT-X-MEDIA:` with its colon: `#EXT-X-MEDIA-SEQUENCE`
@@ -132,7 +135,7 @@ public enum PlaylistRewrite {
         }
         return Result(
             text: out.joined(separator: "\n") + "\n", isMaster: isMaster, refused: rewriter.refused,
-            dropped: rewriter.dropped, upgraded: rewriter.upgraded)
+            dropped: rewriter.dropped, upgraded: rewriter.upgraded, segmentOrigins: rewriter.segmentOrigins)
     }
 
     /// A plain http address named by an https playlist, upgraded to https as browsers upgrade
@@ -167,6 +170,7 @@ public enum PlaylistRewrite {
         var refused: [String] = []
         var dropped: [String] = []
         var upgraded = 0
+        var segmentOrigins: [String] = []
 
         /// `EXT-X-DEFINE`'s NAME and VALUE, and QUERYPARAM from the playlist's own address.
         /// IMPORT needs the master's variables, which a media playlist is fetched without: its
@@ -258,6 +262,9 @@ public enum PlaylistRewrite {
             }
             guard let loader = MediaLoaderAddress.loaderURL(for: target, kind: kind) else {
                 return refuse("unreadable")
+            }
+            if kind == .segment, let origin = SegmentMirrors.origin(of: target), !segmentOrigins.contains(origin) {
+                segmentOrigins.append(origin)
             }
             return loader.absoluteString
         }
