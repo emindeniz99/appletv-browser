@@ -176,4 +176,30 @@ import Testing
         #expect(MediaSeek.clock(-3) == "0:00")
         #expect(MediaSeek.clock(.nan) == "0:00")
     }
+
+    // MARK: A live stream after a pause (the player's recovery, gap 4)
+
+    @Test("A live position the window left behind goes near the live edge")
+    func liveResumeBehindTheWindow() {
+        // A 25 s window that moved on to 100...125 while the player sat at 80.
+        let state = MediaSeek.State(time: 80, duration: nil, seekable: [.init(start: 100, end: 125)])
+        #expect(MediaSeek.liveResume(state) == 119)
+        // About to fall out: within 10 s of the window's start.
+        #expect(MediaSeek.liveResume(.init(time: 104, duration: nil, seekable: [.init(start: 100, end: 125)])) == 119)
+        // A paused 25 s window, reported as one point (seen in the simulator, tvOS 27.2).
+        #expect(MediaSeek.liveResume(.init(time: 39, duration: nil, seekable: [.init(start: 41, end: 41)])) == 41)
+    }
+
+    @Test("A position well inside the window stays: a long window is for rewinding")
+    func liveResumeInsideTheWindow() {
+        let dvr = MediaSeek.State(time: 1_200, duration: nil, seekable: [.init(start: 0, end: 3_600)])
+        #expect(MediaSeek.liveResume(dvr) == nil)
+        #expect(MediaSeek.liveResume(.init(time: 118, duration: nil, seekable: [.init(start: 100, end: 125)])) == nil)
+    }
+
+    @Test("A video with a duration, or nothing to seek in, never jumps")
+    func liveResumeNotLive() {
+        #expect(MediaSeek.liveResume(.init(time: 0, duration: 600, seekable: [.init(start: 0, end: 600)])) == nil)
+        #expect(MediaSeek.liveResume(.init(time: 0, duration: nil)) == nil)
+    }
 }

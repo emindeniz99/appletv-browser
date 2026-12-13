@@ -758,6 +758,23 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertFalse(text.contains("Native player: playing on from"), "the item failed and was made again")
     }
 
+    /// A live stream with a 25 s window paused for 40 s: the window has moved on past the
+    /// position, and AVFoundation alone would play on from what it held, behind live for good
+    /// (the research note's probe resumed 23 s behind). When it plays again the player goes to
+    /// the live edge.
+    @MainActor
+    func testALiveStreamResumesAtItsLiveEdge() throws {
+        // The simulator's remote does not pause a live stream in AVKit's player: the player pauses
+        // itself for 40 s (`-WBPlayerPause`).
+        let app = launch(page: "/faults?mode=live", arguments: ["-WBPlayerPause", "40"])
+        let container = clearAppLog()
+        resetState()
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 58)
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video on the live stream")
+        XCTAssertTrue(appLog(container).contains("to the live edge"), "the player stayed behind the window")
+    }
+
     /// Plays `page` (a `/faults` mode) in the native player for `within` seconds or until the page's
     /// time, read after Menu, can pass `seconds`: no alert may come, and the time handed back must
     /// be past `seconds`. Returns the app's container, its log emptied at launch (`appLog`).

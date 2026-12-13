@@ -100,6 +100,21 @@ public enum MediaSeek {
         state.duration == nil ? state.seekable.map(\.end).max() : nil
     }
 
+    /// Where a live stream resumes after a pause, nil to stay: a sliding window moves on while the
+    /// player is paused, and AVFoundation then plays on from data it still holds, behind the window
+    /// and never catching up (the research note's probe resumed 23 s behind live). A position
+    /// outside the window, or within `margin` seconds of its start, goes to `liveOffset` seconds
+    /// before the live edge, as hls.js does when its position falls out of the window
+    /// (docs/research/2026-12-13-player-error-recovery.md, gap 4). A window long enough to rewind
+    /// in (DVR) keeps a position well inside it. AVFoundation may report a paused short window as
+    /// one point (start and end the same): the position is then before it.
+    public static func liveResume(_ state: State, margin: Double = 10, liveOffset: Double = 6) -> Double? {
+        guard state.duration == nil, let start = state.seekable.map(\.start).min(),
+            let edge = state.seekable.map(\.end).max(), edge >= start, state.time < start + margin
+        else { return nil }
+        return max(start, edge - liveOffset)
+    }
+
     /// What Left or Right does over a page's video in full screen: skip back or forward by
     /// `step`, unless the arrows are what moves the pointer (Click Only, Drag mode), where they
     /// keep that job. Up and Down keep theirs. Nil when the arrow keeps its page action.

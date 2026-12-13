@@ -300,7 +300,18 @@ final class NativeVideoPlayer: NSObject {
                     elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000
                 let loads = self.loader == nil ? "by AVFoundation" : "through the browser"
                 Diagnostics.log(.video, "Native player: first picture after \(milliseconds) ms, loaded \(loads)")
+                if TestMode.playerPause > 0 { self.pauseForTest(TestMode.playerPause) }
             }
+        }
+    }
+
+    /// `TestMode.playerPause`: a pause of `seconds`, 8 s after the first picture.
+    private func pauseForTest(_ seconds: Double) {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            self?.player.pause()
+            try? await Task.sleep(for: .seconds(seconds))
+            self?.player.play()
         }
     }
 
@@ -433,7 +444,9 @@ final class NativeVideoPlayer: NSObject {
             Task { @MainActor [weak self] in
                 if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
                 guard let self, !self.hasFinished, self.player.currentItem === item else { return }
-                self.recreateItem(because: "after a \(failure.rawValue) failure")
+                // A live stream that fell out of its window starts again at its live edge.
+                self.recreateItem(
+                    because: "after a \(failure.rawValue) failure", from: failure == .liveBehind ? 0 : nil)
             }
         case .waitForServer:
             // A host said "later" (429, 503): wait what it asks, within bounds, then play on.
@@ -652,12 +665,15 @@ final class NativeVideoPlayer: NSObject {
 
     /// The start of an item made by `replaceItem`, until its clock gets there.
     private var itemStart: Double?
+    /// When the player last stopped wanting to play, for a live stream's resume
+    /// (`MediaSeek.liveResume`).
+    private var pausedSince: Double?
 
     /// Plays the same video again in this player, through the same loader, from where it stopped:
     /// the loader now sends the failed host's segments to the stream's other hosts, the host that
     /// said "later" has had its wait, or the old item stalled. `reason` ends the log line.
-    private func recreateItem(because reason: String) {
-        let start = resumePosition
+    private func recreateItem(because reason: String, from position: Double? = nil) {
+        let start = position ?? resumePosition
         Diagnostics.log(.video, "Native player: playing on from \(Int(start)) s \(reason)")
         let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
         replaceItem(with: asset, from: start)
@@ -725,6 +741,12 @@ final class NativeVideoPlayer: NSObject {
             player.rate != 0 || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
             || (item.status == .unknown && autoplays)
         if player.timeControlStatus == .playing { ladder.playing(at: now) }
+        if !wantsToPlay {
+            pausedSince = pausedSince ?? now
+        } else if let since = pausedSince {
+            pausedSince = nil
+            resumeLive(item, pausedFor: now - since)
+        }
         // The end of the buffered range the clock is in, or of the last one before it; none
         // reported says nothing.
         let ranges = item.loadedTimeRanges.map(\.timeRangeValue).filter { $0.start.seconds - 0.5 <= time }
@@ -751,6 +773,24 @@ final class NativeVideoPlayer: NSObject {
                 error: URLError(answers ? .timedOut : .networkConnectionLost) as NSError,
                 answer: (status: nil, url: answers ? nil : self.sourceURL, kind: "player"))
         }
+    }
+
+    /// After a pause of a few seconds, a live stream whose window moved on past the position goes
+    /// near its live edge (`MediaSeek.liveResume`): AVFoundation would play on from what it still
+    /// holds, behind live for good.
+    private func resumeLive(_ item: AVPlayerItem, pausedFor seconds: Double) {
+        let state = seekState(of: item)
+        guard seconds >= 5, state.duration == nil, let start = state.seekable.map(\.start).min(),
+            let edge = state.seekable.map(\.end).max()
+        else { return }
+        Diagnostics.log(
+            .video,
+            "Native player: a live stream played again after \(Int(seconds)) s at \(Int(state.time)) s, "
+                + "its window \(Int(start)) to \(Int(edge)) s")
+        guard let target = MediaSeek.liveResume(state) else { return }
+        Diagnostics.log(
+            .video, "Native player: the live window moved on in a \(Int(seconds)) s pause; to the live edge")
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
 
     /// An alert over the player; OK closes the player too, since there is nothing to watch. With

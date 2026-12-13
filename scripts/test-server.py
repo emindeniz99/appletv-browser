@@ -5989,7 +5989,7 @@ def faults(handler, query):
     #              gives a working one (a reload of it makes a new one).
     #   playlist-503-once  the media playlist answers 503 (Retry-After: 1) the first time.
     #   key-503-once       the AES-128 copy, whose key answers 503 the first time.
-    #   live       a live window of three segments, one new every 8.3 s, looping the video.
+    #   live       a live window of ?window= segments (3), one new every 8.3 s, looping the video.
     #   drm        a media playlist with a FairPlay key (skd:, com.apple.streamingkeydelivery).
     #   codec      a Matroska file, a container Apple TV cannot open.
     # /outage and /expire pace their segments (segment n not before (n - 1) x 8 s after the
@@ -6000,7 +6000,7 @@ def faults(handler, query):
     modes = ("hang", "outage", "expire", "expire-all", "playlist-503-once", "key-503-once", "live", "drm", "codec")
     mode = mode if mode in modes else "hang"
     number = lambda name, default: query.get(name, [""])[0] if query.get(name, [""])[0].isdigit() else default
-    extra = f"&for={number('for', '15')}&after={number('after', '12')}"
+    extra = f"&for={number('for', '15')}&after={number('after', '12')}&window={number('window', '3')}"
     if mode == "expire-all":
         extra += f"&t={int(time.time())}"
     src = "/faults/media/film.mkv" if mode == "codec" else f"/faults/media/master.m3u8?mode={mode}{extra}"
@@ -7536,7 +7536,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, "No Matroska copy; run the server once with ffmpeg on PATH.", "text/plain")
             with open(VIDEO_MKV, "rb") as f:
                 return self.send(200, f.read(), "video/x-matroska")
-        keep = {k: v[0] for k, v in query.items() if k in ("mode", "for", "after", "t")}
+        keep = {k: v[0] for k, v in query.items() if k in ("mode", "for", "after", "t", "window")}
         first = once.get("first-segment")
         if mode == "outage" and first and 6 <= time.time() - first < 6 + number("for", 15):
             self.close_connection = True
@@ -7561,7 +7561,7 @@ class Handler(BaseHTTPRequestHandler):
                 keep["t"] = str(int(time.time()))
             suffix = "?" + "&".join(f"{k}={quote(v)}" for k, v in keep.items())
             if mode == "live":
-                return self.send(200, self.faults_live(suffix), hls_type)
+                return self.send(200, self.faults_live(suffix, number("window", 3)), hls_type)
             source = HLS_ENCRYPTED if mode == "key-503-once" else HLS
             try:
                 with open(os.path.join(source, "index.m3u8")) as f:
@@ -7625,12 +7625,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, f.read(), "video/mp2t")
         return self.send_hls(name)
 
-    def faults_live(self, suffix):
-        """/faults?mode=live's playlist: a window of three segments that moves on one segment every
-        segment's length, looping the HLS copy's full segments, with no end tag."""
+    def faults_live(self, suffix, window):
+        """/faults?mode=live's playlist: a window of `window` segments (3 by default) that moves on
+        one segment every segment's length, looping the HLS copy's full segments, no end tag."""
         length = 8.333333
-        newest = int((time.time() - LIVE_START) // length) + 2
-        first = max(0, newest - 2)
+        window = max(2, min(window, 30))
+        newest = int((time.time() - LIVE_START) // length) + window - 1
+        first = max(0, newest - window + 1)
         out = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:9", f"#EXT-X-MEDIA-SEQUENCE:{first}"]
         for sequence in range(first, newest + 1):
             if sequence > first and sequence % 3 == 0:
