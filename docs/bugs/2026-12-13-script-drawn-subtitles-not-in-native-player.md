@@ -10,14 +10,14 @@ shows them in its own full-screen player.
 
 ## Where the subtitles are
 
-Not in the stream. The master playlist (`nm.php?v=<token>`) has one audio
+Not in the stream. The master playlist has one audio
 rendition (`EXT-X-MEDIA:TYPE=AUDIO`) and two video variants, and no
 `TYPE=SUBTITLES` line. It is the same with the Desktop agent and the
 iPhone agent. The three playlists the loader fetched after the master are
 the audio playlist and the two variants.
 
 The subtitles are WebVTT files on the frame's own host
-(`nsub.php?v=<token>`, `text/vtt`, no redirect), two of them (Turkish and
+(a tokenised address, `text/vtt`, no redirect), two of them (Turkish and
 English), listed in a configuration object the frame's script reads. The
 player script fetches the chosen one with `fetch()` and draws the cues
 itself, in an element over the video. The video gets no `<track>` and no
