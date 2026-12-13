@@ -1126,8 +1126,11 @@ nonisolated final class PlaybackHardening: XCTestCase {
             requests.contains { ($0["path"] ?? "").hasPrefix("/mirrors/seg/seg003.ts") && $0["host"] == host }
         }
         // Long enough to play from where it started past `seconds`, with a margin for the start.
+        // A refusal AVFoundation meets once playing (`later`) it retries quietly, and the item
+        // fails, and moves, only after the picture has waited on it some seconds: then the time
+        // to play on counts from the move.
         let playing = seconds - (start ?? 0) + 3
-        Thread.sleep(forTimeInterval: max(1, playing - Date().timeIntervalSince(opened)))
+        Thread.sleep(forTimeInterval: max(14, playing - Date().timeIntervalSince(opened)))
         XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video for \(page): \(moved)")
         pressMenu(app, until: [Self.surface])
         let back = waitForReport("mirrors") { (Double($0["t"] ?? "") ?? 0) >= seconds }
@@ -1498,7 +1501,8 @@ nonisolated final class PlaybackHardening: XCTestCase {
         openNativePlayer(app)
         let begin = waitForIPhoneReport { $0["event"] == "webkitbeginfullscreen" }
         XCTAssertNotNil(begin, "the page was not told its video went full screen: \(iPhoneReports())")
-        XCTAssertEqual(begin?["displaying"], "true", "webkitDisplayingFullscreen disagrees with the event: \(begin ?? [:])")
+        XCTAssertEqual(
+            begin?["displaying"], "true", "webkitDisplayingFullscreen disagrees with the event: \(begin ?? [:])")
         XCTAssertEqual(begin?["presentation"], "fullscreen", "webkitPresentationMode disagrees: \(begin ?? [:])")
         let line = app.staticTexts["Turkish subtitle"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 6), "the page's Turkish track did not start on")

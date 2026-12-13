@@ -6012,7 +6012,12 @@ own AVPlayerViewController
     error log, the loader marks that host failed
     (`PlaybackLoader.segmentFailed`), and the player makes a new item
     through the same loader and plays on from where it stopped, once per
-    host. The log says `Native player: one of the stream's segment hosts
+    host. When AVFoundation meets the refusal only once playing, it
+    retries the segment quietly, writes nothing to the item's error log,
+    and fails the item about 9 s after the picture stopped on it; the move
+    to the other hosts comes then (simulator, 2026-12-13, `?bad=later`:
+    both orders occur, and this branch hit the late one in 5 runs of 6).
+    The log says `Native player: one of the stream's segment hosts
     answered 429; its segments come from the others` and `playing on from
     <n> s with the stream's other hosts`, without hosts or addresses.
     Simulator (tvOS 27.2, `/mirrors`, segments alternating between the test
