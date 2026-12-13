@@ -5884,14 +5884,57 @@ own AVPlayerViewController
     only unusual ones: an error, a range other than the one asked, fewer
     bytes than asked. A film makes hundreds of requests and the log keeps
     128 KB. No line names an address.
-  - **Byte ranges answered badly** (same day, checked by hand in the
-    simulator, no UI test). `/hostile-range?mode=cap` serves the
-    three-minute film in answers of at most 64 KB, whatever was asked: the
-    loader ends each request short and AVFoundation asks again from where
-    the answer stopped, so the film played from 62 s to 104 s with no
-    alert. `?mode=ignore` answers every range with 200 and the whole file;
-    the toolbar offered no Play Video for it, so the loader's skip over a
-    200 answer is still unchecked.
+  - **Byte ranges answered badly** (2026-12-13,
+    [research](research/2026-12-13-native-player-loading.md), gaps 3 and 4).
+    A server may answer part of a range, or drop the connection midway, and
+    AVFoundation takes a request finished early as the end of the file. The
+    loader asks for the rest from the next byte, for as long as each answer
+    brings some bytes, and logs `asking for the rest` for each one. It
+    sends `Accept-Encoding: identity`, as Fetch does with a Range, because
+    a compressed answer's length is not the file's. A `/*` total in
+    Content-Range leaves the length unknown. Before, the loader gave
+    AVFoundation the part's length as the file's, so the film would stop
+    after its first part; AVFoundation cannot stream a file of unknown
+    length, so it now ends in Can't Play This Video with Play Without
+    Checking offered. A 200 answer to one
+    range no longer tells AVFoundation the whole file has no byte ranges:
+    the loader answers each range anyway, skipping to the offset in a 200.
+    `PlaybackHardening.testRangeAnsweredShortPlaysOn`
+    (`/hostile-range?mode=cap`, 64 KB per answer, from the start and from
+    100 s, and `mode=drop`, which closes halfway through each range over
+    64 KB, from the start: WebKit's own player does not get past it to
+    100 s) and
+    `testLengthAndRangesStayRightOnOddAnswers` (`mode=gzip` and `ignore`
+    play from the start and from 100 s; `mode=star` offers Play Without
+    Checking).
+  - **Smaller loader rules** (2026-12-13, gap 5).
+    - A chunk is handed to AVFoundation inside the stream's lock, and a
+      cancel marks the stream done under the same lock, so no byte reaches
+      a request AVFoundation cancelled.
+    - 404 and 410 give different errors (`PlaybackFailure.loaderError`):
+      HLS treats a 404 as temporary and a 410 as gone. AVFoundation hands
+      the player its own copy of the loader's error, without anything the
+      loader added, so the loader keeps the last refused status
+      (`PlaybackLoader.lastStatus`) and Can't Play This Video names it
+      when nothing else does (`testGoneAndNotFoundStayApart`).
+    - Each answer's file length must match the first answer's; a file
+      replaced while it plays stops with Can't Play This Video instead of
+      handing AVFoundation bytes of two files. AVFoundation asks for a
+      failed range again and again without failing the item, so the
+      loader tells the player (`whenFileChanges`) and the player stops
+      (`testFileThatChangesWhilePlayingStops`, `mode=swap`, whose second
+      half answers with another length). Another ETag with the same length
+      is only logged: a CDN's servers may each give the same bytes their
+      own ETag.
+    - At most four range requests are open at once
+      (`PlaybackLoader.maxStreams`); the rest wait for one to end
+      (`testRangeRequestsStayWithinTheLimit` reads the server's count over
+      `mode=slow`, 64 KB a second: three and four in two runs, so the test
+      does not show AVFoundation asking for more than four).
+    - `testSegmentsCarryThePageCookieWithAndWithoutTheLoader` measures
+      whether AVFoundation's own segment requests carry the page's cookie
+      with the loader's `wbmedia-` asset address and without it. Measured
+      2026-12-13: every segment on the page's host carried it both ways.
   - **A host on its own that says later** (2026-12-13). A stream on one
     host has no other host to move to when that host answers 429 or 503.
     The player reads the status from the item's error log, the loader asks

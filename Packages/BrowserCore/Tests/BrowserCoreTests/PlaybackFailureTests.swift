@@ -92,3 +92,17 @@ import Testing
         #expect(PlaybackFailure.offersPlayWithoutChecking(loaderUsed: used, loaderRefused: refused) == offers)
     }
 }
+
+/// The loader's own failures keep what the server answered apart: a 404 is temporary to HLS and a
+/// 410 permanent.
+@Suite struct LoaderErrorTests {
+    @Test("404 and 410 give different errors; 401 and 403 say no permission")
+    func codes() {
+        #expect(PlaybackFailure.loaderError(status: 404).code == .fileDoesNotExist)
+        #expect(PlaybackFailure.loaderError(status: 410).code == .resourceUnavailable)
+        #expect(PlaybackFailure.loaderError(status: 403).code == .noPermissionsToReadFile)
+        #expect(PlaybackFailure.loaderError(status: 401).code == .noPermissionsToReadFile)
+        #expect(PlaybackFailure.loaderError(status: 500).code == .badServerResponse)
+        #expect(PlaybackFailure.loaderError(status: nil).code == .badServerResponse)
+    }
+}

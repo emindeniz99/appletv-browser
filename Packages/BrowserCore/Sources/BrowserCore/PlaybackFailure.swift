@@ -11,6 +11,20 @@
 import Foundation
 
 public struct PlaybackFailure: Equatable, Sendable {
+    /// The error the native player's loader fails a request with after a server answered
+    /// `status` (nil: no answer): 404 and 410 apart, as HLS treats a 404 as temporary and a 410
+    /// as permanent.
+    public static func loaderError(status: Int?) -> URLError {
+        let code: URLError.Code =
+            switch status {
+            case 404?: .fileDoesNotExist
+            case 410?: .resourceUnavailable
+            case 401?, 403?: .noPermissionsToReadFile
+            default: .badServerResponse
+            }
+        return URLError(code)
+    }
+
     /// The error's own description, in the system's language.
     public var reason: String
     /// The host the video came from, or empty when it has none.

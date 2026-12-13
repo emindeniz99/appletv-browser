@@ -229,6 +229,9 @@ final class NativeVideoPlayer: NSObject {
         self.title = source.title
         super.init()
 
+        loader?.whenFileChanges { [weak self] in
+            Task { @MainActor in self?.fileChanged() }
+        }
         controller.player = player
         // Match Content (C11): with the TV's Settings > Video and Audio > Match Content on, AVKit
         // switches the TV to the video's frame rate and dynamic range while the player is full
@@ -354,7 +357,7 @@ final class NativeVideoPlayer: NSObject {
         let nsError = error as NSError
         Diagnostics.log(
             .video, "Native player failed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)")
-        let answer = Self.serverAnswer(to: nsError, in: item)
+        let answer = Self.serverAnswer(to: nsError, in: item, loaderStatus: loader?.lastStatus)
         if let status = answer.status {
             Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
         }
@@ -415,11 +418,20 @@ final class NativeVideoPlayer: NSObject {
         showFailure(failure)
     }
 
+    /// The loader found the video's file answering with another length partway through: the bytes
+    /// AVFoundation has are from another file, and it would ask for the failed range forever.
+    private func fileChanged() {
+        guard !hasFinished else { return }
+        Diagnostics.log(.video, "Native player: the video's file changed while it played; stopped")
+        player.pause()
+        reportFailure(URLError(.badServerResponse) as NSError, answer: (status: nil, url: nil, kind: "file"))
+    }
+
     /// What a server answered, as far as AVFoundation tells: the HTTP status in the error's texts
     /// or its error log (`PlaybackFailure.httpStatus`), and the address of the request it answered
     /// with the kind of request, from the newest error log event that names a status.
     private static func serverAnswer(
-        to error: NSError, in item: AVPlayerItem
+        to error: NSError, in item: AVPlayerItem, loaderStatus: Int?
     ) -> (status: Int?, url: URL?, kind: String) {
         var texts = [error.localizedDescription]
         var underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
@@ -429,9 +441,11 @@ final class NativeVideoPlayer: NSObject {
         }
         let events = item.errorLog()?.events ?? []
         let failed = events.last { PlaybackFailure.httpStatus(in: [$0.errorComment ?? ""]) != nil }
+        // The loader's own refusals reach the player without the status (`PlaybackLoader.lastStatus`).
         let status =
             PlaybackFailure.httpStatus(in: texts)
             ?? failed.flatMap { PlaybackFailure.httpStatus(in: [$0.errorComment ?? ""]) }
+            ?? loaderStatus
         let url = failed?.uri.flatMap(URL.init(string:))
         let kind =
             url.flatMap { MediaLoaderAddress.original(of: $0)?.kind.rawValue }
