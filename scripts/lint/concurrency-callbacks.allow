@@ -10,6 +10,8 @@ Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolat
 Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated {
 # Caption style notification observer, queue: .main.
 Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated {
+# AVAudioSession.mediaServicesWereResetNotification observer, queue: .main.
+Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated {
 # AVPlayerItem.mediaSelectionDidChangeNotification observer, queue: .main.
 Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated { self?.keepGeneratedSubtitlesOff() }
 # systemPrefersReducedResourceUsageDidChangeNotification observer, queue: .main.

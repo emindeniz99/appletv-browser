@@ -684,6 +684,83 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    // MARK: Recovery (docs/research/2026-12-13-player-error-recovery.md)
+
+    /// A segment whose server sends its headers and then nothing: AVFoundation waits forever with
+    /// no error, and the source B film froze so after a seek until the player was closed
+    /// (docs/bugs/2026-12-05-film-source-stalls-after-seek.md). The stall watchdog finds the
+    /// frozen clock and the ladder makes a new item at the position; the hung segment (16.7 s to
+    /// 25 s) answers the new item, and the film plays on past it.
+    @MainActor
+    func testStallWithoutAnErrorPlaysOn() throws {
+        let log = try expectFaultPlays("/faults?mode=hang", past: 20, within: 48)
+        XCTAssertTrue(appLog(log).contains("Native player: stalled at"), "the watchdog did not find the stall")
+    }
+
+    /// Plays `page` (a `/faults` mode) in the native player for `within` seconds or until the page's
+    /// time, read after Menu, can pass `seconds`: no alert may come, and the time handed back must
+    /// be past `seconds`. Returns the app's container, its log emptied at launch (`appLog`).
+    @MainActor @discardableResult
+    private func expectFaultPlays(
+        _ page: String, past seconds: Double, within: TimeInterval, waitForPage start: Double? = nil,
+        while act: ((XCUIApplication) -> Void)? = nil
+    ) throws -> URL? {
+        let app = launch(page: page)
+        let container = clearAppLog()
+        if let start {
+            XCTAssertNotNil(
+                waitForReport("faults", timeout: 20) { (Double($0["t"] ?? "") ?? 0) >= start },
+                "the page did not move to \(start) s")
+        }
+        resetState()
+        openNativePlayer(app)
+        let opened = Date()
+        act?(app)
+        let deadline = opened.addingTimeInterval(within)
+        while Date() < deadline {
+            if app.buttons["OK"].exists { break }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        let texts = app.alerts.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video for \(page): \(texts)")
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("faults") { (Double($0["t"] ?? "") ?? 0) >= seconds }
+        XCTAssertNotNil(
+            back,
+            "\(page) did not play past \(seconds) s: \(state()?["faults"] ?? "nothing"), \(state()?["media"] ?? "")")
+        return container
+    }
+
+    // MARK: The app's diagnostics log, as ClosedPagesTests reads it
+
+    /// The app's data container, found from the test runner's own, and its log emptied.
+    private func clearAppLog() -> URL? {
+        let bundle = (Bundle(for: Self.self).bundleIdentifier ?? "").replacingOccurrences(of: ".uitests", with: "")
+        let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let folders =
+            (try? FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil)) ?? []
+        let container = folders.first { folder in
+            let metadata = folder.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
+            return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == bundle
+        }
+        for file in logFiles(container) { try? FileManager.default.removeItem(at: file) }
+        return container
+    }
+
+    private func logFiles(_ container: URL?) -> [URL] {
+        guard let folder = container?.appending(path: "Library/Caches/Diagnostics") else { return [] }
+        return [folder.appending(path: "wb.1.log"), folder.appending(path: "wb.log")]
+    }
+
+    /// The app's diagnostics log; printed whole when a test needs to see it.
+    private func appLog(_ container: URL?) -> String {
+        let text = logFiles(container).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
+        print(
+            "WB-LOG-BEGIN\n\(text.split(separator: "\n").filter { $0.contains("Native player") }.joined(separator: "\n"))\nWB-LOG-END"
+        )
+        return text
+    }
+
     // MARK: The hand-off's own requests
 
     /// A counted token: the address works three times, then answers 404. WebKit's own `<video>`

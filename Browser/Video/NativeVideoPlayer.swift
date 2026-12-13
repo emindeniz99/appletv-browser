@@ -106,7 +106,8 @@ final class NativeVideoPlayer: NSObject {
     }
 
     let controller = AVPlayerViewController()
-    private let player: AVPlayer
+    /// A new one only after the system's media helper restarted (`replacePlayer`).
+    private var player: AVPlayer
     private var statusObservation: NSKeyValueObservation?
     /// Full screen or in Picture in Picture, and whether the session has ended.
     private var session: NativePlayerSession
@@ -156,8 +157,15 @@ final class NativeVideoPlayer: NSObject {
     private var checkpoints = PlaybackResume.Checkpoints()
     /// A failure waiting for the player to be on screen (`PlaybackFailure.Pending`).
     private var failures = PlaybackFailure.Pending()
-    /// How many times this player played on after a host said "later" (`SegmentRetry`).
-    private var laterRetries = 0
+    /// Every step this player takes after a failure or a stall, under one budget
+    /// (`PlaybackRecovery.Ladder`).
+    private var ladder = PlaybackRecovery.Ladder()
+    /// Finds playback that stopped without an error (`PlaybackWatchdog`), sampled every second.
+    private var watchdog = PlaybackWatchdog()
+    private var watchdogTask: Task<Void, Never>?
+    /// The item a recovery step is working on: its further failures are the same failure.
+    private weak var recoveringItem: AVPlayerItem?
+    private var mediaServicesObserver: (any NSObjectProtocol)?
     private let sourceURL: URL
     /// Remembered choices for the stream's own tracks, applied once the item is ready.
     private let rememberedAudio: String?
@@ -247,13 +255,23 @@ final class NativeVideoPlayer: NSObject {
         // A file sent from the phone for this video was chosen for it: it wins over the page's.
         selectSubtitles(source.subtitleFile != nil ? subtitles.count - 1 : source.initialSubtitles)
         startedSubtitles = selectedSubtitles
-        timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
-        ) { [weak self] time in
-            MainActor.assumeIsolated { self?.playbackTimeChanged(to: time.seconds) }
-        }
+        observeTime()
 
         observe(item, start: source.startTime, isResuming: source.isResuming)
+        startWatchdog()
+        // A crashed media helper leaves the player unable to play anything (Apple's forum thread
+        // 695621): the ladder makes a new player.
+        mediaServicesObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let item = self.player.currentItem else { return }
+                Diagnostics.log(.video, "Native player: the system's media services were reset")
+                self.recover(
+                    from: .mediaServicesReset, item: item, error: AVError(.mediaServicesWereReset) as NSError,
+                    answer: (status: nil, url: nil, kind: "player"))
+            }
+        }
         // The time to the first picture, from the browser's start on the video: what the loader
         // costs, read on the TV from the log (docs/device-checklist.md).
         let requestedAt = source.requestedAt
@@ -347,13 +365,15 @@ final class NativeVideoPlayer: NSObject {
                 + "the TV's Match Content \(matching.map { $0 ? "on" : "off" } ?? "unknown")")
     }
 
-    /// AVPlayer cannot play the video: logs it and tells the user, once, with the reason, what the
-    /// server answered and the host, as soon as the player is on screen. A segment that failed on
-    /// one of the hosts a stream spreads its segments over plays on from where it stopped, with the
-    /// stream's other hosts (`PlaybackLoader.segmentFailed`), once per host.
+    /// AVPlayer cannot play the video: logs it, reads what the server answered, and hands the
+    /// failure to the recovery ladder (`PlaybackRecovery`), which says the next step: play on from
+    /// another of the stream's hosts, wait out the server, a new item or player at the position,
+    /// or the alert.
     private func playbackFailed(_ error: any Error, item: AVPlayerItem) {
-        // A failure of an item replaced since (playing on, Play Without Checking) is old news.
-        guard item === player.currentItem else { return }
+        // A failure of an item replaced since (playing on, Play Without Checking) is old news, and
+        // one being recovered already is the same failure again (status and failure to play to
+        // the end both report it).
+        guard item === player.currentItem, item !== recoveringItem else { return }
         let nsError = error as NSError
         Diagnostics.log(
             .video, "Native player failed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)")
@@ -361,27 +381,66 @@ final class NativeVideoPlayer: NSObject {
         if let status = answer.status {
             Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
         }
-        if let url = answer.url, let loader, !hasFinished, loader.segmentFailed(url, status: answer.status) {
-            playOn(because: "with the stream's other hosts")
-            return
+        let failure = PlaybackRecovery.classify(Self.chain(of: nsError), status: answer.status)
+        recover(from: failure, item: item, error: nsError, answer: answer)
+    }
+
+    /// The error and each underlying one, for `PlaybackRecovery.classify`.
+    private static func chain(of error: NSError) -> [PlaybackRecovery.ErrorCode] {
+        var chain = [PlaybackRecovery.ErrorCode(error.domain, error.code)]
+        var underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
+        while let next = underlying, chain.count < 8 {
+            chain.append(PlaybackRecovery.ErrorCode(next.domain, next.code))
+            underlying = next.userInfo[NSUnderlyingErrorKey] as? NSError
         }
-        if let url = answer.url, let loader, !hasFinished, SegmentRetry.isLater(status: answer.status),
-            laterRetries < SegmentRetry.maxRetries
-        {
-            // A host on its own said "later" (429, 503): wait what it asks, within bounds, then play on.
-            laterRetries += 1
+        return chain
+    }
+
+    /// Takes the ladder's next step for `failure` of `item`.
+    private func recover(
+        from failure: PlaybackRecovery.Failure, item: AVPlayerItem, error nsError: NSError,
+        answer: (status: Int?, url: URL?, kind: String)
+    ) {
+        guard !hasFinished, item === player.currentItem, item !== recoveringItem else { return }
+        // A segment that failed on one of the hosts a stream spreads its segments over plays on
+        // from the stream's other hosts (`PlaybackLoader.segmentFailed`), once per host.
+        let otherHost = answer.url.map { loader?.segmentFailed($0, status: answer.status) ?? false } ?? false
+        let context = PlaybackRecovery.Context(usesLoader: loader != nil, otherHostMayWork: otherHost)
+        let step = ladder.next(failure, context, now: CACurrentMediaTime())
+        Diagnostics.log(.video, "Native player: \(failure.rawValue) failure; next step \(step)")
+        switch step {
+        case .otherHosts:
+            recreateItem(because: "with the stream's other hosts")
+        case .recreate(let delay):
+            recoveringItem = item
             Task { @MainActor [weak self] in
-                let passed = await loader.waitOutRefusal(of: url)
+                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+                guard let self, !self.hasFinished, self.player.currentItem === item else { return }
+                self.recreateItem(because: "after a \(failure.rawValue) failure")
+            }
+        case .waitForServer:
+            // A host said "later" (429, 503): wait what it asks, within bounds, then play on.
+            recoveringItem = item
+            Task { @MainActor [weak self] in
+                let passed: Bool
+                if let url = answer.url, let loader = self?.loader {
+                    passed = await loader.waitOutRefusal(of: url)
+                } else {
+                    try? await Task.sleep(for: .seconds(SegmentRetry.defaultWait))
+                    passed = true
+                }
                 guard let self, !self.hasFinished, self.player.currentItem === item else { return }
                 if passed {
-                    self.playOn(because: "after the server's wait")
+                    self.recreateItem(because: "after the server's wait")
                 } else {
                     self.reportFailure(nsError, answer: answer)
                 }
             }
-            return
+        case .newPlayer:
+            replacePlayer()
+        case .giveUp:
+            reportFailure(nsError, answer: answer)
         }
-        reportFailure(nsError, answer: answer)
     }
 
     /// Tells the user the video cannot play, once: the reason, what the server answered and the
@@ -421,10 +480,12 @@ final class NativeVideoPlayer: NSObject {
     /// The loader found the video's file answering with another length partway through: the bytes
     /// AVFoundation has are from another file, and it would ask for the failed range forever.
     private func fileChanged() {
-        guard !hasFinished else { return }
+        guard !hasFinished, let item = player.currentItem else { return }
         Diagnostics.log(.video, "Native player: the video's file changed while it played; stopped")
         player.pause()
-        reportFailure(URLError(.badServerResponse) as NSError, answer: (status: nil, url: nil, kind: "file"))
+        recover(
+            from: .fileChanged, item: item, error: URLError(.badServerResponse) as NSError,
+            answer: (status: nil, url: nil, kind: "file"))
     }
 
     /// What a server answered, as far as AVFoundation tells: the HTTP status in the error's texts
@@ -454,20 +515,99 @@ final class NativeVideoPlayer: NSObject {
         return (status, url, kind)
     }
 
-    /// Plays the same video again in this player, through the same loader, from where it stopped:
-    /// the loader now sends the failed host's segments to the stream's other hosts, or the host
-    /// that said "later" has had its wait. `reason` ends the log line.
-    private func playOn(because reason: String) {
-        guard let loader else { return }
-        let failed = player.currentItem
+    /// Where a new item starts: where the player stopped, or where the video started when it
+    /// never got that far.
+    private var resumePosition: Double {
         let position = player.currentTime().seconds
-        let start = position.isFinite && position > startTime ? position : startTime
+        return position.isFinite && position > startTime ? position : startTime
+    }
+
+    /// Plays the same video again in this player, through the same loader, from where it stopped:
+    /// the loader now sends the failed host's segments to the stream's other hosts, the host that
+    /// said "later" has had its wait, or the old item stalled. `reason` ends the log line.
+    private func recreateItem(because reason: String) {
+        let start = resumePosition
         Diagnostics.log(.video, "Native player: playing on from \(Int(start)) s \(reason)")
         let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
+        replaceItem(with: asset, from: start)
+    }
+
+    /// Puts a new item for `asset` in the player, starting at `start`, with the old item's
+    /// metadata: every way this player plays its video again goes through here.
+    private func replaceItem(with asset: AVURLAsset, from start: Double) {
         let item = AVPlayerItem(asset: asset)
-        item.externalMetadata = failed?.externalMetadata ?? []
+        item.externalMetadata = player.currentItem?.externalMetadata ?? []
+        recoveringItem = nil
+        watchdog.reset()
         observe(item, start: start, isResuming: false)
         player.replaceCurrentItem(with: item)
+    }
+
+    /// A new player with a new item at the position: after the system's media helper restarted,
+    /// the old one plays nothing (Apple's forum threads 695621 and 700853).
+    private func replacePlayer() {
+        let start = resumePosition
+        Diagnostics.log(.video, "Native player: a new player from \(Int(start)) s")
+        let old = player
+        if let timeObserver { old.removeTimeObserver(timeObserver) }
+        timeObserver = nil
+        old.pause()
+        let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
+        let fresh = AVPlayer()
+        fresh.defaultRate = old.defaultRate
+        player = fresh
+        controller.player = fresh
+        observeTime()
+        replaceItem(with: asset, from: start)
+        old.replaceCurrentItem(with: nil)
+    }
+
+    /// The player's time, ten times a second: subtitles, checkpoints and the subtitle lift.
+    private func observeTime() {
+        timeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
+        ) { [weak self] time in
+            MainActor.assumeIsolated { self?.playbackTimeChanged(to: time.seconds) }
+        }
+    }
+
+    /// Samples the player every second for `PlaybackWatchdog`, and renews the ladder's budget once
+    /// playback has gone on long enough.
+    private func startWatchdog() {
+        watchdogTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !self.hasFinished else { return }
+                self.watchdogTick()
+            }
+        }
+    }
+
+    private func watchdogTick() {
+        guard let item = player.currentItem, item !== recoveringItem else { return }
+        let now = CACurrentMediaTime()
+        let time = player.currentTime().seconds
+        // Waiting to play counts as wanting to: a seek that never lands sits there with rate 0.
+        // An item still opening counts too, so one that never gets ready is found.
+        let wantsToPlay =
+            player.rate != 0 || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+            || (item.status == .unknown && autoplays)
+        if player.timeControlStatus == .playing { ladder.playing(at: now) }
+        // The end of the buffered range the clock is in, or of the last one before it; none
+        // reported says nothing.
+        let ranges = item.loadedTimeRanges.map(\.timeRangeValue).filter { $0.start.seconds - 0.5 <= time }
+        let bufferedEnd = ranges.map(\.end.seconds).max()
+        let sample = PlaybackWatchdog.Sample(
+            now: now, time: time, wantsToPlay: wantsToPlay,
+            bufferedEnd: player.timeControlStatus == .playing ? bufferedEnd : nil)
+        guard watchdog.observe(sample) else { return }
+        Diagnostics.log(
+            .video,
+            "Native player: stalled at \(Int(time)) s (\(player.timeControlStatus == .playing ? "the clock ran past the buffer" : "the clock stopped"))"
+        )
+        recover(
+            from: .stall, item: item, error: URLError(.timedOut) as NSError,
+            answer: (status: nil, url: nil, kind: "player"))
     }
 
     /// An alert over the player; OK closes the player too, since there is nothing to watch. With
@@ -540,8 +680,7 @@ final class NativeVideoPlayer: NSObject {
         loader = nil
         let failed = player.currentItem
         // A stream that broke off midway goes on from there.
-        let position = player.currentTime().seconds
-        let start = position.isFinite && position > startTime ? position : startTime
+        let start = resumePosition
         failures.retried()
         Task { @MainActor [weak self] in
             var url = self?.sourceURL
@@ -558,10 +697,7 @@ final class NativeVideoPlayer: NSObject {
     /// The item for Play Without Checking: AVFoundation's own loading of `url`, from `start`.
     private func playUnchecked(url: URL, options: [String: Any], from start: Double, after failed: AVPlayerItem?) {
         let (asset, _) = PlaybackLoader.makeAsset(url: url, options: options, loader: nil)
-        let item = AVPlayerItem(asset: asset)
-        item.externalMetadata = failed?.externalMetadata ?? []
-        observe(item, start: start, isResuming: false)
-        player.replaceCurrentItem(with: item)
+        replaceItem(with: asset, from: start)
     }
 
     private func startPlayback(at start: Double, autoplays: Bool) {
@@ -670,6 +806,9 @@ final class NativeVideoPlayer: NSObject {
         hasFinished = true
         statusObservation = nil
         readyObservation = nil
+        watchdogTask?.cancel()
+        if let mediaServicesObserver { NotificationCenter.default.removeObserver(mediaServicesObserver) }
+        mediaServicesObserver = nil
         loader?.close()
         subtitleTask?.cancel()
         liftEndTask?.cancel()
