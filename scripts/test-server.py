@@ -103,7 +103,7 @@ def index(handler, query):
         for path, title in [
             ("/video", "Video: MP4 with a WebVTT track"),
             ("/iphone-subtitles", "A player that adds its <track> only on an iPhone (touch, both fullscreenEnabled flags false, webkitEnterFullscreen) and draws the subtitles itself anywhere else (Full Screen Like an iPhone)"),
-            ("/wk-fullscreen","WebKit's own video full screen probe (-WBWebKitFullscreen): a button that calls webkitEnterFullscreen, each media event to /beacon (?src=hls: HLS with a subtitle rendition)"),
+            ("/wk-fullscreen","WebKit's own video full screen probe (-WBWebKitFullscreen): a button that calls webkitEnterFullscreen, each media event and the video's text tracks to /test-state \"wk-fullscreen\" (?src=hls: HLS with a subtitle rendition; &webkit-subs=refuse: its subtitles refused to WebKit's own player)"),
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
@@ -224,10 +224,16 @@ def index(handler, query):
 @route("/wk-fullscreen")
 def wk_fullscreen(handler, query):
     # The probe of WebKit's own video full screen (docs/research/2026-12-13-webkit-video-fullscreen.md).
-    # Every media event and full-screen change goes to /beacon with the video's state, so the
-    # server log shows what the page was told, and the media requests show who fetched the video.
+    # Every media event and full-screen change, and a tick each second, goes to /wk-fullscreen/report
+    # (/test-state "wk-fullscreen") with the video's state, so a test sees what the page was told and
+    # each text track (kind, label, language, mode, cue count, id, whether a <track> owns it); the
+    # media requests show who fetched the video.
+    # ?src=hls&webkit-subs=refuse: the stream's subtitle playlist is refused to WebKit's own
+    # player in the page (its requests carry X-Playback-Session-Id), so the page's text track
+    # never gets cues before the hand-off; the browser's loader is served.
     hls = query.get("src", [""])[0] == "hls"
-    source = "/schemes/master.m3u8?kind=stream-subtitles" if hls else "/test.mp4"
+    refuse = "&webkit-subs=refuse" if query.get("webkit-subs", [""])[0] == "refuse" else ""
+    source = f"/schemes/master.m3u8?kind=stream-subtitles{refuse}" if hls else "/test.mp4"
     track = "" if hls else '<track kind=subtitles label="English" srclang=en src="/test.vtt" default>'
     return page(
         "WebKit video full screen",
@@ -235,19 +241,21 @@ def wk_fullscreen(handler, query):
         '<button id=play style="font-size:40px">Play</button></p>'
         f'<video id=v controls playsinline width=640 src="{source}">{track}</video>'
         "<script>(function () { var v = document.getElementById('v');"
-        " function state() { var t = []; for (var i = 0; i < v.textTracks.length; i++) {"
-        " t.push(v.textTracks[i].label + ':' + v.textTracks[i].mode); }"
+        " function state() { var t = [], els = v.querySelectorAll('track'); for (var i = 0; i < v.textTracks.length; i++) {"
+        " var x = v.textTracks[i], owned = false; for (var j = 0; j < els.length; j++) { if (els[j].track === x) { owned = true; } }"
+        " t.push([x.kind, x.label, x.language, x.mode, x.cues ? x.cues.length : -1, 'id=' + x.id, owned ? 'el' : 'noel',"
+        " 'ib=' + x.inBandMetadataTrackDispatchType].join(':')); }"
         " return 'shown=' + v.webkitDisplayingFullscreen + '&mode=' + (v.webkitPresentationMode || '')"
         " + '&t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '&rate=' + v.playbackRate"
         " + '&tracks=' + encodeURIComponent(t.join(',')) + '&fs=' + (document.fullscreenElement ? document.fullscreenElement.id : 'none'); }"
-        " function report(what) { fetch('/beacon?wkfs=' + what + '&' + state()); }"
+        " function report(what) { fetch('/wk-fullscreen/report?wkfs=' + what + '&' + state()); }"
         " ['webkitbeginfullscreen', 'webkitendfullscreen', 'webkitpresentationmodechanged', 'play', 'pause',"
         " 'seeked', 'ratechange', 'error'].forEach(function (e) { v.addEventListener(e, function () { report(e); }); });"
         " document.addEventListener('fullscreenchange', function () { report('fullscreenchange'); });"
         " document.getElementById('full').addEventListener('click', function () {"
         " try { v.webkitEnterFullscreen(); report('asked'); } catch (e) { report('threw-' + e.name); } });"
         " document.getElementById('play').addEventListener('click', function () { v.play(); });"
-        " setInterval(function () { report('tick'); }, 3000); })();</script>",
+        " setInterval(function () { report('tick'); }, 1000); })();</script>",
     )
 
 
@@ -6976,6 +6984,7 @@ class Handler(BaseHTTPRequestHandler):
             "/mirrors/report",
             "/hostile-range/report",
             "/faults/report",
+            "/wk-fullscreen/report",
         ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
             # the visibility page's events as a list.
@@ -7346,6 +7355,8 @@ class Handler(BaseHTTPRequestHandler):
                 subtitles = "file://" + quote(subtitle_playlist("subtitles.m3u8", "file-subtitles"))
             elif kind == "stream-subtitles":
                 subtitles = "subtitles.m3u8"
+                if query.get("webkit-subs", [""])[0] == "refuse":
+                    subtitles += "?webkit=refuse"
             elif kind == "redirect-file":
                 target = "file://" + quote(local_copy("redirected.m3u8", "file-redirect"))
                 variant = "hop.m3u8?to=" + quote(target, safe="")
@@ -7369,6 +7380,8 @@ class Handler(BaseHTTPRequestHandler):
             )
             return self.send(200, master, hls_type)
         if name == "subtitles.m3u8":
+            if query.get("webkit", [""])[0] == "refuse" and self.headers.get("X-Playback-Session-Id"):
+                return self.send(403, "Not for WebKit's own player.", "text/plain")
             return self.send(
                 200,
                 "#EXTM3U\n#EXT-X-TARGETDURATION:30\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:30,\n"

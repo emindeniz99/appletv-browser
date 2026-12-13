@@ -1576,16 +1576,46 @@ nonisolated final class PlaybackHardening: XCTestCase {
 
     /// An HLS stream with a subtitle rendition, with the setting on: the begin event and the page's
     /// text tracks must not get in the way of the stream's own subtitles, which still load through
-    /// the browser.
+    /// the browser. Here WebKit's own player in the page has shown the rendition and loaded its cue
+    /// before the hand-off. That track is WebKit's, not the page's, so it must not beat the
+    /// remembered English and keep the player from asking for the stream's subtitle playlist. It
+    /// did about half the time, depending on whether WebKit got there first
+    /// (docs/bugs/2026-12-14-hls-subtitle-race.md); the test now waits until it has.
     @MainActor
     func testHLSSubtitleRenditionWithIPhoneFullScreen() throws {
         let app = launch(page: "/wk-fullscreen?src=hls", arguments: Self.englishStreamSubtitles)
+        let page = waitForReport("wk-fullscreen") { ($0["tracks"] ?? "").hasPrefix("subtitles:English:en:showing:1:") }
+        XCTAssertNotNil(page, "WebKit did not show the stream's subtitles in the page: \(state()?["wk-fullscreen"] ?? "")")
         resetState()
         openNativePlayer(app)
-        let seen = try waitForMedia { $0.contains { ($0["path"] ?? "").contains("via=http-subtitles") } }
+        try expectStreamSubtitlesThroughTheBrowser(app)
+    }
+
+    /// The other side of the same race: WebKit's own player is refused the subtitle playlist, so the
+    /// page's track has no cues when the player opens. The stream's subtitles load through the
+    /// browser all the same.
+    @MainActor
+    func testHLSSubtitleRenditionBeforeWebKitLoadsIt() throws {
+        let app = launch(page: "/wk-fullscreen?src=hls&webkit-subs=refuse", arguments: Self.englishStreamSubtitles)
+        let page = waitForReport("wk-fullscreen") { ($0["tracks"] ?? "").hasPrefix("subtitles:English:en:") }
+        XCTAssertNotNil(page, "the page has no subtitle track: \(state()?["wk-fullscreen"] ?? "")")
+        XCTAssertFalse(page?["tracks"]?.hasPrefix("subtitles:English:en:showing:1:") ?? true, "WebKit loaded the cue anyway")
+        resetState()
+        openNativePlayer(app)
+        try expectStreamSubtitlesThroughTheBrowser(app)
+    }
+
+    /// The player asked for the stream's subtitle playlist through the browser's loader: no
+    /// AVFoundation session header, which WebKit's own player in the page sends.
+    @MainActor
+    private func expectStreamSubtitlesThroughTheBrowser(_ app: XCUIApplication) throws {
+        let seen = try waitForMedia {
+            $0.contains { ($0["path"] ?? "").hasPrefix("/schemes/subtitles.m3u8") && $0["session"] == "" }
+        }
         pressMenu(app, until: [Self.surface])
         XCTAssertTrue(
-            seen.contains { $0["path"] == "/schemes/master.m3u8?kind=stream-subtitles" }, "not the stream: \(seen)")
+            seen.contains { ($0["path"] ?? "").hasPrefix("/schemes/master.m3u8?kind=stream-subtitles") },
+            "not the stream: \(seen)")
     }
 
     private func iPhoneReports() -> [[String: String]] {

@@ -123,12 +123,16 @@ public struct PageVideo: Decodable, Equatable, Sendable {
 
     /// The text tracks the native player can show: subtitles and captions with a WebVTT
     /// file to fetch or cues the page has already loaded. Chapters, descriptions and
-    /// metadata tracks are not for reading on screen.
+    /// metadata tracks are not for reading on screen. A track WebKit built from the media itself
+    /// (`isFromMedia`) is not the page's: the player has the same rendition from AVFoundation, and
+    /// listing it would put the stream's own subtitles behind a page copy whose cues WebKit may or
+    /// may not have loaded yet (docs/bugs/2026-12-14-hls-subtitle-race.md).
     public var subtitleTracks: [PageTextTrack] {
         tracks.filter(isSubtitleTrack)
     }
 
     private func isSubtitleTrack(_ track: PageTextTrack) -> Bool {
+        guard !track.isFromMedia else { return false }
         let kind = track.kind.lowercased()
         guard kind == "subtitles" || kind == "captions" else { return false }
         return track.url != nil || !(track.cues ?? []).isEmpty
@@ -214,10 +218,15 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
     public var cues: [SubtitleCue]?
     /// Reading the cues stopped at `cueBudget`, so `cues` holds only the first ones, or none.
     public var cut: Bool
+    /// WebKit built the track from the media's own text rendition (an HLS stream's subtitle
+    /// rendition, an MP4's text track), not the page: no `<track>` owns it, and it has the numeric
+    /// `id` WebKit gives an in-band track, where a track a script added with `addTextTrack` has
+    /// none. The native player gets the same rendition from AVFoundation.
+    public var isFromMedia: Bool
 
     public init(
         kind: String, label: String = "", language: String = "", src: String? = nil, showing: Bool = false,
-        isDefault: Bool = false, cues: [SubtitleCue]? = nil, cut: Bool = false
+        isDefault: Bool = false, cues: [SubtitleCue]? = nil, cut: Bool = false, isFromMedia: Bool = false
     ) {
         self.kind = kind
         self.label = label
@@ -227,6 +236,7 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
         self.isDefault = isDefault
         self.cues = cues
         self.cut = cut
+        self.isFromMedia = isFromMedia
     }
 
     /// How long the page script may spend reading cues, in milliseconds, for all of a video's
@@ -244,7 +254,9 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
     /// The cues are read from what WebKit has loaded: a track built in script, and a `<track>`
     /// whose file is in (its `readyState` 2). That covers a file the browser cannot fetch on its
     /// own, such as a `blob:` address the page made, or one only the page's session can read. A
-    /// disabled track has no cues to read; its file, when it is http(s), is fetched instead.
+    /// disabled track has no cues to read; its file, when it is http(s), is fetched instead. A
+    /// track WebKit built from the media (`fromMedia`) is listed without its cues: the player
+    /// does not use them, and reading them would spend the budget.
     public static let collect = """
         function(v, now, budget) {
           var out = [], elements = v.querySelectorAll('track'), list = v.textTracks || [], start = now(), spent = false;
@@ -252,8 +264,9 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
             var t = list[i], el = null;
             for (var j = 0; j < elements.length; j++) { if (elements[j].track === t) { el = elements[j]; } }
             var item = {kind: t.kind || '', label: t.label || '', language: t.language || '',
-                        src: el ? (el.src || null) : null, showing: t.mode === 'showing', isDefault: !!(el && el.default)};
-            var cues = !el || el.readyState === 2 ? t.cues : null;
+                        src: el ? (el.src || null) : null, showing: t.mode === 'showing', isDefault: !!(el && el.default),
+                        fromMedia: !el && t.id != null && t.id !== ''};
+            var cues = item.fromMedia ? null : !el || el.readyState === 2 ? t.cues : null;
             if (cues && cues.length) {
               if (spent) { item.cut = true; }
               else {
@@ -281,10 +294,12 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
         isDefault = try container.decodeIfPresent(Bool.self, forKey: .isDefault) ?? false
         cues = try container.decodeIfPresent([SubtitleCue].self, forKey: .cues)
         cut = try container.decodeIfPresent(Bool.self, forKey: .cut) ?? false
+        isFromMedia = try container.decodeIfPresent(Bool.self, forKey: .isFromMedia) ?? false
     }
 
     private enum CodingKeys: String, CodingKey {
         case kind, label, language, src, showing, isDefault, cues, cut
+        case isFromMedia = "fromMedia"
     }
 
     /// The WebVTT file to fetch, when it is an http(s) URL.

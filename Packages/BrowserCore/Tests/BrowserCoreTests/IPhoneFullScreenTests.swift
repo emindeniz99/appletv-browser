@@ -236,3 +236,52 @@ import Testing
         #expect(start([english, turkish], shown: [true]) == nil)
     }
 }
+
+/// A text track WebKit built from an HLS stream's own subtitle rendition is not the page's: the page
+/// never chose it, and the native player gets the same rendition from AVFoundation. When WebKit
+/// had shown it and loaded its cues before the hand-off, it counted as "a track the page shows",
+/// beat the viewer's remembered stream subtitles, and the player never asked for the stream's
+/// subtitle playlist (docs/bugs/2026-12-14-hls-subtitle-race.md). Whether WebKit got there first
+/// was a race, so the outcome must not depend on it.
+@Suite struct MediaBuiltTrackTests {
+    /// The HLS rendition as WebKit shows it in the page once its cues are in.
+    private let streamEnglish = PageTextTrack(
+        kind: "subtitles", label: "English", language: "en", showing: true,
+        cues: [SubtitleCue(start: 0, end: 30, text: "Line")], isFromMedia: true)
+    private let pageTurkish = PageTextTrack(
+        kind: "subtitles", label: "Türkçe", language: "tr", src: "https://e.com/tr.vtt")
+
+    private func video(_ tracks: [PageTextTrack]) -> PageVideo {
+        PageVideo(id: "1", src: "https://e.com/master.m3u8", tracks: tracks)
+    }
+
+    @Test("The stream's own track is not offered as a page subtitle, loaded or not")
+    func notAPageSubtitle() {
+        #expect(video([streamEnglish]).subtitleTracks.isEmpty, "the player would skip the stream's rendition")
+        var notLoaded = streamEnglish
+        notLoaded.cues = nil
+        #expect(video([notLoaded]).subtitleTracks.isEmpty)
+    }
+
+    @Test("Shown by WebKit, it does not start on as the page's choice, before or after the begin event")
+    func notShownByThePage() {
+        let both = video([streamEnglish, pageTurkish])
+        #expect(both.subtitleTracks == [pageTurkish])
+        #expect(
+            both.startingSubtitles(
+                captionsAlwaysOn: false, preferredLanguages: ["en"], remembered: nil, shownOnBegin: [true, false])
+                == nil)
+        // The page's own track shown on begin still starts on, at its index among page tracks.
+        #expect(
+            both.startingSubtitles(
+                captionsAlwaysOn: false, preferredLanguages: ["en"], remembered: nil, shownOnBegin: [true, true])
+                == 0)
+    }
+
+    @Test("The remembered stream subtitles then reach the stream: no page subtitle languages hide it")
+    func rememberedReachesTheStream() {
+        let languages = video([streamEnglish]).subtitleTracks.map(\.language)
+        #expect(languages.isEmpty, "with page subtitles listed the player leaves the stream's own alone")
+        #expect(PlayerChoices.subtitleStart(remembered: .language("en"), languages: languages) == nil)
+    }
+}

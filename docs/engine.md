@@ -5430,7 +5430,13 @@ own AVPlayerViewController
   (`PageVideo.startingSubtitles`). It ranks after a track the page already
   showed and the page's own captions button, and after the viewer's
   remembered choice (Off stays off), and before the system's caption
-  language.
+  language. A text track WebKit built from the media itself (an HLS
+  subtitle rendition: no `<track>` owns it, and it has WebKit's numeric
+  `id`) is no page track and takes no part in this
+  (`PageTextTrack.isFromMedia`): the player gets that rendition from
+  AVFoundation. Counted as the page's, it beat a remembered stream
+  subtitle whenever WebKit had shown it and loaded its cues first
+  ([`2026-12-14-hls-subtitle-race.md`](bugs/2026-12-14-hls-subtitle-race.md)).
   The end event never goes to the video itself. WebKit's
   `HTMLMediaElement::dispatchEvent` answers a `webkitendfullscreen` there
   with an exit from video full screen (`HTMLMediaElement.cpp`, WebKit
@@ -5481,7 +5487,9 @@ own AVPlayerViewController
   element full screen as WebKit has it and get neither event.
   Tests: `PlaybackHardening.testIPhoneOnlySubtitlesShowWithoutTheMenu`,
   `testWithoutIPhoneFullScreenThePageDrawsItsSubtitles`,
-  `testHLSSubtitleRenditionWithIPhoneFullScreen`, and
+  `testHLSSubtitleRenditionWithIPhoneFullScreen` (WebKit loaded the
+  rendition first), `testHLSSubtitleRenditionBeforeWebKitLoadsIt` (it did
+  not), and
   `IPhoneFullScreenTests.swift`.
 - A video opened again from its start (the page at less than 5 s) starts
   where the player last stopped in it, if that was saved (see
@@ -5638,7 +5646,9 @@ own AVPlayerViewController
   then the same language, so `en-US` finds `en`), the audio option of that
   language once the item is ready (`AVPlayerItem.select(_:in:)`), the speed
   when the menu offers it. A track the page itself shows wins over a
-  remembered subtitle choice; forced subtitle options are never chosen. A
+  remembered subtitle choice; a track WebKit built from the stream's own
+  rendition does not count as the page's, so the remembered choice picks
+  the stream's option. Forced subtitle options are never chosen. A
   private tab applies what was kept and keeps nothing (owner: private tabs
   store nothing). Clear History empties it; Clear Site Data forgets the
   site's speed. Only the change is kept, read as the player closes, so a
