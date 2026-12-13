@@ -102,6 +102,8 @@ def index(handler, query):
         f'<li><a href="{path}">{html.escape(title)}</a></li>'
         for path, title in [
             ("/video", "Video: MP4 with a WebVTT track"),
+            ("/iphone-subtitles", "A player that adds its <track> only on an iPhone (touch, both fullscreenEnabled flags false, webkitEnterFullscreen) and draws the subtitles itself anywhere else (-WBFullscreenLikeIPhone)"),
+            ("/wk-fullscreen","WebKit's own video full screen probe (-WBWebKitFullscreen): a button that calls webkitEnterFullscreen, each media event to /beacon (?src=hls: HLS with a subtitle rendition)"),
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
@@ -217,6 +219,74 @@ def index(handler, query):
         '<li><a href="https://www.youtube.com/watch?v=aqz-KE-bpKQ">YouTube (remote)</a></li>'
     )
     return page("WB test pages", f"<ul>{links}{remote}</ul>")
+
+
+@route("/wk-fullscreen")
+def wk_fullscreen(handler, query):
+    # The probe of WebKit's own video full screen (docs/research/2026-12-13-webkit-video-fullscreen.md).
+    # Every media event and full-screen change goes to /beacon with the video's state, so the
+    # server log shows what the page was told, and the media requests show who fetched the video.
+    hls = query.get("src", [""])[0] == "hls"
+    source = "/schemes/master.m3u8?kind=subtitles" if hls else "/test.mp4"
+    track = "" if hls else '<track kind=subtitles label="English" srclang=en src="/test.vtt" default>'
+    return page(
+        "WebKit video full screen",
+        '<p><button id=full style="font-size:40px">WebKit full screen</button> '
+        '<button id=play style="font-size:40px">Play</button></p>'
+        f'<video id=v controls playsinline width=640 src="{source}">{track}</video>'
+        "<script>(function () { var v = document.getElementById('v');"
+        " function state() { var t = []; for (var i = 0; i < v.textTracks.length; i++) {"
+        " t.push(v.textTracks[i].label + ':' + v.textTracks[i].mode); }"
+        " return 'shown=' + v.webkitDisplayingFullscreen + '&mode=' + (v.webkitPresentationMode || '')"
+        " + '&t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '&rate=' + v.playbackRate"
+        " + '&tracks=' + encodeURIComponent(t.join(',')) + '&fs=' + (document.fullscreenElement ? document.fullscreenElement.id : 'none'); }"
+        " function report(what) { fetch('/beacon?wkfs=' + what + '&' + state()); }"
+        " ['webkitbeginfullscreen', 'webkitendfullscreen', 'webkitpresentationmodechanged', 'play', 'pause',"
+        " 'seeked', 'ratechange', 'error'].forEach(function (e) { v.addEventListener(e, function () { report(e); }); });"
+        " document.addEventListener('fullscreenchange', function () { report('fullscreenchange'); });"
+        " document.getElementById('full').addEventListener('click', function () {"
+        " try { v.webkitEnterFullscreen(); report('asked'); } catch (e) { report('threw-' + e.name); } });"
+        " document.getElementById('play').addEventListener('click', function () { v.play(); });"
+        " setInterval(function () { report('tick'); }, 3000); })();</script>",
+    )
+
+
+@route("/iphone-subtitles")
+def iphone_subtitles(handler, query):
+    # A player script with the film site's rule (the 2026-12-13 bug on script-drawn subtitles):
+    # it adds a real <track kind=subtitles> (hidden, showing on webkitbeginfullscreen) only on an
+    # iPhone or iPad (or MacIntel with touch points), with both fullscreenEnabled flags false, and
+    # a video that has webkitEnterFullscreen. Anywhere else it fetches the file and draws the cues
+    # itself over the video, and the video gets no track. /beacon says which way it went.
+    return page(
+        "Subtitles only for an iPhone",
+        '<p><button id=full style="font-size:40px">Full screen</button></p>'
+        '<div style="position:relative;width:640px"><video id=v controls playsinline width=640 src="/test.mp4"></video>'
+        '<div id=drawn style="position:absolute;bottom:40px;width:100%;text-align:center;color:#fff;'
+        'font-size:28px;text-shadow:0 0 4px #000"></div></div>'
+        "<script>(function () { var v = document.getElementById('v');"
+        " var touch = /iPhone|iPad|iPod/.test(navigator.userAgent)"
+        " || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);"
+        " var noElementFull = !document.fullscreenEnabled && !document.webkitFullscreenEnabled;"
+        " var way = touch && noElementFull && 'webkitEnterFullscreen' in v ? 'track' : 'drawn';"
+        " if (way === 'track') { var t = document.createElement('track'); t.kind = 'subtitles';"
+        " t.label = 'Türkçe'; t.srclang = 'tr'; t.src = '/choices-tr.vtt'; v.appendChild(t); t.track.mode = 'hidden';"
+        " v.addEventListener('webkitbeginfullscreen', function () { t.track.mode = 'showing'; });"
+        " } else { fetch('/choices-tr.vtt').then(function (r) { return r.text(); }).then(function (text) {"
+        " var cues = []; text.split(/\\n\\n+/).forEach(function (block) {"
+        " var m = /([\\d:.]+) --> ([\\d:.]+)\\n([\\s\\S]*)/.exec(block); if (!m) { return; }"
+        " function s(x) { return x.split(':').reduce(function (a, b) { return a * 60 + parseFloat(b); }, 0); }"
+        " cues.push([s(m[1]), s(m[2]), m[3]]); });"
+        " v.addEventListener('timeupdate', function () { var now = v.currentTime, line = '';"
+        " cues.forEach(function (c) { if (now >= c[0] && now < c[1]) { line = c[2]; } });"
+        " document.getElementById('drawn').textContent = line; }); }); }"
+        " fetch('/beacon?iphone-subs=' + way + '&touch=' + touch + '&fullscreenEnabled=' + document.fullscreenEnabled"
+        " + '&webkitFullscreenEnabled=' + document.webkitFullscreenEnabled + '&tracks=' + v.textTracks.length);"
+        " ['webkitbeginfullscreen', 'webkitendfullscreen'].forEach(function (e) { v.addEventListener(e, function () {"
+        " fetch('/beacon?iphone-subs=' + e); }); });"
+        " document.getElementById('full').addEventListener('click', function () { v.webkitEnterFullscreen(); });"
+        " })();</script>",
+    )
 
 
 @route("/video")

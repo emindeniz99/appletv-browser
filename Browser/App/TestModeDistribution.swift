@@ -68,6 +68,8 @@ enum TestMode {
     static let remotePortBase: Int? = nil
     static let frameProbe = false
     static let mediaAddressLog = false
+    static let webKitFullscreen = false
+    static let fullscreenLikeIPhone = false
     static let inspectable = false
 }
 

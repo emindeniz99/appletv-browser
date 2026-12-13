@@ -5097,10 +5097,15 @@ the confirmation. Everything was deleted afterwards.
 
 ## Video
 
-WebKit's own video full screen fails on tvOS 27.2: `webkitEnterFullscreen()`
-makes WebKit call `-[AVPlayerViewController enterFullScreenAnimated:completionHandler:]`,
-which answers "the feature is not supported", and the page then believes its
-video is full screen. Element full screen is on ([Page full
+WebKit's own video full screen does not exist on tvOS 27.2: for
+`webkitEnterFullscreen()` WebKit makes `VideoPresentationInterfaceTVOS`, a
+stub that builds no player and answers "the feature is not supported"
+(`NSFeatureUnsupportedError`). The log line that names
+`-[AVPlayerViewController enterFullScreenAnimated:completionHandler:]` is a
+fixed string in WebKit's shared failure handler; no AVPlayerViewController is
+made. WebKit leaves an empty window of its own key on screen, and the page
+believes its video is full screen
+([`2026-12-13-webkit-video-fullscreen.md`](research/2026-12-13-webkit-video-fullscreen.md)). Element full screen is on ([Page full
 screen](#page-full-screen)), but a page's video plays best in AVKit, with
 the TV's subtitles, speeds and resume. So the browser plays videos in its
 own AVPlayerViewController

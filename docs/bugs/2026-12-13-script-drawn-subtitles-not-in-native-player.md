@@ -1,0 +1,87 @@
+# A film site's subtitles do not reach the native player
+
+Status: open
+
+On 2026-12-13 the owner watched a film in the native player from a film
+site's embedded player (a frame on `player.example`, the same site as
+[`2026-12-13-segment-mirror-rate-limited.md`](2026-12-13-segment-mirror-rate-limited.md))
+and saw no subtitles. The film has Turkish subtitles: Safari on an iPhone
+shows them in its own full-screen player.
+
+## Where the subtitles are
+
+Not in the stream. The master playlist has one audio
+rendition (`EXT-X-MEDIA:TYPE=AUDIO`) and two video variants, and no
+`TYPE=SUBTITLES` line. It is the same with the Desktop agent and the
+iPhone agent. The three playlists the loader fetched after the master are
+the audio playlist and the two variants.
+
+The subtitles are WebVTT files on the frame's own host
+(a tokenised address, `text/vtt`, no redirect), two of them (Turkish and
+English), listed in a configuration object the frame's script reads. The
+player script fetches the chosen one with `fetch()` and draws the cues
+itself, in an element over the video. The video gets no `<track>` and no
+cues: its only text track is an empty `captions` track with no label.
+
+The script adds a `<track kind="subtitles">` with the file's address only
+when three things hold:
+
+1. the agent is an iPhone, iPad or iPod, or `navigator.platform` is
+   `MacIntel` with more than one touch point;
+2. `document.fullscreenEnabled` and `document.webkitFullscreenEnabled` are
+   both false;
+3. the video has `webkitEnterFullscreen`.
+
+The track is `hidden` and turns `showing` on `webkitbeginfullscreen`. On
+an iPhone all three hold, since iPhone Safari has no element full screen,
+so Safari's player gets the track. In this browser the first and third
+hold (`MacIntel`, 5 touch points), and the second never does: element full
+screen has been on since v0.1.0 (`isElementFullscreenEnabled`, and before
+that the stand-in that answered `fullscreenEnabled` true). The iPhone
+agent (This Site > Request Desktop Website off) changes the agent and the
+platform, not full screen, so it gets no track either.
+
+## Not a regression
+
+Measured in the simulator (tvOS 27.2, Debug builds, private tab,
+`-WBMediaAddressLog YES`) on the same film, the same evening:
+
+| Build | Master | Page tracks | Native player |
+| --- | --- | --- | --- |
+| v0.5.1 (7f114b0b) | no subtitle rendition | empty `captions` only | no subtitles, no Subtitles menu |
+| main (48ac7123) | the same | the same | the same |
+| main, iPhone agent | the same master | the same | not tried: nothing to collect |
+
+The subtitle file is never requested by the loader or the subtitle
+fetch in either build, so the loader changes of 2026-12-13 (the root
+playlist fetched once, the segment-host failover, the redirect header
+drop, `Accept-Encoding: identity`) do not touch it. The playlist rewrite
+keeps a subtitle rendition and its address
+(`PlaylistRewriteTests.master`), and a stream's subtitle playlist loads
+through the loader (`PlaybackHardening.testStreamSubtitlesLoadThroughTheBrowser`).
+
+If the owner saw subtitles from this site in the native player before, the
+site's player script must have exposed them then (a `<track>`, cues, or a
+subtitle rendition). The script served on 2026-12-13 does not, to any
+build of this browser.
+
+## What would fix it
+
+Each needs a decision; none is done.
+
+- **Offer subtitle files the page's script fetched.** A page-world hook on
+  `fetch` and `XMLHttpRequest` notes responses that are WebVTT (the
+  `text/vtt` type, or a body starting with `WEBVTT`), and Play Video
+  offers them as tracks, fetched again with the frame's Referer like any
+  `<track>` file. Works for any player that draws its own subtitles from
+  a file. The label is unknown (the language can be guessed from the
+  text), and only files the page fetched before Play Video are seen.
+  Resource timing cannot replace the hook: WebKit gives no content type
+  for an entry.
+- **Answer `fullscreenEnabled` false on this site.** The script then adds
+  its `<track>` as on an iPhone, and Play Video reads its cues. A
+  per-site switch; the page's full-screen button then takes the
+  `webkitEnterFullscreen` path, which opens the native player already.
+  Site-specific by nature.
+- **Watch the page's drawn subtitles.** Not considered further: it would
+  read text off the page every frame.
