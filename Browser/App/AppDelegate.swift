@@ -24,6 +24,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         Diagnostics.startRun(build: SettingsView.version)
         Diagnostics.log(.launch, "Launch \(SettingsView.version), tvOS \(UIDevice.current.systemVersion), \(engine)")
         if let purged { Diagnostics.log(.storage, "Test purge: removed \(purged) items of Library/Caches and tmp") }
+        WebKitFullscreenProbe.startIfAsked()
         // Right after: a kill probe's leftovers say the 1 MB kill ended the last run.
         StorageProbe.cleanUpKillProbe()
         // The PDF reader's files of the last run (a private tab's included) go before any tab opens.

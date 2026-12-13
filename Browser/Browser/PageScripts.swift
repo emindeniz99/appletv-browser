@@ -58,6 +58,14 @@ enum PageScripts {
     /// navigation (`PageWorldNames`), and nothing the shim tells counts as an act of the user's
     /// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). Until 2026-12-01 the whole video
     /// bridge ran here.
+    /// `-WBFullscreenLikeIPhone`'s part of the shim: element full screen reported off, as iPhone
+    /// Safari reports it (probe only, docs/research/2026-12-13-webkit-video-fullscreen.md).
+    private static let iPhoneFullscreen = """
+        ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach(function(name) {
+            try { Object.defineProperty(Document.prototype, name, {get: function() { return false; }, configurable: true, enumerable: true}); } catch (err) {}
+          });
+        """
+
     static func videoShim(channel: String, sessionChain: Bool) -> String {
         """
         (function(){
@@ -72,8 +80,9 @@ enum PageScripts {
             apply(add, window, [channel + kind, function(e) { apply(stop, e, []); then(); }, true]);
           }
           function later(then) { apply(queue, window, [then]); }
-          (\(PageFunctions.fullscreenRequests))(window.HTMLVideoElement && HTMLVideoElement.prototype,
+          (\(PageFunctions.fullscreenRequests))(\(TestMode.webKitFullscreen ? "null" : "window.HTMLVideoElement && HTMLVideoElement.prototype"),
             window.Element && Element.prototype, window.Document && Document.prototype, tell);
+          \(TestMode.fullscreenLikeIPhone ? Self.iPhoneFullscreen : "")
           if (\(sessionChain)) {
             (\(PageFunctions.mediaSessionChain))(window.MediaSession && MediaSession.prototype, window, tell, listen, later);
           }
