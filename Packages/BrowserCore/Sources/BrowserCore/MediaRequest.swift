@@ -74,6 +74,19 @@ public enum MediaRequest {
     /// behind too. A redirect within the host keeps the Referer, so hotlink protection there still
     /// sees the page. A hop from https to plain http counts as another host (`RedirectRule`): the
     /// Referer and the cookie would go in clear. Header names are matched without regard to case.
+    /// `request`, the next hop of a redirect from `from`, with only the headers `redirectHeaders`
+    /// keeps. Setting `allHTTPHeaderFields` adds and replaces fields but removes none, so each
+    /// dropped field is removed by name (the Referer and the cookie went on to another host until
+    /// 2026-12-13).
+    public static func redirected(_ request: URLRequest, from: URL) -> URLRequest {
+        guard let to = request.url else { return request }
+        let fields = request.allHTTPHeaderFields ?? [:]
+        let kept = redirectHeaders(fields, from: from, to: to)
+        var next = request
+        for name in fields.keys where kept[name] == nil { next.setValue(nil, forHTTPHeaderField: name) }
+        return next
+    }
+
     public static func redirectHeaders(_ headers: [String: String], from: URL, to: URL) -> [String: String] {
         let otherHost = !RedirectRule.staysOnHost(from: from, to: to)
         return headers.filter { name, _ in

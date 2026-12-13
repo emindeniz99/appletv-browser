@@ -633,6 +633,242 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(ok.waitForNonExistence(timeout: 10), "OK did not close Can't Play This Video")
     }
 
+    /// A stream on one host has no other host to move to: when it says "later" (429 or 503) for a
+    /// moment, with Retry-After, the player waits that long and plays on from where it stopped. The
+    /// host refuses seg002 for two seconds from the native player's first request for it, so the
+    /// first request fails and the one after the wait is served; both a start at 0 and a seek into
+    /// the refused segment play on.
+    @MainActor
+    func testOneHostThatSaysLaterPlaysOnAfterItsWait() throws {
+        for mode in ["429-once", "503-once"] {
+            for start in [nil, 17.0] {
+                let page = "/mirrors?bad=\(mode)" + (start.map { "&start=\(Int($0))" } ?? "")
+                try expectMirrorsPlay(page, past: 26, waitForPage: start.map { $0 - 0.5 })
+                let media = state()?["media"] as? [[String: Any]] ?? []
+                let asked = media.filter { ($0["path"] as? String ?? "").hasPrefix("/mirrors/seg/seg002.ts") }
+                XCTAssertGreaterThanOrEqual(
+                    asked.count, 2, "\(page): seg002 was not refused and asked again: \(asked)")
+            }
+        }
+    }
+
+    /// Five seeks in the native player, Right and Left in an order drawn from a fixed seed (set
+    /// WB_SEEK_SEED to replay another), each followed by two seconds of playback: no seek may end
+    /// in Can't Play This Video. Over a stream with a refusing segment host, and over a file whose
+    /// server answers every range short.
+    @MainActor
+    func testSeekFuzzNeverEndsInAnAlert() throws {
+        let seed = UInt64(ProcessInfo.processInfo.environment["WB_SEEK_SEED"] ?? "") ?? 20_261_213
+        print("WB-SEEK-SEED \(seed)")
+        for (page, report) in [("/mirrors?bad=429", "mirrors"), ("/hostile-range?mode=cap", "hostile-range")] {
+            var generator = SeekGenerator(state: seed)
+            let app = launch(page: page)
+            resetState()
+            openNativePlayer(app)
+            Thread.sleep(forTimeInterval: 2)
+            for step in 1...5 {
+                // Forward twice as often as back, one or two skips of 10 s at a time.
+                let forward = generator.below(3) != 0
+                for _ in 0...generator.below(2) {
+                    XCUIRemote.shared.press(forward ? .right : .left)
+                    Thread.sleep(forTimeInterval: 0.4)
+                }
+                Thread.sleep(forTimeInterval: 2)
+                XCTAssertFalse(
+                    app.buttons["OK"].exists, "Can't Play This Video on \(page) after seek \(step), seed \(seed)")
+                if app.buttons["OK"].exists { break }
+            }
+            pressMenu(app, until: [Self.surface])
+            let back = waitForReport(report) { (Double($0["t"] ?? "") ?? 0) > 2 }
+            XCTAssertNotNil(back, "\(page) handed back no time past 2 s after the seeks, seed \(seed)")
+        }
+    }
+
+    // MARK: The hand-off's own requests
+
+    /// A counted token: the address works three times, then answers 404. WebKit's own `<video>`
+    /// spends its opening, first range and tail. Before the fix the browser spent one on a
+    /// first-hop check and one on the sniff before AVFoundation asked anything, so the film failed
+    /// at open. With Check Video Streams on, the loader follows the redirects itself and the
+    /// browser makes no check of its own (docs/research/2026-12-13-native-player-loading.md, gap 2).
+    @MainActor
+    func testCountedAddressIsNotSpentBeforePlayback() throws {
+        let app = launch(page: "/hostile-range?mode=token&uses=3")
+        resetState()
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 12)
+        XCTAssertFalse(
+            app.buttons["OK"].exists, "Can't Play This Video for a counted address: \(state()?["media"] ?? "")")
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("hostile-range") { (Double($0["t"] ?? "") ?? 0) >= 8 }
+        XCTAssertNotNil(back, "a counted address did not play: \(state()?["media"] ?? "")")
+    }
+
+    /// A redirector whose target is signed for five seconds and serves slowly, so the player still
+    /// asks for ranges after the signature expired. The loader follows the redirector on every
+    /// range, so each range gets a fresh target; a kept target is refused (403) midway. Both a start
+    /// at 0 and a seek past the middle (100 s of 180 s) play on past the signature's life.
+    @MainActor
+    func testShortLivedRedirectTargetIsFetchedAfresh() throws {
+        for start in [nil, 100.0] {
+            let page = "/hostile-range?mode=redirect&ttl=5" + (start.map { "&start=\(Int($0))" } ?? "")
+            let app = launch(page: page)
+            if let start {
+                XCTAssertNotNil(
+                    waitForReport("hostile-range", timeout: 20) { (Double($0["t"] ?? "") ?? 0) >= start },
+                    "the page did not move to \(start) s")
+            }
+            resetState()
+            openNativePlayer(app)
+            Thread.sleep(forTimeInterval: 14)
+            XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video after the signature expired: \(page)")
+            pressMenu(app, until: [Self.surface])
+            let past = (start ?? 0) + 9
+            let back = waitForReport("hostile-range") { (Double($0["t"] ?? "") ?? 0) >= past }
+            XCTAssertNotNil(back, "\(page) did not play past \(past) s: \(state()?["hostile-range"] ?? "nothing")")
+        }
+    }
+
+    // MARK: Byte ranges answered short
+
+    /// A server may answer part of a range, or drop the connection midway; AVFoundation takes a
+    /// request finished early as the end of the file. The loader asks for the rest from the next
+    /// byte (docs/research/2026-12-13-native-player-loading.md, gap 3). `cap` answers at most
+    /// 64 KB per request and plays from the start and from 100 s of the 180 s film; `drop`
+    /// promises each range over 64 KB whole, closes halfway, and plays from the start.
+    @MainActor
+    func testRangeAnsweredShortPlaysOn() throws {
+        try expectHostileRangePlays("cap")
+        // WebKit's own player does not get past a dropped range to 100 s, so the page has no later
+        // start to hand over; the loader still reads past the middle as it buffers.
+        try expectHostileRangePlays("drop", starts: [nil])
+    }
+
+    /// The length and the range flag the loader tells AVFoundation. `gzip` compresses the whole
+    /// file when offered, which the loader offered; `ignore` answers 200 to every range, after
+    /// which the loader told AVFoundation the film had no byte ranges at all
+    /// (docs/research/2026-12-13-native-player-loading.md, gap 4). Both play. `star` gives no
+    /// total in Content-Range, which the loader once read as the part's length: AVFoundation
+    /// cannot stream a file of unknown length, so the honest end is Can't Play This Video with
+    /// Play Without Checking offered, not a film that stops after its first 64 KB.
+    @MainActor
+    func testLengthAndRangesStayRightOnOddAnswers() throws {
+        for mode in ["gzip", "ignore"] { try expectHostileRangePlays(mode) }
+        let app = launch(page: "/hostile-range?mode=star")
+        resetState()
+        openNativePlayer(app)
+        XCTAssertTrue(
+            app.buttons["Play Without Checking"].firstMatch.waitForExistence(timeout: 30),
+            "no Play Without Checking for a file of unknown length")
+    }
+
+    /// A server that answers 410 Gone says the file is not coming back; 404 may be temporary. The
+    /// loader kept the two apart from 2026-12-13 on, and Can't Play This Video says which one the
+    /// server answered. The address's token is used up from the native player's first request.
+    @MainActor
+    func testGoneAndNotFoundStayApart() throws {
+        for (query, status) in [("", "404"), ("&gone=1", "410")] {
+            let app = launch(page: "/hostile-range?mode=token&uses=0" + query)
+            resetState()
+            openNativePlayer(app)
+            let ok = app.buttons["OK"].firstMatch
+            XCTAssertTrue(ok.waitForExistence(timeout: 30), "no Can't Play This Video for a used-up token")
+            let texts = app.alerts.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+            XCTAssertTrue(texts.contains(status), "the alert does not say the server answered \(status): \(texts)")
+        }
+    }
+
+    /// A file whose second half answers with another length (another copy, replaced while it
+    /// plays) must not be handed to AVFoundation as one file: the loader stops at the first answer
+    /// with another length, and the player says it can't play rather than playing bytes of two
+    /// files.
+    @MainActor
+    func testFileThatChangesWhilePlayingStops() throws {
+        let app = launch(page: "/hostile-range?mode=swap")
+        resetState()
+        openNativePlayer(app)
+        XCTAssertTrue(
+            app.buttons["OK"].firstMatch.waitForExistence(timeout: 40),
+            "no Can't Play This Video for a file that changed: \(state()?["hostile-range"] ?? "nothing")")
+    }
+
+    /// AVFoundation asks for several ranges at once while it reads ahead and seeks; the loader
+    /// keeps at most `PlaybackLoader.maxStreams` (4) open, so a server that limits each address's
+    /// connections is not refused. Plays from 100 s and seeks back and forth, with each 64 KB
+    /// answer a second late so the reads overlap.
+    @MainActor
+    func testRangeRequestsStayWithinTheLimit() throws {
+        let app = launch(page: "/hostile-range?mode=slow&start=100")
+        XCTAssertNotNil(waitForReport("hostile-range", timeout: 20) { (Double($0["t"] ?? "") ?? 0) >= 100 })
+        resetState()
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 6)
+        for press in [XCUIRemote.Button.right, .right, .left, .right] {
+            XCUIRemote.shared.press(press)
+            Thread.sleep(forTimeInterval: 3)
+        }
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video while seeking")
+        let most = state()?["hostile-most"] as? Int ?? 0
+        print("hostile-range: at most \(most) requests open at once")
+        XCTAssertGreaterThan(most, 0, "the film was never asked for")
+        XCTAssertLessThanOrEqual(most, 4, "\(most) range requests were open at once")
+    }
+
+    /// Measures whether AVFoundation's own segment requests carry the page's cookie, with the
+    /// loader (whose asset address uses the app's own `wbmedia-` scheme) and without it. The page
+    /// sets `schemes=1` for its own host; its segments are on the same host.
+    @MainActor
+    func testSegmentsCarryThePageCookieWithAndWithoutTheLoader() throws {
+        for checks in ["YES", "NO"] {
+            let app = launch(
+                page: "/playlist-schemes?kind=stream-subtitles",
+                arguments: Self.englishStreamSubtitles + ["-settings.checkVideoStreams", checks])
+            resetState()
+            openNativePlayer(app)
+            let media = try waitForMedia { $0.contains { ($0["path"] ?? "").hasPrefix("/schemes/seg") } }
+            let segments = media.filter { ($0["path"] ?? "").hasPrefix("/schemes/seg") }
+            print("check streams \(checks): segment cookies \(segments.map { $0["cookie"] ?? "" })")
+            XCTAssertTrue(
+                segments.allSatisfy { ($0["cookie"] ?? "").contains("schemes=1") },
+                "check streams \(checks): a segment went without the page's cookie: \(segments)")
+        }
+    }
+
+    /// Plays `/hostile-range?mode=<mode>` from the start and from 100 s of the 180 s film, and
+    /// checks each played on for 8 s with no alert.
+    @MainActor
+    private func expectHostileRangePlays(_ mode: String, starts: [Double?] = [nil, 100]) throws {
+        for start in starts {
+            let page = "/hostile-range?mode=\(mode)" + (start.map { "&start=\(Int($0))" } ?? "")
+            let app = launch(page: page)
+            if let start {
+                XCTAssertNotNil(
+                    waitForReport("hostile-range", timeout: 20) { (Double($0["t"] ?? "") ?? 0) >= start },
+                    "the page did not move to \(start) s")
+            }
+            resetState()
+            openNativePlayer(app)
+            Thread.sleep(forTimeInterval: 12)
+            XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video for \(page)")
+            pressMenu(app, until: [Self.surface])
+            let past = (start ?? 0) + 8
+            let back = waitForReport("hostile-range") { (Double($0["t"] ?? "") ?? 0) >= past }
+            XCTAssertNotNil(back, "\(page) did not play past \(past) s: \(state()?["hostile-range"] ?? "nothing")")
+        }
+    }
+
+    /// SplitMix64, as in Monkey: the same seed draws the same seeks on every machine.
+    private struct SeekGenerator {
+        var state: UInt64
+        mutating func below(_ n: Int) -> Int {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return Int((z ^ (z >> 31)) % UInt64(n))
+        }
+    }
+
     /// Plays `page` in the native player for long enough to pass `seconds`, then checks the time
     /// handed back, that no alert came, and that the refused host's segments came from this one.
     @MainActor

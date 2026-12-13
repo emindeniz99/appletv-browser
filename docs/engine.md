@@ -5736,10 +5736,19 @@ own AVPlayerViewController
   request, redirects included: in the simulator (tvOS 27.2, 2026-11-09,
   `/redirect-video?to=other`) the MP4 on the other host got the page's full
   address as Referer. AVPlayer has no redirect callback short of a resource
-  loader, so before playing the browser asks for the first byte itself
+  loader, so with Check Video Streams off the browser asks for the first
+  byte itself before playing
   (3 s at most, the request cancelled once its headers are in): same-host
   hops are followed, and at the first hop to another host the player gets
-  that address, with the headers and cookies for it. After that hop the
+  that address, with the headers and cookies for it. With the setting on
+  (2026-12-13) the browser makes no such check: the loader follows every
+  hop with the same rule and keeps the page's address, so each range goes
+  through the redirector afresh. When the address answered from another
+  host (`PlaybackLoader.rootAddress`), the asset's headers and cookies, which
+  AVFoundation sends with the segments it fetches itself, take the rule
+  for that host. A target on another host of the page's own site gets no
+  cookie on the loader's hop, where the check gave it the site's cookies.
+  Play Without Checking runs the check when pressed. After that hop the
   chain is AVPlayer's, without a Referer to carry; a playlist on the first
   host whose segments redirect elsewhere one by one still sends the
   Referer there. The subtitle and playlist-sniff requests (URLSession,
@@ -5875,14 +5884,97 @@ own AVPlayerViewController
     only unusual ones: an error, a range other than the one asked, fewer
     bytes than asked. A film makes hundreds of requests and the log keeps
     128 KB. No line names an address.
-  - **Byte ranges answered badly** (same day, checked by hand in the
-    simulator, no UI test). `/hostile-range?mode=cap` serves the
-    three-minute film in answers of at most 64 KB, whatever was asked: the
-    loader ends each request short and AVFoundation asks again from where
-    the answer stopped, so the film played from 62 s to 104 s with no
-    alert. `?mode=ignore` answers every range with 200 and the whole file;
-    the toolbar offered no Play Video for it, so the loader's skip over a
-    200 answer is still unchecked.
+  - **Byte ranges answered badly** (2026-12-13,
+    [research](research/2026-12-13-native-player-loading.md), gaps 3 and 4).
+    A server may answer part of a range, or drop the connection midway, and
+    AVFoundation takes a request finished early as the end of the file. The
+    loader asks for the rest from the next byte, for as long as each answer
+    brings some bytes, and logs `asking for the rest` for each one. It
+    sends `Accept-Encoding: identity`, as Fetch does with a Range, because
+    a compressed answer's length is not the file's. A `/*` total in
+    Content-Range leaves the length unknown. Before, the loader gave
+    AVFoundation the part's length as the file's, so the film would stop
+    after its first part; AVFoundation cannot stream a file of unknown
+    length, so it now ends in Can't Play This Video with Play Without
+    Checking offered. A 200 answer to one
+    range no longer tells AVFoundation the whole file has no byte ranges:
+    the loader answers each range anyway, skipping to the offset in a 200.
+    `PlaybackHardening.testRangeAnsweredShortPlaysOn`
+    (`/hostile-range?mode=cap`, 64 KB per answer, from the start and from
+    100 s, and `mode=drop`, which closes halfway through each range over
+    64 KB, from the start: WebKit's own player does not get past it to
+    100 s) and
+    `testLengthAndRangesStayRightOnOddAnswers` (`mode=gzip` and `ignore`
+    play from the start and from 100 s; `mode=star` offers Play Without
+    Checking).
+  - **Smaller loader rules** (2026-12-13, gap 5).
+    - A chunk is handed to AVFoundation inside the stream's lock, and a
+      cancel marks the stream done under the same lock, so no byte reaches
+      a request AVFoundation cancelled.
+    - 404 and 410 give different errors (`PlaybackFailure.loaderError`):
+      HLS treats a 404 as temporary and a 410 as gone. AVFoundation hands
+      the player its own copy of the loader's error, without anything the
+      loader added, so the loader keeps the last refused status
+      (`PlaybackLoader.lastStatus`) and Can't Play This Video names it
+      when nothing else does (`testGoneAndNotFoundStayApart`).
+    - Each answer's file length must match the first answer's; a file
+      replaced while it plays stops with Can't Play This Video instead of
+      handing AVFoundation bytes of two files. AVFoundation asks for a
+      failed range again and again without failing the item, so the
+      loader tells the player (`whenFileChanges`) and the player stops
+      (`testFileThatChangesWhilePlayingStops`, `mode=swap`, whose second
+      half answers with another length). Another ETag with the same length
+      is only logged: a CDN's servers may each give the same bytes their
+      own ETag.
+    - At most four range requests are open at once
+      (`PlaybackLoader.maxStreams`); the rest wait for one to end
+      (`testRangeRequestsStayWithinTheLimit` reads the server's count over
+      `mode=slow`, 64 KB a second: three and four in two runs, so the test
+      does not show AVFoundation asking for more than four).
+    - `testSegmentsCarryThePageCookieWithAndWithoutTheLoader` measures
+      whether AVFoundation's own segment requests carry the page's cookie
+      with the loader's `wbmedia-` asset address and without it. Measured
+      2026-12-13: every segment on the page's host carried it both ways.
+  - **A host on its own that says later** (2026-12-13). A stream on one
+    host has no other host to move to when that host answers 429 or 503.
+    The player reads the status from the item's error log, the loader asks
+    the refused segment's first byte again and waits what `Retry-After`
+    says (`SegmentRetry`: seconds or an HTTP date, 1 s without one, at most
+    10 s, twice), and the player plays on from where it stopped through the
+    same loader, three times per player at most. A longer wait, or any other
+    status, ends in Can't Play This Video with the status. The log says
+    `Native player: the segment's host said later; waiting <n> s` and
+    `playing on from <n> s after the server's wait`.
+    `PlaybackHardening.testOneHostThatSaysLaterPlaysOnAfterItsWait`
+    (`/mirrors?bad=429-once` and `503-once`, from the start and after a
+    seek into the refused segment). The film site's rate limit asked for
+    115 s, so on its own it would still fail.
+  - **The hand-off's own requests** (2026-12-13,
+    [research](research/2026-12-13-native-player-loading.md), gap 2). Before,
+    the browser used the address twice before AVFoundation asked anything:
+    the first-hop check, then the sniff. It then played the redirect target
+    it found, and Play Without Checking played that target again. A counted
+    token ran out at open, and a target signed for a short time expired
+    before a later range. Now, with the setting on, there is no check, the
+    loader keeps the page's address, and a root playlist with an `.m3u8`
+    name is fetched once in `prepare` and handed to AVFoundation's first
+    request for it. A progressive file still costs the sniff plus
+    AVFoundation's ranges. Folding the sniff into the first range would need
+    a held, suspended stream and was left out. Following that first hop itself
+    exposed an older bug in every redirect the app follows: setting
+    `allHTTPHeaderFields` on the next request adds and replaces fields but
+    removes none, so the Referer and the cookie went on to another host.
+    `MediaRequest.redirected` now removes each dropped field by name.
+    `PlaybackHardening.testCountedAddressIsNotSpentBeforePlayback`
+    (`/hostile-range?mode=token&uses=3`) and
+    `testShortLivedRedirectTargetIsFetchedAfresh` (`mode=redirect&ttl=5`, a
+    target that serves slowly so the player asks after it expired, from the
+    start and from 100 s).
+  - **Seek fuzz.** `PlaybackHardening.testSeekFuzzNeverEndsInAnAlert` skips
+    Right and Left five times in an order drawn from a fixed seed
+    (`WB_SEEK_SEED` replays another), two seconds of playback after each,
+    over `/mirrors?bad=429` and `/hostile-range?mode=cap`, and fails on any
+    alert.
   - Off, the player loads as before: AVFoundation fetches the playlist and
     everything in it, and the playlist sniff below gives a playlist served
     as text its type. Turning it off is for a site whose video breaks with

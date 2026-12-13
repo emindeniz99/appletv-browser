@@ -22,6 +22,10 @@ import UIKit
 
 final class NativeVideoPlayer: NSObject {
 
+    /// Finds the address, headers and cookies AVFoundation's own loading gets for Play Without
+    /// Checking.
+    typealias UncheckedSource = @MainActor () async -> (url: URL, headers: [String: String], cookies: [HTTPCookie])
+
     /// What to play and how to fetch it.
     struct Source {
         var url: URL
@@ -60,6 +64,9 @@ final class NativeVideoPlayer: NSObject {
         /// this loader (`PlaybackLoader.prepare`, which has read the video's address already).
         /// Nil, the setting off: AVFoundation loads the playlist's addresses itself.
         var loader: PlaybackLoader?
+        /// With `loader`: the address, headers and cookies Play Without Checking gives AVFoundation,
+        /// found when it is pressed (the first-hop check, `MediaRedirects.crossHostTarget`).
+        var uncheckedSource: UncheckedSource?
         /// When the browser started on this video, for the time to its first picture in the log.
         var requestedAt = ContinuousClock.now
     }
@@ -149,6 +156,8 @@ final class NativeVideoPlayer: NSObject {
     private var checkpoints = PlaybackResume.Checkpoints()
     /// A failure waiting for the player to be on screen (`PlaybackFailure.Pending`).
     private var failures = PlaybackFailure.Pending()
+    /// How many times this player played on after a host said "later" (`SegmentRetry`).
+    private var laterRetries = 0
     private let sourceURL: URL
     /// Remembered choices for the stream's own tracks, applied once the item is ready.
     private let rememberedAudio: String?
@@ -171,6 +180,8 @@ final class NativeVideoPlayer: NSObject {
     private var readyObservation: NSKeyValueObservation?
     /// The asset's options (Referer, cookies, agent), for Play Without Checking's second asset.
     private let assetOptions: [String: Any]
+    /// `Source.uncheckedSource`.
+    private let uncheckedSource: UncheckedSource?
     /// Where the video started, and whether it plays at once, for Play Without Checking.
     private let startTime: Double
     private let autoplays: Bool
@@ -195,6 +206,7 @@ final class NativeVideoPlayer: NSObject {
         // segments itself, after the loader's redirect, with them.
         let (asset, loader) = PlaybackLoader.makeAsset(url: source.url, options: options, loader: source.loader)
         self.loader = loader
+        uncheckedSource = source.uncheckedSource
         assetOptions = options
         startTime = source.startTime
         autoplays = source.autoplays
@@ -217,6 +229,9 @@ final class NativeVideoPlayer: NSObject {
         self.title = source.title
         super.init()
 
+        loader?.whenFileChanges { [weak self] in
+            Task { @MainActor in self?.fileChanged() }
+        }
         controller.player = player
         // Match Content (C11): with the TV's Settings > Video and Audio > Match Content on, AVKit
         // switches the TV to the video's frame rate and dynamic range while the player is full
@@ -342,14 +357,38 @@ final class NativeVideoPlayer: NSObject {
         let nsError = error as NSError
         Diagnostics.log(
             .video, "Native player failed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)")
-        let answer = Self.serverAnswer(to: nsError, in: item)
+        let answer = Self.serverAnswer(to: nsError, in: item, loaderStatus: loader?.lastStatus)
         if let status = answer.status {
             Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
         }
         if let url = answer.url, let loader, !hasFinished, loader.segmentFailed(url, status: answer.status) {
-            playOnWithOtherHosts()
+            playOn(because: "with the stream's other hosts")
             return
         }
+        if let url = answer.url, let loader, !hasFinished, SegmentRetry.isLater(status: answer.status),
+            laterRetries < SegmentRetry.maxRetries
+        {
+            // A host on its own said "later" (429, 503): wait what it asks, within bounds, then play on.
+            laterRetries += 1
+            Task { @MainActor [weak self] in
+                let passed = await loader.waitOutRefusal(of: url)
+                guard let self, !self.hasFinished, self.player.currentItem === item else { return }
+                if passed {
+                    self.playOn(because: "after the server's wait")
+                } else {
+                    self.reportFailure(nsError, answer: answer)
+                }
+            }
+            return
+        }
+        reportFailure(nsError, answer: answer)
+    }
+
+    /// Tells the user the video cannot play, once: the reason, what the server answered and the
+    /// host that answered.
+    private func reportFailure(
+        _ nsError: NSError, answer: (status: Int?, url: URL?, kind: String)
+    ) {
         if TestMode.mediaAddressLog {
             // What AVFoundation itself fetched and failed on: segments and redirects never reach the loader.
             var underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
@@ -379,11 +418,20 @@ final class NativeVideoPlayer: NSObject {
         showFailure(failure)
     }
 
+    /// The loader found the video's file answering with another length partway through: the bytes
+    /// AVFoundation has are from another file, and it would ask for the failed range forever.
+    private func fileChanged() {
+        guard !hasFinished else { return }
+        Diagnostics.log(.video, "Native player: the video's file changed while it played; stopped")
+        player.pause()
+        reportFailure(URLError(.badServerResponse) as NSError, answer: (status: nil, url: nil, kind: "file"))
+    }
+
     /// What a server answered, as far as AVFoundation tells: the HTTP status in the error's texts
     /// or its error log (`PlaybackFailure.httpStatus`), and the address of the request it answered
     /// with the kind of request, from the newest error log event that names a status.
     private static func serverAnswer(
-        to error: NSError, in item: AVPlayerItem
+        to error: NSError, in item: AVPlayerItem, loaderStatus: Int?
     ) -> (status: Int?, url: URL?, kind: String) {
         var texts = [error.localizedDescription]
         var underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
@@ -393,9 +441,11 @@ final class NativeVideoPlayer: NSObject {
         }
         let events = item.errorLog()?.events ?? []
         let failed = events.last { PlaybackFailure.httpStatus(in: [$0.errorComment ?? ""]) != nil }
+        // The loader's own refusals reach the player without the status (`PlaybackLoader.lastStatus`).
         let status =
             PlaybackFailure.httpStatus(in: texts)
             ?? failed.flatMap { PlaybackFailure.httpStatus(in: [$0.errorComment ?? ""]) }
+            ?? loaderStatus
         let url = failed?.uri.flatMap(URL.init(string:))
         let kind =
             url.flatMap { MediaLoaderAddress.original(of: $0)?.kind.rawValue }
@@ -405,13 +455,14 @@ final class NativeVideoPlayer: NSObject {
     }
 
     /// Plays the same video again in this player, through the same loader, from where it stopped:
-    /// the loader now sends the failed host's segments to the stream's other hosts.
-    private func playOnWithOtherHosts() {
+    /// the loader now sends the failed host's segments to the stream's other hosts, or the host
+    /// that said "later" has had its wait. `reason` ends the log line.
+    private func playOn(because reason: String) {
         guard let loader else { return }
         let failed = player.currentItem
         let position = player.currentTime().seconds
         let start = position.isFinite && position > startTime ? position : startTime
-        Diagnostics.log(.video, "Native player: playing on from \(Int(start)) s with the stream's other hosts")
+        Diagnostics.log(.video, "Native player: playing on from \(Int(start)) s \(reason)")
         let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
         let item = AVPlayerItem(asset: asset)
         item.externalMetadata = failed?.externalMetadata ?? []
@@ -491,10 +542,24 @@ final class NativeVideoPlayer: NSObject {
         // A stream that broke off midway goes on from there.
         let position = player.currentTime().seconds
         let start = position.isFinite && position > startTime ? position : startTime
-        let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: options, loader: nil)
+        failures.retried()
+        Task { @MainActor [weak self] in
+            var url = self?.sourceURL
+            if let found = await self?.uncheckedSource?() {
+                url = found.url
+                options["AVURLAssetHTTPHeaderFieldsKey"] = found.headers.isEmpty ? nil : found.headers
+                options[AVURLAssetHTTPCookiesKey] = found.cookies.isEmpty ? nil : found.cookies
+            }
+            guard let self, let url, !self.hasFinished, self.player.currentItem === failed else { return }
+            self.playUnchecked(url: url, options: options, from: start, after: failed)
+        }
+    }
+
+    /// The item for Play Without Checking: AVFoundation's own loading of `url`, from `start`.
+    private func playUnchecked(url: URL, options: [String: Any], from start: Double, after failed: AVPlayerItem?) {
+        let (asset, _) = PlaybackLoader.makeAsset(url: url, options: options, loader: nil)
         let item = AVPlayerItem(asset: asset)
         item.externalMetadata = failed?.externalMetadata ?? []
-        failures.retried()
         observe(item, start: start, isResuming: false)
         player.replaceCurrentItem(with: item)
     }

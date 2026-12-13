@@ -317,3 +317,37 @@ import Testing
             ).keys.map { $0.lowercased() } == ["referer"])
     }
 }
+
+/// A redirect the app follows itself (the native player's loader, its subtitles and sniff) gets
+/// URLSession's copy of every hand-set header. Setting `allHTTPHeaderFields` on it adds and
+/// replaces fields but removes none, so the Referer and the cookie went on to another host until
+/// 2026-12-13. A host behind a redirector that refuses a foreign Referer then refused the film.
+@Suite struct RedirectRequestTests {
+    private func request(_ text: String) throws -> URLRequest {
+        var request = URLRequest(url: try #require(URL(string: text)))
+        request.setValue("https://page.example/watch", forHTTPHeaderField: "Referer")
+        request.setValue("session=1", forHTTPHeaderField: "Cookie")
+        request.setValue("bytes=0-", forHTTPHeaderField: "Range")
+        request.setValue("https://page.example", forHTTPHeaderField: "Origin")
+        return request
+    }
+
+    @Test("A hop to another host leaves the Referer, the cookie and the Origin behind, and keeps the rest")
+    func otherHost() throws {
+        let next = MediaRequest.redirected(
+            try request("https://cdn.example/f.mp4"), from: try #require(URL(string: "https://media.example/f.mp4")))
+        #expect(next.value(forHTTPHeaderField: "Referer") == nil)
+        #expect(next.value(forHTTPHeaderField: "Cookie") == nil)
+        #expect(next.value(forHTTPHeaderField: "Origin") == nil)
+        #expect(next.value(forHTTPHeaderField: "Range") == "bytes=0-")
+    }
+
+    @Test("A hop within the host keeps the Referer and the cookie, and still drops the Origin")
+    func sameHost() throws {
+        let next = MediaRequest.redirected(
+            try request("https://media.example/g.mp4"), from: try #require(URL(string: "https://media.example/f.mp4")))
+        #expect(next.value(forHTTPHeaderField: "Referer") == "https://page.example/watch")
+        #expect(next.value(forHTTPHeaderField: "Cookie") == "session=1")
+        #expect(next.value(forHTTPHeaderField: "Origin") == nil)
+    }
+}

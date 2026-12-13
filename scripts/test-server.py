@@ -11,6 +11,7 @@ build/test-pages/ (git ignores build/). Standard library only.
 
 import argparse
 import base64
+import gzip
 import hashlib
 import html
 import json
@@ -102,8 +103,8 @@ def index(handler, query):
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
-            ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; start=N starts the page at N s)"),
-            ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; start=N starts the page at N s)"),
+            ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; drop: closes halfway through each range; star: no total in Content-Range; gzip: the whole file gzipped when offered; swap: the second half from another file; slow: 64 KB a second; token&gone=1: 410; start=N starts the page at N s)"),
+            ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
@@ -5899,8 +5900,21 @@ def hostile_range(handler, query):
     # (docs/engine.md, "Check Video Streams"). ?start=N moves the page's video to N s first, so the
     # player starts with a seek. The page reports its video's time every second (/test-state
     # "hostile-range"); /test-state's "media" list has every request with its Range.
+    # token&uses=N: the address works N times, then answers 404, as a counted token does;
+    # redirect&ttl=N: a redirector to the server's other name whose target is signed for N
+    # seconds and serves slowly, so a player that keeps the target is refused midway; drop
+    # promises each range over 64 KB whole and closes the connection halfway through; star gives
+    # no total in Content-Range ("bytes a-b/*"); gzip answers a request that offers gzip with the whole file
+    # compressed, 200; swap answers ranges in the second half from another copy of the file
+    # (another length and ETag); slow answers 64 KB a second apart;
+    # token&gone=1 answers 410 instead of 404 once the token is used up.
     mode = query.get("mode", ["cap"])[0]
-    mode = mode if mode in ("cap", "ignore") else "cap"
+    mode = mode if mode in ("cap", "ignore", "token", "redirect", "drop", "star", "gzip", "swap", "slow") else "cap"
+    uses = query.get("uses", ["3"])[0]
+    uses = uses if uses.isdigit() else "3"
+    ttl = query.get("ttl", ["5"])[0]
+    ttl = ttl if ttl.isdigit() else "5"
+    gone = "&gone=1" if query.get("gone") else ""
     start = query.get("start", ["0"])[0]
     start = start if start.isdigit() else "0"
     seek = (
@@ -5912,7 +5926,7 @@ def hostile_range(handler, query):
     attributes = "autoplay muted" if start != "0" else "preload=none"
     return page(
         "Byte ranges answered badly",
-        f'<video id=v playsinline controls {attributes} width=640 src="/hostile-range/film.mp4?mode={mode}"></video>'
+        f'<video id=v playsinline controls {attributes} width=640 src="/hostile-range/film.mp4?mode={mode}&uses={uses}&ttl={ttl}{gone}"></video>'
         f"<script>var v = document.getElementById('v');{seek} setInterval(function () {{ "
         + pack_report("hostile-range", "t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '")
         + "; }, 1000);</script>"
@@ -5929,11 +5943,13 @@ def mirrors(handler, query):
     # ...), under the same path, and the other name refuses: ?bad=429 (the default, with
     # Retry-After) or 404 every segment; later serves seg001 and refuses seg003, as a host that
     # starts rate-limiting midway; single puts every segment on the refusing host, so there is no
-    # other to go to. ?start=N moves the page's video to N s before the player opens, so the player
+    # other to go to; 429-once and 503-once put every segment on this one host, which refuses
+    # seg002 for two seconds with Retry-After: 2, as a host rate-limiting or restarting for a
+    # moment. ?start=N moves the page's video to N s before the player opens, so the player
     # starts with a seek into the middle. The page reports its video's time every second
     # (/test-state "mirrors"); /test-state's "media" list has every request with its Host and Range.
     bad = query.get("bad", ["429"])[0]
-    bad = bad if bad in ("429", "404", "later", "single") else "429"
+    bad = bad if bad in ("429", "404", "later", "single", "429-once", "503-once") else "429"
     start = query.get("start", ["0"])[0]
     start = start if start.isdigit() else "0"
     seek = (
@@ -7292,7 +7308,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_hostile_range(self, url):
         """/hostile-range/film.mp4: the three-minute film, its ranges answered as /hostile-range's
-        mode says. Every request is kept in /test-state's "media" list with its Range."""
+        mode says. Every request is kept in /test-state's "media" list with its Range, and the most
+        requests open at once since the last reset in "hostile-most"."""
+        with HOSTILE_LOCK:
+            STATE["hostile-open"] = STATE.get("hostile-open", 0) + 1
+            STATE["hostile-most"] = max(STATE.get("hostile-most", 0), STATE["hostile-open"])
+        try:
+            self.answer_hostile_range(url)
+        finally:
+            with HOSTILE_LOCK:
+                STATE["hostile-open"] = max(0, STATE.get("hostile-open", 1) - 1)
+
+    def answer_hostile_range(self, url):
         STATE.setdefault("media", []).append(
             {
                 "path": url.path + (f"?{url.query}" if url.query else ""),
@@ -7305,7 +7332,36 @@ class Handler(BaseHTTPRequestHandler):
         if not os.path.exists(VIDEO_FILM):
             return self.send(404, "Run the server once with ffmpeg on PATH to render the test film.", "text/plain")
         size = os.path.getsize(VIDEO_FILM)
-        mode = parse_qs(url.query).get("mode", ["cap"])[0]
+        query = parse_qs(url.query)
+        mode = query.get("mode", ["cap"])[0]
+        number = lambda name, default: int(query.get(name, [""])[0]) if query.get(name, [""])[0].isdigit() else default
+        capped = mode in ("cap", "signed", "swap", "slow")
+        if mode == "token":
+            # The address works ?uses=N times, counted since the last /test-state?reset, then 404.
+            # With &gone=1 a used-up token answers 410 Gone instead of 404.
+            used = STATE["hostile-uses"] = STATE.get("hostile-uses", 0) + 1
+            if used > number("uses", 3):
+                return self.send(410 if query.get("gone") else 404, "The token is used up.", "text/plain")
+        if mode == "redirect":
+            # A redirector: 302 to the server's other name, signed for ?ttl= seconds from now.
+            port = (self.headers.get("Host") or "").rpartition(":")[2]
+            target = other_host(self) + (f":{port}" if port.isdigit() else "")
+            location = f"http://{target}/hostile-range/film.mp4?mode=signed&sig={int(time.time())}&ttl={number('ttl', 5)}"
+            return self.send(302, "", "text/plain", [("Location", location)])
+        if mode == "signed":
+            # The redirector's target: refused once its signature is older than ?ttl=, and slow
+            # (64 KB answers a quarter second apart), so the player still asks after it expires.
+            if time.time() - number("sig", 0) > number("ttl", 5):
+                return self.send(403, "The signature expired.", "text/plain")
+            time.sleep(0.25)
+        if mode == "slow":
+            # 64 KB answers a second apart, so AVFoundation's reads overlap.
+            time.sleep(1)
+        if mode == "gzip" and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+            # Offered gzip, it answers any range with the whole file, compressed, 200.
+            with open(VIDEO_FILM, "rb") as f:
+                body = gzip.compress(f.read(), compresslevel=1)
+            return self.send(200, body, "video/mp4", [("Content-Encoding", "gzip")])
         match = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
         if mode == "ignore" or not match:
             with open(VIDEO_FILM, "rb") as f:
@@ -7313,11 +7369,32 @@ class Handler(BaseHTTPRequestHandler):
         start = int(match.group(1))
         if start >= size:
             return self.send(416, "", "text/plain", [("Content-Range", f"bytes */{size}")])
-        end = min(int(match.group(2)) if match.group(2) else size - 1, size - 1, start + 64 * 1024 - 1)
+        end = min(int(match.group(2)) if match.group(2) else size - 1, size - 1)
+        if capped:
+            end = min(end, start + 64 * 1024 - 1)
         with open(VIDEO_FILM, "rb") as f:
             f.seek(start)
             data = f.read(end - start + 1)
-        headers = [("Accept-Ranges", "bytes"), ("Content-Range", f"bytes {start}-{end}/{size}")]
+        # star: the total is not given (RFC 9110 allows "/*"). swap: ranges in the second half of
+        # the file come from another copy: another length and ETag.
+        swapped = mode == "swap" and start >= size // 2
+        total = "*" if mode == "star" else str(size + 1000 if swapped else size)
+        headers = [("Accept-Ranges", "bytes"), ("Content-Range", f"bytes {start}-{end}/{total}")]
+        headers.append(("ETag", '"film-2"' if swapped else '"film-1"'))
+        if mode == "drop" and len(data) > 64 * 1024:
+            # Promises the whole range, sends the first half, closes the connection: a connection lost
+            # midway. Small ranges (AVFoundation's first, two bytes) are answered whole; URLSession
+            # hands over none of a body cut that short.
+            self.send_response(206)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(len(data)))
+            for name, value in headers:
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(data[: len(data) // 2])
+            self.wfile.flush()
+            self.close_connection = True
+            return
         self.send(206, data, "video/mp4", headers)
 
     def send_mirrors(self, url):
@@ -7337,7 +7414,7 @@ class Handler(BaseHTTPRequestHandler):
         del STATE["media"][:-300]
         name = os.path.basename(url.path)
         bad = parse_qs(url.query).get("bad", ["429"])[0]
-        bad = bad if bad in ("429", "404", "later", "single") else "429"
+        bad = bad if bad in ("429", "404", "later", "single", "429-once", "503-once") else "429"
         port = host.rpartition(":")[2]
         other = other_host(self) + (f":{port}" if port.isdigit() else "")
         if name == "master.m3u8":
@@ -7354,13 +7431,23 @@ class Handler(BaseHTTPRequestHandler):
             for line in lines:
                 if line.endswith(".ts"):
                     # The refusing host is the other name; seg000 stays here so the film starts.
-                    where = other if bad == "single" or n % 2 else host
+                    # 429-once and 503-once keep every segment on this one host.
+                    where = host if bad.endswith("-once") else other if bad == "single" or n % 2 else host
                     line = f"http://{where}/mirrors/seg/{line}?bad={bad}&good={quote(host)}"
                     n += 1
                 out.append(line)
             return self.send(200, "\n".join(out) + "\n", "application/vnd.apple.mpegurl")
         if url.path.startswith("/mirrors/seg/") and re.fullmatch(r"seg\d+\.ts", name):
             # The same path and query on both names; the name the page is not on refuses.
+            if bad.endswith("-once"):
+                # One host on its own refuses seg002 (16.7 s to 25 s) for two seconds from the first
+                # request for it after the last /test-state?reset, saying Retry-After: 2, then serves.
+                if name == "seg002.ts":
+                    first = STATE.setdefault("mirrors-once", {}).setdefault(bad, time.time())
+                    if time.time() - first < 2:
+                        status = int(bad.partition("-")[0])
+                        return self.send(status, "Come back later.", "text/plain", [("Retry-After", "2")])
+                return self.send_hls(name)
             refusing = host != parse_qs(url.query).get("good", [""])[0]
             if refusing and not (bad == "later" and name == "seg001.ts"):
                 if bad == "404":
@@ -7638,6 +7725,8 @@ def serve_https(port):
 # returns it as "now-playing". A UI test cannot read the log from inside the simulator.
 NOW_PLAYING = {}
 NOW_PLAYING_LOCK = threading.Lock()
+# /hostile-range/film.mp4's count of requests open at once.
+HOSTILE_LOCK = threading.Lock()
 NOW_PLAYING_RECORD = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+ ")
 
 
