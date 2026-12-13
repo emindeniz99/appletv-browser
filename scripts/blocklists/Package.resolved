@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ameshkov/swift-psl",
       "state" : {
-        "revision" : "59ceb4bf01be23d269c43bc22d8183fd10a510f3",
-        "version" : "1.1.212"
+        "revision" : "4d0e6fa52e76a75b385f26abdd4a5dad1229337a",
+        "version" : "1.1.215"
       }
     }
   ],

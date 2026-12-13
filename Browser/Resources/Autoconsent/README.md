@@ -3,21 +3,23 @@
 Two files the app uses to answer cookie banners, copied from the npm
 registry's tarball of
 [`@duckduckgo/autoconsent`](https://github.com/duckduckgo/autoconsent)
-18.15.0 (published 2026-12-01; MPL-2.0, the licence sits next to them),
+18.19.0 (published 2026-12-05; MPL-2.0, the licence sits next to them),
 with one local change to `autoconsent.playwright.js` (below). Do not
 reformat them: their checksums are how a copy is checked against the
 registry. What was read before it came in:
 [`docs/audits/2026-12-04-autoconsent-18.13.0.md`](../../../docs/audits/2026-12-04-autoconsent-18.13.0.md),
-then the diff to 18.15.0
-([`docs/audits/2026-12-08-autoconsent-18.15.0.md`](../../../docs/audits/2026-12-08-autoconsent-18.15.0.md)).
+then the diffs to 18.15.0
+([`docs/audits/2026-12-08-autoconsent-18.15.0.md`](../../../docs/audits/2026-12-08-autoconsent-18.15.0.md))
+and to 18.19.0
+([`docs/audits/2026-12-13-autoconsent-18.19.0.md`](../../../docs/audits/2026-12-13-autoconsent-18.19.0.md)).
 
 Tarball `dist.integrity` (matched the registry):
-`sha512-13gqaYWIblM65fgtipCLCOpbEJW9sUUnSwSInYwJs5WkGV0KYd/zybd+rTG0ukMQYtZTGQHGQJRQzH7aQhecpQ==`
+`sha512-YWBCj4stsCmVPyPMw14NpOOvoX4dJRNI7qFht2EzULQ2hmLorRRcIA+EQAyXb55MkVqSRzdLJ5rLCzBQQasnZg==`
 
 | File | From the package | SHA-256 |
 | --- | --- | --- |
-| `autoconsent.playwright.js` | `dist/autoconsent.playwright.js` | `e23ec066213c499f340a764885636e7d247039b9ca60e9a65f69b298f844442f` as published, `d0031159c5335c7db710a6fa4750a46ffe621c20ec93a650f67a5ec70b4fa118` with the local change |
-| `compact-rules.json` | `rules/compact-rules.json` | `9eb6cf62e4a1422021b5c380a90552280e197148e26d621c63445f0245a625fe` |
+| `autoconsent.playwright.js` | `dist/autoconsent.playwright.js` | `cd8a81ca9317b5088601585e34b1b08def9c5ac9f371c879396de3accb4b9969` as published, `3e4791e87f456bd082f603ebbe446f1b853a5e1d168519045a743904946c9328` with the local change |
+| `compact-rules.json` | `rules/compact-rules.json` | `06746414d72e7d8b24d4525b949acc12a6c3761730fb80e189b44d73a6ad4a32` |
 | `LICENSE` | `LICENSE` | `fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85` |
 
 ## Local change
@@ -51,7 +53,7 @@ one selector WebKit cannot parse drops a plain selector list whole: in
 no prehide on any page. `:is()` takes a forgiving list, so such a selector
 drops only itself
 ([audit](../../../docs/audits/2026-12-04-autoconsent-18.13.0.md)). In
-18.15.0 WebKit parses all 819 generic prehide selectors.
+18.19.0 WebKit parses all 915 generic prehide selectors.
 
 `getStyleElement`, `hideElements` and `appendStylesheetRule` stay in the
 file, unused. Nothing else changed: `git diff` against the published file
@@ -65,18 +67,20 @@ is missing or anything else calls `getStyleElement`.
 - `compact-rules.json` is the rule set in its indexed compact form. The app
   picks a frame's rules from it as autoconsent's `filterCompactRules` does
   (`CookieBannerRules` in BrowserCore).
-- What the bundle does (read for 17.2.0 and again, as a diff, for 18.13.0
-  and 18.15.0):
+- What the bundle does (read for 17.2.0 and again, as a diff, for 18.13.0,
+  18.15.0 and 18.19.0):
   it has no `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `eval`,
   `new Function`, script elements or URLs. It reads `document.cookie` (in
   its `cookieContains` step, two consent managers' self-tests and some
   snippets) and `localStorage` (in snippets) to test whether a choice was
-  stored, and writes neither. The 96 snippets (`EVAL_*`), which the app runs
+  stored, and writes neither. The 100 snippets (`EVAL_*`), which the app runs
   in the page's world when a rule asks, call the consent manager's own
   JavaScript API (Didomi, Sourcepoint, Usercentrics and others), read its
   cookie, or press its button with a synthetic mouse event; one posts a
-  message to its own frame for a consent page that saves on it. None is
-  async and none makes a request itself. What the consent manager then
+  message to its own frame for a consent page that saves on it, and one
+  (since 18.19.0) leaves a `MutationObserver` on `body` that calls its
+  consent manager's hide method. None is async and none makes a request
+  itself. What the consent manager then
   sends is the same as a click on its Reject button.
 - Rule steps click, wait for, hide and check elements. Heuristic detection
   runs in "reject" mode: on a pop-up no rule knows, it clicks only a button it
@@ -85,7 +89,7 @@ is missing or anything else calls `getStyleElement`.
 - Some rules answer a notice that offers no choice with its only button
   (close, OK, sometimes labelled accept): what their opt-out clicks, their
   opt-in clicks too. 86 rules in 17.2.0, 168 in 18.13.0 (54 generic), 192
-  in 18.15.0 (65 generic).
+  in 18.15.0 (65 generic), 229 in 18.19.0 (76 generic).
   Answer Cookie Banners' Reject, the default, disables them through the
   `disabledCmps` of the `init` answer; Reject or Dismiss runs them. Their
   names are in `Packages/BrowserCore/Sources/BrowserCore/CookieBannerNotices.swift`,
