@@ -695,9 +695,11 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// connection midway; AVFoundation takes a request finished early as the end of the file, so
     /// the rest is asked for again from the next byte (`isFollowUp`), for as long as each answer
     /// brings some bytes (docs/research/2026-12-13-native-player-loading.md, gap 3).
-    private func startStream(_ pending: PendingLoad, from url: URL, offset: Int64, length: Int64?, isFollowUp: Bool) {
+    private func startStream(
+        _ pending: PendingLoad, from url: URL, offset: Int64, length: Int64?, isFollowUp: Bool, isRetry: Bool = false
+    ) {
         let open: @Sendable () -> Void = { [self] in
-            openStream(pending, from: url, offset: offset, length: length, isFollowUp: isFollowUp)
+            openStream(pending, from: url, offset: offset, length: length, isFollowUp: isFollowUp, isRetry: isRetry)
         }
         let now = state.withLock { state -> Bool in
             guard state.cancels[pending.id] != nil else { return false }
@@ -747,12 +749,24 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     }
 
     /// `startStream`, once the request has a place among `maxStreams`.
-    private func openStream(_ pending: PendingLoad, from url: URL, offset: Int64, length: Int64?, isFollowUp: Bool) {
+    private func openStream(
+        _ pending: PendingLoad, from url: URL, offset: Int64, length: Int64?, isFollowUp: Bool, isRetry: Bool
+    ) {
         let request = rules.request(
             for: url, range: PlaybackLoading.rangeHeader(offset: offset, length: length),
             timeout: PlaybackLoading.streamSilenceTimeout)
         let task = Self.streamSession.dataTask(with: request)
         let refusals = refusals
+        // A connection dropped before the first byte: the same request once more, as a browser
+        // does for an idempotent request on a reused connection the server closed.
+        var again: (@Sendable () -> Bool)?
+        if !isRetry {
+            again = { [self] in
+                guard state.withLock({ $0.cancels[pending.id] != nil }) else { return false }
+                startStream(pending, from: url, offset: offset, length: length, isFollowUp: isFollowUp, isRetry: true)
+                return true
+            }
+        }
         let delivery = FileStream(
             pending: pending, offset: offset, length: length, url: url, hops: hops, isFollowUp: isFollowUp,
             refused: { refusals.mark() }, log: { [self] line, unusual in logRequest(line, unusual: unusual) },
@@ -764,6 +778,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                     isFollowUp: true)
                 return true
             },
+            again: again,
             sameFile: { [self] total, tag in sameFile(total: total, tag: tag) },
             refusal: { [self] status in refusal(status: status) },
             ended: { [self] in streamEnded() },
@@ -825,6 +840,9 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
     private let short: @Sendable (Int64) -> Bool
     /// The rest of a range an earlier answer left short: AVFoundation has its type and length.
     private let isFollowUp: Bool
+    /// Asks for the same range again after a connection dropped before its first byte, true when
+    /// it did; nil on the retry itself, so a host that keeps dropping fails on the second drop.
+    private let again: (@Sendable () -> Bool)?
     /// `PlaybackLoader.sameFile`.
     private let sameFile: @Sendable (Int64?, String?) -> Bool
     /// `PlaybackLoader.refusal`.
@@ -858,7 +876,8 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
     init(
         pending: PendingLoad, offset: Int64, length: Int64?, url: URL, hops: MediaRedirects.LoaderHops,
         isFollowUp: Bool, refused: @escaping @Sendable () -> Void, log: @escaping @Sendable (String, Bool) -> Void,
-        short: @escaping @Sendable (Int64) -> Bool, sameFile: @escaping @Sendable (Int64?, String?) -> Bool,
+        short: @escaping @Sendable (Int64) -> Bool, again: (@Sendable () -> Bool)?,
+        sameFile: @escaping @Sendable (Int64?, String?) -> Bool,
         refusal: @escaping @Sendable (Int?) -> URLError, ended: @escaping @Sendable () -> Void,
         finish: @escaping @Sendable () -> Bool
     ) {
@@ -871,6 +890,7 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
         self.log = log
         self.short = short
         self.isFollowUp = isFollowUp
+        self.again = again
         self.sameFile = sameFile
         self.refusal = refusal
         self.ended = ended
@@ -1016,6 +1036,16 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
             // Not unusual by itself: a server that caps its answers does this hundreds of times a film.
             log("file \(asked) answered \(delivered) bytes; asking for the rest", false)
             if short(delivered) { return }
+        }
+        let droppedEmpty = state.withLock { state -> Bool in
+            guard let again, (error as? URLError)?.code == .networkConnectionLost, !state.isDone, state.delivered == 0
+            else { return false }
+            state.isDone = true
+            return true
+        }
+        if droppedEmpty, let again {
+            log("file \(asked) dropped before its first byte; asking once more", true)
+            if again() { return }
         }
         end(error)
     }

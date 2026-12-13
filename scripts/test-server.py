@@ -105,7 +105,7 @@ def index(handler, query):
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
-            ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; drop: closes halfway through each range; star: no total in Content-Range; gzip: the whole file gzipped when offered; swap: the second half from another file; slow: 64 KB a second; token&gone=1: 410; start=N starts the page at N s)"),
+            ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; drop: closes halfway through each range; nobytes: closes the first answer to each range after its headers; star: no total in Content-Range; gzip: the whole file gzipped when offered; swap: the second half from another file; slow: 64 KB a second; token&gone=1: 410; start=N starts the page at N s)"),
             ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
@@ -5911,7 +5911,7 @@ def hostile_range(handler, query):
     # (another length and ETag); slow answers 64 KB a second apart;
     # token&gone=1 answers 410 instead of 404 once the token is used up.
     mode = query.get("mode", ["cap"])[0]
-    mode = mode if mode in ("cap", "ignore", "token", "redirect", "drop", "star", "gzip", "swap", "slow") else "cap"
+    mode = mode if mode in ("cap", "ignore", "token", "redirect", "drop", "nobytes", "star", "gzip", "swap", "slow") else "cap"
     uses = query.get("uses", ["3"])[0]
     uses = uses if uses.isdigit() else "3"
     ttl = query.get("ttl", ["5"])[0]
@@ -7448,6 +7448,25 @@ class Handler(BaseHTTPRequestHandler):
         total = "*" if mode == "star" else str(size + 1000 if swapped else size)
         headers = [("Accept-Ranges", "bytes"), ("Content-Range", f"bytes {start}-{end}/{total}")]
         headers.append(("ETag", '"film-2"' if swapped else '"film-1"'))
+        if mode == "nobytes" and len(data) > 2:
+            # The first answer to each range start since the last reset: headers, then the
+            # connection closes before a byte of the body, as a keep-alive connection the server
+            # timed out does. Counted in /test-state's "hostile-dropped".
+            with HOSTILE_LOCK:
+                dropped = STATE.setdefault("hostile-dropped", [])
+                first = start not in dropped
+                if first:
+                    dropped.append(start)
+            if first:
+                self.send_response(206)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Length", str(len(data)))
+                for name, value in headers:
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.flush()
+                self.close_connection = True
+                return
         if mode == "drop" and len(data) > 64 * 1024:
             # Promises the whole range, sends the first half, closes the connection: a connection lost
             # midway. Small ranges (AVFoundation's first, two bytes) are answered whole; URLSession

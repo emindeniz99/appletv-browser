@@ -955,6 +955,27 @@ nonisolated final class PlaybackHardening: XCTestCase {
         try expectHostileRangePlays("drop", starts: [nil])
     }
 
+    /// A server that closes a connection after the headers and before any byte, as a keep-alive
+    /// connection the server timed out does: the loader asks for that range once more itself, so
+    /// AVFoundation never sees the drop and the player needs no new item
+    /// (docs/research/2026-12-13-player-error-recovery.md, gap 8).
+    @MainActor
+    func testARangeDroppedBeforeItsFirstByteIsAskedAgain() throws {
+        let app = launch(page: "/hostile-range?mode=nobytes")
+        // After the launch: a freshly installed app has no container before its first one.
+        let container = clearAppLog()
+        resetState()
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 12)
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video")
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("hostile-range") { (Double($0["t"] ?? "") ?? 0) >= 8 }
+        XCTAssertNotNil(back, "the film did not play past 8 s: \(state()?["hostile-range"] ?? "nothing")")
+        let text = appLog(container)
+        XCTAssertTrue(text.contains("dropped before its first byte; asking once more"), "the loader did not ask again")
+        XCTAssertFalse(text.contains("Native player: playing on from"), "the player needed a new item")
+    }
+
     /// The length and the range flag the loader tells AVFoundation. `gzip` compresses the whole
     /// file when offered, which the loader offered; `ignore` answers 200 to every range, after
     /// which the loader told AVFoundation the film had no byte ranges at all
