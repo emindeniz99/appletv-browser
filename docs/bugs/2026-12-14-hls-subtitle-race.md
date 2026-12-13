@@ -1,6 +1,6 @@
 # A stream's own subtitles lost to WebKit's copy of them
 
-Status: open
+Status: fixed (b7317cae)
 
 `PlaybackHardening.testHLSSubtitleRenditionWithIPhoneFullScreen` failed
 about half the time on main after 8686e6e4 (Full Screen Like an iPhone):
