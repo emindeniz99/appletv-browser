@@ -1674,6 +1674,9 @@ smart focus (step 14).
 
 - Watch wBlock's own Rust engine, `wbe`. It shipped in wBlock 4.0.0 on
   2026-12-05 ([`research/2026-12-08-tracked-sources.md`](research/2026-12-08-tracked-sources.md)).
+  4.0.1 followed on 2026-12-11, and on 2026-12-13 its main branch was
+  still fixing how the engine turns exceptions into Safari rules
+  ([`research/2026-12-13-tracked-sources.md`](research/2026-12-13-tracked-sources.md#wblock-and-wbe)).
   Once it has settled for a few months, not before March 2027, judge it
   against SafariConverterLib on the comparison's criteria, with its output
   on our lists measured
