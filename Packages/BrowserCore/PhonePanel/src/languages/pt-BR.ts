@@ -207,6 +207,7 @@ const ptBR: Record<Key, Text> = {
   "libKindTabSwitch": "Ao Mudar de Aba",
   "libKindFullScreen": "Reprodutor em Tela Cheia",
   "libKindVideoStart": "Ao Iniciar um Vídeo",
+  "libKindLikeIPhone": "Tela Cheia como no iPhone",
   "libKindClickThrough": "Deixar Cliques Passarem",
   "libKindRedirects": "Redirecionamentos Automáticos",
   "libKindReader": "Usar o Leitor Automaticamente",

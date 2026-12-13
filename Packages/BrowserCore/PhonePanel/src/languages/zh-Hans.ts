@@ -195,6 +195,7 @@ const zhHans: Record<Key, Text> = {
   "libKindTabSwitch": "切换标签页时",
   "libKindFullScreen": "全屏幕播放器",
   "libKindVideoStart": "开始播放视频时",
+  "libKindLikeIPhone": "像 iPhone 一样全屏幕",
   "libKindClickThrough": "让点按穿透",
   "libKindRedirects": "自动重定向",
   "libKindReader": "自动使用阅读器",

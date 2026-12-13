@@ -201,6 +201,7 @@ const tr: Record<Key, Text> = {
   "libKindTabSwitch": "Sekme Değiştirince",
   "libKindFullScreen": "Tam Ekran Oynatıcı",
   "libKindVideoStart": "Video Başlatınca",
+  "libKindLikeIPhone": "iPhone Gibi Tam Ekran",
   "libKindClickThrough": "Tıklamaları Geçir",
   "libKindRedirects": "Otomatik Yönlendirmeler",
   "libKindReader": "Okuyucuyu Otomatik Kullan",

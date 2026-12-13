@@ -104,6 +104,7 @@ public enum BackupSettings {
         "settings.tabSwitchMedia": .choice(TabSwitchMedia.allCases.map(\.rawValue)),
         "settings.fullScreenPlayer": .choice(FullScreenPlayer.allCases.map(\.rawValue)),
         "settings.videoStart": .choice(VideoStart.allCases.map(\.rawValue)),
+        "settings.fullScreenLikeIPhone": .flag,
         "settings.clickThroughLayers": .flag,
         "settings.blockRedirects": .flag,
         "settings.checkVideoStreams": .flag,

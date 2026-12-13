@@ -254,6 +254,13 @@ enum SettingsDescription {
                     "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV."
             )
             return item
+        case .fullScreenLikeIPhone:
+            return toggle(
+                id, String(localized: "Full Screen Like an iPhone"), s, \.fullScreenLikeIPhone,
+                about: String(
+                    localized:
+                        "Pages are told that only a video goes full screen, as on an iPhone. Players that add subtitles only for an iPhone then add them to the Native Player. A game's or slide show's own full-screen button may do nothing; turn this off for that site."
+                ))
         case .clickThroughLayers:
             return toggle(
                 id, String(localized: "Let Clicks Through"), s, \.clickThroughLayers,

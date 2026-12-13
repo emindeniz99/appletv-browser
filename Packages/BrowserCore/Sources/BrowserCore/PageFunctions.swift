@@ -118,6 +118,60 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(documentProto)`: Full Screen Like an iPhone (docs/engine.md, Video), in the page's own
+    /// world before the page's scripts. `document.fullscreenEnabled` and `webkitFullscreenEnabled`
+    /// answer false, as on an iPhone, where only a video goes full screen
+    /// (`webkitEnterFullscreen`). A player that adds its subtitles as a `<track>` only there then
+    /// adds it, and the native player gets the track
+    /// (docs/bugs/2026-12-13-script-drawn-subtitles-not-in-native-player.md). `requestFullscreen`
+    /// stays WebKit's: a page that calls it without asking still goes full screen. The getters are
+    /// an object literal's, with its attributes, like the video shim's replacements.
+    public static let iPhoneFullScreen = """
+        function(dp) {
+          if (!dp) { return; }
+          var answer = {get fullscreenEnabled() { return false; }, get webkitFullscreenEnabled() { return false; }};
+          ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach(function(name) {
+            if (!(name in dp)) { return; }
+            try { Object.defineProperty(dp, name, Object.getOwnPropertyDescriptor(answer, name)); } catch (err) {}
+          });
+        }
+        """
+
+    /// `function(video, begin) -> string`: tells the page its video entered or left full screen, as
+    /// iPhone Safari does around its own player, while the native player shows the video with Full
+    /// Screen Like an iPhone on. `webkitbeginfullscreen` is dispatched at the video: a page that
+    /// shows its `<track>` then has done so when this returns ('video'). `webkitendfullscreen`
+    /// cannot be: WebKit's `HTMLMediaElement::dispatchEvent` answers that type, on a video it holds
+    /// in no full screen, with `exitVideoFullscreenForVideoElement`, and in tvOS 27.2 the video then
+    /// stays undrawn until its media loads again (`restoreEnlarged`). So it is dispatched at the
+    /// video's user agent shadow root, composed: the event reaches the page's listeners on the video
+    /// as at its target (the shadow root's host), with the video as `target`, and the media element's
+    /// own dispatch never runs ('shadow'). The bridge's world reads that root where WebKit gives it
+    /// closed roots (tvOS 27). WebKit makes the root only for a video that has shown its controls;
+    /// for one that never has, `controls` is set and put back at once, which makes it (the page can
+    /// see the attribute change in a `MutationObserver`; nothing is drawn in between), and the
+    /// event goes there ('controls'). Where neither gives a root, the page gets no end event
+    /// ('none').
+    public static let fullscreenEvent = """
+        function(v, begin) {
+          if (begin) {
+            v.dispatchEvent(new Event('webkitbeginfullscreen'));
+            return 'video';
+          }
+          var root = v.shadowRoot, how = 'shadow';
+          if (!root) {
+            var had = v.controls;
+            v.controls = true;
+            root = v.shadowRoot;
+            v.controls = had;
+            how = 'controls';
+          }
+          if (!root || typeof root.dispatchEvent !== 'function') { return 'none'; }
+          root.dispatchEvent(new Event('webkitendfullscreen', {composed: true}));
+          return how;
+        }
+        """
+
     /// `function(element) -> ShadowRoot | null`: the shadow root a page gave `element`, when this
     /// world can read it. Open roots answer in every world; in the video bridge's world, made with
     /// `allowAccessingClosedShadowRoots` (tvOS 27), closed ones answer too, and so do the user
@@ -221,7 +275,8 @@ public enum PageFunctions {
     /// `tell(target, kind)` hands `target` to the video bridge in the browser's world
     /// (`videoRequests`) and answers whether the bridge took it: 'video' from a video's
     /// `webkitEnterFullscreen`, 'element' from `requestFullscreen` and its webkit names, 'native'
-    /// when the page asks whether a video shows in the native player (`webkitDisplayingFullscreen`).
+    /// when the page asks whether a video shows in the native player (`webkitDisplayingFullscreen`,
+    /// and `webkitPresentationMode`, which then answers 'fullscreen' and otherwise WebKit's own).
     /// The browser decides what opens (`FullScreenRequest`, `FullScreenPlayer`). With element full
     /// screen (the real `requestFullscreen` exists) the element always goes full screen in WebKit and
     /// the request is told as well, so Site's Player needs nothing from the page. Without element
@@ -242,11 +297,13 @@ public enum PageFunctions {
           function define(o, name, from) {
             try { Object.defineProperty(o, name, Object.getOwnPropertyDescriptor(from, name)); } catch (err) {}
           }
+          var mode = vp && Object.getOwnPropertyDescriptor(vp, 'webkitPresentationMode');
           var video = {
             webkitEnterFullscreen() { tell(this, 'video'); },
             webkitEnterFullScreen() { tell(this, 'video'); },
             get webkitSupportsFullscreen() { return true; },
             get webkitDisplayingFullscreen() { return tell(this, 'native'); },
+            get webkitPresentationMode() { return tell(this, 'native') ? 'fullscreen' : apply(mode.get, this, []); },
             requestPictureInPicture() {
               return P.reject(new DOMException('Picture in Picture is not available', 'NotSupportedError'));
             }
@@ -257,6 +314,7 @@ public enum PageFunctions {
             });
             define(vp, 'webkitSupportsFullscreen', video);
             define(vp, 'webkitDisplayingFullscreen', video);
+            if (mode && mode.get) { define(vp, 'webkitPresentationMode', video); }
           }
           if (dp && 'pictureInPictureEnabled' in dp) {
             define(dp, 'pictureInPictureEnabled', {get pictureInPictureEnabled() { return false; }});

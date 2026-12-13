@@ -278,13 +278,6 @@ enum TestMode {
     /// logs what WebKit builds. Off by default; never in a release.
     static let webKitFullscreen = LaunchArguments.current.bool("WBWebKitFullscreen")
 
-    /// `-WBFullscreenLikeIPhone YES`: part of the same probe. Pages are told what iPhone Safari
-    /// tells them: `document.fullscreenEnabled` and `webkitFullscreenEnabled` are false, so a
-    /// player that adds its subtitles as a `<track>` only on an iPhone does so
-    /// (the bug of 2026-12-13 on a film site's script-drawn subtitles). A video's
-    /// `webkitEnterFullscreen` still opens the native player, or WebKit's own with the flag above.
-    static let fullscreenLikeIPhone = LaunchArguments.current.bool("WBFullscreenLikeIPhone")
-
     /// `-WBMediaAddressLog YES`: the native player's loader logs every address it handles and
     /// each playlist's first lines in full (`PlaybackRequestRules.logsAddresses`), for a stream
     /// that plays with Check Video Streams off and not with it on.

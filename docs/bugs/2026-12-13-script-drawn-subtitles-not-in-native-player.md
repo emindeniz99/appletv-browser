@@ -1,6 +1,6 @@
 # A film site's subtitles do not reach the native player
 
-Status: open
+Status: fixed (8686e6e4, ed17b25c)
 
 On 2026-12-13 the owner watched a film in the native player from a film
 site's embedded player (a frame on `player.example`, the same site as
@@ -65,9 +65,50 @@ site's player script must have exposed them then (a `<track>`, cues, or a
 subtitle rendition). The script served on 2026-12-13 does not, to any
 build of this browser.
 
+## The fix
+
+The second option below, for every site: Full Screen Like an iPhone
+(Settings > General, on by default; This Site turns it off per site)
+answers `fullscreenEnabled` and `webkitFullscreenEnabled` false in the
+page's world. The browser also fires `webkitbeginfullscreen` when the
+native player opens for the page's video and `webkitendfullscreen` when
+it closes, so the track the page shows on begin is the one the player
+starts with ([`engine.md`](../engine.md#video), "Full Screen Like an
+iPhone"). The end event goes to the video's shadow root: dispatched at
+the video, WebKit's media element treats it as an exit from video full
+screen, and the video stops drawing (dbf03728).
+
+Measured on the probe's test page first (`/iphone-subtitles`, simulator,
+tvOS 27.2): the page added its track, and the player started on Türkçe
+without the Subtitles menu.
+
+On the Apple TV the first build was not enough: the owner opened the film
+with Play Video, which asked only the main frame. The player lives in a
+frame from another site, so Play Video played the stream that frame had
+loaded, with no tracks, and the only subtitle choice was the system's
+CC. ed17b25c makes Play Video ask the frames that reported media.
+
+The player script's rule, read from the frame on 2026-12-13, has one more
+condition than the three above: it adds the `<track>` only once its own
+play button has started the film, and only while its own subtitle choice
+is on. That choice starts on Turkish for a film in its original language
+and on the forced Turkish subtitles alone for a dubbed one. Its empty,
+label-less `captions` track stays `showing` throughout and holds no
+cues.
+
+On the TV (ed17b25c, the owner's normal tab): the site's play button
+opened the native player (When You Start a Video), the player showed the
+Turkish lines, and after three skips forward each line showed inside its
+cue's time in the file (15:53.87 to 15:55.22 at 15:54; 15:56.91 to
+15:58.70 at 15:57).
+
+What it costs: a page that checks `fullscreenEnabled` before offering its
+own full-screen button (a game, a slide show) hides it or does nothing,
+until the site is set to Off. Video players measured were not hurt.
+
 ## What would fix it
 
-Each needs a decision; none is done.
+The options as they stood before the fix.
 
 - **Offer subtitle files the page's script fetched.** A page-world hook on
   `fetch` and `XMLHttpRequest` notes responses that are WebVTT (the

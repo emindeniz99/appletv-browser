@@ -28669,6 +28669,76 @@
         }
       }
     },
+    "Full Screen Like an iPhone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollbild wie auf dem iPhone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantalla completa como en el iPhone"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plein écran comme sur iPhone"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutto schermo come su iPhone"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneのようなフルスクリーン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone처럼 전체 화면"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schermvullend zoals op iPhone"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tela Cheia como no iPhone"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Полный экран как на iPhone"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone Gibi Tam Ekran"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "像 iPhone 一样全屏幕"
+          }
+        }
+      }
+    },
     "Full-Screen Player" : {
       "localizations" : {
         "de" : {
@@ -46990,6 +47060,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "页面"
+          }
+        }
+      }
+    },
+    "Pages are told that only a video goes full screen, as on an iPhone. Players that add subtitles only for an iPhone then add them to the Native Player. A game's or slide show's own full-screen button may do nothing; turn this off for that site." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seiten erfahren, dass nur ein Video in den Vollbildmodus wechselt, wie auf dem iPhone. Player, die Untertitel nur für das iPhone hinzufügen, geben sie dann an den integrierten Player. Die eigene Vollbildtaste eines Spiels oder einer Diashow funktioniert dann eventuell nicht; schalte dies für diese Website aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las páginas creen que solo un vídeo pasa a pantalla completa, como en el iPhone. Los reproductores que añaden subtítulos solo para el iPhone los añaden entonces al reproductor integrado. El botón de pantalla completa de un juego o de una presentación puede no hacer nada; desactiva esta opción para ese sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les pages apprennent que seule une vidéo passe en plein écran, comme sur iPhone. Les lecteurs qui n’ajoutent des sous-titres que pour l’iPhone les ajoutent alors au lecteur intégré. Le bouton plein écran d’un jeu ou d’un diaporama peut ne rien faire ; désactivez cette option pour ce site."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pagine vengono informate che solo un video passa a tutto schermo, come su iPhone. I player che aggiungono i sottotitoli solo per iPhone li aggiungono quindi al player integrato. Il pulsante a tutto schermo di un gioco o di una presentazione potrebbe non fare nulla; disattiva questa opzione per quel sito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneと同じように、フルスクリーンになるのはビデオだけだとページに伝えます。iPhoneにだけ字幕を追加するプレーヤーは、内蔵プレーヤーに字幕を追加するようになります。ゲームやスライドショーのフルスクリーンボタンが機能しないことがあります。その場合はそのサイトでこの設定をオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone에서처럼 비디오만 전체 화면으로 전환된다고 페이지에 알립니다. iPhone에서만 자막을 추가하는 플레이어는 내장 플레이어에 자막을 추가합니다. 게임이나 슬라이드쇼의 자체 전체 화면 버튼이 작동하지 않을 수 있으며, 이 경우 해당 사이트에서 이 설정을 끄십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina's krijgen te horen dat alleen een video schermvullend wordt, zoals op een iPhone. Spelers die ondertitels alleen voor een iPhone toevoegen, geven ze dan aan de ingebouwde speler. De eigen knop voor schermvullende weergave van een game of diavoorstelling doet dan mogelijk niets; zet dit voor die website uit."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As páginas são informadas de que só um vídeo entra em tela cheia, como no iPhone. Reprodutores que adicionam legendas só para iPhone passam a adicioná-las ao Reprodutor Integrado. O botão de tela cheia de um jogo ou apresentação pode não fazer nada; desative esta opção para esse site."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Страницам сообщается, что на полный экран переходит только видео, как на iPhone. Плееры, которые добавляют субтитры только для iPhone, тогда добавляют их во встроенный плеер. Собственная кнопка полного экрана в игре или слайд-шоу может не работать; выключите этот параметр для такого сайта."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfalara, iPhone'da olduğu gibi yalnızca videonun tam ekrana geçtiği söylenir. Altyazıları yalnızca iPhone için ekleyen oynatıcılar bunları Yerleşik Oynatıcı'ya ekler. Bir oyunun veya slayt gösterisinin kendi tam ekran düğmesi çalışmayabilir; o site için bunu kapatın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告诉网页只有视频会进入全屏幕，与 iPhone 上相同。只为 iPhone 添加字幕的播放器会将字幕添加到内置播放器。游戏或幻灯片自己的全屏幕按钮可能会不起作用；请为该网站关闭此设置。"
           }
         }
       }

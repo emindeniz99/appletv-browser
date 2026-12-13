@@ -101,6 +101,7 @@ import Testing
               webkitSupportsPresentationMode: function(mode) { return mode !== 'picture-in-picture'; },
               webkitSetPresentationMode: function(mode) { real.push('mode:' + mode); }
             };
+            Object.defineProperty(vp, 'webkitPresentationMode', {get: function() { return 'inline'; }, enumerable: true, configurable: true});
             var ep = {};
             if (\(elementFullScreen)) {
               ep.requestFullscreen = function() { real.push('request:' + this.name); return 'promise'; };
@@ -192,6 +193,20 @@ import Testing
         #expect(try value(context, "heard.length").toInt32() == 0)
     }
 
+    @Test("The presentation mode says full screen while the native player shows the video, and WebKit's own otherwise")
+    func presentationMode() throws {
+        // A page that reads `webkitPresentationMode` after `webkitbeginfullscreen` (Full Screen Like an
+        // iPhone) must find the two getters agreeing, as on an iPhone.
+        let context = try context(elementFullScreen: true)
+        #expect(try value(context, "video.webkitPresentationMode").toString() == "inline")
+        _ = try value(context, "native.add(video);")
+        #expect(try value(context, "video.webkitPresentationMode").toString() == "fullscreen")
+        #expect(try value(context, "video.webkitDisplayingFullscreen").toBool())
+        _ = try value(context, "native.delete(video);")
+        #expect(try value(context, "video.webkitPresentationMode").toString() == "inline")
+        #expect(try value(context, "heard.length").toInt32() == 0)
+    }
+
     @Test("Every replacement answers as a method or attribute of WebKit's does, but for its source")
     func shapes() throws {
         // WebKit's methods have only `length` and `name`, no prototype, cannot be called with
@@ -215,7 +230,7 @@ import Testing
                     "Object.getOwnPropertyDescriptor(\(name.split(separator: ".")[0]), '\(name.split(separator: ".")[1])').enumerable"
                 ).toBool())
         }
-        for getter in ["webkitSupportsFullscreen", "webkitDisplayingFullscreen"] {
+        for getter in ["webkitSupportsFullscreen", "webkitDisplayingFullscreen", "webkitPresentationMode"] {
             let descriptor = "Object.getOwnPropertyDescriptor(vp, '\(getter)')"
             #expect(
                 try value(context, "\(descriptor).enumerable && \(descriptor).configurable && !\(descriptor).set")

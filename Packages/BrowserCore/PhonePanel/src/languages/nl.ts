@@ -201,6 +201,7 @@ const nl: Record<Key, Text> = {
   "libKindTabSwitch": "Als je van tabblad wisselt",
   "libKindFullScreen": "Schermvullende speler",
   "libKindVideoStart": "Als je een video start",
+  "libKindLikeIPhone": "Schermvullend zoals op iPhone",
   "libKindClickThrough": "Laat klikken door",
   "libKindRedirects": "Automatische doorverwijzingen",
   "libKindReader": "Gebruik Reader automatisch",
