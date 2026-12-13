@@ -20,6 +20,12 @@
 //  (-1102). A progressive file (an MP4) is streamed by the loader in the byte ranges AVFoundation
 //  asks for.
 //
+//  A stream whose playlist spreads its segments over several hosts holding the same files gets a
+//  check before a segment's redirect: the first segment on each of those hosts is asked for its
+//  first byte, and a segment on a host that refused (429, 404, 5xx, no answer) is redirected to
+//  the same path on another host the playlist named (`SegmentMirrors`;
+//  docs/bugs/2026-12-13-segment-mirror-rate-limited.md). A stream on one host is not checked.
+//
 //  All of it runs on one serial queue (`queue`): AVFoundation calls the delegate there, the
 //  streams' URLSession delivers there, and every answer to a loading request is made there.
 //
@@ -139,6 +145,12 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         /// Log lines already written by this loader: a live playlist is read every few seconds.
         var logged: Set<String> = []
         var isClosed = false
+        /// The hosts the media playlists spread their segments over, and what each answered.
+        var mirrors = SegmentMirrors()
+        /// The first-byte check of each mirror host, shared by the segments waiting on it.
+        var checks: [String: Task<Int?, Never>] = [:]
+        /// Data requests logged so far (`logRequest`): the first few, then only the unusual.
+        var requestsLogged = 0
     }
 
     /// What the video's own address holds.
@@ -198,7 +210,11 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         trace("\(kind) \(original.absoluteString)")
         switch kind {
         case .segment:
-            redirect(pending, to: original)
+            if state.withLock({ $0.mirrors.hasMirrors(original) }) {
+                run(pending) { await self.redirectSegment(pending, to: original) }
+            } else {
+                redirect(pending, to: original)
+            }
         case .playlist:
             run(pending) { await self.loadPlaylist(pending, from: original) }
         case .resource:
@@ -228,6 +244,78 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                 url: from, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": url.absoluteString])
         }
         request.finishLoading()
+    }
+
+    /// A segment of a stream on several hosts: redirected to the first of its addresses
+    /// (`SegmentMirrors.candidates`) whose host answered, checking a host the first time one of
+    /// its segments comes. When none answers, its own address, so AVFoundation meets the server's
+    /// answer and the alert can say what it was.
+    private func redirectSegment(_ pending: PendingLoad, to url: URL) async {
+        var target = url
+        for candidate in state.withLock({ $0.mirrors.candidates(for: url) }) {
+            guard let origin = SegmentMirrors.origin(of: candidate) else { continue }
+            if await isWorking(candidate, origin: origin) {
+                target = candidate
+                break
+            }
+            if Task.isCancelled { return }
+        }
+        if target != url { logOnce("Native player: a segment came from another of the stream's hosts") }
+        Self.queue.async { [self] in
+            guard state.withLock({ $0.cancels.removeValue(forKey: pending.id) }) != nil else { return }
+            redirect(pending, to: target)
+        }
+    }
+
+    /// Whether the host at `origin` serves segments: known, or found out by asking for the first
+    /// byte of `url`, once per host however many segments wait on it.
+    private func isWorking(_ url: URL, origin: String) async -> Bool {
+        let task = state.withLock { state -> Task<Int?, Never>? in
+            switch state.mirrors.health(of: origin) {
+            case .working, .failed: return nil
+            case .unknown: break
+            }
+            if let task = state.checks[origin] { return task }
+            let task = Task { await self.firstByteStatus(of: url) }
+            state.checks[origin] = task
+            return task
+        }
+        if let task {
+            let status = await task.value
+            let recorded = state.withLock { state -> Bool in
+                guard state.mirrors.health(of: origin) == .unknown else { return false }
+                state.mirrors.record(origin, status: status)
+                return true
+            }
+            if recorded, SegmentMirrors.isFailure(status: status) {
+                logOnce(
+                    "Native player: one of the stream's segment hosts answered \(status.map(String.init) ?? "nothing"); "
+                        + "its segments come from the others")
+            }
+        }
+        return state.withLock { $0.mirrors.health(of: origin) } == .working
+    }
+
+    /// The status a segment's first byte is answered with, nil for no answer: the check before a
+    /// host of a stream on several hosts gets AVFoundation's requests.
+    private func firstByteStatus(of url: URL) async -> Int? {
+        trace("segment host check \(url.absoluteString)")
+        let request = rules.request(for: url, range: "bytes=0-0", timeout: Self.hostCheckTimeout)
+        let response = try? await CappedFetch.data(
+            for: request, session: Self.wholeSession, maxBytes: 1, overflow: .keepPrefix, redirects: hops
+        ).1
+        return (response as? HTTPURLResponse)?.statusCode
+    }
+
+    /// How long a segment host's check may take: the segment waits for it.
+    private static let hostCheckTimeout: TimeInterval = 6
+
+    /// The player failed on a segment at `url` (its address, or the loader's for it) with
+    /// `status`. True when that host had not failed before and another of the stream's hosts may
+    /// still work: playing again from where it stopped goes on there.
+    func segmentFailed(_ url: URL, status: Int?) -> Bool {
+        let original = MediaLoaderAddress.original(of: url)?.url ?? url
+        return state.withLock { $0.mirrors.recordFailure(of: original, status: status) }
     }
 
     /// Runs `work` for `pending`, cancelled when AVFoundation cancels the request.
@@ -282,6 +370,20 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         if isNew { Diagnostics.log(.video, line) }
     }
 
+    /// A line about one data request the loader answered: what was asked, what the server
+    /// answered, never the address. The first `loggedRequests` of a loader, then only `unusual`
+    /// ones (an error, a range other than the one asked, fewer bytes than asked), since a film
+    /// makes hundreds and the log keeps 128 KB.
+    private func logRequest(_ line: String, unusual: Bool) {
+        let logs = state.withLock { state -> Bool in
+            state.requestsLogged += 1
+            return unusual || state.requestsLogged <= Self.loggedRequests
+        }
+        if logs { Diagnostics.log(.video, "Native player loader: " + line) }
+    }
+
+    private static let loggedRequests = 12
+
     // MARK: Fetches
 
     /// The byte range AVFoundation asks for, as a Range header (nil for the whole file).
@@ -299,8 +401,14 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             for: request, session: Self.wholeSession, maxBytes: maxBytes, overflow: keepPrefix ? .keepPrefix : .fail,
             redirects: hops)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw Self.failure(status: (response as? HTTPURLResponse)?.statusCode)
+            let status = (response as? HTTPURLResponse)?.statusCode
+            logRequest("\(range ?? "whole") asked, answered \(status.map(String.init) ?? "nothing")", unusual: true)
+            throw Self.failure(status: status)
         }
+        logRequest(
+            "\(range ?? "whole") asked, answered \(http.statusCode) "
+                + "\(http.value(forHTTPHeaderField: "Content-Range") ?? "whole"), \(data.count) bytes",
+            unusual: false)
         return (data, http)
     }
 
@@ -323,6 +431,16 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                     + "\(data.count) bytes: " + String(decoding: data.prefix(600), as: UTF8.self).debugDescription)
             let result = try PlaylistRewrite.rewrite(data, base: response.url ?? url)
             trace("rewritten: " + String(result.text.prefix(600)).debugDescription)
+            if !result.isMaster {
+                let (before, after) = state.withLock { state in
+                    let before = state.mirrors
+                    state.mirrors.learn(segmentOrigins: result.segmentOrigins)
+                    return (before, state.mirrors)
+                }
+                if before != after {
+                    logOnce("Native player: a playlist spreads its segments over \(result.segmentOrigins.count) hosts")
+                }
+            }
             if !result.refused.isEmpty {
                 refusals.mark()
                 logOnce(
@@ -424,7 +542,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         let refusals = refusals
         let delivery = FileStream(
             pending: pending, offset: offset, length: length, url: url, hops: hops,
-            refused: { refusals.mark() },
+            refused: { refusals.mark() }, log: { [self] line, unusual in logRequest(line, unusual: unusual) },
             finish: { [self] in state.withLock { $0.cancels.removeValue(forKey: pending.id) } != nil })
         task.delegate = delivery
         state.withLock { $0.cancels[pending.id] = { task.cancel() } }
@@ -463,6 +581,8 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
     private let hops: MediaRedirects.LoaderHops
     /// Tells the loader a playlist came where a file was.
     private let onRefused: @Sendable () -> Void
+    /// `PlaybackLoader.logRequest`.
+    private let log: @Sendable (String, Bool) -> Void
 
     private struct State {
         var delivered: Int64 = 0
@@ -479,7 +599,8 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
 
     init(
         pending: PendingLoad, offset: Int64, length: Int64?, url: URL, hops: MediaRedirects.LoaderHops,
-        refused: @escaping @Sendable () -> Void, finish: @escaping @Sendable () -> Bool
+        refused: @escaping @Sendable () -> Void, log: @escaping @Sendable (String, Bool) -> Void,
+        finish: @escaping @Sendable () -> Bool
     ) {
         self.pending = pending
         self.offset = offset
@@ -487,6 +608,7 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
         self.url = url
         self.hops = hops
         onRefused = refused
+        self.log = log
         self.finish = finish
         state = Mutex(State(checksHead: offset == 0))
     }
@@ -495,7 +617,13 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
         _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
         completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
     ) {
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 || http.statusCode == 206 else {
+        let http = response as? HTTPURLResponse
+        let range = PlaybackLoading.contentRange(http?.value(forHTTPHeaderField: "Content-Range"))
+        log(
+            "file \(asked) asked, answered \(http.map { String($0.statusCode) } ?? "nothing") "
+                + "\(http?.value(forHTTPHeaderField: "Content-Range") ?? "whole")",
+            !(http?.statusCode == 206 && range?.start == offset) && !(http?.statusCode == 200 && offset == 0))
+        guard let http, http.statusCode == 200 || http.statusCode == 206 else {
             completionHandler(.cancel)
             end(PlaybackLoader.failure(status: (response as? HTTPURLResponse)?.statusCode))
             return
@@ -508,7 +636,6 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
             end(URLError(.cannotDecodeContentData))
             return
         }
-        let range = PlaybackLoading.contentRange(http.value(forHTTPHeaderField: "Content-Range"))
         if http.statusCode == 206, range?.start != offset {
             completionHandler(.cancel)
             end(URLError(.badServerResponse))
@@ -589,13 +716,23 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
             completionHandler: completionHandler)
     }
 
+    /// The range asked for, for the log: `bytes 1000-1999` or `bytes 1000-end`.
+    private var asked: String {
+        "bytes \(offset)-\(length.map { String(offset + $0 - 1) } ?? "end")"
+    }
+
     /// Answers the request once: done, or failed with `error`.
     private func end(_ error: (any Error)?) {
-        let first = state.withLock { state in
+        let (first, delivered) = state.withLock { state in
             defer { state.isDone = true }
-            return !state.isDone
+            return (!state.isDone, state.delivered)
         }
         guard first, finish() else { return }
+        if (error as? URLError)?.code != .cancelled, error != nil || length.map({ delivered < $0 }) == true {
+            log(
+                "file \(asked) ended after \(delivered) bytes"
+                    + (error.map { " with \(($0 as NSError).domain) \(($0 as NSError).code)" } ?? ""), true)
+        }
         if let error {
             // A cancelled task is AVFoundation's own doing, or the player closing.
             if (error as? URLError)?.code == .cancelled { return }

@@ -591,6 +591,74 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertNotEqual(master["session"], "", "the master did not come from AVFoundation: \(master)")
     }
 
+    // MARK: Segments on several hosts
+
+    /// A film site's stream spread its segments over hosts holding the same files, and one host
+    /// answered 429 to everything: the native player stopped at the first such segment with
+    /// `-1008`, and at a 404 with `-1100` (docs/bugs/2026-12-13-segment-mirror-rate-limited.md).
+    /// `/mirrors` alternates the segments between the server's two names, the other name refusing.
+    /// The film must play past the refused segment (seg001, 8.3 s to 16.7 s) with no alert.
+    @MainActor
+    func testSegmentOnARefusingHostPlaysFromAnother() throws {
+        for refusal in ["429", "404"] { try expectMirrorsPlay("/mirrors?bad=\(refusal)", past: 18) }
+    }
+
+    /// A host that serves at first and refuses later (a rate limit reached midway): the player
+    /// fails on its segment, then plays on from there with the stream's other host.
+    @MainActor
+    func testHostThatStartsRefusingMidwayPlaysOn() throws {
+        try expectMirrorsPlay("/mirrors?bad=later", past: 26)
+    }
+
+    /// The seek the owner made: the player starts at 17 s, in the middle, where its first segment
+    /// (seg003) is on the refusing host.
+    @MainActor
+    func testSeekIntoASegmentOnARefusingHostPlays() throws {
+        try expectMirrorsPlay("/mirrors?bad=429&start=17", past: 26, waitForPage: 16.5)
+    }
+
+    /// With no other host, Can't Play This Video says what the server answered, rather than a
+    /// bare "resource unavailable" under the video's host.
+    @MainActor
+    func testCantPlayThisVideoSaysWhatTheServerAnswered() throws {
+        let app = launch(page: "/mirrors?bad=single")
+        resetState()
+        openNativePlayer(app)
+        let ok = app.buttons["OK"].firstMatch
+        XCTAssertTrue(ok.waitForExistence(timeout: 30), "no Can't Play This Video for a refused segment")
+        let texts = app.alerts.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        XCTAssertTrue(texts.contains("429"), "the alert does not say the server answered 429: \(texts)")
+        moveFocus(app, to: ok)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(ok.waitForNonExistence(timeout: 10), "OK did not close Can't Play This Video")
+    }
+
+    /// Plays `page` in the native player for long enough to pass `seconds`, then checks the time
+    /// handed back, that no alert came, and that the refused host's segments came from this one.
+    @MainActor
+    private func expectMirrorsPlay(_ page: String, past seconds: Double, waitForPage start: Double? = nil) throws {
+        let app = launch(page: page)
+        if let start {
+            XCTAssertNotNil(
+                waitForReport("mirrors", timeout: 20) { (Double($0["t"] ?? "") ?? 0) >= start },
+                "the page did not move to \(start) s")
+        }
+        resetState()
+        openNativePlayer(app)
+        let opened = Date()
+        let host = "127.0.0.1:\(port)"
+        let moved = try waitForMedia(timeout: 40) { requests in
+            requests.contains { ($0["path"] ?? "").hasPrefix("/mirrors/seg/seg003.ts") && $0["host"] == host }
+        }
+        // Long enough to play from where it started past `seconds`, with a margin for the start.
+        let playing = seconds - (start ?? 0) + 3
+        Thread.sleep(forTimeInterval: max(1, playing - Date().timeIntervalSince(opened)))
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video for \(page): \(moved)")
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("mirrors") { (Double($0["t"] ?? "") ?? 0) >= seconds }
+        XCTAssertNotNil(back, "\(page) did not play past \(seconds) s: \(state()?["mirrors"] ?? "nothing"), \(moved)")
+    }
+
     // MARK: Play Without Checking
 
     /// A stream that fails through the browser's loader for a reason that is not a refusal (here a
@@ -608,7 +676,8 @@ nonisolated final class PlaybackHardening: XCTestCase {
         let isMaster: ([String: String]) -> Bool = { $0["path"] == "/schemes/master.m3u8?kind=player-only" }
         let refused = try waitForMedia { $0.contains { isMaster($0) && $0["session"] == "" } }
         XCTAssertFalse(
-            refused.contains { isMaster($0) && $0["session"] != "" }, "AVFoundation loaded the master itself: \(refused)")
+            refused.contains { isMaster($0) && $0["session"] != "" },
+            "AVFoundation loaded the master itself: \(refused)")
         moveFocus(app, to: unchecked)
         XCUIRemote.shared.press(.select)
         let played = try waitForMedia { requests in
@@ -1204,7 +1273,9 @@ nonisolated final class PlaybackHardening: XCTestCase {
         // needs it passes its own Pointer Mode.
         let surface = arguments.contains("-settings.pointerMode") ? [] : ["-settings.pointerMode", "pointer"]
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + surface + ["-WBOpenURL", server + page]
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + surface + [
+                "-WBOpenURL", server + page,
+            ]
             + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

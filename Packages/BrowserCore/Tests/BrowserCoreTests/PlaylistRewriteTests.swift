@@ -309,6 +309,34 @@ import Testing
         #expect(Date().timeIntervalSince(start) < 10)
     }
 
+    /// The hosts a media playlist puts its segments on are what the loader may send a failed
+    /// segment to (`SegmentMirrors`): each once, in the order the playlist names them, after
+    /// relative addresses are resolved and http upgraded; never a playlist's, key's or refused one.
+    @Test("A media playlist reports the origins of its segments, each once, in order")
+    func segmentOrigins() throws {
+        let result = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:10
+            #EXT-X-KEY:METHOD=AES-128,URI="https://keys.example/k"
+            #EXT-X-MAP:URI="https://init.example/init.mp4"
+            #EXTINF:10,
+            https://b.example/f/1.jpg?v=1
+            #EXTINF:10,
+            seg/2.ts
+            #EXTINF:10,
+            https://b.example/f/3.jpg?v=1
+            #EXTINF:10,
+            http://c.example:8080/f/4.jpg
+            #EXTINF:10,
+            file:///etc/5.ts
+            #EXT-X-ENDLIST
+            """)
+        #expect(result.segmentOrigins == ["https://b.example", "https://cdn.example", "https://c.example:8080"])
+        let master = try rewrite("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://v.example/a.m3u8\n")
+        #expect(master.segmentOrigins.isEmpty)
+    }
+
     @Test("The loader's address keeps the original's path and query, and only http(s) has one")
     func loaderAddresses() throws {
         let url = try #require(URL(string: "https://cdn.example:8443/a/b.m3u8?x=1#frag"))
