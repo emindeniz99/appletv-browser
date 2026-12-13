@@ -739,6 +739,25 @@ nonisolated final class PlaybackHardening: XCTestCase {
         print("WB-FRESH-LINK \(measured.joined(separator: " | "))")
     }
 
+    /// A media playlist that answers 503 once: the loader asks it again a second later itself,
+    /// so the item never fails and the ladder never starts over.
+    @MainActor
+    func testAPlaylistThatFailsOnceIsAskedAgain() throws {
+        let log = try expectFaultPlays("/faults?mode=playlist-503-once", past: 10, within: 20)
+        let text = appLog(log)
+        XCTAssertTrue(text.contains("answered 503; asking again in 1 s"), "the loader did not ask again")
+        XCTAssertFalse(text.contains("Native player: playing on from"), "the item failed and was made again")
+    }
+
+    /// The same for an AES-128 stream's key.
+    @MainActor
+    func testAKeyThatFailsOnceIsAskedAgain() throws {
+        let log = try expectFaultPlays("/faults?mode=key-503-once", past: 10, within: 20)
+        let text = appLog(log)
+        XCTAssertTrue(text.contains("answered 503; asking again in 1 s"), "the loader did not ask again")
+        XCTAssertFalse(text.contains("Native player: playing on from"), "the item failed and was made again")
+    }
+
     /// Plays `page` (a `/faults` mode) in the native player for `within` seconds or until the page's
     /// time, read after Menu, can pass `seconds`: no alert may come, and the time handed back must
     /// be past `seconds`. Returns the app's container, its log emptied at launch (`appLog`).

@@ -467,19 +467,51 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         return (data.requestedOffset, data.requestsAllDataToEndOfResource ? nil : Int64(data.requestedLength))
     }
 
-    /// `url` whole, at most `maxBytes`, with the request rules on every hop.
+    /// `url` whole, at most `maxBytes`, with the request rules on every hop. A failure that may
+    /// pass (a busy server, a dropped connection) is asked again after a wait, twice at most
+    /// (`LoadRetry`), before the request fails with the last answer's status.
     private func fetchWhole(
         _ url: URL, range: String? = nil, maxBytes: Int, keepPrefix: Bool = false
+    ) async throws -> (Data, HTTPURLResponse) {
+        var attempt = 0
+        while true {
+            let status: Int?
+            let error: URLError.Code?
+            var retryAfter: String?
+            do {
+                let (data, http) = try await fetchOnce(url, range: range, maxBytes: maxBytes, keepPrefix: keepPrefix)
+                guard !(200..<300).contains(http.statusCode) else { return (data, http) }
+                status = http.statusCode
+                error = nil
+                retryAfter = http.value(forHTTPHeaderField: "Retry-After")
+            } catch let failure as URLError {
+                status = nil
+                error = failure.code
+            }
+            let wait = LoadRetry.delay(
+                attempt: attempt, status: status, error: error, retryAfter: retryAfter, now: Date())
+            let answered = status.map(String.init) ?? error.map { "error \($0.rawValue)" } ?? "nothing"
+            guard let wait, !Task.isCancelled else {
+                logRequest("\(range ?? "whole") asked, answered \(answered)", unusual: true)
+                if status == nil, let error { throw URLError(error) }
+                throw refusal(status: status)
+            }
+            logRequest("\(range ?? "whole") asked, answered \(answered); asking again in \(Int(wait)) s", unusual: true)
+            attempt += 1
+            try await Task.sleep(for: .seconds(wait))
+        }
+    }
+
+    /// One request for `url`, its answer whatever the status.
+    private func fetchOnce(
+        _ url: URL, range: String?, maxBytes: Int, keepPrefix: Bool
     ) async throws -> (Data, HTTPURLResponse) {
         let request = rules.request(for: url, range: range, timeout: PlaybackLoading.resourceTimeout)
         let (data, response) = try await CappedFetch.data(
             for: request, session: Self.wholeSession, maxBytes: maxBytes, overflow: keepPrefix ? .keepPrefix : .fail,
             redirects: hops)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            let status = (response as? HTTPURLResponse)?.statusCode
-            logRequest("\(range ?? "whole") asked, answered \(status.map(String.init) ?? "nothing")", unusual: true)
-            throw refusal(status: status)
-        }
+        guard let http = response as? HTTPURLResponse else { throw refusal(status: nil) }
+        guard (200..<300).contains(http.statusCode) else { return (data, http) }
         logRequest(
             "\(range ?? "whole") asked, answered \(http.statusCode) "
                 + "\(http.value(forHTTPHeaderField: "Content-Range") ?? "whole"), \(data.count) bytes",
