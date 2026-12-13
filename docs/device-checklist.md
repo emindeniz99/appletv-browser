@@ -226,6 +226,16 @@ Record the tvOS build (Settings > General > About) with every result.
     the player and open it again: still -2.0 sec. Reset, and check the
     menu reads well from the couch. In a private tab the delay is gone
     after the last private tab closes.
+17e. **Subtitles a page adds only for an iPhone.** Open `/iphone-subtitles`
+    with Full Screen Like an iPhone on (the default) and press its Full
+    screen button: the native player starts with "Turkish subtitle" on,
+    without the Subtitles menu. Close it: the page's video still shows its
+    picture, and the log says `Hand-back: the page was told its video left
+    full screen (shadow)`. Then a film on a site whose player draws its
+    own subtitles: Play Video shows its Turkish subtitles, and after a skip forward they stay in time with
+    the speech. Turn the setting off in This Site: the page reloads, and
+    the player has no subtitles of its own again. See
+    [`engine.md`](engine.md#video), "Full Screen Like an iPhone".
 
 ## Input and accessibility
 

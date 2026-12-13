@@ -1,6 +1,6 @@
 # A film site's subtitles do not reach the native player
 
-Status: open
+Status: fixed (8686e6e4)
 
 On 2026-12-13 the owner watched a film in the native player from a film
 site's embedded player (a frame on `player.example`, the same site as
@@ -65,9 +65,30 @@ site's player script must have exposed them then (a `<track>`, cues, or a
 subtitle rendition). The script served on 2026-12-13 does not, to any
 build of this browser.
 
+## The fix
+
+The second option below, for every site: Full Screen Like an iPhone
+(Settings > General, on by default; This Site turns it off per site)
+answers `fullscreenEnabled` and `webkitFullscreenEnabled` false in the
+page's world. The browser also fires `webkitbeginfullscreen` when the
+native player opens for the page's video and `webkitendfullscreen` when
+it closes, so the track the page shows on begin is the one the player
+starts with ([`engine.md`](../engine.md#video), "Full Screen Like an
+iPhone"). The end event goes to the video's shadow root: dispatched at
+the video, WebKit's media element treats it as an exit from video full
+screen, and the video stops drawing (dbf03728).
+
+Measured on the probe's test page first (`/iphone-subtitles`, simulator,
+tvOS 27.2): the page added its track, and the player started on Türkçe
+without the Subtitles menu.
+
+What it costs: a page that checks `fullscreenEnabled` before offering its
+own full-screen button (a game, a slide show) hides it or does nothing,
+until the site is set to Off. Video players measured were not hurt.
+
 ## What would fix it
 
-Each needs a decision; none is done.
+The options as they stood before the fix.
 
 - **Offer subtitle files the page's script fetched.** A page-world hook on
   `fetch` and `XMLHttpRequest` notes responses that are WebVTT (the
