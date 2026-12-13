@@ -5439,6 +5439,84 @@ own AVPlayerViewController
   after Eugene's `pendingFailureError`). Before, failures went only to
   the diagnostics log. On the TV, `/broken-video` showed "Operation
   Stopped" and the Mac's address, and OK returned to the page.
+  A format Apple TV cannot decode (an MKV file, a codec it lacks) says
+  "Apple TV can't play this video's format." and offers Play in the Page,
+  which closes the player and plays the video in the page's own player;
+  a network the player waited for in vain says "The network or the
+  video's server stopped answering." Other failures keep the system's
+  text (2026-12-13, `testAFormatAppleTVCannotPlaySaysSo` on
+  `/faults?mode=codec`).
+- **Recovery ladder** (2026-12-13,
+  [research](research/2026-12-13-player-error-recovery.md)). Before the
+  alert, the player tries to recover. `PlaybackRecovery` in BrowserCore
+  sorts each failure (network, expired address, server busy, not found,
+  media services reset, decoder busy, format, DRM, live behind, stall,
+  file changed, other) and returns the next step. One budget covers the
+  player: five steps within 45 s of the first failure, time spent
+  waiting for the network not counted, renewed after 180 s of playback.
+  A broken stream reaches the alert in seconds. The steps:
+  - A stream whose segments sit on several hosts moves a refusing host's
+    segments to the others (Segments on several hosts, below).
+  - Network: the player waits for `NWPathMonitor` and probes the video's
+    host (1, 2, 4, then every 5 s, up to 120 s), then makes a new item
+    at the position. AVFoundation alone gave up 30 s into an outage and
+    stayed paused after the network came back.
+  - 401, 403, 410 or 404: the loader loads the stream again from its root
+    address with the same request rules, which brings fresh segment
+    addresses; if that fails too, the player asks the page for a fresh
+    address. The browser reloads the page (or the frame the video came
+    from) under the player, takes the first new `<video>` or settled
+    playlist from `StreamCapture`, pauses the page and plays the new
+    address at the position. AirSurf does the same; the idea is noted in
+    [SOURCES.md](SOURCES.md), no code came from it. In the simulator the
+    small test page gave its fresh address 337 ms after the reload.
+  - 429 or 503 on one host: the server's wait (A host on its own that
+    says later, below).
+  - Stall: `PlaybackWatchdog` calls a stall when you asked to play and
+    the clock has not moved for 20 s, or the clock ran 8 s past what is
+    buffered. With the host answering, the player makes a new item at the
+    position, then reloads from the root; with the host silent, it waits
+    as for the network.
+  - Media services reset (`-11819` or the notification): a new player
+    and item at the position. Decoder busy (`-11839`): a new item after
+    1 s.
+  - A live stream played again after a pause, before the start of its
+    window plus 10 s, seeks 6 s behind the live edge
+    (`MediaSeek.liveResume`).
+  - A FairPlay stream (`skd:` or `com.apple.streamingkeydelivery` in the
+    playlist) or an EME video (`mediaKeys`, `webkitKeys`, an `encrypted`
+    or `webkitneedkey` event) stays in the page's own player: Play Video
+    plays it there, and a stream the loader finds protected after the
+    hand-off goes back to the page, playing. The log says why.
+  - Last, a video the browser's loader loaded plays once with
+    AVFoundation's own loading, from the position, past the budget too
+    (owner, 2026-12-13). This replaced the alert's Play Without Checking
+    button: you had nothing to judge it by, and a file of unknown length
+    (`Content-Range: …/*`) always needed it. It never runs after the
+    loader refused part of the stream, for a dropped network, or for a
+    protected stream.
+  The log names each failure and step (`Native player: failure (stall);
+  next step recreate(after: 0.0)`), without addresses. The loader retries
+  on its own below the ladder: a playlist, key or init section that
+  answers 408, 425, 429 or 5xx, or times out, gets two more tries after
+  1 s and 2 s (`LoadRetry`, a `Retry-After` up to 10 s honoured), and
+  the final error keeps the server's status; a byte range whose
+  connection drops before its first byte is asked for once more. The
+  test server's `/faults` page has a mode for each class, and
+  `PlaybackHardening` a test for each: `testStallWithoutAnErrorPlaysOn`
+  (`hang`), `testPlaysOnAfterTheNetworkComesBack` (`outage`),
+  `testExpiredSegmentAddressesAreSignedAgain` (`expire`),
+  `testAnExpiredPageAddressIsAskedForAgain` (`expire-all`),
+  `testAPlaylistThatFailsOnceIsAskedAgain`,
+  `testAKeyThatFailsOnceIsAskedAgain`,
+  `testALiveStreamResumesAtItsLiveEdge` (`live`, with `-WBPlayerPause 40`
+  because the simulator's remote did not pause a live item),
+  `testAFairPlayStreamGoesBackToThePage` (`drm`),
+  `testAnEMEVideoStaysInThePage` (`eme`),
+  `testAFormatAppleTVCannotPlaySaysSo` (`codec`), and
+  `testARangeDroppedBeforeItsFirstByteIsAskedAgain`
+  (`/hostile-range?mode=nobytes`). Rewritten playlists never get
+  `EXT-X-GAP`: the probe's VOD with one never started.
 - Open in Infuse (C21, 2026-11-15): with Infuse installed
   (`canOpenURL(infuse://)`; `infuse` is in `LSApplicationQueriesSchemes`),
   Share offers Open in Infuse in its Open In group whenever Play Video has an
@@ -5748,7 +5826,7 @@ own AVPlayerViewController
   AVFoundation sends with the segments it fetches itself, take the rule
   for that host. A target on another host of the page's own site gets no
   cookie on the loader's hop, where the check gave it the site's cookies.
-  Play Without Checking runs the check when pressed. After that hop the
+  Playing without the loader runs the check when it starts. After that hop the
   chain is AVPlayer's, without a Referer to carry; a playlist on the first
   host whose segments redirect elsewhere one by one still sends the
   Referer there. The subtitle and playlist-sniff requests (URLSession,
@@ -5792,7 +5870,8 @@ own AVPlayerViewController
     never loaded over http: AVFoundation would send the asset's Referer,
     the page's address, with every segment, and the page's cookies that
     are not Secure, in clear. A stream whose http host has no https does
-    not play, as in Safari; Play Without Checking is the way out
+    not play through the loader, as in Safari; the recovery ladder's last
+    step, one try without the loader, is the way out
     ([`2026-12-05-mixed-content-in-streams.md`](research/2026-12-05-mixed-content-in-streams.md)). Interstitials
     (`EXT-X-DATERANGE` with `X-ASSET-URI` or `X-ASSET-LIST`), content
     steering and any tag that carries an address the rewrite does not know
@@ -5869,9 +5948,9 @@ own AVPlayerViewController
     and `testCantPlayThisVideoSaysWhatTheServerAnswered` (`?bad=single`).
     AirSurf reopens a stream that broke off at the same position, the
     first time with a fresh address from the page, for signed links that
-    expire. That covers an expired token. This site had none (its first
-    master address still answered five minutes later), and taking a fresh
-    address from the page is not built here.
+    expire. This site had none (its first master address still answered
+    five minutes later); the recovery ladder above now asks the page for
+    one after a 401, 403, 404 or 410.
   - **What the server answered** (same day). AVFoundation reports a failed
     segment as a generic URL error and keeps the HTTP status in the text of
     the error it wraps (`CoreMediaErrorDomain -16845`, "HTTP 429:
@@ -5895,8 +5974,8 @@ own AVPlayerViewController
     Content-Range leaves the length unknown. Before, the loader gave
     AVFoundation the part's length as the file's, so the film would stop
     after its first part; AVFoundation cannot stream a file of unknown
-    length, so it now ends in Can't Play This Video with Play Without
-    Checking offered. A 200 answer to one
+    length, so the recovery ladder plays it once without the loader,
+    by itself. A 200 answer to one
     range no longer tells AVFoundation the whole file has no byte ranges:
     the loader answers each range anyway, skipping to the offset in a 200.
     `PlaybackHardening.testRangeAnsweredShortPlaysOn`
@@ -5905,8 +5984,8 @@ own AVPlayerViewController
     64 KB, from the start: WebKit's own player does not get past it to
     100 s) and
     `testLengthAndRangesStayRightOnOddAnswers` (`mode=gzip` and `ignore`
-    play from the start and from 100 s; `mode=star` offers Play Without
-    Checking).
+    play from the start and from 100 s; `mode=star` plays without the
+    loader and shows no alert).
   - **Smaller loader rules** (2026-12-13, gap 5).
     - A chunk is handed to AVFoundation inside the stream's lock, and a
       cancel marks the stream done under the same lock, so no byte reaches
@@ -5941,7 +6020,7 @@ own AVPlayerViewController
     the refused segment's first byte again and waits what `Retry-After`
     says (`SegmentRetry`: seconds or an HTTP date, 1 s without one, at most
     10 s, twice), and the player plays on from where it stopped through the
-    same loader, three times per player at most. A longer wait, or any other
+    same loader, three times at most within the recovery ladder's budget. A longer wait, or any other
     status, ends in Can't Play This Video with the status. The log says
     `Native player: the segment's host said later; waiting <n> s` and
     `playing on from <n> s after the server's wait`.
@@ -5953,7 +6032,8 @@ own AVPlayerViewController
     [research](research/2026-12-13-native-player-loading.md), gap 2). Before,
     the browser used the address twice before AVFoundation asked anything:
     the first-hop check, then the sniff. It then played the redirect target
-    it found, and Play Without Checking played that target again. A counted
+    it found, and Play Without Checking (since replaced, see the recovery
+    ladder) played that target again. A counted
     token ran out at open, and a target signed for a short time expired
     before a later range. Now, with the setting on, there is no check, the
     loader keeps the page's address, and a root playlist with an `.m3u8`
@@ -5979,23 +6059,27 @@ own AVPlayerViewController
     everything in it, and the playlist sniff below gives a playlist served
     as text its type. Turning it off is for a site whose video breaks with
     it; the log's first picture line says which way a video loaded.
-  - **Play Without Checking** (2026-12-05): when a video the loader loaded
-    fails, Can't Play This Video offers to play it once more in the same
-    player with AVFoundation's own loading, as with the setting off: the
-    same Referer, cookies and agent, the HLS type when the loader found a
-    playlist, from where it failed. It is for that press only: the
-    setting stays on and nothing is remembered, so the next Play Video
-    goes through the loader again. It is not offered when the loader
-    refused something the stream named: an address that is not http(s)
-    or is http to an IP address from https, a redirect to one, playlist
-    bytes where a file was, or a playlist with tags of both kinds or none
-    (`PlaybackLoader.hasRefused`, `PlaybackFailure.offersPlayWithoutChecking`).
-    For those, playing without the check is the attack the check stops,
-    and the log says `no Play Without Checking, the loader refused part of
-    the stream`. A body that is not a playlist at all (an error page) does
-    not count: AVFoundation would not read it as one either.
-    `PlaybackHardening.testPlayWithoutCheckingPlaysOnceAndKeepsTheSetting`
-    and `testNoPlayWithoutCheckingAfterARefusal`.
+  - **Playing without the loader** (2026-12-05; automatic since
+    2026-12-13): when a video the loader loaded fails and the recovery
+    ladder has nothing else left, the player plays it once more with
+    AVFoundation's own loading, as with the setting off: the same
+    Referer, cookies and agent, the HLS type when the loader found a
+    playlist, from where it failed. Until 2026-12-13 Can't Play This
+    Video offered this as Play Without Checking, and you had to press it.
+    The setting stays on and nothing is remembered, so the next Play
+    Video goes through the loader again. The player skips it when the
+    loader refused something the stream named: an address that is not
+    http(s) or is http to an IP address from https, a redirect to one,
+    playlist bytes where a file was, or a playlist with tags of both
+    kinds or none (`PlaybackLoader.hasRefused`,
+    `PlaybackRecovery.Context.canPlayDirectly`). For those, playing
+    without the check is the attack the check stops, and the log says
+    `not played without the loader, which refused part of the stream`. A
+    body that is not a playlist at all (an error page) does not count:
+    AVFoundation would not read it as one either.
+    `PlaybackHardening.testAFailingLoaderPlaysDirectlyOnceAndKeepsTheSetting`,
+    `testNoDirectPlayAfterARefusal`, and the `star` case of
+    `testLengthAndRangesStayRightOnOddAnswers`.
   - Measured in the simulator (tvOS 27.2, 2026-12-04, `/playlist-schemes`,
     test page 1p): with the loader no `file:` playlist was read (`?kind=files`,
     `disguised`, `subtitles`), a `data:` key left the encrypted video at

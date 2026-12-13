@@ -929,11 +929,10 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        TV switches to 50 Hz as with item 17b.
     c. `/playlist-schemes?kind=files` and `?kind=data-key`: neither plays,
        and the log names the refused addresses (`file`, `data`). On `files`,
-       Can't Play This Video has no Play Without Checking.
-    c2. `/playlist-schemes?kind=player-only`: Can't Play This Video offers
-       Play Without Checking; pressing it plays the video, the log says
-       `loaded by AVFoundation`, and Check Video Streams is still on in
-       Settings > Advanced.
+       the log says `not played without the loader`.
+    c2. `/playlist-schemes?kind=player-only`: the video plays with no
+       alert, the log says `playing without the browser's loader, once`,
+       and Check Video Streams is still on in Settings > Advanced.
     d. The film site's sources A and B, YouTube's 360p stream (Play Video on
        a watch page) and a live stream for ten minutes: each plays, seeks
        and keeps playing. Write down the first picture's N for each, then
@@ -983,6 +982,30 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     Settings > Privacy shows Clear History & Website Data, and its alert
     fits the screen. A favourite whose tile showed a letter shows its icon
     on the Top Shelf after the next publish.
+87. **The player's recovery ladder** (2026-12-13, simulator only; about
+    twenty minutes; [engine.md](engine.md#video), Recovery ladder). Each
+    check reads the log's `Native player: failure (…); next step …` lines.
+    a. A film in the native player: turn the router's Wi-Fi off for 30 s,
+       then on. The player waits and plays on from where it stopped
+       (`playing on from N s after the network came back`). Repeat with
+       90 s: it still plays on (the wait runs up to 120 s).
+    b. A film site whose segment addresses are signed: pause for 15
+       minutes, then play. It plays on after `reloadFromRoot` or
+       `freshLink`; write down the `fresh address from the page after N ms`
+       figure. The simulator's small test page took 337 ms; a real page
+       may take seconds, and the film should not show the page meanwhile.
+    c. A live stream: pause from the transport bar for two minutes, then
+       play. The log says `the live window moved on`, and the picture is
+       live, not two minutes old. The simulator's remote could not pause a
+       live item, so this has run only through a test flag.
+    d. A site with FairPlay video (a paid streaming service's web player):
+       Play Video and When You Start a Video leave it in the page, which
+       plays it, and the log says `protected (EME)`.
+    e. An MKV file (test server `/faults?mode=codec`): Can't Play This
+       Video says "Apple TV can't play this video's format." Play in the
+       Page closes the player and the page's player tries it.
+    f. Page 1p's `player-only` again, as in item 83c2: no Play Without
+       Checking anywhere, and the video plays.
 
 ## Results
 
