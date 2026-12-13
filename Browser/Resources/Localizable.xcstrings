@@ -12815,6 +12815,77 @@
         }
       }
     },
+    "Apple TV can't play this video's format." : {
+      "comment" : "Can't Play This Video: the video's container or codec is one Apple TV cannot decode",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kann das Format dieses Videos nicht abspielen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV no puede reproducir el formato de este vídeo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Apple TV ne peut pas lire le format de cette vidéo."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV non può riprodurre il formato di questo video."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TVではこのビデオのフォーマットを再生できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV에서 이 비디오의 형식을 재생할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kan de indeling van deze video niet afspelen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Apple TV não consegue reproduzir o formato deste vídeo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV не может воспроизвести формат этого видео."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV bu videonun biçimini oynatamıyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV 无法播放此视频的格式。"
+          }
+        }
+      }
+    },
     "Apply Changes from iCloud" : {
       "localizations" : {
         "de" : {
@@ -48989,7 +49060,7 @@
       }
     },
     "Play in the Page" : {
-      "comment" : "When You Start a Video setting",
+      "comment" : "Can't Play This Video: closes the player and plays the video in the web page's own player\nWhen You Start a Video setting",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -67353,6 +67424,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名称太长。"
+          }
+        }
+      }
+    },
+    "The network or the video's server stopped answering." : {
+      "comment" : "Can't Play This Video: the connection dropped and did not come back while the player waited",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Netzwerk oder der Server des Videos antwortet nicht mehr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La red o el servidor del vídeo ha dejado de responder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le réseau ou le serveur de la vidéo ne répond plus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La rete o il server del video non risponde più."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネットワークまたはビデオのサーバが応答しなくなりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "네트워크 또는 비디오 서버가 더 이상 응답하지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het netwerk of de server van de video reageert niet meer."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rede ou o servidor do vídeo parou de responder."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сеть или сервер видео перестали отвечать."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ağ ya da videonun sunucusu yanıt vermiyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络或视频服务器已停止响应。"
           }
         }
       }

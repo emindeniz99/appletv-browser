@@ -5087,9 +5087,9 @@ final class BrowserViewController: UIViewController {
                 }
             }
         }
-        // A protected stream (FairPlay) closes the player, which hands the video back playing;
-        // the page's own player, enlarged, plays it with the page's key server.
-        player.onProtected = { [weak self, weak tab] in
+        // A protected stream (FairPlay), or a format the viewer asks the page to try, closes the
+        // player, which hands the video back playing; the page's own player, enlarged, plays it.
+        player.onPlayInPage = { [weak self, weak tab] in
             guard let self, let tab, let video, frame == nil || frame?.isMainFrame == true else { return }
             Task { await self.fillInPage(video, in: tab) }
         }

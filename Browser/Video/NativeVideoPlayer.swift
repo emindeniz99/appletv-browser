@@ -162,9 +162,12 @@ final class NativeVideoPlayer: NSObject {
     var onFinish: ((Ending) -> Void)?
     /// Called after the player closed on a protected stream (FairPlay) and handed its video back,
     /// playing: the page's own player, with the page's key server, plays it there.
-    var onProtected: (() -> Void)?
+    var onPlayInPage: (() -> Void)?
     /// `keepInPage` closed the player: the page's video plays on after the hand-back.
     private var handsBackPlaying = false
+    /// Can't Play This Video offers Play in the Page: a format Apple TV's decoders cannot open,
+    /// which the page's own player may (`onPlayInPage`).
+    private var offersPage = false
     /// Called with the new delay each time the viewer changes it in the Subtitle Delay menu.
     var onSubtitleDelayChange: ((Double) -> Void)?
     /// Called with a file from the phone once it is added, and with nil once it is removed, to
@@ -470,7 +473,7 @@ final class NativeVideoPlayer: NSObject {
                 if passed {
                     self.recreateItem(because: "after the server's wait")
                 } else {
-                    self.reportFailure(nsError, answer: answer)
+                    self.reportFailure(nsError, answer: answer, as: failure)
                 }
             }
         case .waitForNetwork:
@@ -503,10 +506,10 @@ final class NativeVideoPlayer: NSObject {
             }
         case .newPlayer:
             replacePlayer()
-        case .giveUp(.drm) where onProtected != nil:
-            keepInPage()
+        case .giveUp(.drm) where onPlayInPage != nil:
+            keepInPage(because: "the stream is protected (FairPlay)")
         case .giveUp:
-            reportFailure(nsError, answer: answer)
+            reportFailure(nsError, answer: answer, as: failure)
         }
     }
 
@@ -537,7 +540,7 @@ final class NativeVideoPlayer: NSObject {
             recreateItem(because: "after the network came back in \(Int(waited.rounded())) s")
         } else {
             Diagnostics.log(.video, "Native player: the network did not come back in \(Int(waited.rounded())) s")
-            reportFailure(nsError, answer: answer)
+            reportFailure(nsError, answer: answer, as: .network)
         }
     }
 
@@ -571,7 +574,7 @@ final class NativeVideoPlayer: NSObject {
         }
         guard let fresh else {
             Diagnostics.log(.video, "Native player: the page gave no fresh address in \(milliseconds) ms")
-            reportFailure(nsError, answer: answer)
+            reportFailure(nsError, answer: answer, as: .expired)
             return
         }
         Diagnostics.log(.video, "Native player: a fresh address from the page after \(milliseconds) ms")
@@ -594,7 +597,7 @@ final class NativeVideoPlayer: NSObject {
     /// Tells the user the video cannot play, once: the reason, what the server answered and the
     /// host that answered.
     private func reportFailure(
-        _ nsError: NSError, answer: (status: Int?, url: URL?, kind: String)
+        _ nsError: NSError, answer: (status: Int?, url: URL?, kind: String), as kind: PlaybackRecovery.Failure
     ) {
         if TestMode.mediaAddressLog {
             // What AVFoundation itself fetched and failed on: segments and redirects never reach the loader.
@@ -616,11 +619,26 @@ final class NativeVideoPlayer: NSObject {
             }
         }
         let failingHost = answer.url.flatMap { MediaLoaderAddress.original(of: $0)?.url ?? $0 }?.host()
+        // AVFoundation's own texts for these say nothing a viewer can use ("Cannot Open", "The
+        // operation could not be completed"): what happened, in plain words.
+        let reason =
+            switch kind {
+            case .format:
+                String(
+                    localized: "Apple TV can't play this video's format.",
+                    comment: "Can't Play This Video: the video's container or codec is one Apple TV cannot decode")
+            case .network:
+                String(
+                    localized: "The network or the video's server stopped answering.",
+                    comment:
+                        "Can't Play This Video: the connection dropped and did not come back while the player waited")
+            default:
+                nsError.localizedDescription
+            }
+        offersPage = kind == .format && onPlayInPage != nil
         guard !hasFinished,
             let failure = failures.failed(
-                PlaybackFailure(
-                    reason: nsError.localizedDescription, url: sourceURL, status: answer.status,
-                    failingHost: failingHost))
+                PlaybackFailure(reason: reason, url: sourceURL, status: answer.status, failingHost: failingHost))
         else { return }
         showFailure(failure)
     }
@@ -784,17 +802,16 @@ final class NativeVideoPlayer: NSObject {
         }
     }
 
-    /// Closes the player on a protected stream and gives the video back to the page, playing,
-    /// where WebKit's own player opens it with the page's key server. No alert: nothing failed
-    /// that the viewer can change.
-    private func keepInPage() {
-        Diagnostics.log(
-            .video, "Native player: the stream is protected (FairPlay); handed back to the page's own player")
+    /// Closes the player and gives the video back to the page, playing, where WebKit's own player
+    /// plays it: a protected stream, with the page's key server (no alert: nothing failed that the
+    /// viewer can change), or a format the viewer asked the page to try (Play in the Page).
+    private func keepInPage(because reason: String) {
+        Diagnostics.log(.video, "Native player: \(reason); handed back to the page's own player")
         handsBackPlaying = true
-        let protected = onProtected
+        let playInPage = onPlayInPage
         let close = { [weak self] in
             self?.finish()
-            protected?()
+            playInPage?()
         }
         if let presenting = controller.presentingViewController {
             presenting.dismiss(animated: true, completion: close)
@@ -857,6 +874,18 @@ final class NativeVideoPlayer: NSObject {
             alert.addAction(
                 UIAlertAction(title: String(localized: "Play Without Checking"), style: .default) { [weak self] _ in
                     self?.playWithoutChecking()
+                })
+        }
+        if offersPage {
+            alert.addAction(
+                UIAlertAction(
+                    title: String(
+                        localized: "Play in the Page",
+                        comment:
+                            "Can't Play This Video: closes the player and plays the video in the web page's own player"),
+                    style: .default
+                ) { [weak self] _ in
+                    self?.keepInPage(because: "the viewer chose the page's player for a format Apple TV cannot play")
                 })
         }
         if let infuse {
@@ -1048,7 +1077,7 @@ final class NativeVideoPlayer: NSObject {
                 rate: controller.selectedSpeed?.rate ?? player.defaultRate, isLive: isLive, wasPlaying: wasPlaying,
                 handsBack: session.handsBack, subtitles: chosen.subtitles, audioLanguage: chosen.audio))
         onFinish = nil
-        onProtected = nil
+        onPlayInPage = nil
         onOpenInInfuse = nil
         restoreUserInterface = nil
         onPictureInPictureChange = nil

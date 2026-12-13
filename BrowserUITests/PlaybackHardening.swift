@@ -814,6 +814,23 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertFalse(text.contains("Native player: first picture"), "the native player opened a protected video")
     }
 
+    /// A Matroska file, a container AVFoundation does not open: Can't Play This Video says so in
+    /// plain words, not AVFoundation's "Cannot Open", and offers the page's own player.
+    @MainActor
+    func testAFormatAppleTVCannotPlaySaysSo() throws {
+        let app = launch(page: "/faults?mode=codec")
+        openNativePlayer(app)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 30), "no Can't Play This Video for a Matroska file")
+        let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        XCTAssertTrue(texts.contains("Apple TV can't play this video's format."), "the alert said: \(texts)")
+        let page = alert.buttons["Play in the Page"].firstMatch
+        XCTAssertTrue(page.exists, "no Play in the Page")
+        moveFocus(app, to: page)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 10), "the alert stayed")
+    }
+
     /// Plays `page` (a `/faults` mode) in the native player for `within` seconds or until the page's
     /// time, read after Menu, can pass `seconds`: no alert may come, and the time handed back must
     /// be past `seconds`. Returns the app's container, its log emptied at launch (`appLog`).
