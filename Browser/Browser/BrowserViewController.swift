@@ -4653,20 +4653,26 @@ final class BrowserViewController: UIViewController {
 
     /// Plays the page's video (the one at `point`, in page coordinates, if there is one) in
     /// the native player. The main frame's script also reaches videos in same-origin frames;
-    /// a frame from another origin is reached through its own full-screen button.
+    /// without one there, the frames from other origins that reported media are asked
+    /// (`pickFramedVideo`), so their text tracks and full-screen events come along.
     private func playPageVideo(in tab: BrowserTab, at point: CGPoint?) {
         tab.forgetPageClick()
         Task {
             var video = await tab.pickVideo(at: point)
             if let picked = video { video = await withSource(picked, in: tab, at: point) }
-            // A video in a frame from another origin is out of reach, but the stream it loaded
-            // may have been captured.
+            var frame: WebKitFrameInfo?
+            if video == nil, let framed = await tab.pickFramedVideo() {
+                video = framed.video
+                frame = framed.frame
+                Diagnostics.log(.video, "Play Video took the video of a frame from another origin")
+            }
+            // A video no frame answers for may still have left a captured stream.
             guard video != nil || tab.streams.preferred != nil else {
                 Diagnostics.log(.video, "Play Video found no video on the page")
                 toast.show(String(localized: "No video on this page"))
                 return
             }
-            await startNativePlayback(of: video, in: tab, frame: nil, trigger: .userRequest)
+            await startNativePlayback(of: video, in: tab, frame: frame, trigger: .userRequest)
         }
     }
 

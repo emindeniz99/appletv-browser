@@ -1294,6 +1294,30 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(end?["presentation"], "inline", "\(end ?? [:])")
     }
 
+    /// A film site embeds its player from another site, where the main frame's script cannot
+    /// reach the video. Play Video then asks the frames that reported media, so the player gets
+    /// the frame's track and the frame hears both events (on the Apple TV, 2026-12-13, Play Video
+    /// played the frame's captured stream with no tracks, and the owner saw no subtitles).
+    @MainActor
+    func testIPhoneOnlySubtitlesInAFrameFromAnotherSite() throws {
+        resetState()
+        let app = launch(page: "/iphone-subtitles?framed=1", arguments: ["-settings.playerChoices", ""])
+        let load = try XCTUnwrap(
+            waitForIPhoneReport { $0["event"] == "load" }, "the frame did not report: \(iPhoneReports())")
+        XCTAssertEqual(load["way"], "track", "the frame did not take the iPhone path: \(load)")
+        openNativePlayer(app)
+        XCTAssertNotNil(
+            waitForIPhoneReport { $0["event"] == "webkitbeginfullscreen" },
+            "the frame was not told its video went full screen: \(iPhoneReports())")
+        XCTAssertTrue(
+            app.staticTexts["Turkish subtitle"].firstMatch.waitForExistence(timeout: 6),
+            "the frame's Turkish track did not start on")
+        pressMenu(app, until: [Self.surface])
+        XCTAssertNotNil(
+            waitForIPhoneReport { $0["event"] == "webkitendfullscreen" },
+            "the frame was not told its video left full screen: \(iPhoneReports())")
+    }
+
     /// With the setting off, element full screen answers on as WebKit's does, the page draws its
     /// subtitles itself, and the player gets no track and no begin event: what the setting fixes.
     @MainActor

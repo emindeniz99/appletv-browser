@@ -256,7 +256,15 @@ def iphone_subtitles(handler, query):
     # a video that has webkitEnterFullscreen. Anywhere else it fetches the file and draws the cues
     # itself over the video, and the video gets no track. It reports which way it went, and each
     # begin and end event with the track's mode, to /iphone-subtitles/report (/test-state
-    # "iphone-subtitles").
+    # "iphone-subtitles"). ?framed=1 puts the same player in a frame from the server's other name,
+    # as a film site embeds its player from another site.
+    if query.get("framed", [""])[0] == "1":
+        port = handler.server.server_port
+        return page(
+            "Subtitles only for an iPhone, in a frame",
+            f'<iframe src="//{other_host(handler)}:{port}/iphone-subtitles" width=900 height=620'
+            ' style="border:0" allow="fullscreen"></iframe>',
+        )
     return page(
         "Subtitles only for an iPhone",
         '<p><button id=full style="font-size:40px">Full screen</button></p>'

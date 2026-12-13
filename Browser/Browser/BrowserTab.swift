@@ -1628,6 +1628,23 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    /// For Play Video when the main frame has no video: the main video of a frame from another
+    /// origin, asked in each frame that reported media, a playing one first. A film site's player
+    /// lives in such a frame, and only its own frame can read its text tracks or hear the
+    /// full-screen events.
+    func pickFramedVideo() async -> (video: PageVideo, frame: WebKitFrameInfo)? {
+        guard let webView else { return nil }
+        var found: (video: PageVideo, frame: WebKitFrameInfo)?
+        for frame in mediaFrames.values where !frame.isMainFrame {
+            guard let json = await webView.evaluateVideo(PageScripts.pickVideo(x: nil, y: nil), in: frame),
+                !json.isEmpty, let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+            else { continue }
+            if !video.paused { return (video, frame) }
+            if found == nil { found = (video, frame) }
+        }
+        return found
+    }
+
     /// The video `id` as the page reports it now, or nil once it is gone.
     func describeVideo(id: String) async -> PageVideo? {
         guard let json = await evaluateVideo(PageScripts.describeVideo(id: id)), !json.isEmpty else { return nil }
