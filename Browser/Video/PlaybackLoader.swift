@@ -163,6 +163,8 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         var fileTag: String?
         /// `refusal`'s last status.
         var lastStatus: Int?
+        /// A playlist named a FairPlay key (`PlaylistRewrite.Result.usesFairPlay`).
+        var isProtected = false
         /// `whenFileChanges`, until it is called.
         var onFileChanged: (@Sendable () -> Void)?
         /// Range requests open now, and those waiting for one to end (`maxStreams`).
@@ -537,6 +539,9 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// The status of the last request a server refused, for Can't Play This Video.
     var lastStatus: Int? { state.withLock(\.lastStatus) }
 
+    /// A playlist named a FairPlay key: the stream plays only in the page.
+    var isProtected: Bool { state.withLock(\.isProtected) }
+
     /// A playlist: fetched whole, rewritten, handed over.
     private func loadPlaylist(_ pending: PendingLoad, from url: URL, fetched: Fetched? = nil) async {
         do {
@@ -551,6 +556,14 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                     + "\(data.count) bytes: " + String(decoding: data.prefix(600), as: UTF8.self).debugDescription)
             let result = try PlaylistRewrite.rewrite(data, base: response.url ?? url)
             trace("rewritten: " + String(result.text.prefix(600)).debugDescription)
+            if result.usesFairPlay {
+                // Only an app's own content key session, or WebKit's with the page's key server,
+                // opens it: the player hands the video back to the page (`isProtected`).
+                state.withLock { $0.isProtected = true }
+                logOnce("Native player: the stream uses FairPlay, which only the page's own player can open")
+                fail(pending, URLError(.noPermissionsToReadFile))
+                return
+            }
             if !result.isMaster {
                 let (before, after) = state.withLock { state in
                     let before = state.mirrors

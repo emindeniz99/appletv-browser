@@ -160,6 +160,11 @@ final class NativeVideoPlayer: NSObject {
     var onPictureInPictureChange: ((Bool) -> Void)?
     /// Called once, when the player is closed for good.
     var onFinish: ((Ending) -> Void)?
+    /// Called after the player closed on a protected stream (FairPlay) and handed its video back,
+    /// playing: the page's own player, with the page's key server, plays it there.
+    var onProtected: (() -> Void)?
+    /// `keepInPage` closed the player: the page's video plays on after the hand-back.
+    private var handsBackPlaying = false
     /// Called with the new delay each time the viewer changes it in the Subtitle Delay menu.
     var onSubtitleDelayChange: ((Double) -> Void)?
     /// Called with a file from the phone once it is added, and with nil once it is removed, to
@@ -407,7 +412,9 @@ final class NativeVideoPlayer: NSObject {
         if let status = answer.status {
             Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
         }
-        let failure = PlaybackRecovery.classify(Self.chain(of: nsError), status: answer.status)
+        let failure =
+            loader?.isProtected == true
+            ? .drm : PlaybackRecovery.classify(Self.chain(of: nsError), status: answer.status)
         recover(from: failure, item: item, error: nsError, answer: answer)
     }
 
@@ -496,6 +503,8 @@ final class NativeVideoPlayer: NSObject {
             }
         case .newPlayer:
             replacePlayer()
+        case .giveUp(.drm) where onProtected != nil:
+            keepInPage()
         case .giveUp:
             reportFailure(nsError, answer: answer)
         }
@@ -775,6 +784,25 @@ final class NativeVideoPlayer: NSObject {
         }
     }
 
+    /// Closes the player on a protected stream and gives the video back to the page, playing,
+    /// where WebKit's own player opens it with the page's key server. No alert: nothing failed
+    /// that the viewer can change.
+    private func keepInPage() {
+        Diagnostics.log(
+            .video, "Native player: the stream is protected (FairPlay); handed back to the page's own player")
+        handsBackPlaying = true
+        let protected = onProtected
+        let close = { [weak self] in
+            self?.finish()
+            protected?()
+        }
+        if let presenting = controller.presentingViewController {
+            presenting.dismiss(animated: true, completion: close)
+        } else {
+            close()
+        }
+    }
+
     /// After a pause of a few seconds, a live stream whose window moved on past the position goes
     /// near its live edge (`MediaSeek.liveResume`): AVFoundation would play on from what it still
     /// holds, behind live for good.
@@ -1007,7 +1035,7 @@ final class NativeVideoPlayer: NSObject {
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds
         let isLive = player.currentItem.map { $0.status == .readyToPlay && $0.duration.isIndefinite } ?? false
-        let wasPlaying = player.rate != 0
+        let wasPlaying = player.rate != 0 || handsBackPlaying
         let chosen = chosenTracks()
         player.pause()
         onCheckpoint = nil
@@ -1020,6 +1048,7 @@ final class NativeVideoPlayer: NSObject {
                 rate: controller.selectedSpeed?.rate ?? player.defaultRate, isLive: isLive, wasPlaying: wasPlaying,
                 handsBack: session.handsBack, subtitles: chosen.subtitles, audioLanguage: chosen.audio))
         onFinish = nil
+        onProtected = nil
         onOpenInInfuse = nil
         restoreUserInterface = nil
         onPictureInPictureChange = nil

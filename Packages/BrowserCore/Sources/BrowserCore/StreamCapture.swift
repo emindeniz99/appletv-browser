@@ -146,6 +146,8 @@ public struct StreamCapture: Sendable {
     /// page's own enlarged video for a `blob:` source, else nothing.
     public static func source(for video: PageVideo?, captured: CapturedStream?) -> PlaybackSource {
         if case .native(let url) = video?.playback { return .video(url) }
+        // A protected video's captured stream is protected too.
+        if video?.isEncrypted == true { return .inPage }
         if let captured, captured.kind != .dash { return .stream(captured) }
         if video?.playback == .inPage { return .inPage }
         return .unavailable

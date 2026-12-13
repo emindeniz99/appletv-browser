@@ -775,6 +775,45 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(appLog(container).contains("to the live edge"), "the player stayed behind the window")
     }
 
+    /// A stream whose playlist names a FairPlay key: only WebKit's player, with the page's key
+    /// server, can open it. The player closes without an alert and hands the video back to the
+    /// page.
+    @MainActor
+    func testAFairPlayStreamGoesBackToThePage() throws {
+        let app = launch(page: "/faults?mode=drm")
+        let container = clearAppLog()
+        openNativePlayer(app)
+        var text = ""
+        let deadline = Date().addingTimeInterval(20)
+        while Date() < deadline, !text.contains("handed back to the page's own player") {
+            Thread.sleep(forTimeInterval: 1)
+            text = appLog(container)
+        }
+        XCTAssertTrue(text.contains("uses FairPlay"), "the loader did not see the FairPlay key")
+        XCTAssertTrue(text.contains("handed back to the page's own player"), "the player did not hand the video back")
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video for a protected stream")
+        // Closed: focus is back on Play Video, where it was.
+        expectFocus(app, on: "toolbar.pageOffer", "the browser after the protected stream", timeout: 10)
+    }
+
+    /// A page that set up EME for its video: Play Video never opens the native player, which has
+    /// no keys, and the page's own video is enlarged instead.
+    @MainActor
+    func testAnEMEVideoStaysInThePage() throws {
+        let app = launch(page: "/faults?mode=eme")
+        let container = clearAppLog()
+        Thread.sleep(forTimeInterval: 2)
+        ToolbarPath.raise(app)
+        let offer = app.buttons["toolbar.pageOffer"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 5), "no Play Video in the toolbar")
+        moveFocus(app, to: offer)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        let text = appLog(container)
+        XCTAssertTrue(text.contains("protected (EME)"), "the browser did not see the page's protected video")
+        XCTAssertFalse(text.contains("Native player: first picture"), "the native player opened a protected video")
+    }
+
     /// Plays `page` (a `/faults` mode) in the native player for `within` seconds or until the page's
     /// time, read after Menu, can pass `seconds`: no alert may come, and the time handed back must
     /// be past `seconds`. Returns the app's container, its log emptied at launch (`appLog`).

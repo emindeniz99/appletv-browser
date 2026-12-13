@@ -144,6 +144,9 @@ import Testing
         #expect(StreamCapture.source(for: blob, captured: dash) == .inPage)
         #expect(StreamCapture.source(for: empty, captured: nil) == .unavailable)
         #expect(StreamCapture.source(for: nil, captured: nil) == .unavailable)
+        // A protected video's captured manifest is protected too: the page plays it.
+        let protected = PageVideo(id: "4", src: "blob:https://e.com/9", isEncrypted: true)
+        #expect(StreamCapture.source(for: protected, captured: stream) == .inPage)
     }
 
     // MARK: A fresh address from the page (the native player's recovery, freshLink)

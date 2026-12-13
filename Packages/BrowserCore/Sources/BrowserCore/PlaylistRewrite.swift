@@ -93,6 +93,9 @@ public enum PlaylistRewrite {
         /// The origins of the segments a media playlist names, each once, in order: the hosts the
         /// loader may send a failed segment to (`SegmentMirrors`).
         public var segmentOrigins: [String] = []
+        /// A key tag names FairPlay (`isFairPlay`): only WebKit's own player, with the page's key
+        /// server, can play the stream.
+        public var usesFairPlay = false
     }
 
     /// Tags only a master playlist has. `#EXT-X-MEDIA:` with its colon: `#EXT-X-MEDIA-SEQUENCE`
@@ -135,7 +138,16 @@ public enum PlaylistRewrite {
         }
         return Result(
             text: out.joined(separator: "\n") + "\n", isMaster: isMaster, refused: rewriter.refused,
-            dropped: rewriter.dropped, upgraded: rewriter.upgraded, segmentOrigins: rewriter.segmentOrigins)
+            dropped: rewriter.dropped, upgraded: rewriter.upgraded, segmentOrigins: rewriter.segmentOrigins,
+            usesFairPlay: rewriter.usesFairPlay)
+    }
+
+    /// A key that only FairPlay opens: the key format Apple's key delivery names, or an `skd:`
+    /// address, which only an app's own content key session (or WebKit's, for the page) can
+    /// answer. Both SAMPLE-AES and SAMPLE-AES-CTR streams name one.
+    static func isFairPlay(_ attributes: AttributeList) -> Bool {
+        attributes.value(of: "KEYFORMAT")?.lowercased() == "com.apple.streamingkeydelivery"
+            || attributes.value(of: "URI")?.lowercased().hasPrefix("skd:") == true
     }
 
     /// A plain http address named by an https playlist, upgraded to https as browsers upgrade
@@ -171,6 +183,7 @@ public enum PlaylistRewrite {
         var dropped: [String] = []
         var upgraded = 0
         var segmentOrigins: [String] = []
+        var usesFairPlay = false
 
         /// `EXT-X-DEFINE`'s NAME and VALUE, and QUERYPARAM from the playlist's own address.
         /// IMPORT needs the master's variables, which a media playlist is fetched without: its
@@ -201,6 +214,9 @@ public enum PlaylistRewrite {
             let name = colon.map { String(upper[..<$0]) } ?? upper
             guard let colon else { return line }
             var attributes = AttributeList(line[line.index(after: colon)...])
+            if name == "#EXT-X-KEY" || name == "#EXT-X-SESSION-KEY", PlaylistRewrite.isFairPlay(attributes) {
+                usesFairPlay = true
+            }
             switch name {
             case "#EXT-X-DEFINE", "#EXT-X-CONTENT-STEERING":
                 dropped.append(String(name.dropFirst()))

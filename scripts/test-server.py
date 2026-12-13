@@ -5991,13 +5991,17 @@ def faults(handler, query):
     #   key-503-once       the AES-128 copy, whose key answers 503 the first time.
     #   live       a live window of ?window= segments (3), one new every 8.3 s, looping the video.
     #   drm        a media playlist with a FairPlay key (skd:, com.apple.streamingkeydelivery).
+    #   eme        the plain stream, whose video the page marks as protected the way an EME
+    #              player does: an `encrypted` event on it.
     #   codec      a Matroska file, a container Apple TV cannot open.
     # /outage and /expire pace their segments (segment n not before (n - 1) x 8 s after the
     # first), so the player keeps fetching while it plays, as over a real network. ?start=N moves
     # the page's video to N s first. The page reports its video's time every second
     # (/test-state "faults").
     mode = query.get("mode", ["hang"])[0]
-    modes = ("hang", "outage", "expire", "expire-all", "playlist-503-once", "key-503-once", "live", "drm", "codec")
+    modes = (
+        "hang", "outage", "expire", "expire-all", "playlist-503-once", "key-503-once", "live", "drm", "eme", "codec"
+    )
     mode = mode if mode in modes else "hang"
     number = lambda name, default: query.get(name, [""])[0] if query.get(name, [""])[0].isdigit() else default
     extra = f"&for={number('for', '15')}&after={number('after', '12')}&window={number('window', '3')}"
@@ -6015,7 +6019,14 @@ def faults(handler, query):
     return page(
         "A stream that fails",
         f'<video id=v playsinline controls {attributes} width=640 src="{src}"></video>'
-        f"<script>var v = document.getElementById('v');{seek} setInterval(function () {{ "
+        f"<script>var v = document.getElementById('v');{seek}"
+        + (
+            " window.addEventListener('load', function () {"
+            " setTimeout(function () { v.dispatchEvent(new Event('encrypted')); }, 300); });"
+            if mode == "eme"
+            else ""
+        )
+        + " setInterval(function () { "
         + pack_report("faults", "t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '")
         + "; }, 1000);</script>"
         f"<p>Mode {html.escape(mode)}. Expect: the native player plays on past the fault, or, for drm "

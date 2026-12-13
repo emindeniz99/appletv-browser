@@ -4732,6 +4732,19 @@ final class BrowserViewController: UIViewController {
         }
     }
 
+    /// Enlarges the page's own video to the screen (`PageScripts.fillVideo`), for a video only the
+    /// page can play: a `blob:` source, or protected content.
+    private func fillInPage(_ video: PageVideo, in tab: BrowserTab) async {
+        tab.webView?.reachesScreenEdges = true
+        if await tab.evaluateVideo(PageScripts.fillVideo(id: video.id)) == "1" {
+            inPageVideoTab = tab
+            toast.show(String(localized: "Playing in the page. Press Back to return."))
+        } else {
+            Diagnostics.log(.video, "The page's video could not be enlarged")
+            tab.webView?.reachesScreenEdges = false
+        }
+    }
+
     /// A fresh address for the native player's video from its page (`PlaybackRecovery.Step.freshLink`):
     /// reloads the frame the video plays in (the whole page for one in the main frame), waits up to
     /// 20 s for the address it loads then (`StreamCapture.fresh`), pauses the page's media again
@@ -4824,14 +4837,10 @@ final class BrowserViewController: UIViewController {
                 toast.show(String(localized: "This video plays only in its frame on the page"))
                 return
             }
-            tab.webView?.reachesScreenEdges = true
-            if await tab.evaluateVideo(PageScripts.fillVideo(id: video.id)) == "1" {
-                inPageVideoTab = tab
-                toast.show(String(localized: "Playing in the page. Press Back to return."))
-            } else {
-                Diagnostics.log(.video, "The page's video could not be enlarged")
-                tab.webView?.reachesScreenEdges = false
+            if video.isEncrypted {
+                Diagnostics.log(.video, "The page's video is protected (EME); it plays in the page's own player")
             }
+            await fillInPage(video, in: tab)
             return
         case .unavailable:
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
@@ -5077,6 +5086,12 @@ final class BrowserViewController: UIViewController {
                     [weak self] in self?.nativePlayer == nil
                 }
             }
+        }
+        // A protected stream (FairPlay) closes the player, which hands the video back playing;
+        // the page's own player, enlarged, plays it with the page's key server.
+        player.onProtected = { [weak self, weak tab] in
+            guard let self, let tab, let video, frame == nil || frame?.isMainFrame == true else { return }
+            Task { await self.fillInPage(video, in: tab) }
         }
         nativePlayer = player
         isNativePlayerPrivate = tab.isPrivate
