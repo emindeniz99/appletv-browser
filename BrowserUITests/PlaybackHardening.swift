@@ -684,6 +684,51 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    // MARK: The hand-off's own requests
+
+    /// A counted token: the address works three times, then answers 404. WebKit's own `<video>`
+    /// spends its opening, first range and tail. Before the fix the browser spent one on a
+    /// first-hop check and one on the sniff before AVFoundation asked anything, so the film failed
+    /// at open. With Check Video Streams on, the loader follows the redirects itself and the
+    /// browser makes no check of its own (docs/research/2026-12-13-native-player-loading.md, gap 2).
+    @MainActor
+    func testCountedAddressIsNotSpentBeforePlayback() throws {
+        let app = launch(page: "/hostile-range?mode=token&uses=3")
+        resetState()
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 12)
+        XCTAssertFalse(
+            app.buttons["OK"].exists, "Can't Play This Video for a counted address: \(state()?["media"] ?? "")")
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("hostile-range") { (Double($0["t"] ?? "") ?? 0) >= 8 }
+        XCTAssertNotNil(back, "a counted address did not play: \(state()?["media"] ?? "")")
+    }
+
+    /// A redirector whose target is signed for five seconds and serves slowly, so the player still
+    /// asks for ranges after the signature expired. The loader follows the redirector on every
+    /// range, so each range gets a fresh target; a kept target is refused (403) midway. Both a start
+    /// at 0 and a seek past the middle (100 s of 180 s) play on past the signature's life.
+    @MainActor
+    func testShortLivedRedirectTargetIsFetchedAfresh() throws {
+        for start in [nil, 100.0] {
+            let page = "/hostile-range?mode=redirect&ttl=5" + (start.map { "&start=\(Int($0))" } ?? "")
+            let app = launch(page: page)
+            if let start {
+                XCTAssertNotNil(
+                    waitForReport("hostile-range", timeout: 20) { (Double($0["t"] ?? "") ?? 0) >= start },
+                    "the page did not move to \(start) s")
+            }
+            resetState()
+            openNativePlayer(app)
+            Thread.sleep(forTimeInterval: 14)
+            XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video after the signature expired: \(page)")
+            pressMenu(app, until: [Self.surface])
+            let past = (start ?? 0) + 9
+            let back = waitForReport("hostile-range") { (Double($0["t"] ?? "") ?? 0) >= past }
+            XCTAssertNotNil(back, "\(page) did not play past \(past) s: \(state()?["hostile-range"] ?? "nothing")")
+        }
+    }
+
     /// SplitMix64, as in Monkey: the same seed draws the same seeks on every machine.
     private struct SeekGenerator {
         var state: UInt64

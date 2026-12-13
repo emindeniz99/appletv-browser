@@ -142,6 +142,10 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         var root: Task<Root, Never>?
         /// `root` found a playlist: AVFoundation is told so (`makeAsset`).
         var rootIsPlaylist = false
+        /// The address that answered for the video's own, after the redirects `root` followed.
+        var rootAddress: URL?
+        /// The root playlist `root` fetched, until the first request for it takes it.
+        var rootPlaylist: Fetched?
         /// Log lines already written by this loader: a live playlist is read every few seconds.
         var logged: Set<String> = []
         var isClosed = false
@@ -155,7 +159,8 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
 
     /// What the video's own address holds.
     private enum Root: Sendable {
-        case playlist
+        /// A playlist, held whole when its extension said so and the loader fetched it in `prepare`.
+        case playlist(Fetched?)
         /// A file, with the answer to the first bytes when they came.
         case file(Probe?)
     }
@@ -164,6 +169,8 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         var data: Data
         var response: HTTPURLResponse
     }
+
+    private typealias Fetched = Probe
 
     private init(rules: PlaybackRequestRules) {
         self.rules = rules
@@ -181,6 +188,12 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// The video's own address held a playlist (`prepare`): Play Without Checking tells
     /// AVFoundation so, as `makeAsset` does for the loader's asset.
     var rootIsPlaylist: Bool { state.withLock(\.rootIsPlaylist) }
+
+    /// The address that answered for the video's own once `prepare` returned, after the redirects
+    /// the loader followed; nil when nothing answered. AVFoundation sends the asset's headers with
+    /// the segments it fetches itself, so a root that moved to another host takes the redirect rule
+    /// there (`MediaRequest.redirectHeaders`), as the hop did.
+    var rootAddress: URL? { state.withLock(\.rootAddress) }
 
     /// The player closed: every fetch stops.
     func close() {
@@ -454,9 +467,14 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     }
 
     /// A playlist: fetched whole, rewritten, handed over.
-    private func loadPlaylist(_ pending: PendingLoad, from url: URL) async {
+    private func loadPlaylist(_ pending: PendingLoad, from url: URL, fetched: Fetched? = nil) async {
         do {
-            let (data, response) = try await fetchWhole(url, maxBytes: PlaybackLoading.maxPlaylistBytes)
+            let (data, response) =
+                if let fetched {
+                    (fetched.data, fetched.response)
+                } else {
+                    try await fetchWhole(url, maxBytes: PlaybackLoading.maxPlaylistBytes)
+                }
             trace(
                 "playlist: \(response.statusCode) \(response.mimeType ?? "no type") \(response.url?.absoluteString ?? ""), "
                     + "\(data.count) bytes: " + String(decoding: data.prefix(600), as: UTF8.self).debugDescription)
@@ -526,7 +544,12 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         }
         switch await task.value {
         case .playlist:
-            await loadPlaylist(pending, from: url)
+            // The fetch `prepare` made serves the first request; a live playlist's next reads fetch.
+            let fetched = state.withLock { state in
+                defer { state.rootPlaylist = nil }
+                return state.rootPlaylist
+            }
+            await loadPlaylist(pending, from: url, fetched: fetched)
         case .file(let probe):
             Self.queue.async { [self] in stream(pending, from: url, probe: probe) }
         }
@@ -536,7 +559,19 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// and their type, as `PlaylistSniff` reads them. A server that names an `.mp4` but answers a
     /// playlist is read as a playlist, rewritten, and AVFoundation is told it is one (`prepare`).
     private func classify(_ url: URL) async -> Root {
-        if ["m3u8", "m3u"].contains(url.pathExtension.lowercased()) { return .playlist }
+        if ["m3u8", "m3u"].contains(url.pathExtension.lowercased()) {
+            // Fetched now, once: AVFoundation's first request takes it, so the address is not used
+            // twice before playback (a counted token runs out), and the address that answered is
+            // known before the player is made.
+            guard let (data, response) = try? await fetchWhole(url, maxBytes: PlaybackLoading.maxPlaylistBytes)
+            else { return .playlist(nil) }
+            let fetched = Fetched(data: data, response: response)
+            state.withLock { state in
+                state.rootAddress = response.url ?? url
+                state.rootPlaylist = fetched
+            }
+            return .playlist(fetched)
+        }
         let prefix = PlaylistSniff.prefixLength
         guard
             let (data, response) = try? await fetchWhole(
@@ -545,12 +580,13 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             trace("root: first bytes did not come")
             return .file(nil)
         }
+        state.withLock { $0.rootAddress = response.url ?? url }
         trace(
             "root: \(response.statusCode) \(response.mimeType ?? "no type") \(response.url?.absoluteString ?? ""), "
                 + "first bytes " + String(decoding: data.prefix(120), as: UTF8.self).debugDescription)
         if PlaylistSniff.isHLSMIMEType(response.mimeType) || PlaylistSniff.isHLSPlaylist(data) {
             Diagnostics.log(.video, "Native player: the video's address holds an HLS playlist")
-            return .playlist
+            return .playlist(nil)
         }
         return .file(Probe(data: data, response: response))
     }

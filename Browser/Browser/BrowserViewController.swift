@@ -4810,10 +4810,21 @@ final class BrowserViewController: UIViewController {
                 + "\(cookies.count) cookies")
         let userAgent = await tab.webView?.userAgentInUse()
         var headers = referrer.value.map { ["Referer": $0] } ?? [:]
+        let pageHeaders = headers
+        let pageCookies = cookies
+        // Check Video Streams (on by default): the browser loads every address the player asks
+        // for (`PlaybackLoader`) and finds out itself whether the address holds a playlist, before
+        // the player is made: AVFoundation must be told so before it asks (`PlaybackLoader.prepare`).
+        // Off, AVFoundation loads them, and a playlist behind an address that does not say so
+        // needs its type given (`PlaylistSniff`).
+        let checksStreams = settings.checkVideoStreams
         // AVPlayer would carry the Referer through a redirect to another host (`MediaRedirects`):
-        // that host's address is played instead, without it.
+        // without the loader, that host's address is played instead, without it. The loader
+        // follows every hop itself with the same rule and keeps the page's address, so a counted
+        // token is not spent on a check and a short-lived target is fetched afresh on each range
+        // (docs/research/2026-12-13-native-player-loading.md, gap 2).
         var playURL = url
-        if !headers.isEmpty,
+        if !checksStreams, !headers.isEmpty,
             let moved = await MediaRedirects.crossHostTarget(of: url, headers: headers, userAgent: userAgent)
         {
             headers = MediaRequest.redirectHeaders(headers, from: url, to: moved)
@@ -4821,12 +4832,6 @@ final class BrowserViewController: UIViewController {
             playURL = moved
             Diagnostics.log(.video, "The video's address redirects to another host; playing it there without a Referer")
         }
-        // Check Video Streams (on by default): the browser loads every address the player asks
-        // for (`PlaybackLoader`) and finds out itself whether the address holds a playlist, before
-        // the player is made: AVFoundation must be told so before it asks (`PlaybackLoader.prepare`).
-        // Off, AVFoundation loads them, and a playlist behind an address that does not say so
-        // needs its type given (`PlaylistSniff`).
-        let checksStreams = settings.checkVideoStreams
         let mimeType =
             !checksStreams && PlaylistSniff.needsSniff(playURL)
             ? await Self.sniffPlaylist(playURL, headers: headers, cookies: cookies, userAgent: userAgent) : nil
@@ -4837,6 +4842,31 @@ final class BrowserViewController: UIViewController {
                 rules: PlaybackRequestRules(
                     headers: headers, cookies: cookies, userAgent: userAgent,
                     logsAddresses: TestMode.mediaAddressLog)) : nil
+        // AVFoundation sends the asset's headers with the segments it fetches itself: when the
+        // address answered from another host, they take the redirect rule there, as the hop did.
+        if let answered = loader?.rootAddress, !RedirectRule.staysOnHost(from: url, to: answered) {
+            headers = MediaRequest.redirectHeaders(headers, from: url, to: answered)
+            cookies = MediaRequest.cookies(storedCookies, for: answered, page: shown, frameURL: mediaFrameURL)
+            Diagnostics.log(
+                .video, "The video's address redirects to another host; its segments go there without a Referer")
+        }
+        // Play Without Checking hands the address to AVFoundation, which has no redirect callback:
+        // the first-hop check runs when it is pressed, so the target it finds is fresh.
+        var uncheckedSource: NativeVideoPlayer.UncheckedSource?
+        if checksStreams {
+            uncheckedSource = { @MainActor in
+                guard !pageHeaders.isEmpty,
+                    let moved = await MediaRedirects.crossHostTarget(
+                        of: url, headers: pageHeaders, userAgent: userAgent)
+                else { return (url, pageHeaders, pageCookies) }
+                Diagnostics.log(
+                    .video, "The video's address redirects to another host; playing it there without a Referer")
+                return (
+                    moved, MediaRequest.redirectHeaders(pageHeaders, from: url, to: moved),
+                    MediaRequest.cookies(storedCookies, for: moved, page: shown, frameURL: mediaFrameURL)
+                )
+            }
+        }
         if video?.tracks.contains(where: \.cut) == true {
             Diagnostics.log(.video, "Reading the page's subtitle cues stopped after \(PageTextTrack.cueBudget) ms")
         }
@@ -4897,7 +4927,7 @@ final class BrowserViewController: UIViewController {
             subtitleDelay: subtitleDelay ?? 0,
             subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) },
             audioLanguage: remembered.audio, streamSubtitles: remembered.subtitles, loader: loader,
-            requestedAt: requestedAt)
+            uncheckedSource: uncheckedSource, requestedAt: requestedAt)
         guard tab === currentTab, presentedViewController == nil, nativePlayer?.isInPictureInPicture ?? true else {
             return
         }

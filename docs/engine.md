@@ -5736,10 +5736,19 @@ own AVPlayerViewController
   request, redirects included: in the simulator (tvOS 27.2, 2026-11-09,
   `/redirect-video?to=other`) the MP4 on the other host got the page's full
   address as Referer. AVPlayer has no redirect callback short of a resource
-  loader, so before playing the browser asks for the first byte itself
+  loader, so with Check Video Streams off the browser asks for the first
+  byte itself before playing
   (3 s at most, the request cancelled once its headers are in): same-host
   hops are followed, and at the first hop to another host the player gets
-  that address, with the headers and cookies for it. After that hop the
+  that address, with the headers and cookies for it. With the setting on
+  (2026-12-13) the browser makes no such check: the loader follows every
+  hop with the same rule and keeps the page's address, so each range goes
+  through the redirector afresh. When the address answered from another
+  host (`PlaybackLoader.rootAddress`), the asset's headers and cookies, which
+  AVFoundation sends with the segments it fetches itself, take the rule
+  for that host. A target on another host of the page's own site gets no
+  cookie on the loader's hop, where the check gave it the site's cookies.
+  Play Without Checking runs the check when pressed. After that hop the
   chain is AVPlayer's, without a Referer to carry; a playlist on the first
   host whose segments redirect elsewhere one by one still sends the
   Referer there. The subtitle and playlist-sniff requests (URLSession,
@@ -5897,6 +5906,23 @@ own AVPlayerViewController
     (`/mirrors?bad=429-once` and `503-once`, from the start and after a
     seek into the refused segment). The film site's rate limit asked for
     115 s, so on its own it would still fail.
+  - **The hand-off's own requests** (2026-12-13,
+    [research](research/2026-12-13-native-player-loading.md), gap 2). Before,
+    the browser used the address twice before AVFoundation asked anything:
+    the first-hop check, then the sniff. It then played the redirect target
+    it found, and Play Without Checking played that target again. A counted
+    token ran out at open, and a target signed for a short time expired
+    before a later range. Now, with the setting on, there is no check, the
+    loader keeps the page's address, and a root playlist with an `.m3u8`
+    name is fetched once in `prepare` and handed to AVFoundation's first
+    request for it. A progressive file still costs the sniff plus
+    AVFoundation's ranges. Folding the sniff into the first range would need
+    a held, suspended stream and was left out.
+    `PlaybackHardening.testCountedAddressIsNotSpentBeforePlayback`
+    (`/hostile-range?mode=token&uses=3`) and
+    `testShortLivedRedirectTargetIsFetchedAfresh` (`mode=redirect&ttl=5`, a
+    target that serves slowly so the player asks after it expired, from the
+    start and from 100 s).
   - **Seek fuzz.** `PlaybackHardening.testSeekFuzzNeverEndsInAnAlert` skips
     Right and Left five times in an order drawn from a fixed seed
     (`WB_SEEK_SEED` replays another), two seconds of playback after each,

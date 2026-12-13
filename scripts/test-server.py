@@ -102,7 +102,7 @@ def index(handler, query):
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
-            ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; start=N starts the page at N s)"),
+            ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; start=N starts the page at N s)"),
             ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
@@ -5899,8 +5899,15 @@ def hostile_range(handler, query):
     # (docs/engine.md, "Check Video Streams"). ?start=N moves the page's video to N s first, so the
     # player starts with a seek. The page reports its video's time every second (/test-state
     # "hostile-range"); /test-state's "media" list has every request with its Range.
+    # token&uses=N: the address works N times, then answers 404, as a counted token does;
+    # redirect&ttl=N: a redirector to the server's other name whose target is signed for N
+    # seconds and serves slowly, so a player that keeps the target is refused midway.
     mode = query.get("mode", ["cap"])[0]
-    mode = mode if mode in ("cap", "ignore") else "cap"
+    mode = mode if mode in ("cap", "ignore", "token", "redirect") else "cap"
+    uses = query.get("uses", ["3"])[0]
+    uses = uses if uses.isdigit() else "3"
+    ttl = query.get("ttl", ["5"])[0]
+    ttl = ttl if ttl.isdigit() else "5"
     start = query.get("start", ["0"])[0]
     start = start if start.isdigit() else "0"
     seek = (
@@ -5912,7 +5919,7 @@ def hostile_range(handler, query):
     attributes = "autoplay muted" if start != "0" else "preload=none"
     return page(
         "Byte ranges answered badly",
-        f'<video id=v playsinline controls {attributes} width=640 src="/hostile-range/film.mp4?mode={mode}"></video>'
+        f'<video id=v playsinline controls {attributes} width=640 src="/hostile-range/film.mp4?mode={mode}&uses={uses}&ttl={ttl}"></video>'
         f"<script>var v = document.getElementById('v');{seek} setInterval(function () {{ "
         + pack_report("hostile-range", "t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '")
         + "; }, 1000);</script>"
@@ -7307,7 +7314,27 @@ class Handler(BaseHTTPRequestHandler):
         if not os.path.exists(VIDEO_FILM):
             return self.send(404, "Run the server once with ffmpeg on PATH to render the test film.", "text/plain")
         size = os.path.getsize(VIDEO_FILM)
-        mode = parse_qs(url.query).get("mode", ["cap"])[0]
+        query = parse_qs(url.query)
+        mode = query.get("mode", ["cap"])[0]
+        number = lambda name, default: int(query.get(name, [""])[0]) if query.get(name, [""])[0].isdigit() else default
+        capped = mode in ("cap", "signed")
+        if mode == "token":
+            # The address works ?uses=N times, counted since the last /test-state?reset, then 404.
+            used = STATE["hostile-uses"] = STATE.get("hostile-uses", 0) + 1
+            if used > number("uses", 3):
+                return self.send(404, "The token is used up.", "text/plain")
+        if mode == "redirect":
+            # A redirector: 302 to the server's other name, signed for ?ttl= seconds from now.
+            port = (self.headers.get("Host") or "").rpartition(":")[2]
+            target = other_host(self) + (f":{port}" if port.isdigit() else "")
+            location = f"http://{target}/hostile-range/film.mp4?mode=signed&sig={int(time.time())}&ttl={number('ttl', 5)}"
+            return self.send(302, "", "text/plain", [("Location", location)])
+        if mode == "signed":
+            # The redirector's target: refused once its signature is older than ?ttl=, and slow
+            # (64 KB answers a quarter second apart), so the player still asks after it expires.
+            if time.time() - number("sig", 0) > number("ttl", 5):
+                return self.send(403, "The signature expired.", "text/plain")
+            time.sleep(0.25)
         match = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
         if mode == "ignore" or not match:
             with open(VIDEO_FILM, "rb") as f:
@@ -7315,7 +7342,9 @@ class Handler(BaseHTTPRequestHandler):
         start = int(match.group(1))
         if start >= size:
             return self.send(416, "", "text/plain", [("Content-Range", f"bytes */{size}")])
-        end = min(int(match.group(2)) if match.group(2) else size - 1, size - 1, start + 64 * 1024 - 1)
+        end = min(int(match.group(2)) if match.group(2) else size - 1, size - 1)
+        if capped:
+            end = min(end, start + 64 * 1024 - 1)
         with open(VIDEO_FILM, "rb") as f:
             f.seek(start)
             data = f.read(end - start + 1)
