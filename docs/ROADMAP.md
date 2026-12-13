@@ -109,9 +109,13 @@ on 2026-12-08 (`4e4f2dd4`): the Webby fixes below, with the dependency
 updates the same day's check
 ([`research/2026-12-08-dependencies.md`](research/2026-12-08-dependencies.md))
 cleared: autoconsent 18.15.0, swift-psl 1.1.212, jdx/mise-action 5.4.0 and
-mise 2026.11.16 in CI. Waiting for the seven days: uv 0.13.12 (after 22:26
-UTC on 2026-12-08), React Aria (2026-12-09), cryptography and idna
-(2026-12-11), ClearURLs `c10b137` (2026-12-14). Released as
+mise 2026.11.16 in CI. The waiting ones went in on 2026-12-13, with every
+other update past the seven days: uv 0.13.13, React Aria 1.23.0,
+cryptography 51.0.1 and idna 3.21, lucide-react 1.88.0, autoconsent
+18.19.0, swift-psl 1.1.215, jdx/mise-action 5.5.0 and mise 2026.12.4 in CI
+([note](research/2026-12-08-dependencies.md#2026-12-13-updates-taken)).
+Still waiting: ClearURLs `c10b137` (2026-12-14) and `@adguard/scriptlets`
+3.0.0 (2026-12-17). Released as
 [0.5.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.0)
 on 2026-12-06 (`8522640a`), everything below up to the 2026-12-03 round.
 
@@ -1350,8 +1354,8 @@ checklist 84 passed in part on the TV.
 
 Open:
 
-- **uv 0.13.6 to 0.13.12** on 2026-12-08, when 0.13.12 passes the
-  seven-day wait (GHSA-vjvj-3m3f-fgmm, low, is fixed in 0.13.11).
+- **uv 0.13.6 to 0.13.13**: done on 2026-12-13 (`f72e4591`); 0.13.10 fixed
+  GHSA-vjvj-3m3f-fgmm (low).
 - **Also updated on 2026-12-04:** AdGuard Extra 1.1.41
   ([audit](audits/2026-12-04-adguard-extra-1.1.41.md)), mise 2026.11.14 in
   CI, the phone panel on lucide-react 1.82.0, the scripts' types. Held:

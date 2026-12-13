@@ -23,13 +23,16 @@ job today.
 | What | Verdict |
 | --- | --- |
 | PR #8, jdx/mise-action 5.3.0 to 5.4.0 | **Merge** (through `mise run gate`). Released 2026-11-28, read below |
-| uv 0.13.6 | **Take 0.13.12 after 2026-12-08 22:26 UTC**, as the roadmap planned. 0.13.10, the first with the advisory fix, passed on 2026-12-01 if you want it sooner |
-| autoconsent 18.13.0 | **Taken: 18.15.0 in `13a0eb25`** (read below). A release comes out daily; 18.16.0 passes at 2026-12-09 00:17 UTC but nobody has read it |
-| swift-psl 1.1.209 | **Taken: 1.1.212 in `7e5704cc`**: three list updates, data only |
-| React Aria (four packages in the phone panel) | Take after 2026-12-09 17:20 UTC |
-| cryptography 51.0.1, idna 3.21 (TV scripts' lock) | Take after 2026-12-11 04:08 UTC |
-| ClearURLs rules | Take `c10b137` after 2026-12-14 19:51 UTC: one LinkedIn exception |
-| mise in CI, 2026.11.14 | **Take 2026.11.16**: code read after the check (below) |
+| uv 0.13.6 | **Taken: 0.13.13 in `f72e4591`** on 2026-12-13 ([below](#2026-12-13-updates-taken)) |
+| autoconsent 18.13.0 | **Taken: 18.15.0 in `13a0eb25`** (read below), then **18.19.0 in `fb737bec`** on 2026-12-13 |
+| swift-psl 1.1.209 | **Taken: 1.1.212 in `7e5704cc`**: three list updates, data only; then **1.1.215 in `10097c26`** on 2026-12-13 |
+| React Aria (four packages in the phone panel) | **Taken in `d915387f`** on 2026-12-13 |
+| cryptography 51.0.1, idna 3.21 (TV scripts' lock) | **Taken in `80f8cb2b`** on 2026-12-13 |
+| ClearURLs rules | Take `c10b137` after 2026-12-14 19:51 UTC: one LinkedIn exception. Still waiting on 2026-12-13 |
+| mise in CI, 2026.11.14 | **Take 2026.11.16**: code read after the check (below). Then **2026.12.4 in `531d8c6d`** on 2026-12-13 |
+| PR #9, jdx/mise-action 5.4.0 to 5.5.0 | **Merged into the 2026-12-13 branch** (`d8c8a644`, Dependabot's `7df069ab`) |
+| lucide-react 1.82.0 | **Taken: 1.88.0 in `76e6b45b`** on 2026-12-13 |
+| Four packages under the DESIGN.md linter | **Taken in `ce03f030`** on 2026-12-13 |
 | Everything else | Current, or held on purpose (below) |
 
 Two corrections to the 2026-12-04 note
@@ -60,18 +63,18 @@ does.
 | Xcode, tvOS SDK | `.xcode-version` | 27.2 | 27.2 (2026-10-29); 27.3 RC (2026-12-07) | yes | Current. Wait for 27.3's release, then seven days |
 | Python | `.python-version` | 3.14.10 | 3.14.10 (2026-10-25) | yes | Current |
 | Bun | `mise.toml` | 1.4.5 | 1.4.5 (2026-11-19) | yes | Current. Its four advisories of Oct and Nov are fixed in 1.4.4 and 1.4.5 |
-| uv | `mise.toml` | 0.13.6 | 0.13.13 (2026-12-04) | 0.13.10 yes, 0.13.12 at 22:26 UTC today | Take 0.13.12 tonight; 0.13.13 passes 2026-12-11 |
-| mise (CI) | `ci.yml` | 2026.11.14 | 2026.12.5 (2026-12-07) | 2026.11.16 yes | Take 2026.11.16 (code read, below). 2026.12.5 passes 2026-12-14 |
+| uv | `mise.toml` | 0.13.6 | 0.13.13 (2026-12-04) | 0.13.10 yes, 0.13.12 at 22:26 UTC today | Taken: 0.13.13 in `f72e4591` (2026-12-13) |
+| mise (CI) | `ci.yml` | 2026.11.14 | 2026.12.5 (2026-12-07) | 2026.11.16 yes | Take 2026.11.16 (code read, below). Taken: 2026.12.4 in `531d8c6d` (2026-12-13) |
 | actions/checkout | `ci.yml` | 7.0.1 | 7.0.1 (2026-07-20) | yes | Current |
 | actions/cache | `ci.yml` | 6.1.0 | 6.1.0 (2026-06-26) | yes | Current |
-| jdx/mise-action | `ci.yml` | 5.3.0 | 5.6.0 (2026-12-07) | 5.4.0 yes, 5.5.0 at 18:24 UTC today | Merge PR #8 (5.4.0). 5.5.0 adds a `min_version` input, 5.6.0 a `cache_tasks` input; we use neither |
+| jdx/mise-action | `ci.yml` | 5.3.0 | 5.6.0 (2026-12-07) | 5.4.0 yes, 5.5.0 at 18:24 UTC today | Merge PR #8 (5.4.0). 5.5.0 adds a `min_version` input, 5.6.0 a `cache_tasks` input; we use neither. 5.5.0 merged (PR #9, `d8c8a644`, 2026-12-13) |
 | googleapis/release-please-action | `release-please.yml` | 5.0.0 | 5.0.0 (2026-04-22) | yes | Current |
 
 ### Swift packages
 
 | Dependency | Pinned | Newest (released) | Passes | Recommendation |
 | --- | --- | --- | --- | --- |
-| swift-psl | 1.1.209 | 1.1.217 (2026-12-08) | 1.1.212 yes | Taken: 1.1.212 in `7e5704cc` (below) |
+| swift-psl | 1.1.209 | 1.1.217 (2026-12-08) | 1.1.212 yes | Taken: 1.1.212 in `7e5704cc` (below); 1.1.215 in `10097c26` (2026-12-13) |
 | PunycodeSwift (`gumob` address, published as `futamura`) | 3.0.0 | 5.0.0 (2026-11-23) | yes | Hold: swift-psl pins exactly 3.0.0 ([audit](../audits/2026-12-04-punycodeswift-5.0.0.md)) |
 
 ### Vendored and fetched code
@@ -81,7 +84,7 @@ does.
 | SafariConverterLib | 4.3.2 | 4.3.2 (2026-11-19) | yes | Current |
 | @adguard/scriptlets | 2.6.0 | 2.6.0 (2026-11-13) | yes | Current |
 | @adguard/extended-css | 2.3.0 | 2.3.0 (2026-10-15) | yes | Current |
-| @duckduckgo/autoconsent | 18.13.0 | 18.20.0 (2026-12-08) | 18.15.0 yes | Taken: 18.15.0 in `13a0eb25` (below) |
+| @duckduckgo/autoconsent | 18.13.0 | 18.20.0 (2026-12-08) | 18.15.0 yes | Taken: 18.15.0 in `13a0eb25` (below); 18.19.0 in `fb737bec` (2026-12-13) |
 | @mozilla/readability | 0.6.0 | 0.6.0 (2025-03-03) | yes | Current |
 | PopupBlocker userscript | 2.5.117 | 2.5.117 (2026-07-06) | yes | Current |
 | AdGuard Extra (fetched on install) | 1.1.41 reviewed | 1.1.41 (Last-Modified 2026-11-19) | yes | Current |
@@ -94,8 +97,8 @@ does.
 | Dependency | Folder | Pinned | Newest (released) | Passes | Recommendation |
 | --- | --- | --- | --- | --- | --- |
 | react, react-dom | panel | 19.3.1 | 19.3.1 (2026-10-14) | yes | Current. React's three advisories since July are in `react-server-dom-*`, which we do not use |
-| react-aria-components | panel | 1.22.1 | 1.23.0 (2026-12-02) | 2026-12-09 17:17 UTC | Take after, with `react-aria` 3.54.0, `react-stately` 3.52.0, `@react-types/shared` 3.37.1 and `@internationalized/number` 3.6.10 from the same release |
-| lucide-react | panel | 1.82.0 | 1.88.0 (2026-12-05) | 1.84.0 yes | Skip: 1.84.0 adds icons and redraws four we do not use (below) |
+| react-aria-components | panel | 1.22.1 | 1.23.0 (2026-12-02) | 2026-12-09 17:17 UTC | Taken with `react-aria` 3.54.0, `react-stately` 3.52.0, `@react-types/shared` 3.37.1 and `@internationalized/number` 3.6.10 in `d915387f` (2026-12-13) |
+| lucide-react | panel | 1.82.0 | 1.88.0 (2026-12-05) | 1.84.0 yes | Skipped on 2026-12-08 (below); 1.88.0 taken in `76e6b45b` (2026-12-13) |
 | @types/react | panel | 19.3.3 | 19.3.3 | yes | Current |
 | @types/react-dom | panel | 19.3.0 | 19.3.0 | yes | Current |
 | @google/design.md | scripts | 0.4.0 | 0.4.0 (2026-07-27) | yes | Current |
@@ -110,7 +113,7 @@ Behind in the lock files only, all for tooling:
   `stringify-entities`, all under `@google/design.md`. Skip: they move when
   the linter does, and none has an advisory.
 - `Packages/BrowserCore/PhonePanel/bun.lock`: `@swc/helpers` 0.5.24 and
-  `csstype` 3.2.4. Take them with the React Aria update.
+  `csstype` 3.2.4. Taken with the React Aria update (`d915387f`).
 - `Vendor/pdfjs/bun.lock`: `@napi-rs/canvas` 1.1.0, 1.2.1 out. Skip:
   `bunfig.toml` turns optional packages off, so it never installs.
 
@@ -119,7 +122,7 @@ Behind in the lock files only, all for tooling:
 `scripts/touch/atv.py.lock` (with its two links) locks 31 packages. pyatv
 0.18.0 is still the newest. Two are behind, and neither passes yet:
 `cryptography` 50.0.2 (51.0.1, 2026-12-04) and `idna` 3.20 (3.21,
-2026-12-04). Both pass on 2026-12-11. srptools stays below 2: pyatv has
+2026-12-04). Both pass on 2026-12-11; taken in `80f8cb2b` on 2026-12-13. srptools stays below 2: pyatv has
 not released the fix for #2934
 ([audit](../audits/2026-12-05-tv-script-deps.md)). OSV lists no advisory for
 any of the 31 locked versions.
@@ -366,7 +369,8 @@ templates. Worktrees of this checkout were trusted already. Setting
 - **lucide-react.** 1.84.0 changes `Icon.mjs` only in its licence comment,
   adds icons and redraws `hockey-stick`, `list-clock`, `party-popper` and
   `rugby-ball`; the panel imports none of the four, so nothing the panel
-  draws changes.
+  draws changes. On 2026-12-13 the owner asked for everything to be
+  brought up to date, and 1.88.0 went in (below).
 - **undici-types, zod, PunycodeSwift**: above.
 
 ## Not pinned, or not checked
@@ -384,6 +388,132 @@ templates. Worktrees of this checkout were trusted already. Setting
   library rows can take these heads: swift-psl `v1.1.217` (2026-12-08),
   autoconsent 18.20.0 (2026-12-08), ClearURLs `c10b137` (2026-12-07); the
   other library rows are unchanged.
+
+## 2026-12-13: updates taken
+
+Branch `deps/updates-2026-12-13`, cut from main at `7f114b0b`. The owner
+asked that morning for the held updates, then for every dependency that
+passes the seven-day rule. `deps.py check` ran at 16:40 UTC; its output is
+[`check-output-2026-12-13.md`](2026-12-08-dependencies/check-output-2026-12-13.md).
+Nothing in it was built or run from a package before its read. Downloads
+and clones sit in a downloads folder outside the repository; every npm
+tarball matched the registry's `dist.integrity`.
+
+| Dependency | From | To (released) | Commit | Read |
+| --- | --- | --- | --- | --- |
+| uv | 0.13.6 | 0.13.13 (2026-12-04) | `f72e4591` | Release notes 0.13.7 to 0.13.13; the advisory fix; in 0.13.13 the non-test diffs of #23510, #23512, #23515 (lock checks) and #23517 (status codes). The rest of 266 commits through the notes only |
+| cryptography | 50.0.2 | 51.0.1 (2026-12-04) | `80f8cb2b` | Changelogs; in full the Rust of what pyatv calls (`aead.rs`, `ciphers.rs`, `ed25519.rs`, `x25519.rs`, `kdf.rs`, `utils.rs`). 631 commits; X.509, Fernet and DSA skimmed by file. PyPI provenance: `pyca/cryptography`, `pypi-publish.yml` |
+| idna | 3.20 | 3.21 (2026-12-04) | `80f8cb2b` | The whole library diff; the wheel's `idna/` equals the tag's |
+| React Aria Components, react-aria, react-stately, @react-types/shared, @internationalized/number | 1.22.1 and the rest | 1.23.0 and the rest (2026-12-02) | `d915387f` | In full: the components the panel imports and the hooks they reach; react-stately, the two small packages and @swc/helpers whole. The rest skimmed by file |
+| @swc/helpers, csstype (panel lock) | 0.5.23, 3.2.3 | 0.5.24 (2026-11-04), 3.2.4 (2026-11-17) | `d915387f` | Whole diffs |
+| lucide-react | 1.82.0 | 1.88.0 (2026-12-05) | `76e6b45b` | Every non-icon file; the drawings of the 59 icons the panel imports |
+| @types/estree, mdast-util-mdx-jsx, mdast-util-to-markdown, stringify-entities (scripts lock) | 1.0.10, 3.2.1, 2.2.3, 4.0.4 | 1.0.11, 3.2.2, 2.2.6, 4.0.5 (2026-11-20 to 12-04) | `ce03f030` | Every changed line of code |
+| autoconsent | 18.15.0 | 18.19.0 (2026-12-05) | `fb737bec` | The whole bundle diff; rules compared by script ([audit](../audits/2026-12-13-autoconsent-18.19.0.md)) |
+| swift-psl | 1.1.212 | 1.1.215 (2026-12-05) | `10097c26` | Three commits, data files only |
+| jdx/mise-action (PR #9) | 5.4.0 | 5.5.0 (2026-12-01) | `d8c8a644` | Below |
+| mise in CI | 2026.11.16 | 2026.12.4 (2026-12-06) | `531d8c6d` | Below |
+
+### What the reads found
+
+- **uv.** From 0.13.10 `--locked` checks a lock more strictly; all three
+  script locks pass `uv lock --script --check` under 0.13.13. In 0.13.13 a
+  relative `exclude-newer` cutoff, as every script lock has, compares by
+  span alone, so the clock moving still does not make a lock stale.
+- **cryptography.** ChaCha20-Poly1305 keeps one pre-keyed context and sets
+  the direction on each copy; a failed decrypt zeroes its output; every
+  `*_into` refuses overlapping buffers. The wheels carry OpenSSL 4.1.1. No
+  advisory names 50.0.2 or 51.0.1. idna adds a fast path for plain
+  lowercase labels and checks the length before the codec encodes.
+- **React Aria.** No network, eval, storage, `postMessage` or new import;
+  no new package in the lock. What the panel feels: Enter on a hardware
+  keyboard no longer presses a button twice, type-ahead in a Select or
+  Menu cycles through items with the same first letter, PageUp and
+  PageDown do nothing in a tab list, and drag by the whole item stays the
+  default. The four Adobe packages carry no npm provenance, as before.
+- **lucide-react.** `Icon.mjs` now hides an icon with children from
+  assistive technology unless it has an aria prop; the panel gives no icon
+  children. `MousePointer2` and `Send` are redrawn with rounder corners;
+  `Captions` and `Star` only change how their paths are written.
+- **autoconsent.** Four new snippets, three for the Transcend consent
+  manager. One of those leaves a `MutationObserver` on `body` for a single
+  site's rule, the first snippet to leave an observer running. It calls
+  only that manager's hide method. The bundle was not rebuilt from source:
+  this Mac has no esbuild, and installing one from the package breaks the
+  rule.
+- **mise-action 5.5.0 (PR #9): merge.** The tag is `7e2b3c3`, a commit
+  GitHub verifies (web-flow), with 31 of 31 upstream checks green,
+  `Check dist/` among them. Every changed line of `action.yml`,
+  `package.json` and `src/` was read: one new input, `min_version`, and
+  every new branch sits behind it; we leave it unset. The bundle diff (163
+  lines) matches the source change, plus three dependency bumps: a ReDoS
+  fix in `xml-naming`, an IPv6 classification fix in `ip-address` (SOCKS
+  proxies only) and iteration safety in `lru-cache`. `src/packslip.ts`
+  and the sigstore modules are byte for byte the same. No new address,
+  `process.env` read, `require` or `eval`.
+- **mise 2026.12.4.** 169 commits, 985 files, +45,082/−6,492, read by
+  three reviewers on the questions of the 2026-12-08 read. Installing our
+  tools: about 4,800 changed lines in full; `bun.rs`, `python.rs` and the
+  uv registry entry are unchanged; sigstore 0.16 to 0.17 refuses
+  small-order Ed25519 keys; tar entries unpack one at a time with the same
+  path checks. On macOS every HTTPS client now uses rustls with the system
+  keychain in place of Secure Transport, for TLS 1.3. Config, trust and
+  env: about 1,900 lines; CI trusts the checkout as before. #16377 lets a
+  project `.miserc.toml` choose which global env files load; the
+  repository has none, but a future `.miserc.toml` would deserve a look.
+  Tasks and exec: about 2,700 lines; run strings reach `sh -c` byte for
+  byte, and `depends` and `PATH` order are unchanged. No new host on our
+  path; `GITHUB_TOKEN` goes nowhere new. `Cargo.lock` moves 128 crates,
+  read as a version list except the sigstore crates. The release's
+  `packslip.sigstore.json` names `release.yml` at the tag and lists the
+  macOS arm64 asset with the digest GitHub shows. CI shows whether it
+  installs; the gate does not run CI.
+- **The Mac's mise** is 2026.12.6 from Homebrew, not 2026.10.24 as this
+  note said: the trust changes above already apply there.
+
+### What ran
+
+`mise run lint`; `mise run atv:deps-check` and the unittest suites of
+`scripts/touch` and `scripts/device` (after uv, and after the relock);
+`test:only` for `BrowserRemoteTests` (296 tests), `CookieBanner` (22) and
+the swift-psl set (126); `lint:ts`, `lint:loader` and `lint:design` (the
+same 91 warnings before and after); `test:scripts` (155 bun tests, 261
+unittests); the deps note's own 20 tests. In pool simulator
+`WB-Pool-tv2`: the Debug build, the cookie UI tests (`CookieBannerTests`,
+two, and the four cookie tests of `PageIsolationTests`), the phone
+remote's full `e2e` (105 of 105) and `e2e-secure` (219 of 219). No Apple
+TV step.
+
+The first `e2e-secure` run failed 11 checks (Delete All from This Site,
+the subtitle checks, Send to Phone, the Shortcut's links) while other
+sessions' builds held the one-minute load at 33 to 38. Run again as the
+gate runs it, through `wait-for-quiet.mts` and `watch-load.mts`, it
+passed all 219 with the load between 9.3 and 10.8, under the limit of 20
+throughout ([bug of 2026-11-21](../bugs/2026-11-21-e2e-load-rises-during-run.md)).
+
+### Not taken, and when each can come in
+
+| Dependency | Pinned | Next release past seven days | Why not today |
+| --- | --- | --- | --- |
+| ClearURLs rules | `7c30a16` | `c10b137`, 2026-12-14 19:51 UTC; `dd46755c` 2026-12-19 | Too new |
+| @adguard/scriptlets | 2.6.0 | 3.0.0, 2026-12-17 15:09 UTC; 3.0.1 2026-12-18 | Too new. A major version, which wBlock took (2026-12-13 tracked-sources note): read the API our blocker calls before taking it |
+| jdx/mise-action | 5.5.0 | 5.6.0, 2026-12-14 23:29 UTC | Too new; adds a `cache_tasks` input we do not use |
+| mise in CI | 2026.12.4 | 2026.12.5, 2026-12-14 11:23 UTC | Too new |
+| uv | 0.13.13 | 0.13.14, 2026-12-17 15:16 UTC | Too new |
+| Python | 3.14.10 | 3.14.11, 2026-12-15 | Too new |
+| googleapis/release-please-action | 5.0.0 | 5.0.1, 2026-12-15 17:51 UTC | New since 12-08; too new |
+| swift-psl | 1.1.215 | 1.1.216, 2026-12-13 21:35 UTC | A few hours short; data only, take with the next Swift move |
+| SafariConverterLib | 4.3.2 | 4.3.3, 2026-12-15 10:12 UTC | New since 12-08; too new |
+| @duckduckgo/autoconsent | 18.19.0 | 18.20.0, 2026-12-15 00:17 UTC | Too new |
+| lucide-react | 1.88.0 | 1.89.0, 2026-12-15 06:14 UTC | Too new |
+| @google/design.md | 0.4.0 | 0.5.0, 2026-12-17 16:19 UTC | New since 12-08; too new. Its zod range decides whether the zod advisory can go |
+| @types/node, undici-types | 26.6.11, 8.9.0 | 26.6.12, 2026-12-17 11:38 UTC | Too new; undici-types moves with it |
+| acorn (scripts lock) | 8.19.0 | 8.19.2, 2026-12-18 09:56 UTC | Too new |
+| idna | 3.21 | 3.22, 2026-12-17 23:00 UTC | Too new |
+| protobuf, zeroconf, tinytag (TV scripts) | 7.36.2, 0.154.0, 2.3.2 | 2026-12-16 16:24, 2026-12-15 23:26, 2026-12-19 23:23 UTC | New since 12-08; too new |
+| PunycodeSwift | 3.0.0 | 5.0.0 | Held: swift-psl 1.1.215 still asks for exactly 3.0.0 |
+| srptools | 1.0.1 | 2.0.0 | Held: breaks pyatv 0.18.0's pairing ([audit](../audits/2026-12-05-tv-script-deps.md)) |
+| zod, citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.4.0's ranges |
+| @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed (`bunfig.toml`), and its packages are prebuilt native binaries nobody can read |
 
 ## How the list was found
 
