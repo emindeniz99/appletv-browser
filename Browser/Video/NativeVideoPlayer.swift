@@ -168,6 +168,9 @@ final class NativeVideoPlayer: NSObject {
     /// Can't Play This Video offers Play in the Page: a format Apple TV's decoders cannot open,
     /// which the page's own player may (`onPlayInPage`).
     private var offersPage = false
+    /// A decoder said it cannot open the video's format: a later try without the loader fails
+    /// with a vaguer error ("Operation Stopped"), and the alert still names the format.
+    private var formatFailed = false
     /// Called with the new delay each time the viewer changes it in the Subtitle Delay menu.
     var onSubtitleDelayChange: ((Double) -> Void)?
     /// Called with a file from the phone once it is added, and with nil once it is removed, to
@@ -444,6 +447,7 @@ final class NativeVideoPlayer: NSObject {
         let context = PlaybackRecovery.Context(
             usesLoader: loader != nil, otherHostMayWork: otherHost, canAskPage: freshLink != nil,
             networkUp: NetworkPath.shared.isSatisfied, canPlayDirectly: loader != nil && loader?.hasRefused != true)
+        if failure == .format { formatFailed = true }
         let step = ladder.next(failure, context, now: CACurrentMediaTime())
         Diagnostics.log(.video, "Native player: failure (\(failure.rawValue)); next step \(step)")
         switch step {
@@ -623,6 +627,7 @@ final class NativeVideoPlayer: NSObject {
         let failingHost = answer.url.flatMap { MediaLoaderAddress.original(of: $0)?.url ?? $0 }?.host()
         // AVFoundation's own texts for these say nothing a viewer can use ("Cannot Open", "The
         // operation could not be completed"): what happened, in plain words.
+        let kind = formatFailed && kind != .network ? .format : kind
         let reason =
             switch kind {
             case .format:
