@@ -101,21 +101,11 @@ public struct PlaybackFailure: Equatable, Sendable {
             return held
         }
 
-        /// The viewer chose Play Without Checking: the same video plays again in the same player,
-        /// and a failure of that try gets its own alert, once, as the first did.
+        /// The player plays the same video again without the loader: a failure of that try gets
+        /// its own alert, once, as the first would have.
         public mutating func retried() {
             hasShown = false
             held = nil
         }
-    }
-
-    /// Whether Can't Play This Video offers Play Without Checking: a video the browser's loader
-    /// loaded (Check Video Streams on) plays once with AVFoundation's own loading. Never after the
-    /// loader refused something the stream named (an address that is not http(s), a redirect to
-    /// one, a playlist in a file's place, a playlist it could not read the same way AVFoundation
-    /// would): for those, playing without the check is the attack the check stops
-    /// (docs/engine.md, "Check Video Streams").
-    public static func offersPlayWithoutChecking(loaderUsed: Bool, loaderRefused: Bool) -> Bool {
-        loaderUsed && !loaderRefused
     }
 }

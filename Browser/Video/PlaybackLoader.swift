@@ -201,11 +201,11 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     }
 
     /// The loader refused something the stream named: an address that is not http(s), a redirect
-    /// to one, playlist bytes where a file was, or a playlist read as both kinds. Can't Play This
-    /// Video then offers no Play Without Checking (`PlaybackFailure.offersPlayWithoutChecking`).
+    /// to one, playlist bytes where a file was, or a playlist read as both kinds. The player then
+    /// never plays the video without the loader (`PlaybackRecovery.Context.canPlayDirectly`).
     var hasRefused: Bool { refusals.marked.withLock { $0 } }
 
-    /// The video's own address held a playlist (`prepare`): Play Without Checking tells
+    /// The video's own address held a playlist (`prepare`): playing without the loader tells
     /// AVFoundation so, as `makeAsset` does for the loader's asset.
     var rootIsPlaylist: Bool { state.withLock(\.rootIsPlaylist) }
 

@@ -959,18 +959,25 @@ nonisolated final class PlaybackHardening: XCTestCase {
     /// file when offered, which the loader offered; `ignore` answers 200 to every range, after
     /// which the loader told AVFoundation the film had no byte ranges at all
     /// (docs/research/2026-12-13-native-player-loading.md, gap 4). Both play. `star` gives no
-    /// total in Content-Range, which the loader once read as the part's length: AVFoundation
-    /// cannot stream a file of unknown length, so the honest end is Can't Play This Video with
-    /// Play Without Checking offered, not a film that stops after its first 64 KB.
+    /// total in Content-Range, which the loader once read as the part's length: the loader cannot
+    /// give AVFoundation a file of unknown length, so the player plays it once with AVFoundation's
+    /// own loading (owner, 2026-12-13: no Play Without Checking to press), not a film that stops
+    /// after its first 64 KB.
     @MainActor
     func testLengthAndRangesStayRightOnOddAnswers() throws {
         for mode in ["gzip", "ignore"] { try expectHostileRangePlays(mode) }
         let app = launch(page: "/hostile-range?mode=star")
+        let container = clearAppLog()
         resetState()
         openNativePlayer(app)
-        XCTAssertTrue(
-            app.buttons["Play Without Checking"].firstMatch.waitForExistence(timeout: 30),
-            "no Play Without Checking for a file of unknown length")
+        let deadline = Date().addingTimeInterval(30)
+        var text = ""
+        while Date() < deadline, !text.contains("without the browser's loader") {
+            Thread.sleep(forTimeInterval: 1)
+            text = appLog(container)
+        }
+        XCTAssertTrue(text.contains("without the browser's loader"), "a file of unknown length was not played directly")
+        XCTAssertFalse(app.buttons["Play Without Checking"].exists, "the alert still offers Play Without Checking")
     }
 
     /// A server that answers 410 Gone says the file is not coming back; 404 may be temporary. The
@@ -1106,27 +1113,19 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertNotNil(back, "\(page) did not play past \(seconds) s: \(state()?["mirrors"] ?? "nothing"), \(moved)")
     }
 
-    // MARK: Play Without Checking
+    // MARK: Playing without the loader
 
     /// A stream that fails through the browser's loader for a reason that is not a refusal (here a
-    /// server that answers only AVFoundation's own requests) offers Play Without Checking on Can't
-    /// Play This Video. Pressing it plays the same video with AVFoundation's loading, for that press
-    /// only: Check Video Streams stays on, so the next Play Video goes through the loader again and
-    /// fails again with the same offer.
+    /// server that answers only AVFoundation's own requests) plays once with AVFoundation's
+    /// loading, by itself: Can't Play This Video no longer asks the viewer to press Play Without
+    /// Checking (owner, 2026-12-13). Check Video Streams stays on, so the next Play Video goes
+    /// through the loader again first.
     @MainActor
-    func testPlayWithoutCheckingPlaysOnceAndKeepsTheSetting() throws {
+    func testAFailingLoaderPlaysDirectlyOnceAndKeepsTheSetting() throws {
         let app = launch(page: "/playlist-schemes?kind=player-only")
         resetState()
         openNativePlayer(app)
-        let unchecked = app.buttons["Play Without Checking"].firstMatch
-        XCTAssertTrue(unchecked.waitForExistence(timeout: 15), "Can't Play This Video has no Play Without Checking")
         let isMaster: ([String: String]) -> Bool = { $0["path"] == "/schemes/master.m3u8?kind=player-only" }
-        let refused = try waitForMedia { $0.contains { isMaster($0) && $0["session"] == "" } }
-        XCTAssertFalse(
-            refused.contains { isMaster($0) && $0["session"] != "" },
-            "AVFoundation loaded the master itself: \(refused)")
-        moveFocus(app, to: unchecked)
-        XCUIRemote.shared.press(.select)
         let played = try waitForMedia { requests in
             requests.contains { isMaster($0) && $0["session"] != "" }
                 && requests.contains { ($0["path"] ?? "").hasPrefix("/schemes/seg") }
@@ -1134,32 +1133,32 @@ nonisolated final class PlaybackHardening: XCTestCase {
         Thread.sleep(forTimeInterval: 4)
         pressMenu(app, until: [Self.surface])
         let back = waitForReport("playlist-schemes") { (Double($0["t"] ?? "") ?? 0) >= 2 }
-        XCTAssertNotNil(back, "the video did not play without checking: \(played)")
+        XCTAssertNotNil(back, "the video did not play without the loader: \(played)")
+        XCTAssertTrue(
+            played.contains { isMaster($0) && $0["session"] == "" },
+            "the loader did not try the master first: \(played)")
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video came up")
 
-        // Once only: the setting is still on, so the loader is used again and the server refuses it.
+        // Once only: the setting is still on, so the loader asks first again.
         resetState()
         openNativePlayer(app)
-        XCTAssertTrue(
-            app.buttons["Play Without Checking"].firstMatch.waitForExistence(timeout: 15),
-            "the second Play Video did not go through the loader again")
-        let again = try waitForMedia { $0.contains(where: isMaster) }
-        XCTAssertFalse(again.contains { isMaster($0) && $0["session"] != "" }, "the choice was remembered: \(again)")
-        let ok = app.buttons["OK"].firstMatch
-        moveFocus(app, to: ok)
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(ok.waitForNonExistence(timeout: 10), "OK did not close Can't Play This Video")
+        let again = try waitForMedia { $0.contains { isMaster($0) && $0["session"] == "" } }
+        XCTAssertTrue(again.contains { isMaster($0) && $0["session"] == "" }, "the loader was skipped: \(again)")
+        pressMenu(app, until: [Self.surface])
     }
 
     /// After the loader refused what a playlist named (here `file:` variant and subtitle playlists),
-    /// playing without the check is what a hostile page wants pressed, so the alert does not offer it.
+    /// playing without the check is what a hostile page wants, so the player never does it.
     @MainActor
-    func testNoPlayWithoutCheckingAfterARefusal() throws {
+    func testNoDirectPlayAfterARefusal() throws {
         let app = launch(page: "/playlist-schemes")
+        let container = clearAppLog()
         resetState()
         openNativePlayer(app)
         let ok = app.buttons["OK"].firstMatch
         XCTAssertTrue(ok.waitForExistence(timeout: 15), "no Can't Play This Video for a stream of file: playlists")
-        XCTAssertFalse(app.buttons["Play Without Checking"].exists, "Play Without Checking offered after a refusal")
+        XCTAssertFalse(
+            appLog(container).contains("without the browser's loader"), "played without the loader after a refusal")
         moveFocus(app, to: ok)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(ok.waitForNonExistence(timeout: 10), "OK did not close Can't Play This Video")

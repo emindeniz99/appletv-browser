@@ -194,6 +194,34 @@ import Testing
         #expect((0..<6).map(PlaybackRecovery.networkProbeDelay(attempt:)) == [1, 2, 4, 5, 5, 5])
     }
 
+    // MARK: Playing without the loader (gap 7)
+
+    @Test("Before the alert, a video the loader loaded plays once without it, even past the budget")
+    func playDirectlyLast() {
+        var ladder = PlaybackRecovery.Ladder()
+        let context = PlaybackRecovery.Context(usesLoader: true, canPlayDirectly: true)
+        #expect(ladder.next(.format, context, now: 0) == .playDirectly)
+        #expect(ladder.next(.format, context, now: 1) == .giveUp(.format))
+        var spent = PlaybackRecovery.Ladder()
+        let mirrors = PlaybackRecovery.Context(usesLoader: true, otherHostMayWork: true, canPlayDirectly: true)
+        for second in 0..<PlaybackRecovery.Ladder.maxSteps {
+            #expect(spent.next(.serverBusy, mirrors, now: Double(second)) == .otherHosts)
+        }
+        #expect(spent.next(.serverBusy, mirrors, now: 6) == .playDirectly)
+    }
+
+    @Test("Never after a refusal, and never for the network or a protected stream")
+    func noDirectPlay() {
+        var refused = PlaybackRecovery.Ladder()
+        #expect(refused.next(.format, .init(usesLoader: true, canPlayDirectly: false), now: 0) == .giveUp(.format))
+        var network = PlaybackRecovery.Ladder()
+        let context = PlaybackRecovery.Context(usesLoader: true, canPlayDirectly: true)
+        for second in 0..<3 { _ = network.next(.network, context, now: Double(second)) }
+        #expect(network.next(.network, context, now: 3) == .giveUp(.network))
+        var drm = PlaybackRecovery.Ladder()
+        #expect(drm.next(.drm, context, now: 0) == .giveUp(.drm))
+    }
+
     // MARK: The watchdog
 
     private func samples(

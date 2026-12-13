@@ -75,7 +75,7 @@ final class NativeVideoPlayer: NSObject {
         /// this loader (`PlaybackLoader.prepare`, which has read the video's address already).
         /// Nil, the setting off: AVFoundation loads the playlist's addresses itself.
         var loader: PlaybackLoader?
-        /// With `loader`: the address, headers and cookies Play Without Checking gives AVFoundation,
+        /// With `loader`: the address, headers and cookies a try without the loader gives AVFoundation,
         /// found when it is pressed (the first-hop check, `MediaRedirects.crossHostTarget`).
         var uncheckedSource: UncheckedSource?
         /// When the browser started on this video, for the time to its first picture in the log.
@@ -214,7 +214,7 @@ final class NativeVideoPlayer: NSObject {
     private var assetOptions: [String: Any]
     /// `Source.uncheckedSource`.
     private let uncheckedSource: UncheckedSource?
-    /// Where the video started, and whether it plays at once, for Play Without Checking.
+    /// Where the video started, and whether it plays at once, for a try without the loader.
     private let startTime: Double
     private let autoplays: Bool
 
@@ -324,7 +324,7 @@ final class NativeVideoPlayer: NSObject {
     }
 
     /// Watches `item`: starts it where the page was once it is ready, and reports its failures and
-    /// the system's choice of subtitles. Called again for Play Without Checking's item.
+    /// the system's choice of subtitles. Called again for each new item.
     private func observe(_ item: AVPlayerItem, start: Double, isResuming: Bool) {
         // Seek before the first frame, so playback starts where the page was.
         let autoplays = autoplays
@@ -404,7 +404,7 @@ final class NativeVideoPlayer: NSObject {
     /// another of the stream's hosts, wait out the server, a new item or player at the position,
     /// or the alert.
     private func playbackFailed(_ error: any Error, item: AVPlayerItem) {
-        // A failure of an item replaced since (playing on, Play Without Checking) is old news, and
+        // A failure of an item replaced since (playing on, without the loader) is old news, and
         // one being recovered already is the same failure again (status and failure to play to
         // the end both report it).
         guard item === player.currentItem, item !== recoveringItem else { return }
@@ -443,9 +443,9 @@ final class NativeVideoPlayer: NSObject {
         let otherHost = answer.url.map { loader?.segmentFailed($0, status: answer.status) ?? false } ?? false
         let context = PlaybackRecovery.Context(
             usesLoader: loader != nil, otherHostMayWork: otherHost, canAskPage: freshLink != nil,
-            networkUp: NetworkPath.shared.isSatisfied)
+            networkUp: NetworkPath.shared.isSatisfied, canPlayDirectly: loader != nil && loader?.hasRefused != true)
         let step = ladder.next(failure, context, now: CACurrentMediaTime())
-        Diagnostics.log(.video, "Native player: \(failure.rawValue) failure; next step \(step)")
+        Diagnostics.log(.video, "Native player: failure (\(failure.rawValue)); next step \(step)")
         switch step {
         case .otherHosts:
             recreateItem(because: "with the stream's other hosts")
@@ -456,7 +456,7 @@ final class NativeVideoPlayer: NSObject {
                 guard let self, !self.hasFinished, self.player.currentItem === item else { return }
                 // A live stream that fell out of its window starts again at its live edge.
                 self.recreateItem(
-                    because: "after a \(failure.rawValue) failure", from: failure == .liveBehind ? 0 : nil)
+                    because: "after the failure (\(failure.rawValue))", from: failure == .liveBehind ? 0 : nil)
             }
         case .waitForServer:
             // A host said "later" (429, 503): wait what it asks, within bounds, then play on.
@@ -506,6 +506,8 @@ final class NativeVideoPlayer: NSObject {
             }
         case .newPlayer:
             replacePlayer()
+        case .playDirectly:
+            playWithoutLoader(after: failure)
         case .giveUp(.drm) where onPlayInPage != nil:
             keepInPage(because: "the stream is protected (FairPlay)")
         case .giveUp:
@@ -841,16 +843,14 @@ final class NativeVideoPlayer: NSObject {
     /// An alert over the player; OK closes the player too, since there is nothing to watch. With
     /// Infuse installed it offers the video there (C21), at the player's position; only the
     /// address goes, which the message says. A video the browser's loader loaded (Check Video
-    /// Streams) is offered once more without it (`PlaybackFailure.offersPlayWithoutChecking`).
+    /// Streams) has already been played once without it (`PlaybackRecovery.Step.playDirectly`).
     private func showFailure(_ failure: PlaybackFailure) {
         let position = player.currentTime().seconds
         let infuse =
             onOpenInInfuse != nil && AppOpener.canOpen(InfuseLink.probe)
             ? InfuseLink.play(video: sourceURL, position: position.isFinite ? position : nil) : nil
-        let unchecked = PlaybackFailure.offersPlayWithoutChecking(
-            loaderUsed: loader != nil, loaderRefused: loader?.hasRefused ?? false)
         if loader?.hasRefused == true {
-            Diagnostics.log(.video, "Native player: no Play Without Checking, the loader refused part of the stream")
+            Diagnostics.log(.video, "Native player: not played without the loader, which refused part of the stream")
         }
         var message = failure.message(
             statusLine: failure.status.map {
@@ -860,22 +860,11 @@ final class NativeVideoPlayer: NSObject {
                         "Can't Play This Video: the HTTP status a video server answered, such as 429, then the system's name for it, such as too many requests"
                 )
             })
-        if unchecked {
-            message +=
-                "\n\n"
-                + String(localized: "Play Without Checking lets the player load this video by itself, this time only.")
-        }
         if infuse != nil {
             message += "\n\n" + String(localized: "Infuse gets the address only, without the site's sign-in.")
         }
         let alert = UIAlertController(
             title: String(localized: "Can't Play This Video"), message: message, preferredStyle: .alert)
-        if unchecked {
-            alert.addAction(
-                UIAlertAction(title: String(localized: "Play Without Checking"), style: .default) { [weak self] _ in
-                    self?.playWithoutChecking()
-                })
-        }
         if offersPage {
             alert.addAction(
                 UIAlertAction(
@@ -908,12 +897,15 @@ final class NativeVideoPlayer: NSObject {
     }
 
     /// Plays the same video again in this player with AVFoundation's own loading, as with Check
-    /// Video Streams off, for this press only: the setting stays on and nothing is remembered. The
-    /// asset keeps its Referer, cookies and agent; a playlist the loader found is named one, as the
-    /// browser's first look does with the setting off.
-    private func playWithoutChecking() {
+    /// Video Streams off, once, after the loader's way failed (`PlaybackRecovery.Step.playDirectly`):
+    /// the setting stays on and nothing is remembered. The asset keeps its Referer, cookies and
+    /// agent; a playlist the loader found is named one, as the browser's first look does with the
+    /// setting off.
+    private func playWithoutLoader(after failure: PlaybackRecovery.Failure) {
         guard !hasFinished, let checked = loader else { return }
-        Diagnostics.log(.video, "Native player: playing without checking, this time only, as the viewer chose")
+        Diagnostics.log(
+            .video, "Native player: playing without the browser's loader, once, after the failure (\(failure.rawValue))"
+        )
         var options = assetOptions
         if checked.rootIsPlaylist { options[AVURLAssetOverrideMIMETypeKey] = PlaylistSniff.hlsMIMEType }
         checked.close()
@@ -934,7 +926,7 @@ final class NativeVideoPlayer: NSObject {
         }
     }
 
-    /// The item for Play Without Checking: AVFoundation's own loading of `url`, from `start`.
+    /// The item without the loader: AVFoundation's own loading of `url`, from `start`.
     private func playUnchecked(url: URL, options: [String: Any], from start: Double, after failed: AVPlayerItem?) {
         let (asset, _) = PlaybackLoader.makeAsset(url: url, options: options, loader: nil)
         replaceItem(with: asset, from: start)

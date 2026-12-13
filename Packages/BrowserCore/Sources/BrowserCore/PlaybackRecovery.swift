@@ -117,6 +117,11 @@ public enum PlaybackRecovery {
         case freshLink
         /// A new player and item at the position: the system's media helper restarted.
         case newPlayer
+        /// The same video once more with AVFoundation's own loading, as with Check Video Streams
+        /// off, from the position: the last step before the alert for a video the browser's
+        /// loader loaded (`Context.canPlayDirectly`). It replaced the alert's Play Without Checking
+        /// button (owner, 2026-12-13): the viewer had nothing to judge it by.
+        case playDirectly
         /// Nothing more to try: the alert, with what the failure says.
         case giveUp(Failure)
     }
@@ -132,14 +137,20 @@ public enum PlaybackRecovery {
         public var canAskPage: Bool
         /// The system says the network is there (`NWPathMonitor`).
         public var networkUp: Bool
+        /// The video loads through the browser's loader, which refused nothing the stream named:
+        /// playing it without the loader is one more try. After a refusal it is what a hostile page
+        /// wants, so never (docs/engine.md, Check Video Streams).
+        public var canPlayDirectly: Bool
 
         public init(
-            usesLoader: Bool = false, otherHostMayWork: Bool = false, canAskPage: Bool = false, networkUp: Bool = true
+            usesLoader: Bool = false, otherHostMayWork: Bool = false, canAskPage: Bool = false, networkUp: Bool = true,
+            canPlayDirectly: Bool = false
         ) {
             self.usesLoader = usesLoader
             self.otherHostMayWork = otherHostMayWork
             self.canAskPage = canAskPage
             self.networkUp = networkUp
+            self.canPlayDirectly = canPlayDirectly
         }
     }
 
@@ -167,6 +178,7 @@ public enum PlaybackRecovery {
         /// Seconds spent waiting for the network: they do not count against `maxRecoveryTime`,
         /// which is for a broken stream, not a broken network.
         private var waited: TimeInterval = 0
+        private var playedDirectly = false
         private var lastStepAt: Double?
         private var rungs: [Failure: Int] = [:]
 
@@ -188,14 +200,27 @@ public enum PlaybackRecovery {
             let start = firstFailureAt ?? now
             firstFailureAt = start
             guard stepsTaken < Self.maxSteps, now - start - waited <= Self.maxRecoveryTime else {
-                return .giveUp(failure)
+                return lastStep(for: failure, context)
             }
             let rung = rungs[failure, default: 0]
-            guard let step = Self.step(for: failure, rung: rung, context) else { return .giveUp(failure) }
+            guard let step = Self.step(for: failure, rung: rung, context) else {
+                return lastStep(for: failure, context)
+            }
             rungs[failure] = rung + 1
             stepsTaken += 1
             lastStepAt = now
             return step
+        }
+
+        /// When nothing else is left: playing without the loader once, past the budget too, unless
+        /// the failure is one it cannot help (the network, a protected stream); else the alert.
+        private mutating func lastStep(for failure: Failure, _ context: Context) -> Step {
+            guard context.canPlayDirectly, !playedDirectly, ![.network, .drm].contains(failure) else {
+                return .giveUp(failure)
+            }
+            playedDirectly = true
+            stepsTaken += 1
+            return .playDirectly
         }
 
         /// The `rung`th step for `failure`, nil when none is left.

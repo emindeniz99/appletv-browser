@@ -4906,8 +4906,8 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(
                 .video, "The video's address redirects to another host; its segments go there without a Referer")
         }
-        // Play Without Checking hands the address to AVFoundation, which has no redirect callback:
-        // the first-hop check runs when it is pressed, so the target it finds is fresh.
+        // A try without the loader hands the address to AVFoundation, which has no redirect callback:
+        // the first-hop check runs when it starts, so the target it finds is fresh.
         var uncheckedSource: NativeVideoPlayer.UncheckedSource?
         if checksStreams {
             uncheckedSource = { @MainActor in
