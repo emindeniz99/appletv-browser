@@ -140,6 +140,60 @@ import Testing
         #expect(ladder.next(.stall, .init(), now: 301) == .recreate(after: 0))
     }
 
+    // MARK: The network and expired addresses (gap 2)
+
+    @Test("A dropped network is waited for, three times in one budget, then the alert")
+    func networkWait() {
+        var ladder = PlaybackRecovery.Ladder()
+        for second in 0..<3 {
+            #expect(ladder.next(.network, .init(usesLoader: true), now: Double(second)) == .waitForNetwork)
+        }
+        #expect(ladder.next(.network, .init(usesLoader: true), now: 3) == .giveUp(.network))
+    }
+
+    @Test("Time spent waiting for the network does not count against the stream's own budget")
+    func networkWaitIsNotTheStreamsFault() {
+        var ladder = PlaybackRecovery.Ladder()
+        #expect(ladder.next(.network, .init(), now: 0) == .waitForNetwork)
+        ladder.waitedForNetwork(100)
+        // 101 s after the first failure, but 100 of them were the network's.
+        #expect(ladder.next(.network, .init(), now: 101) == .waitForNetwork)
+    }
+
+    @Test("A stall with the network gone waits for it, rather than making items that cannot load")
+    func stallWithoutNetwork() {
+        var ladder = PlaybackRecovery.Ladder()
+        #expect(ladder.next(.stall, .init(networkUp: false), now: 0) == .waitForNetwork)
+    }
+
+    @Test("A second stall reloads every playlist from the video's own address")
+    func secondStall() {
+        var ladder = PlaybackRecovery.Ladder()
+        #expect(ladder.next(.stall, .init(usesLoader: true), now: 0) == .recreate(after: 0))
+        #expect(ladder.next(.stall, .init(usesLoader: true), now: 1) == .reloadFromRoot)
+    }
+
+    @Test("An expired address reloads from the root first, then asks the page, then the alert")
+    func expired() {
+        var ladder = PlaybackRecovery.Ladder()
+        let context = PlaybackRecovery.Context(usesLoader: true, canAskPage: true)
+        #expect(ladder.next(.expired, context, now: 0) == .reloadFromRoot)
+        #expect(ladder.next(.expired, context, now: 1) == .freshLink)
+        #expect(ladder.next(.expired, context, now: 2) == .giveUp(.expired))
+    }
+
+    @Test("Without the page to ask, an expired address is reloaded once, then the alert")
+    func expiredWithoutThePage() {
+        var withoutPage = PlaybackRecovery.Ladder()
+        #expect(withoutPage.next(.notFound, .init(usesLoader: true), now: 0) == .reloadFromRoot)
+        #expect(withoutPage.next(.notFound, .init(usesLoader: true), now: 1) == .giveUp(.notFound))
+    }
+
+    @Test("The host is asked again after 1, 2 and 4 seconds, then every 5")
+    func probeDelays() {
+        #expect((0..<6).map(PlaybackRecovery.networkProbeDelay(attempt:)) == [1, 2, 4, 5, 5, 5])
+    }
+
     // MARK: The watchdog
 
     private func samples(

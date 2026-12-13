@@ -5980,8 +5980,9 @@ def faults(handler, query):
     # send_faults, every request kept in /test-state's "media" list.
     #   hang       seg002 (16.7 s to 25 s) sends its headers and then nothing for 60 s to every request
     #              of the first player item that asks (a stall with no error); a new item gets it.
-    #   outage     every segment request is dropped (connection closed) from 6 s after the first
-    #              segment request, for ?for= seconds (15 by default; 45 and 90 for longer drops).
+    #   outage     every request, playlists too, is dropped (connection closed) from 6 s after the
+    #              first segment request, for ?for= seconds (15 by default; 45 and 90 for longer
+    #              drops): the network is gone.
     #   expire     segment addresses carry the time the playlist was made and answer 403 once
     #              ?after= seconds (12) have passed: a signed address that expired. expire-all
     #              does the same to the playlists and to the page's own address, so only the page
@@ -7536,6 +7537,14 @@ class Handler(BaseHTTPRequestHandler):
             with open(VIDEO_MKV, "rb") as f:
                 return self.send(200, f.read(), "video/x-matroska")
         keep = {k: v[0] for k, v in query.items() if k in ("mode", "for", "after", "t")}
+        first = once.get("first-segment")
+        if mode == "outage" and first and 6 <= time.time() - first < 6 + number("for", 15):
+            self.close_connection = True
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            return
         if mode == "expire-all" and time.time() - number("t", 0) > number("after", 12):
             # The page's address, the playlists and the segments all carry the page's time.
             return self.send(403, "The address expired.", "text/plain")
@@ -7591,13 +7600,8 @@ class Handler(BaseHTTPRequestHandler):
             wait = first + (index - 1) * 8 - time.time()
             if wait > 0:
                 time.sleep(min(wait, 30))
-            if mode == "outage" and 6 <= time.time() - first < 6 + number("for", 15):
-                self.close_connection = True
-                try:
-                    self.connection.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-                return
+            if mode == "expire-all" and time.time() - number("t", 0) > number("after", 12):
+                return self.send(403, "The address expired.", "text/plain")
         if mode == "expire" and time.time() - number("t", 0) > number("after", 12):
             return self.send(403, "The address expired.", "text/plain")
         session = self.headers.get("X-Playback-Session-Id") or ""

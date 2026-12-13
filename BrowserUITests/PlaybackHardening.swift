@@ -697,6 +697,48 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(appLog(log).contains("Native player: stalled at"), "the watchdog did not find the stall")
     }
 
+    /// The network gone for 45 s, playlists and segments alike. AVFoundation alone gives up after
+    /// about 30 s and never asks again (the research note's probe); the player finds the stall,
+    /// sees the host silent, waits for it to answer and plays on from where it stopped.
+    @MainActor
+    func testPlaysOnAfterTheNetworkComesBack() throws {
+        let log = try expectFaultPlays("/faults?mode=outage&for=45", past: 20, within: 80)
+        XCTAssertTrue(appLog(log).contains("after the network came back"), "the player did not wait for the network")
+    }
+
+    /// Signed segment addresses that expire 12 s after the playlist was made (403): the player
+    /// reads every playlist again from the video's own address, which signs them afresh, and
+    /// plays on.
+    @MainActor
+    func testExpiredSegmentAddressesAreSignedAgain() throws {
+        let log = try expectFaultPlays("/faults?mode=expire&after=12", past: 26, within: 45)
+        XCTAssertTrue(appLog(log).contains("with every playlist fetched again"), "the playlists were not read again")
+    }
+
+    /// The page's own address expires too (403 for the playlists and segments 20 s after the page
+    /// loaded): reading the playlists again fails, so the player asks the page, which loads again
+    /// and gives a new address. The log has how long the page took.
+    @MainActor
+    func testAnExpiredPageAddressIsAskedForAgain() throws {
+        let app = launch(page: "/faults?mode=expire-all&after=20")
+        let container = clearAppLog()
+        resetState()
+        openNativePlayer(app)
+        let deadline = Date().addingTimeInterval(60)
+        var text = ""
+        while Date() < deadline, !app.buttons["OK"].exists {
+            text = appLog(container)
+            if text.contains("with the page's fresh address") { break }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTAssertTrue(text.contains("with the page's fresh address"), "the page gave no fresh address")
+        // It plays on to the end without the alert.
+        Thread.sleep(forTimeInterval: 8)
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video after the fresh address")
+        let measured = text.split(separator: "\n").filter { $0.contains("fresh address from the page") }
+        print("WB-FRESH-LINK \(measured.joined(separator: " | "))")
+    }
+
     /// Plays `page` (a `/faults` mode) in the native player for `within` seconds or until the page's
     /// time, read after Menu, can pass `seconds`: no alert may come, and the time handed back must
     /// be past `seconds`. Returns the app's container, its log emptied at launch (`appLog`).

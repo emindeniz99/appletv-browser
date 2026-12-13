@@ -369,6 +369,19 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         return true
     }
 
+    /// Whether the host of `url` (its address, or the loader's for it) answers at all, any status:
+    /// the network is back for this video (`PlaybackRecovery.Step.waitForNetwork`).
+    func hostAnswers(_ url: URL) async -> Bool {
+        await firstByteAnswer(of: MediaLoaderAddress.original(of: url)?.url ?? url).status != nil
+    }
+
+    /// A new loader for `url` with this one's request rules, which reads the video's own address
+    /// again (`prepare`): every playlist is fetched afresh, with new signed addresses in it
+    /// (`PlaybackRecovery.Step.reloadFromRoot`).
+    func renewed(for url: URL) async -> PlaybackLoader {
+        await Self.prepare(url: url, rules: rules)
+    }
+
     /// How long a segment host's check may take: the segment waits for it.
     private static let hostCheckTimeout: TimeInterval = 6
 

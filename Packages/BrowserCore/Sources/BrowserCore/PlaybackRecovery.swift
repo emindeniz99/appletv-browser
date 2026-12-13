@@ -104,6 +104,17 @@ public enum PlaybackRecovery {
         case otherHosts
         /// The server's own wait (`SegmentRetry`), then a new item at the position.
         case waitForServer
+        /// Wait until the network is back and the video's host answers, up to `maxNetworkWait`,
+        /// then a new item at the position. AVFoundation rides out about 30 s of a dropped network
+        /// by itself, then fails and never asks again (the research note's probe, `outage`).
+        case waitForNetwork
+        /// A new loader for the video's own address, so every playlist is fetched afresh, then a
+        /// new item at the position: a playlist's signed segment addresses expired. Without the
+        /// loader, a new item: AVFoundation fetches the playlists again for it.
+        case reloadFromRoot
+        /// Ask the page for the video's address again (its player's frame reloaded, as AirSurf
+        /// does), then a new item at the position: the page's own address expired too.
+        case freshLink
         /// A new player and item at the position: the system's media helper restarted.
         case newPlayer
         /// Nothing more to try: the alert, with what the failure says.
@@ -117,15 +128,33 @@ public enum PlaybackRecovery {
         /// The failed request was on a host of a stream spread over several, and another may still
         /// work (`PlaybackLoader.segmentFailed`).
         public var otherHostMayWork: Bool
+        /// The page can be asked for a fresh address (`Step.freshLink`).
+        public var canAskPage: Bool
+        /// The system says the network is there (`NWPathMonitor`).
+        public var networkUp: Bool
 
-        public init(usesLoader: Bool = false, otherHostMayWork: Bool = false) {
+        public init(
+            usesLoader: Bool = false, otherHostMayWork: Bool = false, canAskPage: Bool = false, networkUp: Bool = true
+        ) {
             self.usesLoader = usesLoader
             self.otherHostMayWork = otherHostMayWork
+            self.canAskPage = canAskPage
+            self.networkUp = networkUp
         }
     }
 
+    /// The longest one wait for the network lasts. ffmpeg's `reconnect_delay_max` is 120 s too.
+    public static let maxNetworkWait: TimeInterval = 120
+
+    /// How long to wait before asking the host again, the `attempt`th time (from 0): 1, 2 and
+    /// 4 seconds, then every 5.
+    public static func networkProbeDelay(attempt: Int) -> TimeInterval {
+        min(5, pow(2, Double(max(0, min(attempt, 8)))))
+    }
+
     /// The steps one player takes, under one budget: at most `maxSteps`, all failures together,
-    /// within `maxRecoveryTime` of the first failure. After `renewAfter` seconds of playback past
+    /// within `maxRecoveryTime` of the first failure, not counting the time spent waiting for the
+    /// network (`waitedForNetwork`). After `renewAfter` seconds of playback past
     /// the last step the budget is whole again: a film that played on for minutes has a new
     /// problem, not the old one.
     public struct Ladder: Sendable {
@@ -135,6 +164,9 @@ public enum PlaybackRecovery {
 
         public private(set) var stepsTaken = 0
         private var firstFailureAt: Double?
+        /// Seconds spent waiting for the network: they do not count against `maxRecoveryTime`,
+        /// which is for a broken stream, not a broken network.
+        private var waited: TimeInterval = 0
         private var lastStepAt: Double?
         private var rungs: [Failure: Int] = [:]
 
@@ -146,11 +178,18 @@ public enum PlaybackRecovery {
             self = Ladder()
         }
 
+        /// The player waited `seconds` for the network.
+        public mutating func waitedForNetwork(_ seconds: TimeInterval) {
+            waited += max(0, seconds)
+        }
+
         /// The next step for `failure` at `now`.
         public mutating func next(_ failure: Failure, _ context: Context, now: Double) -> Step {
             let start = firstFailureAt ?? now
             firstFailureAt = start
-            guard stepsTaken < Self.maxSteps, now - start <= Self.maxRecoveryTime else { return .giveUp(failure) }
+            guard stepsTaken < Self.maxSteps, now - start - waited <= Self.maxRecoveryTime else {
+                return .giveUp(failure)
+            }
             let rung = rungs[failure, default: 0]
             guard let step = Self.step(for: failure, rung: rung, context) else { return .giveUp(failure) }
             rungs[failure] = rung + 1
@@ -164,13 +203,19 @@ public enum PlaybackRecovery {
             if context.otherHostMayWork, ![.mediaServicesReset, .decoderBusy, .format, .drm].contains(failure) {
                 return .otherHosts
             }
+            let network: [Step] = Array(repeating: .waitForNetwork, count: 3)
+            // Without the loader a new item fetches every playlist afresh too.
+            let page: [Step] = [.reloadFromRoot] + (context.canAskPage ? [.freshLink] : [])
             let steps: [Step] =
                 switch failure {
+                case .network: network
+                case .stall: context.networkUp ? [.recreate(after: 0), .reloadFromRoot] : network
+                case .expired, .notFound: page
                 case .serverBusy: Array(repeating: .waitForServer, count: SegmentRetry.maxRetries)
                 case .mediaServicesReset: [.newPlayer]
                 case .decoderBusy: [.recreate(after: 1)]
-                case .stall, .network, .liveBehind, .other: [.recreate(after: 0)]
-                case .expired, .notFound, .format, .drm, .fileChanged: []
+                case .liveBehind, .other: [.recreate(after: 0)]
+                case .format, .drm, .fileChanged: []
                 }
             return steps.indices.contains(rung) ? steps[rung] : nil
         }

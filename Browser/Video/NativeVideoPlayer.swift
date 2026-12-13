@@ -25,6 +25,17 @@ final class NativeVideoPlayer: NSObject {
     /// Finds the address, headers and cookies AVFoundation's own loading gets for Play Without
     /// Checking.
     typealias UncheckedSource = @MainActor () async -> (url: URL, headers: [String: String], cookies: [HTTPCookie])
+    /// Asks the page for the video's address again (`Source.freshLink`).
+    typealias FreshLink = @MainActor () async -> FreshSource?
+
+    /// A fresh address from the page, with what to fetch it with, and a loader already prepared
+    /// for it when the player loads through the browser.
+    struct FreshSource {
+        var url: URL
+        var headers: [String: String]
+        var cookies: [HTTPCookie]
+        var loader: PlaybackLoader?
+    }
 
     /// What to play and how to fetch it.
     struct Source {
@@ -69,6 +80,9 @@ final class NativeVideoPlayer: NSObject {
         var uncheckedSource: UncheckedSource?
         /// When the browser started on this video, for the time to its first picture in the log.
         var requestedAt = ContinuousClock.now
+        /// Reloads the video's frame and waits for the address it loads then
+        /// (`PlaybackRecovery.Step.freshLink`); nil when the page cannot be asked.
+        var freshLink: FreshLink?
     }
 
     /// How the session ended, reported once when the player closes for good.
@@ -166,7 +180,9 @@ final class NativeVideoPlayer: NSObject {
     /// The item a recovery step is working on: its further failures are the same failure.
     private weak var recoveringItem: AVPlayerItem?
     private var mediaServicesObserver: (any NSObjectProtocol)?
-    private let sourceURL: URL
+    /// The address played; a fresh one from the page replaces it (`freshLink`).
+    private var sourceURL: URL
+    private let freshLink: FreshLink?
     /// Remembered choices for the stream's own tracks, applied once the item is ready.
     private let rememberedAudio: String?
     private let rememberedStreamSubtitles: PlayerChoices.Subtitles?
@@ -186,8 +202,8 @@ final class NativeVideoPlayer: NSObject {
     /// Without Checking.
     private var loader: PlaybackLoader?
     private var readyObservation: NSKeyValueObservation?
-    /// The asset's options (Referer, cookies, agent), for Play Without Checking's second asset.
-    private let assetOptions: [String: Any]
+    /// The asset's options (Referer, cookies, agent), for every later asset.
+    private var assetOptions: [String: Any]
     /// `Source.uncheckedSource`.
     private let uncheckedSource: UncheckedSource?
     /// Where the video started, and whether it plays at once, for Play Without Checking.
@@ -215,6 +231,7 @@ final class NativeVideoPlayer: NSObject {
         let (asset, loader) = PlaybackLoader.makeAsset(url: source.url, options: options, loader: source.loader)
         self.loader = loader
         uncheckedSource = source.uncheckedSource
+        freshLink = source.freshLink
         assetOptions = options
         startTime = source.startTime
         autoplays = source.autoplays
@@ -237,9 +254,7 @@ final class NativeVideoPlayer: NSObject {
         self.title = source.title
         super.init()
 
-        loader?.whenFileChanges { [weak self] in
-            Task { @MainActor in self?.fileChanged() }
-        }
+        watchFile()
         controller.player = player
         // Match Content (C11): with the TV's Settings > Video and Audio > Match Content on, AVKit
         // switches the TV to the video's frame rate and dynamic range while the player is full
@@ -405,7 +420,9 @@ final class NativeVideoPlayer: NSObject {
         // A segment that failed on one of the hosts a stream spreads its segments over plays on
         // from the stream's other hosts (`PlaybackLoader.segmentFailed`), once per host.
         let otherHost = answer.url.map { loader?.segmentFailed($0, status: answer.status) ?? false } ?? false
-        let context = PlaybackRecovery.Context(usesLoader: loader != nil, otherHostMayWork: otherHost)
+        let context = PlaybackRecovery.Context(
+            usesLoader: loader != nil, otherHostMayWork: otherHost, canAskPage: freshLink != nil,
+            networkUp: NetworkPath.shared.isSatisfied)
         let step = ladder.next(failure, context, now: CACurrentMediaTime())
         Diagnostics.log(.video, "Native player: \(failure.rawValue) failure; next step \(step)")
         switch step {
@@ -436,10 +453,119 @@ final class NativeVideoPlayer: NSObject {
                     self.reportFailure(nsError, answer: answer)
                 }
             }
+        case .waitForNetwork:
+            recoveringItem = item
+            let probe = answer.url.map { MediaLoaderAddress.original(of: $0)?.url ?? $0 } ?? sourceURL
+            Task { @MainActor [weak self] in
+                await self?.waitForNetwork(item: item, probe: probe, error: nsError, answer: answer)
+            }
+        case .reloadFromRoot:
+            recoveringItem = item
+            Task { @MainActor [weak self] in
+                guard let self, let old = self.loader else {
+                    self?.recreateItem(because: "with every playlist fetched again")
+                    return
+                }
+                let fresh = await old.renewed(for: self.sourceURL)
+                guard !self.hasFinished, self.player.currentItem === item, self.loader === old else {
+                    fresh.close()
+                    return
+                }
+                old.close()
+                self.loader = fresh
+                self.watchFile()
+                self.recreateItem(because: "with every playlist fetched again")
+            }
+        case .freshLink:
+            recoveringItem = item
+            Task { @MainActor [weak self] in
+                await self?.playFreshLink(item: item, error: nsError, answer: answer)
+            }
         case .newPlayer:
             replacePlayer()
         case .giveUp:
             reportFailure(nsError, answer: answer)
+        }
+    }
+
+    /// Waits for the network and the host at `probe` to answer, up to `maxNetworkWait`, asking
+    /// every few seconds (`networkProbeDelay`), then plays on from the position. The wait does not
+    /// count against the ladder's time budget: a network that comes back after a minute is no
+    /// broken stream.
+    private func waitForNetwork(
+        item: AVPlayerItem, probe: URL, error nsError: NSError, answer: (status: Int?, url: URL?, kind: String)
+    ) async {
+        let started = CACurrentMediaTime()
+        var attempt = 0
+        var isBack = false
+        while CACurrentMediaTime() - started < PlaybackRecovery.maxNetworkWait {
+            try? await Task.sleep(for: .seconds(PlaybackRecovery.networkProbeDelay(attempt: attempt)))
+            attempt += 1
+            guard !hasFinished, player.currentItem === item else { return }
+            guard NetworkPath.shared.isSatisfied else { continue }
+            if await hostAnswers(probe) {
+                isBack = true
+                break
+            }
+        }
+        guard !hasFinished, player.currentItem === item else { return }
+        let waited = CACurrentMediaTime() - started
+        ladder.waitedForNetwork(waited)
+        if isBack {
+            recreateItem(because: "after the network came back in \(Int(waited.rounded())) s")
+        } else {
+            Diagnostics.log(.video, "Native player: the network did not come back in \(Int(waited.rounded())) s")
+            reportFailure(nsError, answer: answer)
+        }
+    }
+
+    /// Whether the host of `url` answers at all: through the loader with its request rules, else
+    /// with the asset's headers.
+    private func hostAnswers(_ url: URL) async -> Bool {
+        if let loader { return await loader.hostAnswers(url) }
+        var request = URLRequest(url: url, timeoutInterval: 6)
+        request.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+        for (name, value) in assetOptions["AVURLAssetHTTPHeaderFieldsKey"] as? [String: String] ?? [:] {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
+        return (try? await Self.probeSession.data(for: request))?.1 is HTTPURLResponse
+    }
+
+    private static let probeSession = URLSession(configuration: .browserEphemeral(resourceTimeout: 6))
+
+    /// Asks the page for the video's address again (`Source.freshLink`) and plays on from the
+    /// position with what it gives; the alert when it gives nothing. The log says how long the
+    /// page took: a frame reload costs the page's own load and its player's start.
+    private func playFreshLink(
+        item: AVPlayerItem, error nsError: NSError, answer: (status: Int?, url: URL?, kind: String)
+    ) async {
+        let asked = ContinuousClock.now
+        let fresh = await freshLink?()
+        let took = (ContinuousClock.now - asked).components
+        let milliseconds = took.seconds * 1000 + took.attoseconds / 1_000_000_000_000_000
+        guard !hasFinished, player.currentItem === item else {
+            fresh?.loader?.close()
+            return
+        }
+        guard let fresh else {
+            Diagnostics.log(.video, "Native player: the page gave no fresh address in \(milliseconds) ms")
+            reportFailure(nsError, answer: answer)
+            return
+        }
+        Diagnostics.log(.video, "Native player: a fresh address from the page after \(milliseconds) ms")
+        loader?.close()
+        loader = fresh.loader
+        watchFile()
+        sourceURL = fresh.url
+        assetOptions["AVURLAssetHTTPHeaderFieldsKey"] = fresh.headers.isEmpty ? nil : fresh.headers
+        assetOptions[AVURLAssetHTTPCookiesKey] = fresh.cookies.isEmpty ? nil : fresh.cookies
+        recreateItem(because: "with the page's fresh address")
+    }
+
+    /// The loader's report of a file that changed partway through, for the loader in use now.
+    private func watchFile() {
+        loader?.whenFileChanges { [weak self] in
+            Task { @MainActor in self?.fileChanged() }
         }
     }
 
@@ -516,11 +642,16 @@ final class NativeVideoPlayer: NSObject {
     }
 
     /// Where a new item starts: where the player stopped, or where the video started when it
-    /// never got that far.
+    /// never got that far. A new item that failed before its clock reached its start still says
+    /// 0 s, so its start holds until then (`itemStart`).
     private var resumePosition: Double {
+        if let itemStart { return itemStart }
         let position = player.currentTime().seconds
         return position.isFinite && position > startTime ? position : startTime
     }
+
+    /// The start of an item made by `replaceItem`, until its clock gets there.
+    private var itemStart: Double?
 
     /// Plays the same video again in this player, through the same loader, from where it stopped:
     /// the loader now sends the failed host's segments to the stream's other hosts, the host that
@@ -539,6 +670,7 @@ final class NativeVideoPlayer: NSObject {
         item.externalMetadata = player.currentItem?.externalMetadata ?? []
         recoveringItem = nil
         watchdog.reset()
+        itemStart = start > 0 ? start : nil
         observe(item, start: start, isResuming: false)
         player.replaceCurrentItem(with: item)
     }
@@ -605,9 +737,20 @@ final class NativeVideoPlayer: NSObject {
             .video,
             "Native player: stalled at \(Int(time)) s (\(player.timeControlStatus == .playing ? "the clock ran past the buffer" : "the clock stopped"))"
         )
-        recover(
-            from: .stall, item: item, error: URLError(.timedOut) as NSError,
-            answer: (status: nil, url: nil, kind: "player"))
+        // A stall with the video's host silent is the network's: waiting for it beats new items
+        // that stall the same way.
+        recoveringItem = item
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let answers = NetworkPath.shared.isSatisfied ? await self.hostAnswers(self.sourceURL) : false
+            guard !self.hasFinished, self.player.currentItem === item else { return }
+            self.recoveringItem = nil
+            if !answers { Diagnostics.log(.video, "Native player: the video's host does not answer") }
+            self.recover(
+                from: answers ? .stall : .network, item: item,
+                error: URLError(answers ? .timedOut : .networkConnectionLost) as NSError,
+                answer: (status: nil, url: answers ? nil : self.sourceURL, kind: "player"))
+        }
     }
 
     /// An alert over the player; OK closes the player too, since there is nothing to watch. With
@@ -960,6 +1103,7 @@ extension NativeVideoPlayer {
     /// Each time sample: the cue for the time, and a lift when the time jumped (playing a
     /// finished video again, say), which shows AVKit's short progress bar without a report.
     private func playbackTimeChanged(to time: Double) {
+        if let itemStart, time.isFinite, time >= itemStart - 1 { self.itemStart = nil }
         showSubtitles(at: time)
         if let position = checkpoints.position(
             at: CACurrentMediaTime(), time: time, duration: knownDuration, isPlaying: player.rate != 0)
