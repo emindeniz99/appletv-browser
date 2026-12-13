@@ -1,6 +1,6 @@
 # A film site's stream stopped in the native player when one of its segment hosts refused
 
-Status: open
+Status: fixed (2cdeb47e)
 
 On 2026-12-13 the owner watched a film on the TV (v0.5.1) from a film
 site's embedded player, a frame on `player.example`. WebKit played it in
@@ -66,5 +66,10 @@ server answered ("The server answered 429: too many requests.") over the
 host that answered. `docs/engine.md`, "Segments on several hosts", has the
 details and the tests.
 
-Not verified: the fix on the TV against the real site; whether the
-`-1100` at open came from a segment host.
+In the simulator, on the real site with the fix: the loader logged that
+one of the nine hosts answered 429, and after a seek to 3000 s
+AVFoundation fetched about a hundred segments from seven of the other
+hosts with no alert.
+
+Not verified: the fix on the TV; whether the `-1100` at open came from a
+segment host.
