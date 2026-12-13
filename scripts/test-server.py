@@ -102,6 +102,8 @@ def index(handler, query):
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
+            ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; start=N starts the page at N s)"),
+            ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; start=N starts the page at N s)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
@@ -5888,6 +5890,70 @@ def redirect_video(handler, query):
     )
 
 
+@route("/hostile-range")
+def hostile_range(handler, query):
+    # A progressive file whose server answers byte ranges in ways a browser copes with: ?mode=cap
+    # answers at most 64 KB per request with a true Content-Range (206), however much was asked, as
+    # some video hosts do; ignore answers every request with 200 and the whole file, as a server
+    # without range support does. The native player's loader streams these ranges to AVFoundation
+    # (docs/engine.md, "Check Video Streams"). ?start=N moves the page's video to N s first, so the
+    # player starts with a seek. The page reports its video's time every second (/test-state
+    # "hostile-range"); /test-state's "media" list has every request with its Range.
+    mode = query.get("mode", ["cap"])[0]
+    mode = mode if mode in ("cap", "ignore") else "cap"
+    start = query.get("start", ["0"])[0]
+    start = start if start.isdigit() else "0"
+    seek = (
+        f" v.addEventListener('loadedmetadata', function () {{ if (v.currentTime < 1) v.currentTime = {start}; }},"
+        " { once: true });"
+        if start != "0"
+        else ""
+    )
+    attributes = "autoplay muted" if start != "0" else "preload=none"
+    return page(
+        "Byte ranges answered badly",
+        f'<video id=v playsinline controls {attributes} width=640 src="/hostile-range/film.mp4?mode={mode}"></video>'
+        f"<script>var v = document.getElementById('v');{seek} setInterval(function () {{ "
+        + pack_report("hostile-range", "t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '")
+        + "; }, 1000);</script>"
+        "<p>Expect: Play Video plays the film from where the page was, and goes on playing.</p>",
+    )
+
+
+@route("/mirrors")
+def mirrors(handler, query):
+    # A film site's stream spread its segments over nine hosts holding the same files, and one of
+    # them answered 429 (rate limited) to everything; AVFoundation ended playback at the first such
+    # segment (docs/bugs/2026-12-13-segment-mirror-rate-limited.md). Here the media playlist puts
+    # its segments on this host and on the server's other name in turn (seg000 here, seg001 there,
+    # ...), under the same path, and the other name refuses: ?bad=429 (the default, with
+    # Retry-After) or 404 every segment; later serves seg001 and refuses seg003, as a host that
+    # starts rate-limiting midway; single puts every segment on the refusing host, so there is no
+    # other to go to. ?start=N moves the page's video to N s before the player opens, so the player
+    # starts with a seek into the middle. The page reports its video's time every second
+    # (/test-state "mirrors"); /test-state's "media" list has every request with its Host and Range.
+    bad = query.get("bad", ["429"])[0]
+    bad = bad if bad in ("429", "404", "later", "single") else "429"
+    start = query.get("start", ["0"])[0]
+    start = start if start.isdigit() else "0"
+    seek = (
+        f" v.addEventListener('loadedmetadata', function () {{ if (v.currentTime < 1) v.currentTime = {start}; }},"
+        " { once: true });"
+        if start != "0"
+        else ""
+    )
+    attributes = "autoplay muted" if start != "0" else "preload=none"
+    return page(
+        "Segments on two hosts",
+        f'<video id=v playsinline controls {attributes} width=640 src="/mirrors/master.m3u8?bad={bad}"></video>'
+        f"<script>var v = document.getElementById('v');{seek} setInterval(function () {{ "
+        + pack_report("mirrors", "t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '")
+        + "; }, 1000);</script>"
+        "<p>Expect: Play Video plays the whole film: the segments the other name refuses come from this "
+        "host. With bad=single, Can't Play This Video says the server answered 429.</p>",
+    )
+
+
 @route("/playlist-schemes")
 def playlist_schemes(handler, query):
     # Playlists whose addresses inside point where a page must not send the native player
@@ -6740,6 +6806,8 @@ class Handler(BaseHTTPRequestHandler):
             "/audio/report",
             "/frame-video/report",
             "/playlist-schemes/report",
+            "/mirrors/report",
+            "/hostile-range/report",
         ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
             # the visibility page's events as a list.
@@ -6754,6 +6822,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_redirect_media(url)
         if url.path.startswith("/schemes/"):
             return self.send_schemes(url)
+        if url.path.startswith("/mirrors/"):
+            return self.send_mirrors(url)
+        if url.path == "/hostile-range/film.mp4":
+            return self.send_hostile_range(url)
         if url.path.startswith("/live/"):
             return self.send_live(os.path.basename(url.path))
         if url.path == "/flaky/arm":
@@ -7217,6 +7289,85 @@ class Handler(BaseHTTPRequestHandler):
         titles = {"/pdf/sample.pdf": "Sample Test Document", "/pdf/members.pdf": "Members Document"}
         headers = [("Content-Disposition", disposition)] if disposition else []
         self.send(200, make_pdf(titles.get(path, ""), pages), kind, headers)
+
+    def send_hostile_range(self, url):
+        """/hostile-range/film.mp4: the three-minute film, its ranges answered as /hostile-range's
+        mode says. Every request is kept in /test-state's "media" list with its Range."""
+        STATE.setdefault("media", []).append(
+            {
+                "path": url.path + (f"?{url.query}" if url.query else ""),
+                "range": self.headers.get("Range") or "",
+                "session": self.headers.get("X-Playback-Session-Id") or "",
+                "at": round(time.time(), 2),
+            }
+        )
+        del STATE["media"][:-300]
+        if not os.path.exists(VIDEO_FILM):
+            return self.send(404, "Run the server once with ffmpeg on PATH to render the test film.", "text/plain")
+        size = os.path.getsize(VIDEO_FILM)
+        mode = parse_qs(url.query).get("mode", ["cap"])[0]
+        match = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        if mode == "ignore" or not match:
+            with open(VIDEO_FILM, "rb") as f:
+                return self.send(200, f.read(), "video/mp4")
+        start = int(match.group(1))
+        if start >= size:
+            return self.send(416, "", "text/plain", [("Content-Range", f"bytes */{size}")])
+        end = min(int(match.group(2)) if match.group(2) else size - 1, size - 1, start + 64 * 1024 - 1)
+        with open(VIDEO_FILM, "rb") as f:
+            f.seek(start)
+            data = f.read(end - start + 1)
+        headers = [("Accept-Ranges", "bytes"), ("Content-Range", f"bytes {start}-{end}/{size}")]
+        self.send(206, data, "video/mp4", headers)
+
+    def send_mirrors(self, url):
+        """/mirrors/: the playlists and segments of /mirrors. Every request is kept in /test-state's
+        "media" list with its Host, Referer, Range and AVFoundation's X-Playback-Session-Id."""
+        host = self.headers.get("Host") or "127.0.0.1"
+        STATE.setdefault("media", []).append(
+            {
+                "path": url.path + (f"?{url.query}" if url.query else ""),
+                "host": host,
+                "referer": self.headers.get("Referer") or "",
+                "range": self.headers.get("Range") or "",
+                "session": self.headers.get("X-Playback-Session-Id") or "",
+                "at": round(time.time(), 2),
+            }
+        )
+        del STATE["media"][:-300]
+        name = os.path.basename(url.path)
+        bad = parse_qs(url.query).get("bad", ["429"])[0]
+        bad = bad if bad in ("429", "404", "later", "single") else "429"
+        port = host.rpartition(":")[2]
+        other = other_host(self) + (f":{port}" if port.isdigit() else "")
+        if name == "master.m3u8":
+            return self.send(
+                200, f"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nindex.m3u8?bad={bad}\n",
+                "application/vnd.apple.mpegurl")
+        if name == "index.m3u8":
+            try:
+                with open(os.path.join(HLS, "index.m3u8")) as f:
+                    lines = f.read().splitlines()
+            except OSError:
+                return self.send(404, "No HLS copy; run the server once with ffmpeg on PATH.", "text/plain")
+            out, n = [], 0
+            for line in lines:
+                if line.endswith(".ts"):
+                    # The refusing host is the other name; seg000 stays here so the film starts.
+                    where = other if bad == "single" or n % 2 else host
+                    line = f"http://{where}/mirrors/seg/{line}?bad={bad}&good={quote(host)}"
+                    n += 1
+                out.append(line)
+            return self.send(200, "\n".join(out) + "\n", "application/vnd.apple.mpegurl")
+        if url.path.startswith("/mirrors/seg/") and re.fullmatch(r"seg\d+\.ts", name):
+            # The same path and query on both names; the name the page is not on refuses.
+            refusing = host != parse_qs(url.query).get("good", [""])[0]
+            if refusing and not (bad == "later" and name == "seg001.ts"):
+                if bad == "404":
+                    return self.send(404, "Not found.", "text/plain")
+                return self.send(429, "error code: 1015", "text/plain", [("Retry-After", "120")])
+            return self.send_hls(name)
+        return self.send(404, "No such file.", "text/plain")
 
     def send_named(self, path, other):
         """/schemes/named/<name>/: the playlists of /playlist-schemes?kind=named-<name>, every one
