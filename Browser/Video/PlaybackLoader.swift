@@ -261,7 +261,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             if Task.isCancelled { return }
         }
         if target != url { logOnce("Native player: a segment came from another of the stream's hosts") }
-        Self.queue.async { [self] in
+        Self.queue.async { [self, target] in
             guard state.withLock({ $0.cancels.removeValue(forKey: pending.id) }) != nil else { return }
             redirect(pending, to: target)
         }
@@ -299,12 +299,43 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// The status a segment's first byte is answered with, nil for no answer: the check before a
     /// host of a stream on several hosts gets AVFoundation's requests.
     private func firstByteStatus(of url: URL) async -> Int? {
+        await firstByteAnswer(of: url).status
+    }
+
+    /// A segment's first byte: the status (nil for no answer) and the `Retry-After` header.
+    private func firstByteAnswer(of url: URL) async -> (status: Int?, retryAfter: String?) {
         trace("segment host check \(url.absoluteString)")
         let request = rules.request(for: url, range: "bytes=0-0", timeout: Self.hostCheckTimeout)
         let response = try? await CappedFetch.data(
             for: request, session: Self.wholeSession, maxBytes: 1, overflow: .keepPrefix, redirects: hops
         ).1
-        return (response as? HTTPURLResponse)?.statusCode
+        let http = response as? HTTPURLResponse
+        return (http?.statusCode, http?.value(forHTTPHeaderField: "Retry-After"))
+    }
+
+    /// The player failed on a segment at `url` (its address, or the loader's for it) and the server
+    /// said "later" (429 or 503): asks the segment again and waits what its `Retry-After` says
+    /// (`SegmentRetry`), twice at most. True when the segment answered in the end, or the last wait
+    /// is over, so playing on from where the player stopped may work; false when the host refused
+    /// for longer than the player waits, or answered something else.
+    func waitOutRefusal(of url: URL) async -> Bool {
+        let original = MediaLoaderAddress.original(of: url)?.url ?? url
+        for _ in 0..<2 {
+            let answer = await firstByteAnswer(of: original)
+            if let status = answer.status, (200..<300).contains(status) { return true }
+            guard let wait = SegmentRetry.delay(status: answer.status, retryAfter: answer.retryAfter, now: Date())
+            else {
+                Diagnostics.log(
+                    .video,
+                    "Native player: the segment's host still answered \(answer.status.map(String.init) ?? "nothing")"
+                        + (answer.retryAfter.map { ", Retry-After \($0)" } ?? ""))
+                return false
+            }
+            Diagnostics.log(.video, "Native player: the segment's host said later; waiting \(Int(wait.rounded(.up))) s")
+            try? await Task.sleep(for: .seconds(wait))
+            if Task.isCancelled { return false }
+        }
+        return true
     }
 
     /// How long a segment host's check may take: the segment waits for it.

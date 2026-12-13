@@ -5883,6 +5883,25 @@ own AVPlayerViewController
     alert. `?mode=ignore` answers every range with 200 and the whole file;
     the toolbar offered no Play Video for it, so the loader's skip over a
     200 answer is still unchecked.
+  - **A host on its own that says later** (2026-12-13). A stream on one
+    host has no other host to move to when that host answers 429 or 503.
+    The player reads the status from the item's error log, the loader asks
+    the refused segment's first byte again and waits what `Retry-After`
+    says (`SegmentRetry`: seconds or an HTTP date, 1 s without one, at most
+    10 s, twice), and the player plays on from where it stopped through the
+    same loader, three times per player at most. A longer wait, or any other
+    status, ends in Can't Play This Video with the status. The log says
+    `Native player: the segment's host said later; waiting <n> s` and
+    `playing on from <n> s after the server's wait`.
+    `PlaybackHardening.testOneHostThatSaysLaterPlaysOnAfterItsWait`
+    (`/mirrors?bad=429-once` and `503-once`, from the start and after a
+    seek into the refused segment). The film site's rate limit asked for
+    115 s, so on its own it would still fail.
+  - **Seek fuzz.** `PlaybackHardening.testSeekFuzzNeverEndsInAnAlert` skips
+    Right and Left five times in an order drawn from a fixed seed
+    (`WB_SEEK_SEED` replays another), two seconds of playback after each,
+    over `/mirrors?bad=429` and `/hostile-range?mode=cap`, and fails on any
+    alert.
   - Off, the player loads as before: AVFoundation fetches the playlist and
     everything in it, and the playlist sniff below gives a playlist served
     as text its type. Turning it off is for a site whose video breaks with

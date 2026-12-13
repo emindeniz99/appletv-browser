@@ -149,6 +149,8 @@ final class NativeVideoPlayer: NSObject {
     private var checkpoints = PlaybackResume.Checkpoints()
     /// A failure waiting for the player to be on screen (`PlaybackFailure.Pending`).
     private var failures = PlaybackFailure.Pending()
+    /// How many times this player played on after a host said "later" (`SegmentRetry`).
+    private var laterRetries = 0
     private let sourceURL: URL
     /// Remembered choices for the stream's own tracks, applied once the item is ready.
     private let rememberedAudio: String?
@@ -347,9 +349,33 @@ final class NativeVideoPlayer: NSObject {
             Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
         }
         if let url = answer.url, let loader, !hasFinished, loader.segmentFailed(url, status: answer.status) {
-            playOnWithOtherHosts()
+            playOn(because: "with the stream's other hosts")
             return
         }
+        if let url = answer.url, let loader, !hasFinished, SegmentRetry.isLater(status: answer.status),
+            laterRetries < SegmentRetry.maxRetries
+        {
+            // A host on its own said "later" (429, 503): wait what it asks, within bounds, then play on.
+            laterRetries += 1
+            Task { @MainActor [weak self] in
+                let passed = await loader.waitOutRefusal(of: url)
+                guard let self, !self.hasFinished, self.player.currentItem === item else { return }
+                if passed {
+                    self.playOn(because: "after the server's wait")
+                } else {
+                    self.reportFailure(nsError, answer: answer)
+                }
+            }
+            return
+        }
+        reportFailure(nsError, answer: answer)
+    }
+
+    /// Tells the user the video cannot play, once: the reason, what the server answered and the
+    /// host that answered.
+    private func reportFailure(
+        _ nsError: NSError, answer: (status: Int?, url: URL?, kind: String)
+    ) {
         if TestMode.mediaAddressLog {
             // What AVFoundation itself fetched and failed on: segments and redirects never reach the loader.
             var underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
@@ -405,13 +431,14 @@ final class NativeVideoPlayer: NSObject {
     }
 
     /// Plays the same video again in this player, through the same loader, from where it stopped:
-    /// the loader now sends the failed host's segments to the stream's other hosts.
-    private func playOnWithOtherHosts() {
+    /// the loader now sends the failed host's segments to the stream's other hosts, or the host
+    /// that said "later" has had its wait. `reason` ends the log line.
+    private func playOn(because reason: String) {
         guard let loader else { return }
         let failed = player.currentItem
         let position = player.currentTime().seconds
         let start = position.isFinite && position > startTime ? position : startTime
-        Diagnostics.log(.video, "Native player: playing on from \(Int(start)) s with the stream's other hosts")
+        Diagnostics.log(.video, "Native player: playing on from \(Int(start)) s \(reason)")
         let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
         let item = AVPlayerItem(asset: asset)
         item.externalMetadata = failed?.externalMetadata ?? []

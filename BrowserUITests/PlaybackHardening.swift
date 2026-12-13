@@ -633,6 +633,69 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(ok.waitForNonExistence(timeout: 10), "OK did not close Can't Play This Video")
     }
 
+    /// A stream on one host has no other host to move to: when it says "later" (429 or 503) for a
+    /// moment, with Retry-After, the player waits that long and plays on from where it stopped. The
+    /// host refuses seg002 for two seconds from the native player's first request for it, so the
+    /// first request fails and the one after the wait is served; both a start at 0 and a seek into
+    /// the refused segment play on.
+    @MainActor
+    func testOneHostThatSaysLaterPlaysOnAfterItsWait() throws {
+        for mode in ["429-once", "503-once"] {
+            for start in [nil, 17.0] {
+                let page = "/mirrors?bad=\(mode)" + (start.map { "&start=\(Int($0))" } ?? "")
+                try expectMirrorsPlay(page, past: 26, waitForPage: start.map { $0 - 0.5 })
+                let media = state()?["media"] as? [[String: Any]] ?? []
+                let asked = media.filter { ($0["path"] as? String ?? "").hasPrefix("/mirrors/seg/seg002.ts") }
+                XCTAssertGreaterThanOrEqual(
+                    asked.count, 2, "\(page): seg002 was not refused and asked again: \(asked)")
+            }
+        }
+    }
+
+    /// Five seeks in the native player, Right and Left in an order drawn from a fixed seed (set
+    /// WB_SEEK_SEED to replay another), each followed by two seconds of playback: no seek may end
+    /// in Can't Play This Video. Over a stream with a refusing segment host, and over a file whose
+    /// server answers every range short.
+    @MainActor
+    func testSeekFuzzNeverEndsInAnAlert() throws {
+        let seed = UInt64(ProcessInfo.processInfo.environment["WB_SEEK_SEED"] ?? "") ?? 20_261_213
+        print("WB-SEEK-SEED \(seed)")
+        for (page, report) in [("/mirrors?bad=429", "mirrors"), ("/hostile-range?mode=cap", "hostile-range")] {
+            var generator = SeekGenerator(state: seed)
+            let app = launch(page: page)
+            resetState()
+            openNativePlayer(app)
+            Thread.sleep(forTimeInterval: 2)
+            for step in 1...5 {
+                // Forward twice as often as back, one or two skips of 10 s at a time.
+                let forward = generator.below(3) != 0
+                for _ in 0...generator.below(2) {
+                    XCUIRemote.shared.press(forward ? .right : .left)
+                    Thread.sleep(forTimeInterval: 0.4)
+                }
+                Thread.sleep(forTimeInterval: 2)
+                XCTAssertFalse(
+                    app.buttons["OK"].exists, "Can't Play This Video on \(page) after seek \(step), seed \(seed)")
+                if app.buttons["OK"].exists { break }
+            }
+            pressMenu(app, until: [Self.surface])
+            let back = waitForReport(report) { (Double($0["t"] ?? "") ?? 0) > 2 }
+            XCTAssertNotNil(back, "\(page) handed back no time past 2 s after the seeks, seed \(seed)")
+        }
+    }
+
+    /// SplitMix64, as in Monkey: the same seed draws the same seeks on every machine.
+    private struct SeekGenerator {
+        var state: UInt64
+        mutating func below(_ n: Int) -> Int {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return Int((z ^ (z >> 31)) % UInt64(n))
+        }
+    }
+
     /// Plays `page` in the native player for long enough to pass `seconds`, then checks the time
     /// handed back, that no alert came, and that the refused host's segments came from this one.
     @MainActor

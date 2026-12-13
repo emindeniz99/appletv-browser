@@ -103,7 +103,7 @@ def index(handler, query):
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
             ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; start=N starts the page at N s)"),
-            ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; start=N starts the page at N s)"),
+            ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
@@ -5929,11 +5929,13 @@ def mirrors(handler, query):
     # ...), under the same path, and the other name refuses: ?bad=429 (the default, with
     # Retry-After) or 404 every segment; later serves seg001 and refuses seg003, as a host that
     # starts rate-limiting midway; single puts every segment on the refusing host, so there is no
-    # other to go to. ?start=N moves the page's video to N s before the player opens, so the player
+    # other to go to; 429-once and 503-once put every segment on this one host, which refuses
+    # seg002 for two seconds with Retry-After: 2, as a host rate-limiting or restarting for a
+    # moment. ?start=N moves the page's video to N s before the player opens, so the player
     # starts with a seek into the middle. The page reports its video's time every second
     # (/test-state "mirrors"); /test-state's "media" list has every request with its Host and Range.
     bad = query.get("bad", ["429"])[0]
-    bad = bad if bad in ("429", "404", "later", "single") else "429"
+    bad = bad if bad in ("429", "404", "later", "single", "429-once", "503-once") else "429"
     start = query.get("start", ["0"])[0]
     start = start if start.isdigit() else "0"
     seek = (
@@ -7337,7 +7339,7 @@ class Handler(BaseHTTPRequestHandler):
         del STATE["media"][:-300]
         name = os.path.basename(url.path)
         bad = parse_qs(url.query).get("bad", ["429"])[0]
-        bad = bad if bad in ("429", "404", "later", "single") else "429"
+        bad = bad if bad in ("429", "404", "later", "single", "429-once", "503-once") else "429"
         port = host.rpartition(":")[2]
         other = other_host(self) + (f":{port}" if port.isdigit() else "")
         if name == "master.m3u8":
@@ -7354,13 +7356,23 @@ class Handler(BaseHTTPRequestHandler):
             for line in lines:
                 if line.endswith(".ts"):
                     # The refusing host is the other name; seg000 stays here so the film starts.
-                    where = other if bad == "single" or n % 2 else host
+                    # 429-once and 503-once keep every segment on this one host.
+                    where = host if bad.endswith("-once") else other if bad == "single" or n % 2 else host
                     line = f"http://{where}/mirrors/seg/{line}?bad={bad}&good={quote(host)}"
                     n += 1
                 out.append(line)
             return self.send(200, "\n".join(out) + "\n", "application/vnd.apple.mpegurl")
         if url.path.startswith("/mirrors/seg/") and re.fullmatch(r"seg\d+\.ts", name):
             # The same path and query on both names; the name the page is not on refuses.
+            if bad.endswith("-once"):
+                # One host on its own refuses seg002 (16.7 s to 25 s) for two seconds from the first
+                # request for it after the last /test-state?reset, saying Retry-After: 2, then serves.
+                if name == "seg002.ts":
+                    first = STATE.setdefault("mirrors-once", {}).setdefault(bad, time.time())
+                    if time.time() - first < 2:
+                        status = int(bad.partition("-")[0])
+                        return self.send(status, "Come back later.", "text/plain", [("Retry-After", "2")])
+                return self.send_hls(name)
             refusing = host != parse_qs(url.query).get("good", [""])[0]
             if refusing and not (bad == "later" and name == "seg001.ts"):
                 if bad == "404":
