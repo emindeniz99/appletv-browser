@@ -163,6 +163,8 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         var fileTag: String?
         /// `refusal`'s last status.
         var lastStatus: Int?
+        /// A playlist named a FairPlay key (`PlaylistRewrite.Result.usesFairPlay`).
+        var isProtected = false
         /// `whenFileChanges`, until it is called.
         var onFileChanged: (@Sendable () -> Void)?
         /// Range requests open now, and those waiting for one to end (`maxStreams`).
@@ -199,11 +201,11 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     }
 
     /// The loader refused something the stream named: an address that is not http(s), a redirect
-    /// to one, playlist bytes where a file was, or a playlist read as both kinds. Can't Play This
-    /// Video then offers no Play Without Checking (`PlaybackFailure.offersPlayWithoutChecking`).
+    /// to one, playlist bytes where a file was, or a playlist read as both kinds. The player then
+    /// never plays the video without the loader (`PlaybackRecovery.Context.canPlayDirectly`).
     var hasRefused: Bool { refusals.marked.withLock { $0 } }
 
-    /// The video's own address held a playlist (`prepare`): Play Without Checking tells
+    /// The video's own address held a playlist (`prepare`): playing without the loader tells
     /// AVFoundation so, as `makeAsset` does for the loader's asset.
     var rootIsPlaylist: Bool { state.withLock(\.rootIsPlaylist) }
 
@@ -369,6 +371,19 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         return true
     }
 
+    /// Whether the host of `url` (its address, or the loader's for it) answers at all, any status:
+    /// the network is back for this video (`PlaybackRecovery.Step.waitForNetwork`).
+    func hostAnswers(_ url: URL) async -> Bool {
+        await firstByteAnswer(of: MediaLoaderAddress.original(of: url)?.url ?? url).status != nil
+    }
+
+    /// A new loader for `url` with this one's request rules, which reads the video's own address
+    /// again (`prepare`): every playlist is fetched afresh, with new signed addresses in it
+    /// (`PlaybackRecovery.Step.reloadFromRoot`).
+    func renewed(for url: URL) async -> PlaybackLoader {
+        await Self.prepare(url: url, rules: rules)
+    }
+
     /// How long a segment host's check may take: the segment waits for it.
     private static let hostCheckTimeout: TimeInterval = 6
 
@@ -454,19 +469,51 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         return (data.requestedOffset, data.requestsAllDataToEndOfResource ? nil : Int64(data.requestedLength))
     }
 
-    /// `url` whole, at most `maxBytes`, with the request rules on every hop.
+    /// `url` whole, at most `maxBytes`, with the request rules on every hop. A failure that may
+    /// pass (a busy server, a dropped connection) is asked again after a wait, twice at most
+    /// (`LoadRetry`), before the request fails with the last answer's status.
     private func fetchWhole(
         _ url: URL, range: String? = nil, maxBytes: Int, keepPrefix: Bool = false
+    ) async throws -> (Data, HTTPURLResponse) {
+        var attempt = 0
+        while true {
+            let status: Int?
+            let error: URLError.Code?
+            var retryAfter: String?
+            do {
+                let (data, http) = try await fetchOnce(url, range: range, maxBytes: maxBytes, keepPrefix: keepPrefix)
+                guard !(200..<300).contains(http.statusCode) else { return (data, http) }
+                status = http.statusCode
+                error = nil
+                retryAfter = http.value(forHTTPHeaderField: "Retry-After")
+            } catch let failure as URLError {
+                status = nil
+                error = failure.code
+            }
+            let wait = LoadRetry.delay(
+                attempt: attempt, status: status, error: error, retryAfter: retryAfter, now: Date())
+            let answered = status.map(String.init) ?? error.map { "error \($0.rawValue)" } ?? "nothing"
+            guard let wait, !Task.isCancelled else {
+                logRequest("\(range ?? "whole") asked, answered \(answered)", unusual: true)
+                if status == nil, let error { throw URLError(error) }
+                throw refusal(status: status)
+            }
+            logRequest("\(range ?? "whole") asked, answered \(answered); asking again in \(Int(wait)) s", unusual: true)
+            attempt += 1
+            try await Task.sleep(for: .seconds(wait))
+        }
+    }
+
+    /// One request for `url`, its answer whatever the status.
+    private func fetchOnce(
+        _ url: URL, range: String?, maxBytes: Int, keepPrefix: Bool
     ) async throws -> (Data, HTTPURLResponse) {
         let request = rules.request(for: url, range: range, timeout: PlaybackLoading.resourceTimeout)
         let (data, response) = try await CappedFetch.data(
             for: request, session: Self.wholeSession, maxBytes: maxBytes, overflow: keepPrefix ? .keepPrefix : .fail,
             redirects: hops)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            let status = (response as? HTTPURLResponse)?.statusCode
-            logRequest("\(range ?? "whole") asked, answered \(status.map(String.init) ?? "nothing")", unusual: true)
-            throw refusal(status: status)
-        }
+        guard let http = response as? HTTPURLResponse else { throw refusal(status: nil) }
+        guard (200..<300).contains(http.statusCode) else { return (data, http) }
         logRequest(
             "\(range ?? "whole") asked, answered \(http.statusCode) "
                 + "\(http.value(forHTTPHeaderField: "Content-Range") ?? "whole"), \(data.count) bytes",
@@ -492,6 +539,9 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// The status of the last request a server refused, for Can't Play This Video.
     var lastStatus: Int? { state.withLock(\.lastStatus) }
 
+    /// A playlist named a FairPlay key: the stream plays only in the page.
+    var isProtected: Bool { state.withLock(\.isProtected) }
+
     /// A playlist: fetched whole, rewritten, handed over.
     private func loadPlaylist(_ pending: PendingLoad, from url: URL, fetched: Fetched? = nil) async {
         do {
@@ -506,6 +556,14 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                     + "\(data.count) bytes: " + String(decoding: data.prefix(600), as: UTF8.self).debugDescription)
             let result = try PlaylistRewrite.rewrite(data, base: response.url ?? url)
             trace("rewritten: " + String(result.text.prefix(600)).debugDescription)
+            if result.usesFairPlay {
+                // Only an app's own content key session, or WebKit's with the page's key server,
+                // opens it: the player hands the video back to the page (`isProtected`).
+                state.withLock { $0.isProtected = true }
+                logOnce("Native player: the stream uses FairPlay, which only the page's own player can open")
+                fail(pending, URLError(.noPermissionsToReadFile))
+                return
+            }
             if !result.isMaster {
                 let (before, after) = state.withLock { state in
                     let before = state.mirrors
@@ -637,9 +695,11 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// connection midway; AVFoundation takes a request finished early as the end of the file, so
     /// the rest is asked for again from the next byte (`isFollowUp`), for as long as each answer
     /// brings some bytes (docs/research/2026-12-13-native-player-loading.md, gap 3).
-    private func startStream(_ pending: PendingLoad, from url: URL, offset: Int64, length: Int64?, isFollowUp: Bool) {
+    private func startStream(
+        _ pending: PendingLoad, from url: URL, offset: Int64, length: Int64?, isFollowUp: Bool, isRetry: Bool = false
+    ) {
         let open: @Sendable () -> Void = { [self] in
-            openStream(pending, from: url, offset: offset, length: length, isFollowUp: isFollowUp)
+            openStream(pending, from: url, offset: offset, length: length, isFollowUp: isFollowUp, isRetry: isRetry)
         }
         let now = state.withLock { state -> Bool in
             guard state.cancels[pending.id] != nil else { return false }
@@ -689,12 +749,24 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     }
 
     /// `startStream`, once the request has a place among `maxStreams`.
-    private func openStream(_ pending: PendingLoad, from url: URL, offset: Int64, length: Int64?, isFollowUp: Bool) {
+    private func openStream(
+        _ pending: PendingLoad, from url: URL, offset: Int64, length: Int64?, isFollowUp: Bool, isRetry: Bool
+    ) {
         let request = rules.request(
             for: url, range: PlaybackLoading.rangeHeader(offset: offset, length: length),
             timeout: PlaybackLoading.streamSilenceTimeout)
         let task = Self.streamSession.dataTask(with: request)
         let refusals = refusals
+        // A connection dropped before the first byte: the same request once more, as a browser
+        // does for an idempotent request on a reused connection the server closed.
+        var again: (@Sendable () -> Bool)?
+        if !isRetry {
+            again = { [self] in
+                guard state.withLock({ $0.cancels[pending.id] != nil }) else { return false }
+                startStream(pending, from: url, offset: offset, length: length, isFollowUp: isFollowUp, isRetry: true)
+                return true
+            }
+        }
         let delivery = FileStream(
             pending: pending, offset: offset, length: length, url: url, hops: hops, isFollowUp: isFollowUp,
             refused: { refusals.mark() }, log: { [self] line, unusual in logRequest(line, unusual: unusual) },
@@ -706,6 +778,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                     isFollowUp: true)
                 return true
             },
+            again: again,
             sameFile: { [self] total, tag in sameFile(total: total, tag: tag) },
             refusal: { [self] status in refusal(status: status) },
             ended: { [self] in streamEnded() },
@@ -767,6 +840,9 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
     private let short: @Sendable (Int64) -> Bool
     /// The rest of a range an earlier answer left short: AVFoundation has its type and length.
     private let isFollowUp: Bool
+    /// Asks for the same range again after a connection dropped before its first byte, true when
+    /// it did; nil on the retry itself, so a host that keeps dropping fails on the second drop.
+    private let again: (@Sendable () -> Bool)?
     /// `PlaybackLoader.sameFile`.
     private let sameFile: @Sendable (Int64?, String?) -> Bool
     /// `PlaybackLoader.refusal`.
@@ -800,7 +876,8 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
     init(
         pending: PendingLoad, offset: Int64, length: Int64?, url: URL, hops: MediaRedirects.LoaderHops,
         isFollowUp: Bool, refused: @escaping @Sendable () -> Void, log: @escaping @Sendable (String, Bool) -> Void,
-        short: @escaping @Sendable (Int64) -> Bool, sameFile: @escaping @Sendable (Int64?, String?) -> Bool,
+        short: @escaping @Sendable (Int64) -> Bool, again: (@Sendable () -> Bool)?,
+        sameFile: @escaping @Sendable (Int64?, String?) -> Bool,
         refusal: @escaping @Sendable (Int?) -> URLError, ended: @escaping @Sendable () -> Void,
         finish: @escaping @Sendable () -> Bool
     ) {
@@ -813,6 +890,7 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
         self.log = log
         self.short = short
         self.isFollowUp = isFollowUp
+        self.again = again
         self.sameFile = sameFile
         self.refusal = refusal
         self.ended = ended
@@ -958,6 +1036,16 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
             // Not unusual by itself: a server that caps its answers does this hundreds of times a film.
             log("file \(asked) answered \(delivered) bytes; asking for the rest", false)
             if short(delivered) { return }
+        }
+        let droppedEmpty = state.withLock { state -> Bool in
+            guard let again, (error as? URLError)?.code == .networkConnectionLost, !state.isDone, state.delivered == 0
+            else { return false }
+            state.isDone = true
+            return true
+        }
+        if droppedEmpty, let again {
+            log("file \(asked) dropped before its first byte; asking once more", true)
+            if again() { return }
         }
         end(error)
     }

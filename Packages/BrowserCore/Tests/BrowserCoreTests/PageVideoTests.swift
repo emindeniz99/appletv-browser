@@ -26,6 +26,14 @@ import Testing
         #expect(PageVideo(id: "1", src: src).playableURL == nil)
     }
 
+    @Test("A protected video (EME) plays in the page even with an http(s) source: only WebKit has its keys")
+    func protectedPlaysInPage() throws {
+        let video = try decode(#"{"id":"1","src":"https://cdn.example.com/master.m3u8","encrypted":true}"#)
+        #expect(video.isEncrypted)
+        #expect(video.playback == .inPage)
+        #expect(try decode(#"{"id":"1","src":"https://cdn.example.com/a.mp4"}"#).isEncrypted == false)
+    }
+
     @Test("HLS and MP4 sources over http(s) play natively")
     func webSourcesPlay() {
         let hls = "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"

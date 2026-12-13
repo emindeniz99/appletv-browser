@@ -118,7 +118,11 @@ enum PageScripts {
           if (!proto || window.__wbVideo) { return; }
           var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.__wbVideo;
           if (!handler) { return; }
-          var ids = new WeakMap(), next = 1, native = new WeakSet();
+          var ids = new WeakMap(), next = 1, native = new WeakSet(), encrypted = new WeakSet();
+          // A protected video says so by these events, which do not bubble: caught on the way down.
+          ['encrypted', 'webkitneedkey'].forEach(function(name) {
+            document.addEventListener(name, function(e) { if (e.target && e.target.tagName === 'VIDEO') { encrypted.add(e.target); } }, true);
+          });
           function idOf(v) { var id = ids.get(v); if (!id) { id = String(next++); ids.set(v, id); } return id; }
           var deepVideos = \#(PageFunctions.deepVideos), shadowRoots = \#(PageFunctions.shadowRoots);
           var pageShadowRoot = \#(PageFunctions.pageShadowRoot), composedParent = \#(PageFunctions.composedParent);
@@ -135,7 +139,8 @@ enum PageScripts {
             return {id: idOf(v), src: v.currentSrc || v.src || '', sources: sources, time: v.currentTime || 0,
                     duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended, rate: v.playbackRate || 1,
                     title: document.title || '', tracks: collectTracks(v, Date.now, \#(PageTextTrack.cueBudget)), preload: v.preload || '',
-                    pageCaptionsOn: !!document.querySelector(\#(JavaScript.stringLiteral(PageVideo.pageCaptionsSelector)))};
+                    pageCaptionsOn: !!document.querySelector(\#(JavaScript.stringLiteral(PageVideo.pageCaptionsSelector))),
+                    encrypted: !!(v.mediaKeys || v.webkitKeys) || encrypted.has(v)};
           }
           // Enlarged elements of this document (the in-page full screen), with their old style.
           var enlarged = [], savedOverflow = null;

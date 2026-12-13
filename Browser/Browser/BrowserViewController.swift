@@ -192,6 +192,9 @@ final class BrowserViewController: UIViewController {
     /// its hand-back (`NativePlayerSession`).
     private weak var nativePlayerTab: BrowserTab?
     private var nativePlayerDocument = 0
+    /// The native player asked its page for a fresh address and the page reloads for it
+    /// (`freshStream`): the new document is the player's own, its media stays paused under it.
+    private var nativePlayerRefreshesPage = false
     /// Looks for tabs nobody has looked at for a while and frees their engines (`IdleTabs`).
     private var idleTabTimer: Timer?
     /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
@@ -4735,6 +4738,63 @@ final class BrowserViewController: UIViewController {
         }
     }
 
+    /// Enlarges the page's own video to the screen (`PageScripts.fillVideo`), for a video only the
+    /// page can play: a `blob:` source, or protected content.
+    private func fillInPage(_ video: PageVideo, in tab: BrowserTab) async {
+        tab.webView?.reachesScreenEdges = true
+        if await tab.evaluateVideo(PageScripts.fillVideo(id: video.id)) == "1" {
+            inPageVideoTab = tab
+            toast.show(String(localized: "Playing in the page. Press Back to return."))
+        } else {
+            Diagnostics.log(.video, "The page's video could not be enlarged")
+            tab.webView?.reachesScreenEdges = false
+        }
+    }
+
+    /// A fresh address for the native player's video from its page (`PlaybackRecovery.Step.freshLink`):
+    /// reloads the frame the video plays in (the whole page for one in the main frame), waits up to
+    /// 20 s for the address it loads then (`StreamCapture.fresh`), pauses the page's media again
+    /// and gives the address with the Referer and cookies the first one got, and a prepared loader
+    /// when Check Video Streams is on. Nil when nothing came. AirSurf asks its page the same way
+    /// (docs/SOURCES.md).
+    private func freshStream(
+        in tab: BrowserTab, frame: WebKitFrameInfo?, checksStreams: Bool, userAgent: String?
+    ) async -> NativeVideoPlayer.FreshSource? {
+        let asked = Date()
+        let inMainFrame = frame?.isMainFrame ?? true
+        Diagnostics.log(
+            .video, "Native player: asking the page for a fresh address (\(inMainFrame ? "page" : "frame") reload)")
+        if inMainFrame {
+            nativePlayerRefreshesPage = true
+            tab.reload()
+        } else {
+            _ = await tab.webView?.evaluateVideo("location.reload(); '1'", in: frame)
+        }
+        defer { nativePlayerRefreshesPage = false }
+        let frameHost = inMainFrame ? nil : frame?.securityOrigin.host
+        var found: CapturedStream?
+        while found == nil, Date().timeIntervalSince(asked) < 20 {
+            try? await Task.sleep(for: .milliseconds(250))
+            found = tab.streams.fresh(since: asked, frameHost: frameHost, now: Date())
+        }
+        // The reloaded page starts its video again under the player.
+        tab.pauseMedia()
+        guard let found, tab === nativePlayerTab else { return nil }
+        let shown = tab.shownPage
+        let storedCookies = await tab.storedCookies()
+        let cookies = MediaRequest.cookies(storedCookies, for: found.url, page: shown, frameURL: found.frameURL)
+        let referrer = MediaRequest.referrer(mediaURL: found.url, referrerURL: found.frameURL ?? shown.committed)
+        let headers = referrer.value.map { ["Referer": $0] } ?? [:]
+        let loader =
+            checksStreams
+            ? await PlaybackLoader.prepare(
+                url: found.url,
+                rules: PlaybackRequestRules(
+                    headers: headers, cookies: cookies, userAgent: userAgent,
+                    logsAddresses: TestMode.mediaAddressLog)) : nil
+        return NativeVideoPlayer.FreshSource(url: found.url, headers: headers, cookies: cookies, loader: loader)
+    }
+
     /// Pauses the page's video, plays its source in AVPlayerViewController from the page's
     /// position, and writes the position back when the player closes. A video whose source
     /// AVPlayer cannot open (`blob:`, or none yet), or no video at all, plays the stream the page
@@ -4783,14 +4843,10 @@ final class BrowserViewController: UIViewController {
                 toast.show(String(localized: "This video plays only in its frame on the page"))
                 return
             }
-            tab.webView?.reachesScreenEdges = true
-            if await tab.evaluateVideo(PageScripts.fillVideo(id: video.id)) == "1" {
-                inPageVideoTab = tab
-                toast.show(String(localized: "Playing in the page. Press Back to return."))
-            } else {
-                Diagnostics.log(.video, "The page's video could not be enlarged")
-                tab.webView?.reachesScreenEdges = false
+            if video.isEncrypted {
+                Diagnostics.log(.video, "The page's video is protected (EME); it plays in the page's own player")
             }
+            await fillInPage(video, in: tab)
             return
         case .unavailable:
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
@@ -4856,8 +4912,8 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(
                 .video, "The video's address redirects to another host; its segments go there without a Referer")
         }
-        // Play Without Checking hands the address to AVFoundation, which has no redirect callback:
-        // the first-hop check runs when it is pressed, so the target it finds is fresh.
+        // A try without the loader hands the address to AVFoundation, which has no redirect callback:
+        // the first-hop check runs when it starts, so the target it finds is fresh.
         var uncheckedSource: NativeVideoPlayer.UncheckedSource?
         if checksStreams {
             uncheckedSource = { @MainActor in
@@ -4934,7 +4990,13 @@ final class BrowserViewController: UIViewController {
             subtitleDelay: subtitleDelay ?? 0,
             subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) },
             audioLanguage: remembered.audio, streamSubtitles: remembered.subtitles, loader: loader,
-            uncheckedSource: uncheckedSource, requestedAt: requestedAt)
+            uncheckedSource: uncheckedSource, requestedAt: requestedAt,
+            // A video whose page address expired too (signed, short-lived) gets a new one from the
+            // page, as AirSurf does: the video's frame loads again and what it loads is played.
+            freshLink: { [weak self, weak tab] in
+                guard let self, let tab else { return nil }
+                return await self.freshStream(in: tab, frame: frame, checksStreams: checksStreams, userAgent: userAgent)
+            })
         guard tab === currentTab, presentedViewController == nil, nativePlayer?.isInPictureInPicture ?? true else {
             return
         }
@@ -5037,6 +5099,12 @@ final class BrowserViewController: UIViewController {
                     [weak self] in self?.nativePlayer == nil
                 }
             }
+        }
+        // A protected stream (FairPlay), or a format the viewer asks the page to try, closes the
+        // player, which hands the video back playing; the page's own player, enlarged, plays it.
+        player.onPlayInPage = { [weak self, weak tab] in
+            guard let self, let tab, let video, frame == nil || frame?.isMainFrame == true else { return }
+            Task { await self.fillInPage(video, in: tab) }
         }
         nativePlayer = player
         isNativePlayerPrivate = tab.isPrivate
@@ -5466,6 +5534,9 @@ extension BrowserViewController: BrowserTabDelegate {
     func tabMediaDidChange(_ tab: BrowserTab) {
         // A new document in the tab the native player's video came from: the video plays on, and
         // the new page's media is its own again (`NativePlayerSession.holdsOwnerMedia`).
+        if tab === nativePlayerTab, nativePlayerRefreshesPage {
+            nativePlayerDocument = tab.documentCount
+        }
         if tab === nativePlayerTab, tab.documentCount != nativePlayerDocument, let player = nativePlayer {
             player.handle(.ownerNavigated)
             if !player.holdsOwnerMedia { tab.suspendMedia(false, for: .nativePlayer) }

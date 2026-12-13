@@ -36,6 +36,8 @@ VIDEO_25 = os.path.join(ASSETS, "test-25.mp4")
 # which a video that starts after a click may be an ad (/play-native).
 VIDEO_AD = os.path.join(ASSETS, "test-ad.mp4")
 VIDEO_FILM = os.path.join(ASSETS, "test-film.mp4")
+# The test video in a Matroska container, which AVFoundation does not open (/faults?mode=codec).
+VIDEO_MKV = os.path.join(ASSETS, "test.mkv")
 HLS = os.path.join(ASSETS, "hls")
 # The test video as AES-128 encrypted HLS, with its key (make_hls_encrypted).
 HLS_ENCRYPTED = os.path.join(ASSETS, "hls-encrypted")
@@ -105,7 +107,8 @@ def index(handler, query):
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
-            ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; drop: closes halfway through each range; star: no total in Content-Range; gzip: the whole file gzipped when offered; swap: the second half from another file; slow: 64 KB a second; token&gone=1: 410; start=N starts the page at N s)"),
+            ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; drop: closes halfway through each range; nobytes: closes the first answer to each range after its headers; star: no total in Content-Range; gzip: the whole file gzipped when offered; swap: the second half from another file; slow: 64 KB a second; token&gone=1: 410; start=N starts the page at N s)"),
+            ("/faults", "Streams that fail as the player's recovery ladder must handle (?mode=hang, outage&for=N, expire, expire-all, playlist-503-once, key-503-once, live&window=N, drm, eme, codec)"),
             ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
@@ -5992,7 +5995,7 @@ def hostile_range(handler, query):
     # (another length and ETag); slow answers 64 KB a second apart;
     # token&gone=1 answers 410 instead of 404 once the token is used up.
     mode = query.get("mode", ["cap"])[0]
-    mode = mode if mode in ("cap", "ignore", "token", "redirect", "drop", "star", "gzip", "swap", "slow") else "cap"
+    mode = mode if mode in ("cap", "ignore", "token", "redirect", "drop", "nobytes", "star", "gzip", "swap", "slow") else "cap"
     uses = query.get("uses", ["3"])[0]
     uses = uses if uses.isdigit() else "3"
     ttl = query.get("ttl", ["5"])[0]
@@ -6050,6 +6053,68 @@ def mirrors(handler, query):
         + "; }, 1000);</script>"
         "<p>Expect: Play Video plays the whole film: the segments the other name refuses come from this "
         "host. With bad=single, Can't Play This Video says the server answered 429.</p>",
+    )
+
+
+@route("/faults")
+def faults(handler, query):
+    # Streams that fail the way docs/research/2026-12-13-player-error-recovery.md measured, ported
+    # from its fault_server.py, for the native player's recovery ladder. Each mode is a query
+    # parameter; the media is the HLS copy (8.3 s segments, 30 s), served from /faults/media/ by
+    # send_faults, every request kept in /test-state's "media" list.
+    #   hang       seg002 (16.7 s to 25 s) sends its headers and then nothing for 60 s to every request
+    #              of the first player item that asks (a stall with no error); a new item gets it.
+    #   outage     every request, playlists too, is dropped (connection closed) from 6 s after the
+    #              first segment request, for ?for= seconds (15 by default; 45 and 90 for longer
+    #              drops): the network is gone.
+    #   expire     segment addresses carry the time the playlist was made and answer 403 once
+    #              ?after= seconds (12) have passed: a signed address that expired. expire-all
+    #              does the same to the playlists and to the page's own address, so only the page
+    #              gives a working one (a reload of it makes a new one).
+    #   playlist-503-once  the media playlist answers 503 (Retry-After: 1) the first time.
+    #   key-503-once       the AES-128 copy, whose key answers 503 the first time.
+    #   live       a live window of ?window= segments (3), one new every 8.3 s, looping the video.
+    #   drm        a media playlist with a FairPlay key (skd:, com.apple.streamingkeydelivery).
+    #   eme        the plain stream, whose video the page marks as protected the way an EME
+    #              player does: an `encrypted` event on it.
+    #   codec      a Matroska file, a container Apple TV cannot open.
+    # /outage and /expire pace their segments (segment n not before (n - 1) x 8 s after the
+    # first), so the player keeps fetching while it plays, as over a real network. ?start=N moves
+    # the page's video to N s first. The page reports its video's time every second
+    # (/test-state "faults").
+    mode = query.get("mode", ["hang"])[0]
+    modes = (
+        "hang", "outage", "expire", "expire-all", "playlist-503-once", "key-503-once", "live", "drm", "eme", "codec"
+    )
+    mode = mode if mode in modes else "hang"
+    number = lambda name, default: query.get(name, [""])[0] if query.get(name, [""])[0].isdigit() else default
+    extra = f"&for={number('for', '15')}&after={number('after', '12')}&window={number('window', '3')}"
+    if mode == "expire-all":
+        extra += f"&t={int(time.time())}"
+    src = "/faults/media/film.mkv" if mode == "codec" else f"/faults/media/master.m3u8?mode={mode}{extra}"
+    start = number("start", "0")
+    seek = (
+        f" v.addEventListener('loadedmetadata', function () {{ if (v.currentTime < 1) v.currentTime = {start}; }},"
+        " { once: true });"
+        if start != "0"
+        else ""
+    )
+    attributes = "autoplay muted" if start != "0" else "preload=none"
+    return page(
+        "A stream that fails",
+        f'<video id=v playsinline controls {attributes} width=640 src="{src}"></video>'
+        f"<script>var v = document.getElementById('v');{seek}"
+        + (
+            " window.addEventListener('load', function () {"
+            " setTimeout(function () { v.dispatchEvent(new Event('encrypted')); }, 300); });"
+            if mode == "eme"
+            else ""
+        )
+        + " setInterval(function () { "
+        + pack_report("faults", "t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '")
+        + "; }, 1000);</script>"
+        f"<p>Mode {html.escape(mode)}. Expect: the native player plays on past the fault, or, for drm "
+        "and codec, says so in plain words.</p>",
     )
 
 
@@ -6910,6 +6975,7 @@ class Handler(BaseHTTPRequestHandler):
             "/playlist-schemes/report",
             "/mirrors/report",
             "/hostile-range/report",
+            "/faults/report",
         ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
             # the visibility page's events as a list.
@@ -6926,6 +6992,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_schemes(url)
         if url.path.startswith("/mirrors/"):
             return self.send_mirrors(url)
+        if url.path.startswith("/faults/media/"):
+            return self.send_faults(url)
         if url.path == "/hostile-range/film.mp4":
             return self.send_hostile_range(url)
         if url.path.startswith("/live/"):
@@ -7467,6 +7535,25 @@ class Handler(BaseHTTPRequestHandler):
         total = "*" if mode == "star" else str(size + 1000 if swapped else size)
         headers = [("Accept-Ranges", "bytes"), ("Content-Range", f"bytes {start}-{end}/{total}")]
         headers.append(("ETag", '"film-2"' if swapped else '"film-1"'))
+        if mode == "nobytes" and len(data) > 2:
+            # The first answer to each range start since the last reset: headers, then the
+            # connection closes before a byte of the body, as a keep-alive connection the server
+            # timed out does. Counted in /test-state's "hostile-dropped".
+            with HOSTILE_LOCK:
+                dropped = STATE.setdefault("hostile-dropped", [])
+                first = start not in dropped
+                if first:
+                    dropped.append(start)
+            if first:
+                self.send_response(206)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Length", str(len(data)))
+                for name, value in headers:
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.flush()
+                self.close_connection = True
+                return
         if mode == "drop" and len(data) > 64 * 1024:
             # Promises the whole range, sends the first half, closes the connection: a connection lost
             # midway. Small ranges (AVFoundation's first, two bytes) are answered whole; URLSession
@@ -7541,6 +7628,133 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(429, "error code: 1015", "text/plain", [("Retry-After", "120")])
             return self.send_hls(name)
         return self.send(404, "No such file.", "text/plain")
+
+    def send_faults(self, url):
+        """/faults/media/: the playlists, keys and segments of /faults (see its comment). Every
+        request is kept in /test-state's "media" list with its time; state for the -once modes and
+        the pacing lives in /test-state too, so a reset starts each mode again."""
+        STATE.setdefault("media", []).append(
+            {
+                "path": url.path + (f"?{url.query}" if url.query else ""),
+                "range": self.headers.get("Range") or "",
+                "session": self.headers.get("X-Playback-Session-Id") or "",
+                "at": round(time.time(), 2),
+            }
+        )
+        del STATE["media"][:-300]
+        query = parse_qs(url.query)
+        name = os.path.basename(url.path)
+        mode = query.get("mode", [""])[0]
+        number = lambda key, default: int(query.get(key, [""])[0]) if query.get(key, [""])[0].isdigit() else default
+        hls_type = "application/vnd.apple.mpegurl"
+        once = STATE.setdefault("faults-once", {})
+        if name == "film.mkv":
+            if not os.path.isfile(VIDEO_MKV):
+                return self.send(404, "No Matroska copy; run the server once with ffmpeg on PATH.", "text/plain")
+            with open(VIDEO_MKV, "rb") as f:
+                return self.send(200, f.read(), "video/x-matroska")
+        keep = {k: v[0] for k, v in query.items() if k in ("mode", "for", "after", "t", "window")}
+        first = once.get("first-segment")
+        if mode == "outage" and first and 6 <= time.time() - first < 6 + number("for", 15):
+            self.close_connection = True
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            return
+        if mode == "expire-all" and time.time() - number("t", 0) > number("after", 12):
+            # The page's address, the playlists and the segments all carry the page's time.
+            return self.send(403, "The address expired.", "text/plain")
+        if name == "master.m3u8":
+            if mode == "expire":
+                keep["t"] = str(int(time.time()))
+            variant = "index.m3u8?" + "&".join(f"{k}={quote(v)}" for k, v in keep.items())
+            return self.send(200, f"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\n{variant}\n", hls_type)
+        if name == "index.m3u8":
+            if mode == "playlist-503-once" and not once.get("playlist"):
+                once["playlist"] = True
+                return self.send(503, "Busy.", "text/plain", [("Retry-After", "1")])
+            if mode == "expire" and "t" not in keep:
+                keep["t"] = str(int(time.time()))
+            suffix = "?" + "&".join(f"{k}={quote(v)}" for k, v in keep.items())
+            if mode == "live":
+                return self.send(200, self.faults_live(suffix, number("window", 3)), hls_type)
+            source = HLS_ENCRYPTED if mode == "key-503-once" else HLS
+            try:
+                with open(os.path.join(source, "index.m3u8")) as f:
+                    lines = f.read().splitlines()
+            except OSError:
+                return self.send(404, "No HLS copy; run the server once with ffmpeg on PATH.", "text/plain")
+            out = []
+            for line in lines:
+                if line.endswith(".ts"):
+                    line = f"{line}{suffix}"
+                elif line.startswith("#EXT-X-KEY"):
+                    line = re.sub(r'URI="[^"]*"', f'URI="key.bin{suffix}"', line)
+                elif line.startswith("#EXT-X-MEDIA-SEQUENCE") and mode == "drm":
+                    line += "\n" + (
+                        '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://faults-key",'
+                        'KEYFORMAT="com.apple.streamingkeydelivery",KEYFORMATVERSIONS="1"'
+                    )
+                out.append(line)
+            return self.send(200, "\n".join(out) + "\n", hls_type)
+        if name == "key.bin":
+            if mode == "key-503-once" and not once.get("key"):
+                once["key"] = True
+                return self.send(503, "Busy.", "text/plain", [("Retry-After", "1")])
+            with open(os.path.join(HLS_ENCRYPTED, "key.bin"), "rb") as f:
+                return self.send(200, f.read(), "application/octet-stream")
+        match = re.fullmatch(r"(seg|e)(\d+)\.ts", name)
+        if not match:
+            return self.send(404, "No such file.", "text/plain")
+        index = int(match.group(2))
+        if mode == "live":
+            # The first three segments are the full-length ones.
+            return self.send_hls(f"seg{index % 3:03d}.ts")
+        if mode in ("outage", "expire", "expire-all"):
+            # Paced like a network that only just keeps up, so later faults are met while playing.
+            first = once.setdefault("first-segment", time.time())
+            wait = first + (index - 1) * 8 - time.time()
+            if wait > 0:
+                time.sleep(min(wait, 30))
+            if mode == "expire-all" and time.time() - number("t", 0) > number("after", 12):
+                return self.send(403, "The address expired.", "text/plain")
+        if mode == "expire" and time.time() - number("t", 0) > number("after", 12):
+            return self.send(403, "The address expired.", "text/plain")
+        session = self.headers.get("X-Playback-Session-Id") or ""
+        if mode == "hang" and index == 2 and once.setdefault("hang-session", session) == session:
+            # Headers, then nothing, to every request of the first player item that asks (its
+            # X-Playback-Session-Id): AVFoundation asks again every 10 s or so and waits with no
+            # error. A new item has another session and is served.
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp2t")
+            self.send_header("Content-Length", str(os.path.getsize(os.path.join(HLS, name))))
+            self.end_headers()
+            self.wfile.flush()
+            time.sleep(60)
+            self.close_connection = True
+            return
+        if match.group(1) == "e":
+            path = os.path.join(HLS_ENCRYPTED, name)
+            if not os.path.isfile(path):
+                return self.send(404, "No such segment.", "text/plain")
+            with open(path, "rb") as f:
+                return self.send(200, f.read(), "video/mp2t")
+        return self.send_hls(name)
+
+    def faults_live(self, suffix, window):
+        """/faults?mode=live's playlist: a window of `window` segments (3 by default) that moves on
+        one segment every segment's length, looping the HLS copy's full segments, no end tag."""
+        length = 8.333333
+        window = max(2, min(window, 30))
+        newest = int((time.time() - LIVE_START) // length) + window - 1
+        first = max(0, newest - window + 1)
+        out = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:9", f"#EXT-X-MEDIA-SEQUENCE:{first}"]
+        for sequence in range(first, newest + 1):
+            if sequence > first and sequence % 3 == 0:
+                out.append("#EXT-X-DISCONTINUITY")
+            out += [f"#EXTINF:{length:.6f},", f"seg{sequence}.ts{suffix}"]
+        return "\n".join(out) + "\n"
 
     def send_named(self, path, other):
         """/schemes/named/<name>/: the playlists of /playlist-schemes?kind=named-<name>, every one
@@ -7703,6 +7917,17 @@ def make_hls():
         print(f"Rendered {HLS}")
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"No HLS copy ({error}); /stream will not load.", file=sys.stderr)
+
+
+def make_mkv():
+    """The test video copied into Matroska, a container Apple TV cannot open, for /faults?mode=codec."""
+    if os.path.exists(VIDEO_MKV) or not os.path.exists(VIDEO):
+        return
+    try:
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-i", VIDEO, "-c", "copy", VIDEO_MKV], check=True)
+        print(f"Rendered {VIDEO_MKV}")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No Matroska copy ({error}); /faults?mode=codec will not load.", file=sys.stderr)
 
 
 def make_hls_encrypted():
@@ -7903,6 +8128,7 @@ def main():
     make_hls()
     make_hls_encrypted()
     make_hls_split()
+    make_mkv()
     if args.now_playing_sim:
         watch_now_playing(args.now_playing_sim)
     https_port = args.port + 1 if args.https_port is None else args.https_port

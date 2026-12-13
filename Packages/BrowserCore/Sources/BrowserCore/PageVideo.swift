@@ -33,6 +33,10 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     /// The page's own captions button shows captions as on (`pageCaptionsSelector`): a player
     /// that hides the video's text tracks and draws the cues itself.
     public var pageCaptionsOn: Bool
+    /// The page set up Encrypted Media Extensions for the video (`mediaKeys`, WebKit's older
+    /// `webkitKeys`, or an `encrypted` or `webkitneedkey` event seen on it): FairPlay content
+    /// whose keys come from the page's own key server, which only WebKit's player can ask.
+    public var isEncrypted: Bool
 
     /// What marks a player's captions as on when the player draws them itself: a captions
     /// button whose class says so, or YouTube's pressed subtitles button. After Nebula's
@@ -44,7 +48,7 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     public init(
         id: String, src: String, sources: [String] = [], time: Double = 0, duration: Double? = nil,
         paused: Bool = true, rate: Double = 1, title: String = "", tracks: [PageTextTrack] = [], preload: String = "",
-        pageCaptionsOn: Bool = false
+        pageCaptionsOn: Bool = false, isEncrypted: Bool = false
     ) {
         self.id = id
         self.src = src
@@ -57,6 +61,7 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         self.tracks = tracks
         self.preload = preload
         self.pageCaptionsOn = pageCaptionsOn
+        self.isEncrypted = isEncrypted
     }
 
     public init(from decoder: any Decoder) throws {
@@ -75,10 +80,12 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         tracks = try container.decodeIfPresent([PageTextTrack].self, forKey: .tracks) ?? []
         preload = try container.decodeIfPresent(String.self, forKey: .preload) ?? ""
         pageCaptionsOn = try container.decodeIfPresent(Bool.self, forKey: .pageCaptionsOn) ?? false
+        isEncrypted = try container.decodeIfPresent(Bool.self, forKey: .isEncrypted) ?? false
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, src, sources, time, duration, paused, rate, title, tracks, preload, pageCaptionsOn
+        case isEncrypted = "encrypted"
     }
 
     /// The first source AVPlayer can open. Only http(s) URLs qualify: a `blob:` source is a
@@ -93,13 +100,15 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         /// In the native player, from this URL.
         case native(URL)
         /// Only in the page: its source is a `blob:` URL that AVPlayer cannot open (a file the
-        /// page fetched, or a Media Source stream), so the page's own element is enlarged.
+        /// page fetched, or a Media Source stream), or its content is protected (`isEncrypted`),
+        /// so the page's own element is enlarged.
         case inPage
         /// Nowhere: the video has no source yet, or one of a kind nothing here can play.
         case unavailable
     }
 
     public var playback: Playback {
+        if isEncrypted { return .inPage }
         if let url = playableURL { return .native(url) }
         if ([src] + sources).contains(where: { $0.lowercased().hasPrefix("blob:") }) { return .inPage }
         return .unavailable

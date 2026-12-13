@@ -283,6 +283,12 @@ enum TestMode {
     /// that plays with Check Video Streams off and not with it on.
     static let mediaAddressLog = LaunchArguments.current.bool("WBMediaAddressLog")
 
+    /// `-WBPlayerPause N`: the native player pauses itself 8 s after its first picture, for N
+    /// seconds, then plays again, as a viewer's Play/Pause would. The simulator's remote does not
+    /// pause a live stream in AVKit's player, and the live window test needs a pause
+    /// (`PlaybackHardening.testALiveStreamResumesAtItsLiveEdge`). 0, the default, never pauses.
+    static let playerPause = LaunchArguments.current.double("WBPlayerPause")
+
     /// Whether Safari's Develop menu on the Mac may inspect the pages: always in a Debug build,
     /// and with `-WBInspectable YES` in a Release one.
     static var inspectable: Bool {

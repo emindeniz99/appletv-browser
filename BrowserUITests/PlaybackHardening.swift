@@ -684,6 +684,217 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    // MARK: Recovery (docs/research/2026-12-13-player-error-recovery.md)
+
+    /// A segment whose server sends its headers and then nothing: AVFoundation waits forever with
+    /// no error, and the source B film froze so after a seek until the player was closed
+    /// (docs/bugs/2026-12-05-film-source-stalls-after-seek.md). The stall watchdog finds the
+    /// frozen clock and the ladder makes a new item at the position; the hung segment (16.7 s to
+    /// 25 s) answers the new item, and the film plays on past it.
+    @MainActor
+    func testStallWithoutAnErrorPlaysOn() throws {
+        let log = try expectFaultPlays("/faults?mode=hang", past: 20, within: 48)
+        XCTAssertTrue(appLog(log).contains("Native player: stalled at"), "the watchdog did not find the stall")
+    }
+
+    /// The network gone for 45 s, playlists and segments alike. AVFoundation alone gives up after
+    /// about 30 s and never asks again (the research note's probe); the player finds the stall,
+    /// sees the host silent, waits for it to answer and plays on from where it stopped.
+    @MainActor
+    func testPlaysOnAfterTheNetworkComesBack() throws {
+        let log = try expectFaultPlays("/faults?mode=outage&for=45", past: 20, within: 80)
+        XCTAssertTrue(appLog(log).contains("after the network came back"), "the player did not wait for the network")
+    }
+
+    /// Signed segment addresses that expire 12 s after the playlist was made (403): the player
+    /// reads every playlist again from the video's own address, which signs them afresh, and
+    /// plays on.
+    @MainActor
+    func testExpiredSegmentAddressesAreSignedAgain() throws {
+        let log = try expectFaultPlays("/faults?mode=expire&after=12", past: 26, within: 45)
+        XCTAssertTrue(appLog(log).contains("with every playlist fetched again"), "the playlists were not read again")
+    }
+
+    /// The page's own address expires too (403 for the playlists and segments 20 s after the page
+    /// loaded): reading the playlists again fails, so the player asks the page, which loads again
+    /// and gives a new address. The log has how long the page took.
+    @MainActor
+    func testAnExpiredPageAddressIsAskedForAgain() throws {
+        let app = launch(page: "/faults?mode=expire-all&after=20")
+        let container = clearAppLog()
+        resetState()
+        openNativePlayer(app)
+        let deadline = Date().addingTimeInterval(60)
+        var text = ""
+        while Date() < deadline, !app.buttons["OK"].exists {
+            text = appLog(container)
+            if text.contains("with the page's fresh address") { break }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTAssertTrue(text.contains("with the page's fresh address"), "the page gave no fresh address")
+        // It plays on to the end without the alert.
+        Thread.sleep(forTimeInterval: 8)
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video after the fresh address")
+        let measured = text.split(separator: "\n").filter { $0.contains("fresh address from the page") }
+        print("WB-FRESH-LINK \(measured.joined(separator: " | "))")
+    }
+
+    /// A media playlist that answers 503 once: the loader asks it again a second later itself,
+    /// so the item never fails and the ladder never starts over.
+    @MainActor
+    func testAPlaylistThatFailsOnceIsAskedAgain() throws {
+        let log = try expectFaultPlays("/faults?mode=playlist-503-once", past: 10, within: 20)
+        let text = appLog(log)
+        XCTAssertTrue(text.contains("answered 503; asking again in 1 s"), "the loader did not ask again")
+        XCTAssertFalse(text.contains("Native player: playing on from"), "the item failed and was made again")
+    }
+
+    /// The same for an AES-128 stream's key.
+    @MainActor
+    func testAKeyThatFailsOnceIsAskedAgain() throws {
+        let log = try expectFaultPlays("/faults?mode=key-503-once", past: 10, within: 20)
+        let text = appLog(log)
+        XCTAssertTrue(text.contains("answered 503; asking again in 1 s"), "the loader did not ask again")
+        XCTAssertFalse(text.contains("Native player: playing on from"), "the item failed and was made again")
+    }
+
+    /// A live stream with a 25 s window paused for 40 s: the window has moved on past the
+    /// position, and AVFoundation alone would play on from what it held, behind live for good
+    /// (the research note's probe resumed 23 s behind). When it plays again the player goes to
+    /// the live edge.
+    @MainActor
+    func testALiveStreamResumesAtItsLiveEdge() throws {
+        // The simulator's remote does not pause a live stream in AVKit's player: the player pauses
+        // itself for 40 s (`-WBPlayerPause`).
+        let app = launch(page: "/faults?mode=live", arguments: ["-WBPlayerPause", "40"])
+        let container = clearAppLog()
+        resetState()
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 58)
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video on the live stream")
+        XCTAssertTrue(appLog(container).contains("to the live edge"), "the player stayed behind the window")
+    }
+
+    /// A stream whose playlist names a FairPlay key: only WebKit's player, with the page's key
+    /// server, can open it. The player closes without an alert and hands the video back to the
+    /// page.
+    @MainActor
+    func testAFairPlayStreamGoesBackToThePage() throws {
+        let app = launch(page: "/faults?mode=drm")
+        let container = clearAppLog()
+        openNativePlayer(app)
+        var text = ""
+        let deadline = Date().addingTimeInterval(20)
+        while Date() < deadline, !text.contains("handed back to the page's own player") {
+            Thread.sleep(forTimeInterval: 1)
+            text = appLog(container)
+        }
+        XCTAssertTrue(text.contains("uses FairPlay"), "the loader did not see the FairPlay key")
+        XCTAssertTrue(text.contains("handed back to the page's own player"), "the player did not hand the video back")
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video for a protected stream")
+        // Closed: focus is back on Play Video, where it was.
+        expectFocus(app, on: "toolbar.pageOffer", "the browser after the protected stream", timeout: 10)
+    }
+
+    /// A page that set up EME for its video: Play Video never opens the native player, which has
+    /// no keys, and the page's own video is enlarged instead.
+    @MainActor
+    func testAnEMEVideoStaysInThePage() throws {
+        let app = launch(page: "/faults?mode=eme")
+        let container = clearAppLog()
+        Thread.sleep(forTimeInterval: 2)
+        ToolbarPath.raise(app)
+        let offer = app.buttons["toolbar.pageOffer"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 5), "no Play Video in the toolbar")
+        moveFocus(app, to: offer)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        let text = appLog(container)
+        XCTAssertTrue(text.contains("protected (EME)"), "the browser did not see the page's protected video")
+        XCTAssertFalse(text.contains("Native player: first picture"), "the native player opened a protected video")
+    }
+
+    /// A Matroska file, a container AVFoundation does not open: Can't Play This Video says so in
+    /// plain words, not AVFoundation's "Cannot Open", and offers the page's own player.
+    @MainActor
+    func testAFormatAppleTVCannotPlaySaysSo() throws {
+        let app = launch(page: "/faults?mode=codec")
+        openNativePlayer(app)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 30), "no Can't Play This Video for a Matroska file")
+        let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        XCTAssertTrue(texts.contains("Apple TV can't play this video's format."), "the alert said: \(texts)")
+        let page = alert.buttons["Play in the Page"].firstMatch
+        XCTAssertTrue(page.exists, "no Play in the Page")
+        moveFocus(app, to: page)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 10), "the alert stayed")
+    }
+
+    /// Plays `page` (a `/faults` mode) in the native player for `within` seconds or until the page's
+    /// time, read after Menu, can pass `seconds`: no alert may come, and the time handed back must
+    /// be past `seconds`. Returns the app's container, its log emptied at launch (`appLog`).
+    @MainActor @discardableResult
+    private func expectFaultPlays(
+        _ page: String, past seconds: Double, within: TimeInterval, waitForPage start: Double? = nil,
+        while act: ((XCUIApplication) -> Void)? = nil
+    ) throws -> URL? {
+        let app = launch(page: page)
+        let container = clearAppLog()
+        if let start {
+            XCTAssertNotNil(
+                waitForReport("faults", timeout: 20) { (Double($0["t"] ?? "") ?? 0) >= start },
+                "the page did not move to \(start) s")
+        }
+        resetState()
+        openNativePlayer(app)
+        let opened = Date()
+        act?(app)
+        let deadline = opened.addingTimeInterval(within)
+        while Date() < deadline {
+            if app.buttons["OK"].exists { break }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        let texts = app.alerts.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video for \(page): \(texts)")
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("faults") { (Double($0["t"] ?? "") ?? 0) >= seconds }
+        XCTAssertNotNil(
+            back,
+            "\(page) did not play past \(seconds) s: \(state()?["faults"] ?? "nothing"), \(state()?["media"] ?? "")")
+        return container
+    }
+
+    // MARK: The app's diagnostics log, as ClosedPagesTests reads it
+
+    /// The app's data container, found from the test runner's own, and its log emptied.
+    private func clearAppLog() -> URL? {
+        let bundle = (Bundle(for: Self.self).bundleIdentifier ?? "").replacingOccurrences(of: ".uitests", with: "")
+        let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let folders =
+            (try? FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil)) ?? []
+        let container = folders.first { folder in
+            let metadata = folder.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
+            return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == bundle
+        }
+        for file in logFiles(container) { try? FileManager.default.removeItem(at: file) }
+        return container
+    }
+
+    private func logFiles(_ container: URL?) -> [URL] {
+        guard let folder = container?.appending(path: "Library/Caches/Diagnostics") else { return [] }
+        return [folder.appending(path: "wb.1.log"), folder.appending(path: "wb.log")]
+    }
+
+    /// The app's diagnostics log; printed whole when a test needs to see it.
+    private func appLog(_ container: URL?) -> String {
+        let text = logFiles(container).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
+        print(
+            "WB-LOG-BEGIN\n\(text.split(separator: "\n").filter { $0.contains("Native player") }.joined(separator: "\n"))\nWB-LOG-END"
+        )
+        return text
+    }
+
     // MARK: The hand-off's own requests
 
     /// A counted token: the address works three times, then answers 404. WebKit's own `<video>`
@@ -744,22 +955,50 @@ nonisolated final class PlaybackHardening: XCTestCase {
         try expectHostileRangePlays("drop", starts: [nil])
     }
 
+    /// A server that closes a connection after the headers and before any byte, as a keep-alive
+    /// connection the server timed out does: the loader asks for that range once more itself, so
+    /// AVFoundation never sees the drop and the player needs no new item
+    /// (docs/research/2026-12-13-player-error-recovery.md, gap 8).
+    @MainActor
+    func testARangeDroppedBeforeItsFirstByteIsAskedAgain() throws {
+        let app = launch(page: "/hostile-range?mode=nobytes")
+        // After the launch: a freshly installed app has no container before its first one.
+        let container = clearAppLog()
+        resetState()
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 12)
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video")
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("hostile-range") { (Double($0["t"] ?? "") ?? 0) >= 8 }
+        XCTAssertNotNil(back, "the film did not play past 8 s: \(state()?["hostile-range"] ?? "nothing")")
+        let text = appLog(container)
+        XCTAssertTrue(text.contains("dropped before its first byte; asking once more"), "the loader did not ask again")
+        XCTAssertFalse(text.contains("Native player: playing on from"), "the player needed a new item")
+    }
+
     /// The length and the range flag the loader tells AVFoundation. `gzip` compresses the whole
     /// file when offered, which the loader offered; `ignore` answers 200 to every range, after
     /// which the loader told AVFoundation the film had no byte ranges at all
     /// (docs/research/2026-12-13-native-player-loading.md, gap 4). Both play. `star` gives no
-    /// total in Content-Range, which the loader once read as the part's length: AVFoundation
-    /// cannot stream a file of unknown length, so the honest end is Can't Play This Video with
-    /// Play Without Checking offered, not a film that stops after its first 64 KB.
+    /// total in Content-Range, which the loader once read as the part's length: the loader cannot
+    /// give AVFoundation a file of unknown length, so the player plays it once with AVFoundation's
+    /// own loading (owner, 2026-12-13: no Play Without Checking to press), not a film that stops
+    /// after its first 64 KB.
     @MainActor
     func testLengthAndRangesStayRightOnOddAnswers() throws {
         for mode in ["gzip", "ignore"] { try expectHostileRangePlays(mode) }
         let app = launch(page: "/hostile-range?mode=star")
+        let container = clearAppLog()
         resetState()
         openNativePlayer(app)
-        XCTAssertTrue(
-            app.buttons["Play Without Checking"].firstMatch.waitForExistence(timeout: 30),
-            "no Play Without Checking for a file of unknown length")
+        let deadline = Date().addingTimeInterval(30)
+        var text = ""
+        while Date() < deadline, !text.contains("without the browser's loader") {
+            Thread.sleep(forTimeInterval: 1)
+            text = appLog(container)
+        }
+        XCTAssertTrue(text.contains("without the browser's loader"), "a file of unknown length was not played directly")
+        XCTAssertFalse(app.buttons["Play Without Checking"].exists, "the alert still offers Play Without Checking")
     }
 
     /// A server that answers 410 Gone says the file is not coming back; 404 may be temporary. The
@@ -887,35 +1126,30 @@ nonisolated final class PlaybackHardening: XCTestCase {
             requests.contains { ($0["path"] ?? "").hasPrefix("/mirrors/seg/seg003.ts") && $0["host"] == host }
         }
         // Long enough to play from where it started past `seconds`, with a margin for the start.
+        // A refusal AVFoundation meets once playing (`later`) it retries quietly, and the item
+        // fails, and moves, only after the picture has waited on it some seconds: then the time
+        // to play on counts from the move.
         let playing = seconds - (start ?? 0) + 3
-        Thread.sleep(forTimeInterval: max(1, playing - Date().timeIntervalSince(opened)))
+        Thread.sleep(forTimeInterval: max(14, playing - Date().timeIntervalSince(opened)))
         XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video for \(page): \(moved)")
         pressMenu(app, until: [Self.surface])
         let back = waitForReport("mirrors") { (Double($0["t"] ?? "") ?? 0) >= seconds }
         XCTAssertNotNil(back, "\(page) did not play past \(seconds) s: \(state()?["mirrors"] ?? "nothing"), \(moved)")
     }
 
-    // MARK: Play Without Checking
+    // MARK: Playing without the loader
 
     /// A stream that fails through the browser's loader for a reason that is not a refusal (here a
-    /// server that answers only AVFoundation's own requests) offers Play Without Checking on Can't
-    /// Play This Video. Pressing it plays the same video with AVFoundation's loading, for that press
-    /// only: Check Video Streams stays on, so the next Play Video goes through the loader again and
-    /// fails again with the same offer.
+    /// server that answers only AVFoundation's own requests) plays once with AVFoundation's
+    /// loading, by itself: Can't Play This Video no longer asks the viewer to press Play Without
+    /// Checking (owner, 2026-12-13). Check Video Streams stays on, so the next Play Video goes
+    /// through the loader again first.
     @MainActor
-    func testPlayWithoutCheckingPlaysOnceAndKeepsTheSetting() throws {
+    func testAFailingLoaderPlaysDirectlyOnceAndKeepsTheSetting() throws {
         let app = launch(page: "/playlist-schemes?kind=player-only")
         resetState()
         openNativePlayer(app)
-        let unchecked = app.buttons["Play Without Checking"].firstMatch
-        XCTAssertTrue(unchecked.waitForExistence(timeout: 15), "Can't Play This Video has no Play Without Checking")
         let isMaster: ([String: String]) -> Bool = { $0["path"] == "/schemes/master.m3u8?kind=player-only" }
-        let refused = try waitForMedia { $0.contains { isMaster($0) && $0["session"] == "" } }
-        XCTAssertFalse(
-            refused.contains { isMaster($0) && $0["session"] != "" },
-            "AVFoundation loaded the master itself: \(refused)")
-        moveFocus(app, to: unchecked)
-        XCUIRemote.shared.press(.select)
         let played = try waitForMedia { requests in
             requests.contains { isMaster($0) && $0["session"] != "" }
                 && requests.contains { ($0["path"] ?? "").hasPrefix("/schemes/seg") }
@@ -923,32 +1157,32 @@ nonisolated final class PlaybackHardening: XCTestCase {
         Thread.sleep(forTimeInterval: 4)
         pressMenu(app, until: [Self.surface])
         let back = waitForReport("playlist-schemes") { (Double($0["t"] ?? "") ?? 0) >= 2 }
-        XCTAssertNotNil(back, "the video did not play without checking: \(played)")
+        XCTAssertNotNil(back, "the video did not play without the loader: \(played)")
+        XCTAssertTrue(
+            played.contains { isMaster($0) && $0["session"] == "" },
+            "the loader did not try the master first: \(played)")
+        XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video came up")
 
-        // Once only: the setting is still on, so the loader is used again and the server refuses it.
+        // Once only: the setting is still on, so the loader asks first again.
         resetState()
         openNativePlayer(app)
-        XCTAssertTrue(
-            app.buttons["Play Without Checking"].firstMatch.waitForExistence(timeout: 15),
-            "the second Play Video did not go through the loader again")
-        let again = try waitForMedia { $0.contains(where: isMaster) }
-        XCTAssertFalse(again.contains { isMaster($0) && $0["session"] != "" }, "the choice was remembered: \(again)")
-        let ok = app.buttons["OK"].firstMatch
-        moveFocus(app, to: ok)
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(ok.waitForNonExistence(timeout: 10), "OK did not close Can't Play This Video")
+        let again = try waitForMedia { $0.contains { isMaster($0) && $0["session"] == "" } }
+        XCTAssertTrue(again.contains { isMaster($0) && $0["session"] == "" }, "the loader was skipped: \(again)")
+        pressMenu(app, until: [Self.surface])
     }
 
     /// After the loader refused what a playlist named (here `file:` variant and subtitle playlists),
-    /// playing without the check is what a hostile page wants pressed, so the alert does not offer it.
+    /// playing without the check is what a hostile page wants, so the player never does it.
     @MainActor
-    func testNoPlayWithoutCheckingAfterARefusal() throws {
+    func testNoDirectPlayAfterARefusal() throws {
         let app = launch(page: "/playlist-schemes")
+        let container = clearAppLog()
         resetState()
         openNativePlayer(app)
         let ok = app.buttons["OK"].firstMatch
         XCTAssertTrue(ok.waitForExistence(timeout: 15), "no Can't Play This Video for a stream of file: playlists")
-        XCTAssertFalse(app.buttons["Play Without Checking"].exists, "Play Without Checking offered after a refusal")
+        XCTAssertFalse(
+            appLog(container).contains("without the browser's loader"), "played without the loader after a refusal")
         moveFocus(app, to: ok)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(ok.waitForNonExistence(timeout: 10), "OK did not close Can't Play This Video")
@@ -1267,7 +1501,8 @@ nonisolated final class PlaybackHardening: XCTestCase {
         openNativePlayer(app)
         let begin = waitForIPhoneReport { $0["event"] == "webkitbeginfullscreen" }
         XCTAssertNotNil(begin, "the page was not told its video went full screen: \(iPhoneReports())")
-        XCTAssertEqual(begin?["displaying"], "true", "webkitDisplayingFullscreen disagrees with the event: \(begin ?? [:])")
+        XCTAssertEqual(
+            begin?["displaying"], "true", "webkitDisplayingFullscreen disagrees with the event: \(begin ?? [:])")
         XCTAssertEqual(begin?["presentation"], "fullscreen", "webkitPresentationMode disagrees: \(begin ?? [:])")
         let line = app.staticTexts["Turkish subtitle"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 6), "the page's Turkish track did not start on")

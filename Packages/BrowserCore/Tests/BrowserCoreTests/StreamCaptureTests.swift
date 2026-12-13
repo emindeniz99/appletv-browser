@@ -144,5 +144,50 @@ import Testing
         #expect(StreamCapture.source(for: blob, captured: dash) == .inPage)
         #expect(StreamCapture.source(for: empty, captured: nil) == .unavailable)
         #expect(StreamCapture.source(for: nil, captured: nil) == .unavailable)
+        // A protected video's captured manifest is protected too: the page plays it.
+        let protected = PageVideo(id: "4", src: "blob:https://e.com/9", isEncrypted: true)
+        #expect(StreamCapture.source(for: protected, captured: stream) == .inPage)
+    }
+
+    // MARK: A fresh address from the page (the native player's recovery, freshLink)
+
+    private func stream(_ url: String, _ kind: CapturedStream.Kind, _ host: String = "e.com", at second: TimeInterval)
+        -> CapturedStream
+    {
+        CapturedStream(
+            url: URL(string: url) ?? URL(fileURLWithPath: "/"), kind: kind, frameHost: host, date: at(second))
+    }
+
+    @Test("Only what the page loaded after the player asked is fresh")
+    func freshOnlyAfterAsking() {
+        var capture = StreamCapture()
+        _ = capture.record(stream("https://e.com/old.m3u8", .manifest, at: 0))
+        #expect(capture.fresh(since: at(5), now: at(20)) == nil)
+        _ = capture.record(stream("https://e.com/new.m3u8?t=2", .manifest, at: 6))
+        #expect(capture.fresh(since: at(5), now: at(8))?.url.absoluteString == "https://e.com/new.m3u8?t=2")
+    }
+
+    @Test("A video element's source is taken at once; manifests wait until the burst settles")
+    func freshSettles() {
+        var capture = StreamCapture()
+        _ = capture.record(stream("https://e.com/master.m3u8", .manifest, at: 6))
+        _ = capture.record(stream("https://e.com/720.m3u8", .manifest, at: 6.4))
+        // The variant came 0.3 s ago: more may follow.
+        #expect(capture.fresh(since: at(5), now: at(6.7)) == nil)
+        // Settled: the burst's first manifest, the master playlist.
+        #expect(capture.fresh(since: at(5), now: at(7.5))?.url.absoluteString == "https://e.com/master.m3u8")
+        _ = capture.record(stream("https://e.com/film.mp4", .element, at: 7.6))
+        #expect(capture.fresh(since: at(5), now: at(7.6))?.kind == .element)
+    }
+
+    @Test("A reloaded frame's own captures count, not another frame's; DASH never")
+    func freshFromItsFrame() {
+        var capture = StreamCapture()
+        _ = capture.record(stream("https://ads.example/ad.m3u8", .manifest, "ads.example", at: 6))
+        _ = capture.record(stream("https://player.example/x.mpd", .dash, "player.example", at: 6))
+        #expect(capture.fresh(since: at(5), frameHost: "player.example", now: at(9)) == nil)
+        _ = capture.record(stream("https://cdn.example/x.m3u8", .manifest, "player.example", at: 7))
+        #expect(
+            capture.fresh(since: at(5), frameHost: "player.example", now: at(9))?.url.host() == "cdn.example")
     }
 }

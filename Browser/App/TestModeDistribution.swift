@@ -18,6 +18,7 @@ enum TestMode {
     static let privateTabs = false
     static let profile: String? = nil
     static let reducedResourceUsage = false
+    static let playerPause: Double = 0
     static let appearance: AppearanceChoice? = nil
     static let siriOnReturn: SiriCommand? = nil
     static let downAsSwipe = false

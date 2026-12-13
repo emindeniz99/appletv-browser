@@ -124,12 +124,30 @@ public struct StreamCapture: Sendable {
         return entries.last { $0.kind == .progressive }
     }
 
+    /// What the page loaded after `asked`, when the native player asked it for a fresh address
+    /// (its frame reloaded, `PlaybackRecovery.Step.freshLink`), from the frame of `frameHost` when
+    /// given: a `<video>` source at once, else the first manifest or file of what came since, once
+    /// nothing new has come for `settle` seconds, so a master playlist and its variants are all
+    /// in (AirSurf waits one second the same way). Nil while there is nothing yet. DASH never.
+    public func fresh(since asked: Date, frameHost: String? = nil, now: Date, settle: TimeInterval = 1)
+        -> CapturedStream?
+    {
+        let new = entries.filter {
+            $0.date >= asked && $0.kind != .dash && (frameHost == nil || $0.frameHost == frameHost)
+        }
+        if let element = new.last(where: { $0.kind == .element }) { return element }
+        guard let newest = new.last, now.timeIntervalSince(newest.date) >= settle else { return nil }
+        return new.first { $0.kind == .manifest } ?? new.first
+    }
+
     /// Where the native player gets its address when the user asks to play `video` (nil when the
     /// page has none the browser can reach): the video's own http(s) source; else, for a video
     /// whose source is `blob:` or missing, or no video at all, the captured stream; else the
     /// page's own enlarged video for a `blob:` source, else nothing.
     public static func source(for video: PageVideo?, captured: CapturedStream?) -> PlaybackSource {
         if case .native(let url) = video?.playback { return .video(url) }
+        // A protected video's captured stream is protected too.
+        if video?.isEncrypted == true { return .inPage }
         if let captured, captured.kind != .dash { return .stream(captured) }
         if video?.playback == .inPage { return .inPage }
         return .unavailable

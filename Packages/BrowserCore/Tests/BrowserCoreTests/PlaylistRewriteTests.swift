@@ -353,4 +353,34 @@ import Testing
             #expect(MediaLoaderAddress.original(of: try #require(URL(string: address))) == nil)
         }
     }
+
+    // MARK: FairPlay (the player's recovery, gap 5)
+
+    @Test(
+        "A FairPlay key, by its format or its skd: address, marks the stream as WebKit's alone",
+        arguments: [
+            #"#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://k1",KEYFORMAT="com.apple.streamingkeydelivery",KEYFORMATVERSIONS="1""#,
+            #"#EXT-X-KEY:METHOD=SAMPLE-AES-CTR,URI="https://keys.example/k",KEYFORMAT="com.apple.streamingkeydelivery""#,
+            #"#EXT-X-KEY:METHOD=SAMPLE-AES,URI="SKD://k2""#,
+        ])
+    func fairPlay(key: String) throws {
+        let result = try rewrite("#EXTM3U\n#EXT-X-TARGETDURATION:4\n\(key)\n#EXTINF:4,\nseg0.ts\n")
+        #expect(result.usesFairPlay)
+    }
+
+    @Test("AES-128 and a master's session key of another format are no FairPlay")
+    func notFairPlay() throws {
+        let aes = try rewrite(
+            "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n#EXTINF:4,\nseg0.ts\n")
+        #expect(!aes.usesFairPlay)
+        let widevine = try rewrite(
+            "#EXTM3U\n#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI=\"data:text/plain;base64,AAAA\","
+                + "KEYFORMAT=\"urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed\"\n"
+                + "#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n")
+        #expect(!widevine.usesFairPlay)
+        let fairPlaySession = try rewrite(
+            "#EXTM3U\n#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI=\"skd://k\","
+                + "KEYFORMAT=\"com.apple.streamingkeydelivery\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n")
+        #expect(fairPlaySession.usesFairPlay)
+    }
 }
