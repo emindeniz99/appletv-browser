@@ -109,6 +109,12 @@ enum PageAddOns {
     /// (`PageWorldNames`), for the userscripts' handlers and their page-value helper.
     static func scripts(for page: URL, isPrivate: Bool, log: Bool, names: PageWorldNames) -> [PageScript] {
         var scripts: [PageScript] = []
+        // Full Screen Like an iPhone: element full screen answers off in every frame, an embedded
+        // player's included, from document start, before the page's scripts ask.
+        if BrowserSettings.shared.isLikeIPhone(for: page, isPrivate: isPrivate) {
+            scripts.append(
+                PageScript(source: PageScripts.iPhoneFullScreen, injectionTime: 0, mainFrameOnly: false, world: .page))
+        }
         if ContentBlocker.isEnabled, !ContentBlocker.isBlockingOff(for: page, isPrivate: isPrivate) {
             let advanced = AdvancedBlocker.scripts(for: page, isPrivate: isPrivate, log: log && !isPrivate)
             if let source = advanced.page {

@@ -163,7 +163,9 @@ The menu started on Off. The page makes its track `hidden` and turns it to
 `showing` on `webkitbeginfullscreen`, and our shim never fires that event,
 so the native player saw a hidden track. Firing `webkitbeginfullscreen` and
 `webkitendfullscreen` around the native player in this mode would let such a
-page choose. Not built.
+page choose. Built the same day, with the setting below
+([`engine.md`](../engine.md#video), "Full Screen Like an iPhone"); the
+launch flag is gone.
 
 The native player still fetched `/test.mp4` a second time (three requests
 without the page's `Sec-GPC`, after the page's own). The iPhone answer fixes
@@ -183,6 +185,10 @@ the subtitles and leaves the 429 risk where it was.
   Keeps resume, speeds, subtitle styles, Skip Intro and every other native
   player feature. Needs the `webkitbeginfullscreen` pair above so a page's
   track starts in the state the page chose.
+  Shipped on 2026-12-13 as Full Screen Like an iPhone, on by default for
+  every site with a per-site Off: the video players measured kept their
+  buttons, and only a page that checks `fullscreenEnabled` for non-video
+  full screen lost it.
 - **Private API:** the probe reads class lists and swizzles
   `-[UIWindow makeKeyAndVisible]` only with its flag. The kept AVKit attempt
   calls unannounced initialisers by selector and would break silently when

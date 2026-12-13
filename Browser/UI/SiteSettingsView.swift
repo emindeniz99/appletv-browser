@@ -249,6 +249,13 @@ struct SiteSettingsForm: View {
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.videoStart")
             ChoiceRow(
+                "Full Screen Like an iPhone", selection: preference(\.likeIPhone),
+                choices: onOffChoices(fallback: inherited.isLikeIPhone(settings: settings.fullScreenLikeIPhone)),
+                about: About.fullScreenLikeIPhone
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.likeIPhone")
+            ChoiceRow(
                 "Let Clicks Through", selection: preference(\.clickThrough),
                 choices: onOffChoices(fallback: inherited.clicksThrough(settings: settings.clickThroughLayers)),
                 about: About.clickThrough
@@ -608,6 +615,7 @@ struct WebsiteSettingsView: View {
         case .tabSwitch: String(localized: "When You Switch Tabs")
         case .fullScreen: String(localized: "Full-Screen Player")
         case .videoStart: String(localized: "When You Start a Video")
+        case .likeIPhone: String(localized: "Full Screen Like an iPhone")
         case .clickThrough: String(localized: "Let Clicks Through")
         case .redirects: String(localized: "Automatic Redirects")
         case .reader: String(localized: "Use Reader Automatically")

@@ -207,6 +207,7 @@ const es: Record<Key, Text> = {
   "libKindTabSwitch": "Al cambiar de pestaña",
   "libKindFullScreen": "Reproductor a pantalla completa",
   "libKindVideoStart": "Al iniciar un vídeo",
+  "libKindLikeIPhone": "Pantalla completa como en el iPhone",
   "libKindClickThrough": "Dejar pasar los clics",
   "libKindRedirects": "Redirecciones automáticas",
   "libKindReader": "Usar el lector automáticamente",

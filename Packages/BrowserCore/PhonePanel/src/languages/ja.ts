@@ -195,6 +195,7 @@ const ja: Record<Key, Text> = {
   "libKindTabSwitch": "タブを切り替えたとき",
   "libKindFullScreen": "フルスクリーンプレーヤー",
   "libKindVideoStart": "ビデオを開始したとき",
+  "libKindLikeIPhone": "iPhoneのようなフルスクリーン",
   "libKindClickThrough": "クリックを通す",
   "libKindRedirects": "自動リダイレクト",
   "libKindReader": "リーダーを自動的に使用",

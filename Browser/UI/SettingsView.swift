@@ -347,6 +347,10 @@ struct SettingsView: View {
             )
             .accessibilityIdentifier("settings.videoStart")
             SettingToggle(
+                "Full Screen Like an iPhone", isOn: $settings.fullScreenLikeIPhone, about: About.fullScreenLikeIPhone
+            )
+            .accessibilityIdentifier("settings.fullScreenLikeIPhone")
+            SettingToggle(
                 "Remember Subtitle Language", isOn: $settings.rememberSubtitleLanguage,
                 about: About.rememberSubtitleLanguage
             )
@@ -1241,6 +1245,8 @@ enum About {
         "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
     static let checkVideoStreams: LocalizedStringKey =
         "The Native Player loads each video through the browser, so a video's playlist can name only web addresses. Turn it off if a site's video stops playing."
+    static let fullScreenLikeIPhone: LocalizedStringKey =
+        "Pages are told that only a video goes full screen, as on an iPhone. Players that add subtitles only for an iPhone then add them to the Native Player. A game's or slide show's own full-screen button may do nothing; turn this off for that site."
     static let clickThrough: LocalizedStringKey =
         "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay."
     static let rememberSubtitleLanguage: LocalizedStringKey =

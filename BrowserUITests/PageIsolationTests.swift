@@ -559,11 +559,15 @@ nonisolated final class PageIsolationTests: XCTestCase {
     /// full-screen calls only reach the browser there, and a Play/Pause press only reaches the app
     /// through the page's own media session handler. Their names, lengths and `new` answer as
     /// WebKit's do; their source and a stack through them do not
-    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md, What is left).
+    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md, What is left). The two
+    /// `…FullscreenEnabled` getters are Full Screen Like an iPhone's, on by default: they answer
+    /// false, as an iPhone does, so a player adds its subtitles as a track.
     private static let videoShim: Set<String> = [
         "HTMLVideoElement.prototype.webkitEnterFullscreen", "HTMLVideoElement.prototype.webkitEnterFullScreen",
         "HTMLVideoElement.prototype.webkitSupportsFullscreen (get)",
-        "HTMLVideoElement.prototype.webkitDisplayingFullscreen (get)", "Element.prototype.requestFullscreen",
+        "HTMLVideoElement.prototype.webkitDisplayingFullscreen (get)",
+        "HTMLVideoElement.prototype.webkitPresentationMode (get)", "Document.prototype.fullscreenEnabled (get)",
+        "Document.prototype.webkitFullscreenEnabled (get)", "Element.prototype.requestFullscreen",
         "Element.prototype.webkitRequestFullscreen", "Element.prototype.webkitRequestFullScreen",
         "MediaSession.prototype.setActionHandler",
     ]

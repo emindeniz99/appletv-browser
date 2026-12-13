@@ -1628,22 +1628,47 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    /// For Play Video when the main frame has no video: the main video of a frame from another
+    /// origin, asked in each frame that reported media, a playing one first. A film site's player
+    /// lives in such a frame, and only its own frame can read its text tracks or hear the
+    /// full-screen events.
+    func pickFramedVideo() async -> (video: PageVideo, frame: WebKitFrameInfo)? {
+        guard let webView else { return nil }
+        var found: (video: PageVideo, frame: WebKitFrameInfo)?
+        for frame in mediaFrames.values where !frame.isMainFrame {
+            guard let json = await webView.evaluateVideo(PageScripts.pickVideo(x: nil, y: nil), in: frame),
+                !json.isEmpty, let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+            else { continue }
+            if !video.paused { return (video, frame) }
+            if found == nil { found = (video, frame) }
+        }
+        return found
+    }
+
     /// The video `id` as the page reports it now, or nil once it is gone.
     func describeVideo(id: String) async -> PageVideo? {
         guard let json = await evaluateVideo(PageScripts.describeVideo(id: id)), !json.isEmpty else { return nil }
         return try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
     }
 
-    /// Pauses the page's copy of a video the native player now shows.
-    func pauseVideo(_ video: PageVideo, in frame: WebKitFrameInfo?) async {
-        _ = await webView?.evaluateVideo(PageScripts.pauseVideo(id: video.id), in: frame)
+    /// Pauses the page's copy of a video the native player now shows. With `like` (Full Screen Like
+    /// an iPhone) the page is told its video went full screen; answers whether each of the video's
+    /// text tracks shows after that, nil when the page did not say.
+    func pauseVideo(_ video: PageVideo, like: Bool, in frame: WebKitFrameInfo?) async -> [Bool]? {
+        let json = await webView?.evaluateVideo(PageScripts.pauseVideo(id: video.id, like: like), in: frame)
+        return json.flatMap { try? JSONDecoder().decode([Bool].self, from: Data($0.utf8)) }
     }
 
     /// Moves the page's video to where the native player stopped, at the speed it was left at
-    /// (nil leaves the page's own).
-    func restoreVideo(_ video: PageVideo, time: Double?, rate: Double?, in frame: WebKitFrameInfo?) async {
+    /// (nil leaves the page's own). With `like` the page is told its video left full screen; answers
+    /// how (`PageFunctions.fullscreenEvent`).
+    @discardableResult
+    func restoreVideo(
+        _ video: PageVideo, time: Double?, rate: Double?, like: Bool, in frame: WebKitFrameInfo?
+    ) async -> String? {
         lastMediaGesture = Date()
-        _ = await webView?.evaluateVideo(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
+        return await webView?.evaluateVideo(
+            PageScripts.restoreVideo(id: video.id, time: time, rate: rate, like: like), in: frame)
     }
 
     /// The hand-back ladder running for this tab (`HandbackReattach`); a new hand-back or a new

@@ -40,6 +40,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     case accentTheme, topShelf
     case minimumFontSize, textSize, boldText, hideStickyBars, readAloudSpeed
     case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer, videoStart
+    case fullScreenLikeIPhone
     case rememberSubtitleLanguage, rememberAudioLanguage, rememberSpeed
     case clickThroughLayers, blockRedirects, cookieBanners
     case restoreTabs, tabSwitchMedia
@@ -69,7 +70,8 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .accentTheme, .topShelf: .appearance
         case .minimumFontSize, .textSize, .boldText, .hideStickyBars, .readAloudSpeed: .reading
         case .userAgent, .cookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,
-            .fullScreenPlayer, .videoStart, .rememberSubtitleLanguage, .rememberAudioLanguage, .rememberSpeed,
+            .fullScreenPlayer, .videoStart, .fullScreenLikeIPhone, .rememberSubtitleLanguage, .rememberAudioLanguage,
+            .rememberSpeed,
             .clickThroughLayers, .blockRedirects:
             .general
         case .restoreTabs, .tabSwitchMedia: .tabs

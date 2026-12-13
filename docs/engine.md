@@ -5106,7 +5106,8 @@ fixed string in WebKit's shared failure handler; no AVPlayerViewController is
 made. WebKit leaves an empty window of its own key on screen, and the page
 believes its video is full screen
 ([`2026-12-13-webkit-video-fullscreen.md`](research/2026-12-13-webkit-video-fullscreen.md)). Element full screen is on ([Page full
-screen](#page-full-screen)), but a page's video plays best in AVKit, with
+screen](#page-full-screen)), though pages are told it is off unless Full
+Screen Like an iPhone is turned off (below). A page's video plays best in AVKit, with
 the TV's subtitles, speeds and resume. So the browser plays videos in its
 own AVPlayerViewController
 (`Browser/Video/NativeVideoPlayer.swift`, behaviour modelled on Nebula's native player):
@@ -5406,13 +5407,82 @@ own AVPlayerViewController
   `testBrokenVideoComesBackAfterTheNativePlayer`). A `load()` on a
   `preload=none` video does not free it in tvOS 27.2: WebKit loads it
   again anyway (`readyState` back to 4).
-- The page gets no `webkitbeginfullscreen` or `webkitendfullscreen`. In
-  tvOS 27.2, on the Apple TV and in the simulator, a `webkitendfullscreen`
-  dispatched from script on a video makes WebKit stop drawing it: the
-  video stays blank in the page, and black when enlarged again, while its
-  time still runs, until `load()` starts its media again. A test page that
-  enlarged and restored its own video kept it with the same CSS and no
-  event, and lost it with the event alone.
+- **Full Screen Like an iPhone** (2026-12-13): Settings > General, on by
+  default, and per site in This Site > Page and Website Settings. Pages are
+  told that element full screen is off: `document.fullscreenEnabled` and
+  `webkitFullscreenEnabled` answer false (`PageFunctions.iPhoneFullScreen`,
+  a per-load script in the page's world and every frame, decided by the
+  main page's site, so a change reloads the page). `requestFullscreen`
+  still works for a page that calls it without asking. A film site's
+  player adds its subtitles as a `<track kind=subtitles>` only where the
+  device looks like an iPhone or iPad (ours reports MacIntel with touch
+  points), both flags are false and the video has `webkitEnterFullscreen`.
+  Anywhere else it draws them into the page, where the native player never
+  sees them
+  ([`2026-12-13-script-drawn-subtitles-not-in-native-player.md`](bugs/2026-12-13-script-drawn-subtitles-not-in-native-player.md)).
+  With the setting, the page also gets `webkitbeginfullscreen` when the
+  native player opens for its video and `webkitendfullscreen` when it
+  closes. `webkitDisplayingFullscreen` and `webkitPresentationMode`
+  (`fullscreen`, else WebKit's own) agree with them throughout (the
+  bridge's `pause` and `restore`, `PageFunctions.fullscreenEvent`).
+  The begin event reaches the video before the player reads its tracks, so
+  a track the page shows on begin starts on in the player
+  (`PageVideo.startingSubtitles`). It ranks after a track the page already
+  showed and the page's own captions button, and after the viewer's
+  remembered choice (Off stays off), and before the system's caption
+  language.
+  The end event never goes to the video itself. WebKit's
+  `HTMLMediaElement::dispatchEvent` answers a `webkitendfullscreen` there
+  with an exit from video full screen (`HTMLMediaElement.cpp`, WebKit
+  7625.2.8.13.1), and in tvOS 27.2 the video then stops drawing: blank in
+  the page, black when enlarged again, its time still running, until
+  `load()`. That is why both events were dropped on 2026-11-07 (dbf03728):
+  a test page kept its video through the same CSS without the event and
+  lost it with the event alone. Now the end event goes to the video's user
+  agent shadow root, `composed`, so it reaches the page's listeners on the
+  video with the video as its target, and the media element never handles
+  it. The bridge's world reads that root (closed roots, tvOS 27). A video
+  that never showed its controls has no root until `controls` is set, so
+  the bridge sets the attribute and puts it back at once. With no root at
+  all the page gets no end event. The log names the route: `Hand-back: the
+  page was told its video left full screen (shadow)`, or `controls`, or
+  `none`. In the simulator (tvOS 27.2, 2026-12-13), `/iphone-subtitles`
+  added its track, the player started on Türkçe without the Subtitles
+  menu, and the page heard both events (`shadow`). `/fullscreen`'s
+  videos, which have no `controls`, got the end event by `controls` and
+  stayed drawn, without controls.
+  On the Apple TV (2026-12-13, ed17b25c) the film site's player showed
+  its Turkish subtitles in the native player, and after three skips
+  forward the lines matched the subtitle file's cue times (a cue from
+  15:53.87 to 15:55.22 showed at 15:54, the next, from 15:56.91, at
+  15:57). That player adds its track only after its own play button
+  starts it and while its own subtitle choice is on, which it is by
+  default for a film in its original language; a dubbed one gets only
+  the forced Turkish subtitles. Play Video on a page whose player was
+  never started finds no track, so the film starts from the site's play
+  button: with When You Start a Video set to Open the Native Player, that
+  press opens the player with the track. Play Video reaches a player in
+  a frame from another site too: when the main frame has no video, it
+  asks the frames that reported media for theirs, a playing one first
+  (`BrowserTab.pickFramedVideo`). Before that it played the stream the
+  frame had loaded, with no tracks and no events
+  (`testIPhoneOnlySubtitlesInAFrameFromAnotherSite`).
+  What the answer costs: a page that checks `fullscreenEnabled` before its
+  own full-screen button hides the button or does nothing. In the
+  simulator (2026-12-13, setting on against off), the screenfull library's
+  demo said "Supported/allowed: false" and its Request button did nothing;
+  off, it made its container full screen. Video players were not hurt:
+  YouTube's mobile page kept its Enter full screen button, which opened the
+  native player, and the Internet Archive's embedded JW Player kept its
+  button, which made its container full screen through `requestFullscreen`
+  and opened the native player. So the default is on for every site, and a
+  game, slide show or gallery that loses its button gets it back with This
+  Site > Full Screen Like an iPhone > Off. With the setting off, pages see
+  element full screen as WebKit has it and get neither event.
+  Tests: `PlaybackHardening.testIPhoneOnlySubtitlesShowWithoutTheMenu`,
+  `testWithoutIPhoneFullScreenThePageDrawsItsSubtitles`,
+  `testHLSSubtitleRenditionWithIPhoneFullScreen`, and
+  `IPhoneFullScreenTests.swift`.
 - A video opened again from its start (the page at less than 5 s) starts
   where the player last stopped in it, if that was saved (see
   [`storage.md`](storage.md#the-churn-suite)). The position is saved
@@ -6376,7 +6446,9 @@ Element full screen (`WKPreferences.isElementFullscreenEnabled`) is on for
 every web view, so a page's `requestFullscreen` works: a game, a slide
 show, a map or a player's container fills the screen, and the page sees
 `fullscreenElement`, `:fullscreen` and `fullscreenchange` as in any
-browser. Before, the preference was off and the request went to the
+browser. By default pages are told it is off, as on an iPhone, and only a
+page that asks anyway gets it; a page that checks `fullscreenEnabled` first
+needs This Site > Full Screen Like an iPhone > Off ([Video](#video)). Before, the preference was off and the request went to the
 native player alone; the page never saw full screen, so a player that
 waits for `fullscreenchange` could leave its button in the wrong state.
 

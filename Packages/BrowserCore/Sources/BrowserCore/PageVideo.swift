@@ -125,11 +125,13 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     /// file to fetch or cues the page has already loaded. Chapters, descriptions and
     /// metadata tracks are not for reading on screen.
     public var subtitleTracks: [PageTextTrack] {
-        tracks.filter { track in
-            let kind = track.kind.lowercased()
-            guard kind == "subtitles" || kind == "captions" else { return false }
-            return track.url != nil || !(track.cues ?? []).isEmpty
-        }
+        tracks.filter(isSubtitleTrack)
+    }
+
+    private func isSubtitleTrack(_ track: PageTextTrack) -> Bool {
+        let kind = track.kind.lowercased()
+        guard kind == "subtitles" || kind == "captions" else { return false }
+        return track.url != nil || !(track.cues ?? []).isEmpty
     }
 
     /// The subtitle track to start with: the one the page is showing, so captions the user
@@ -156,6 +158,33 @@ public struct PageVideo: Decodable, Equatable, Sendable {
             if let match = tracks.firstIndex(where: { base($0.language) == language }) { return match }
         }
         return tracks.firstIndex { $0.isDefault } ?? 0
+    }
+
+    /// The subtitle track the native player starts with, everything weighed (an index into
+    /// `subtitleTracks`, nil for off). A track the page shows, or its own captions shown as on,
+    /// win as in `startingSubtitleIndex`: the viewer turned them on in the page. Then the
+    /// remembered choice (`remembered`, from `PlayerChoices.subtitleStart`). Then a track the page
+    /// switched to `showing` when it was told its video went full screen (`shownOnBegin`, each of
+    /// `tracks`' modes after `webkitbeginfullscreen`, Full Screen Like an iPhone): the page's own
+    /// default for its full-screen player, as on an iPhone. Then the system's captions setting.
+    /// `shownOnBegin` counts only while it lists as many tracks as `tracks`: a page that added or
+    /// removed one in between gives indexes that no longer match.
+    public func startingSubtitles(
+        captionsAlwaysOn: Bool, preferredLanguages: [String], remembered: PlayerChoices.SubtitleStart?,
+        shownOnBegin: [Bool]?
+    ) -> Int? {
+        if let showing = initialSubtitleIndex { return showing }
+        if pageCaptionsOn, !subtitleTracks.isEmpty { return 0 }
+        switch remembered {
+        case .off?: return nil
+        case .track(let index)?: return index
+        case nil: break
+        }
+        if let shownOnBegin, shownOnBegin.count == tracks.count {
+            let subtitles = tracks.indices.filter { isSubtitleTrack(tracks[$0]) }
+            if let index = subtitles.firstIndex(where: { shownOnBegin[$0] }) { return index }
+        }
+        return startingSubtitleIndex(captionsAlwaysOn: captionsAlwaysOn, preferredLanguages: preferredLanguages)
     }
 
     /// Where the native player starts: where the page video is, except that a video that

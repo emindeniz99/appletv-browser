@@ -195,6 +195,7 @@ const ko: Record<Key, Text> = {
   "libKindTabSwitch": "탭을 전환할 때",
   "libKindFullScreen": "전체 화면 플레이어",
   "libKindVideoStart": "비디오를 시작할 때",
+  "libKindLikeIPhone": "iPhone처럼 전체 화면",
   "libKindClickThrough": "클릭 통과시키기",
   "libKindRedirects": "자동 리디렉션",
   "libKindReader": "자동으로 읽기 도구 사용",

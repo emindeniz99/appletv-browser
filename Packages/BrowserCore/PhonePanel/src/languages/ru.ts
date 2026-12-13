@@ -213,6 +213,7 @@ const ru: Record<Key, Text> = {
   "libKindTabSwitch": "При переключении вкладок",
   "libKindFullScreen": "Полноэкранный плеер",
   "libKindVideoStart": "При запуске видео",
+  "libKindLikeIPhone": "Полный экран как на iPhone",
   "libKindClickThrough": "Пропускать нажатия",
   "libKindRedirects": "Автопереадресация",
   "libKindReader": "Автовключение режима «Для чтения»",
