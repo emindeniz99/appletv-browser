@@ -113,9 +113,7 @@ enum MediaRedirects {
     /// `request` (the next hop) with only the headers the rule keeps. URLSession has copied the
     /// headers set by hand onto it.
     private nonisolated static func applying(to request: URLRequest, from previous: URLRequest?) -> URLRequest {
-        guard let from = previous?.url, let to = request.url else { return request }
-        var next = request
-        next.allHTTPHeaderFields = MediaRequest.redirectHeaders(request.allHTTPHeaderFields ?? [:], from: from, to: to)
-        return next
+        guard let from = previous?.url else { return request }
+        return MediaRequest.redirected(request, from: from)
     }
 }

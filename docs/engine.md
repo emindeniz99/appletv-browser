@@ -5917,7 +5917,11 @@ own AVPlayerViewController
     name is fetched once in `prepare` and handed to AVFoundation's first
     request for it. A progressive file still costs the sniff plus
     AVFoundation's ranges. Folding the sniff into the first range would need
-    a held, suspended stream and was left out.
+    a held, suspended stream and was left out. Following that first hop itself
+    exposed an older bug in every redirect the app follows: setting
+    `allHTTPHeaderFields` on the next request adds and replaces fields but
+    removes none, so the Referer and the cookie went on to another host.
+    `MediaRequest.redirected` now removes each dropped field by name.
     `PlaybackHardening.testCountedAddressIsNotSpentBeforePlayback`
     (`/hostile-range?mode=token&uses=3`) and
     `testShortLivedRedirectTargetIsFetchedAfresh` (`mode=redirect&ttl=5`, a
