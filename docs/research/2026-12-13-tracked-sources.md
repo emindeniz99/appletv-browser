@@ -11,7 +11,7 @@ their rows are left to it. Each idea was checked against main at
 `7f114b0b` (v0.5.1).
 
 We built, ran and installed nothing. We read the sources through `gh api`
-and blobless clones under `/Volumes/T7Data/downloads/appletv-browser/`. A
+and blobless clones kept outside the repository. A
 repository without a licence gives ideas and behaviour only, never code.
 
 ## Summary
