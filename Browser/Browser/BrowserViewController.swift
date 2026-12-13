@@ -4903,25 +4903,26 @@ final class BrowserViewController: UIViewController {
         // remembered subtitle choice: the viewer turned them on in the page.
         let profileSettings = settings
         let remembered = profileSettings.playerStart(for: pageURL)
-        var initialSubtitles = video?.startingSubtitleIndex(
-            captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
-            preferredLanguages: NativeVideoPlayer.systemCaptionLanguages)
-        if video?.initialSubtitleIndex == nil, video?.pageCaptionsOn != true {
-            switch PlayerChoices.subtitleStart(remembered: remembered.subtitles, languages: subtitles.map(\.language)) {
-            case .off?: initialSubtitles = nil
-            case .track(let index)?: initialSubtitles = index
-            case nil: break
-            }
+        let rememberedSubtitles = PlayerChoices.subtitleStart(
+            remembered: remembered.subtitles, languages: subtitles.map(\.language))
+        func initialSubtitles(shownOnBegin: [Bool]?) -> Int? {
+            video?.startingSubtitles(
+                captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
+                preferredLanguages: NativeVideoPlayer.systemCaptionLanguages, remembered: rememberedSubtitles,
+                shownOnBegin: shownOnBegin)
         }
+        // Full Screen Like an iPhone: the page is told its video went full screen as the player
+        // opens, and left it as it closes, as iPhone Safari tells it (`PageFunctions.fullscreenEvent`).
+        let likeIPhone = profileSettings.isLikeIPhone(for: pageURL, isPrivate: tab.isPrivate)
         // Now Playing shows the player's title too; a private tab shows only "Private Tab".
-        let source = NativeVideoPlayer.Source(
+        var source = NativeVideoPlayer.Source(
             url: playURL, title: tab.isPrivate ? String(localized: "Private Tab") : title,
             startTime: resumeTime ?? video?.startTime ?? 0,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
             headers: headers, cookies: cookies,
             // The agent the page's own requests carry, so the host sees the same browser.
             userAgent: userAgent, mimeType: mimeType, subtitles: subtitles,
-            initialSubtitles: initialSubtitles,
+            initialSubtitles: initialSubtitles(shownOnBegin: nil),
             isResuming: resumeTime != nil,
             rate: remembered.speed ?? PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
             subtitleDelay: subtitleDelay ?? 0,
@@ -4935,7 +4936,9 @@ final class BrowserViewController: UIViewController {
         // its page gets the time back.
         nativePlayer?.handle(.anotherVideo)
         if let video {
-            await tab.pauseVideo(video, in: frame)
+            // A page that shows its track once told it went full screen has it shown in the player.
+            let shown = await tab.pauseVideo(video, like: likeIPhone, in: frame)
+            if likeIPhone { source.initialSubtitles = initialSubtitles(shownOnBegin: shown) }
         } else {
             // The video sits where no script of ours reaches (a frame from another origin).
             tab.pauseMedia()
@@ -5019,7 +5022,11 @@ final class BrowserViewController: UIViewController {
             // page's stream to its live edge instead (`HandbackReattach`).
             let time = ending.isLive ? nil : ending.handbackTime
             Task {
-                await tab.restoreVideo(video, time: time, rate: rate, in: frame)
+                let told = await tab.restoreVideo(video, time: time, rate: rate, like: likeIPhone, in: frame)
+                if likeIPhone {
+                    Diagnostics.log(
+                        .video, "Hand-back: the page was told its video left full screen (\(told ?? "no answer"))")
+                }
                 tab.reattachVideo(video, time: time, live: ending.isLive, play: ending.wasPlaying, in: frame) {
                     [weak self] in self?.nativePlayer == nil
                 }

@@ -95,6 +95,9 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var fullScreen: FullScreenPlayer?
     /// Whether a video the viewer starts opens in the native player; nil follows Settings.
     public var videoStart: VideoStart?
+    /// Full Screen Like an iPhone (docs/engine.md, Video): pages are told only a video goes full
+    /// screen, as iPhone Safari tells them; nil follows Settings.
+    public var likeIPhone: Bool?
     /// Let Clicks Through (`ClickCatchers`) on or off; nil follows Settings.
     public var clickThrough: Bool?
     /// Automatic Redirects (`RedirectGuard`): Block or Allow; nil follows Settings.
@@ -109,7 +112,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         textSize: Int? = nil, boldText: Bool? = nil, hideStickyBars: Bool? = nil, strict: Bool? = nil,
         referrer: SiteReferrer? = nil, tabSwitch: TabSwitchMedia? = nil, fullScreen: FullScreenPlayer? = nil,
         videoStart: VideoStart? = nil, clickThrough: Bool? = nil, redirects: SiteRedirects? = nil,
-        reader: Bool? = nil
+        reader: Bool? = nil, likeIPhone: Bool? = nil
     ) {
         self.site = site.lowercased()
         self.requestAs = requestAs
@@ -130,6 +133,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         self.clickThrough = clickThrough
         self.redirects = redirects
         self.reader = reader
+        self.likeIPhone = likeIPhone
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -152,6 +156,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         case clickThrough = "c"
         case redirects = "e"
         case reader = "rd"
+        case likeIPhone = "i"
     }
 
     /// Reads a stored record. A choice whose value this version does not know (a Pointer Mode
@@ -184,6 +189,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         clickThrough = try c.decodeIfPresent(Bool.self, forKey: .clickThrough)
         redirects = Self.choice(c, .redirects)
         reader = try c.decodeIfPresent(Bool.self, forKey: .reader)
+        likeIPhone = try c.decodeIfPresent(Bool.self, forKey: .likeIPhone)
     }
 
     /// One of the record's named choices, or nil (Default) when it is missing or not one this
@@ -211,7 +217,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
             && copy.popups == nil && copy.javaScript == nil && copy.minimumFontSize == nil && copy.textSize == nil
             && copy.boldText == nil && copy.hideStickyBars == nil && copy.strict == nil && copy.referrer == nil
             && copy.tabSwitch == nil && copy.fullScreen == nil && copy.videoStart == nil && copy.clickThrough == nil
-            && copy.redirects == nil && copy.reader == nil
+            && copy.redirects == nil && copy.reader == nil && copy.likeIPhone == nil
     }
 
     /// Whether this record covers `site` (a host as `SiteList.site(of:)` gives it): the same site
@@ -259,6 +265,9 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
 
     /// Whether the site's invisible click-catching layers let clicks through.
     public func clicksThrough(settings: Bool) -> Bool { clickThrough ?? settings }
+
+    /// Whether the site's pages are told only a video goes full screen (Full Screen Like an iPhone).
+    public func isLikeIPhone(settings: Bool) -> Bool { likeIPhone ?? settings }
 
     /// Whether the site's pages stop automatic redirects to other sites.
     public func blocksRedirects(settings: Bool) -> Bool { SiteRedirects.blocks(site: redirects, settings: settings) }
@@ -333,6 +342,7 @@ public struct SitePreferenceList: Codable, Equatable, Sendable {
             result.clickThrough = result.clickThrough ?? entry.clickThrough
             result.redirects = result.redirects ?? entry.redirects
             result.reader = result.reader ?? entry.reader
+            result.likeIPhone = result.likeIPhone ?? entry.likeIPhone
         }
         return result
     }
@@ -361,8 +371,8 @@ public enum WebsiteSettingsIndex {
     /// What a site has set, for the list's subtitle.
     public enum Kind: String, CaseIterable, Comparable, Sendable {
         case zoom, requestAs, dark, minimumFontSize, textSize, boldText, hideStickyBars, pointer, autoplay, popups
-        case javaScript, strict, referrer, tabSwitch, fullScreen, videoStart, clickThrough, redirects, reader
-        case blockingOff, bannersOff
+        case javaScript, strict, referrer, tabSwitch, fullScreen, videoStart, likeIPhone, clickThrough, redirects
+        case reader, blockingOff, bannersOff
         case parametersKept, siteRules
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool {
@@ -409,6 +419,7 @@ public enum WebsiteSettingsIndex {
             if entry.tabSwitch != nil { set.insert(.tabSwitch) }
             if entry.fullScreen != nil { set.insert(.fullScreen) }
             if entry.videoStart != nil { set.insert(.videoStart) }
+            if entry.likeIPhone != nil { set.insert(.likeIPhone) }
             if entry.clickThrough != nil { set.insert(.clickThrough) }
             if entry.redirects != nil { set.insert(.redirects) }
             if entry.reader != nil { set.insert(.reader) }

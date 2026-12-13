@@ -202,6 +202,7 @@ const en = {
   libKindTabSwitch: 'When You Switch Tabs',
   libKindFullScreen: 'Full-Screen Player',
   libKindVideoStart: 'When You Start a Video',
+  libKindLikeIPhone: 'Full Screen Like an iPhone',
   libKindClickThrough: 'Let Clicks Through',
   libKindRedirects: 'Automatic Redirects',
   libKindReader: 'Use Reader Automatically',

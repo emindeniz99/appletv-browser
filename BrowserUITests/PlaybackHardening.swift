@@ -1247,6 +1247,103 @@ nonisolated final class PlaybackHardening: XCTestCase {
         pressMenu(app, until: [Self.surface])
     }
 
+    // MARK: Full Screen Like an iPhone
+
+    /// A film site's player adds its subtitles as a `<track>` only on an iPhone: a touch device whose
+    /// element full screen is off, with a video that has `webkitEnterFullscreen`. The track stays
+    /// hidden until `webkitbeginfullscreen`, when the page shows it. With Full Screen Like an iPhone
+    /// (on by default) the page takes that path, the browser tells it when the native player opens,
+    /// and the player starts on the page's Turkish track without the Subtitles menu
+    /// (docs/bugs/2026-12-13-script-drawn-subtitles-not-in-native-player.md). Off in the menu still
+    /// turns them off, and closing the player tells the page its video left full screen.
+    @MainActor
+    func testIPhoneOnlySubtitlesShowWithoutTheMenu() throws {
+        resetState()
+        let app = launch(page: "/iphone-subtitles", arguments: ["-settings.playerChoices", ""])
+        let load = try XCTUnwrap(
+            waitForIPhoneReport { $0["event"] == "load" }, "the page did not report: \(iPhoneReports())")
+        XCTAssertEqual(load["way"], "track", "the page did not take the iPhone path: \(load)")
+        XCTAssertEqual(load["fullscreenEnabled"], "false", "\(load)")
+        openNativePlayer(app)
+        let begin = waitForIPhoneReport { $0["event"] == "webkitbeginfullscreen" }
+        XCTAssertNotNil(begin, "the page was not told its video went full screen: \(iPhoneReports())")
+        XCTAssertEqual(begin?["displaying"], "true", "webkitDisplayingFullscreen disagrees with the event: \(begin ?? [:])")
+        XCTAssertEqual(begin?["presentation"], "fullscreen", "webkitPresentationMode disagrees: \(begin ?? [:])")
+        let line = app.staticTexts["Turkish subtitle"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 6), "the page's Turkish track did not start on")
+        // Off in the Subtitles menu turns them off.
+        let subtitles = app.cells["Subtitles"].firstMatch
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.6)
+        for _ in 0..<4 where !subtitles.hasFocus {
+            XCUIRemote.shared.press(.left)
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(subtitles.hasFocus, "Subtitles is not in the transport bar")
+        XCUIRemote.shared.press(.select)
+        let off = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'Off'")).firstMatch
+        XCTAssertTrue(off.waitForExistence(timeout: 3), "no Off in the Subtitles menu")
+        moveFocus(app, to: off)
+        XCUIRemote.shared.press(.select)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: line)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Off left the Turkish subtitles on")
+        pressMenu(app, until: [Self.surface])
+        let end = waitForIPhoneReport { $0["event"] == "webkitendfullscreen" }
+        XCTAssertNotNil(end, "the page was not told its video left full screen: \(iPhoneReports())")
+        XCTAssertEqual(end?["displaying"], "false", "\(end ?? [:])")
+        XCTAssertEqual(end?["presentation"], "inline", "\(end ?? [:])")
+    }
+
+    /// With the setting off, element full screen answers on as WebKit's does, the page draws its
+    /// subtitles itself, and the player gets no track and no begin event: what the setting fixes.
+    @MainActor
+    func testWithoutIPhoneFullScreenThePageDrawsItsSubtitles() throws {
+        resetState()
+        let app = launch(
+            page: "/iphone-subtitles",
+            arguments: ["-settings.playerChoices", "", "-settings.fullScreenLikeIPhone", "NO"])
+        let load = try XCTUnwrap(
+            waitForIPhoneReport { $0["event"] == "load" }, "the page did not report: \(iPhoneReports())")
+        XCTAssertEqual(load["way"], "drawn", "\(load)")
+        XCTAssertEqual(load["fullscreenEnabled"], "true", "\(load)")
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(app.staticTexts["Turkish subtitle"].exists, "the player showed a track the page never added")
+        pressMenu(app, until: [Self.surface])
+        XCTAssertFalse(
+            iPhoneReports().contains { $0["event"] != "load" },
+            "the page heard full-screen events with the setting off: \(iPhoneReports())")
+    }
+
+    /// An HLS stream with a subtitle rendition, with the setting on: the begin event and the page's
+    /// text tracks must not get in the way of the stream's own subtitles, which still load through
+    /// the browser.
+    @MainActor
+    func testHLSSubtitleRenditionWithIPhoneFullScreen() throws {
+        let app = launch(page: "/wk-fullscreen?src=hls", arguments: Self.englishStreamSubtitles)
+        resetState()
+        openNativePlayer(app)
+        let seen = try waitForMedia { $0.contains { ($0["path"] ?? "").contains("via=http-subtitles") } }
+        pressMenu(app, until: [Self.surface])
+        XCTAssertTrue(
+            seen.contains { $0["path"] == "/schemes/master.m3u8?kind=stream-subtitles" }, "not the stream: \(seen)")
+    }
+
+    private func iPhoneReports() -> [[String: String]] {
+        (state()?["iphone-subtitles"] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }
+    }
+
+    private func waitForIPhoneReport(
+        timeout: TimeInterval = 10, _ accepts: ([String: String]) -> Bool
+    ) -> [String: String]? {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let report = iPhoneReports().first(where: accepts) { return report }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return nil
+    }
+
     // MARK: Other apps (C21, YouTube), with the test opener
 
     /// Open in Infuse is in Share's Open In group, not in the page menu (owner, 2026-11-15): it hands

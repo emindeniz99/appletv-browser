@@ -89,6 +89,7 @@ struct SiteSettingsModel {
     /// The fields whose change only shows after a reload (the others apply to the open page).
     static func reloads(_ key: PartialKeyPath<SitePreferences>) -> Bool {
         key == \SitePreferences.javaScript || key == \SitePreferences.strict || key == \SitePreferences.referrer
+            || key == \SitePreferences.likeIPhone
     }
 
     /// Blocking on this site. The page reloads to show it.

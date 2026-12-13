@@ -9,8 +9,10 @@
 //  holds the choice; a site may have its own (This Site), in private tabs in memory only.
 //
 //  Only the page's element full screen (`requestFullscreen`) follows the choice. A video's own
-//  `webkitEnterFullscreen` always opens the native player: WebKit's video full screen fails on
-//  tvOS (docs/engine.md, Video), so there is no site's player to leave it to.
+//  `webkitEnterFullscreen` always opens the native player: tvOS WebKit has no video full screen,
+//  only a stub that makes no player and answers "not supported"
+//  (docs/research/2026-12-13-webkit-video-fullscreen.md), so there is no site's player to leave
+//  it to.
 //
 
 import Foundation

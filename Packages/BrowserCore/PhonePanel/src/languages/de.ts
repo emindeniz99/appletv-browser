@@ -201,6 +201,7 @@ const de: Record<Key, Text> = {
   "libKindTabSwitch": "Beim Wechseln des Tabs",
   "libKindFullScreen": "Vollbild-Player",
   "libKindVideoStart": "Beim Starten eines Videos",
+  "libKindLikeIPhone": "Vollbild wie auf dem iPhone",
   "libKindClickThrough": "Klicks durchlassen",
   "libKindRedirects": "Automatische Weiterleitungen",
   "libKindReader": "Reader automatisch verwenden",

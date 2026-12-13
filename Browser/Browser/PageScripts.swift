@@ -58,14 +58,6 @@ enum PageScripts {
     /// navigation (`PageWorldNames`), and nothing the shim tells counts as an act of the user's
     /// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). Until 2026-12-01 the whole video
     /// bridge ran here.
-    /// `-WBFullscreenLikeIPhone`'s part of the shim: element full screen reported off, as iPhone
-    /// Safari reports it (probe only, docs/research/2026-12-13-webkit-video-fullscreen.md).
-    private static let iPhoneFullscreen = """
-        ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach(function(name) {
-            try { Object.defineProperty(Document.prototype, name, {get: function() { return false; }, configurable: true, enumerable: true}); } catch (err) {}
-          });
-        """
-
     static func videoShim(channel: String, sessionChain: Bool) -> String {
         """
         (function(){
@@ -82,7 +74,6 @@ enum PageScripts {
           function later(then) { apply(queue, window, [then]); }
           (\(PageFunctions.fullscreenRequests))(\(TestMode.webKitFullscreen ? "null" : "window.HTMLVideoElement && HTMLVideoElement.prototype"),
             window.Element && Element.prototype, window.Document && Document.prototype, tell);
-          \(TestMode.fullscreenLikeIPhone ? Self.iPhoneFullscreen : "")
           if (\(sessionChain)) {
             (\(PageFunctions.mediaSessionChain))(window.MediaSession && MediaSession.prototype, window, tell, listen, later);
           }
@@ -95,11 +86,19 @@ enum PageScripts {
     /// (`BrowserWebView.videoWorld`), so the page can neither post to it nor see its name.
     static let videoBridgeName = "__wbVideo"
 
+    /// Full Screen Like an iPhone (docs/engine.md, Video), in the page's own world in every frame
+    /// before the page's scripts: element full screen answers off, as on an iPhone
+    /// (`PageFunctions.iPhoneFullScreen`). Added per page load with the page's site's choice
+    /// (`PageAddOns`).
+    static let iPhoneFullScreen =
+        "(function(){ (\(PageFunctions.iPhoneFullScreen))(window.Document && Document.prototype); })();"
+
     /// Runs at document start in every frame, embedded players included, in the browser's own world
     /// (`BrowserWebView.videoWorld`: one that reads closed shadow roots where WebKit can make it,
     /// else the default client world), which shares the page's DOM but none of its JavaScript.
-    /// tvOS WebKit hands a video's full screen to AVPlayerViewController, which refuses it ("the
-    /// feature is not supported"), so the page then believes its video is full screen. Instead the
+    /// tvOS WebKit has no video full screen: for `webkitEnterFullscreen` it builds a stub that makes
+    /// no player and answers "the feature is not supported", and the page then believes its video
+    /// is full screen (docs/research/2026-12-13-webkit-video-fullscreen.md). Instead the
     /// page's full-screen request, caught by the video shim (`videoShim`) and told here
     /// (`PageFunctions.videoRequests`), goes to the browser, which plays the video's source in its
     /// own AVPlayerViewController and writes the position back afterwards. `window.__wbVideo`, in
@@ -107,9 +106,11 @@ enum PageScripts {
     /// same-origin frames' bridges through their windows (`child.__wbVideo`), which reach this world
     /// in each frame too. An id per element (in a WeakMap, so a removed video can go) finds the same
     /// one again for the handback; the videos the native player shows are a WeakSet here, which the
-    /// shim asks for `webkitDisplayingFullscreen`. The page gets no `webkitbeginfullscreen` or
-    /// `webkitendfullscreen`: in tvOS 27.2, one fired from script stops WebKit drawing that video
-    /// (see `PageFunctions.restoreEnlarged`). `channel` is the shim's (`videoShim`).
+    /// shim asks for `webkitDisplayingFullscreen`. With Full Screen Like an iPhone the page is told
+    /// `webkitbeginfullscreen` and `webkitendfullscreen` around the native player
+    /// (`PageFunctions.fullscreenEvent`, which keeps the end event away from the media element's
+    /// own dispatch: in tvOS 27.2 that stops WebKit drawing the video); otherwise, and for the
+    /// in-page enlarging, it gets neither. `channel` is the shim's (`videoShim`).
     static func videoBridge(channel: String) -> String {
         #"""
         (function(){
@@ -173,7 +174,7 @@ enum PageScripts {
             }
             return null;
           }
-          var restoreEnlarged = \#(PageFunctions.restoreEnlarged);
+          var restoreEnlarged = \#(PageFunctions.restoreEnlarged), fullscreenEvent = \#(PageFunctions.fullscreenEvent);
           var reattachStep = \#(HandbackReattach.step), collectTracks = \#(PageTextTrack.collect);
           // The videos of `win` and of its same-origin frames, shadow roots included
           // (`deepVideos`), with rectangles in this window's viewport. Another origin's frame
@@ -261,24 +262,34 @@ enum PageScripts {
               return JSON.stringify({how: how, video: out, width: r.width, height: r.height,
                                      muted: !!(v.muted || v.volume === 0), loop: !!v.loop, ad: !!isAd(v)});
             },
-            pause: function(id) {
+            // Pauses video `id` while the native player shows it; with `like` (Full Screen Like an
+            // iPhone) the page is told its video went full screen. Answers whether each of its text
+            // tracks shows after that, as JSON, or '' when the video is gone.
+            pause: function(id, like) {
               var r = route(window, id);
-              if (r && r.win !== window) { return r.win.__wbVideo.pause(r.id); }
+              if (r && r.win !== window) { return r.win.__wbVideo.pause(r.id, like); }
               var v = r && byId(r.id);
-              if (!v) { return '0'; }
+              if (!v) { return ''; }
               v.pause();
               native.add(v);
-              return '1';
+              if (like) { try { fullscreenEvent(v, true); } catch (err) {} }
+              var list = v.textTracks || [], shown = [];
+              for (var i = 0; i < list.length; i++) { shown.push(list[i].mode === 'showing'); }
+              return JSON.stringify(shown);
             },
-            restore: function(id, time, rate) {
+            // Hands the player's time and speed back; with `like` the page is told its video left
+            // full screen. Answers how ('shadow', 'controls', 'none', `PageFunctions.fullscreenEvent`), '1'
+            // without `like`, '0' when the video is gone.
+            restore: function(id, time, rate, like) {
               var r = route(window, id);
-              if (r && r.win !== window) { return r.win.__wbVideo.restore(r.id, time, rate); }
+              if (r && r.win !== window) { return r.win.__wbVideo.restore(r.id, time, rate, like); }
               var v = r && byId(r.id);
               if (!v) { return '0'; }
               native.delete(v);
               if (time >= 0) { try { v.currentTime = time; } catch (err) {} }
               if (rate > 0) { try { v.playbackRate = rate; } catch (err) {} }
-              return '1';
+              if (!like) { return '1'; }
+              try { return fullscreenEvent(v, false); } catch (err) { return 'none'; }
             },
             // One step of the hand-back ladder (`HandbackReattach.step`) on video `id`, else on
             // this document's largest video, for a player that put a new element in its place.
@@ -743,9 +754,11 @@ enum PageScripts {
         return "(function(){ return window.__wbVideo ? \(call) : ''; })();"
     }
 
-    /// Pauses the video while the native player shows it.
-    static func pauseVideo(id: String) -> String {
-        "(function(){ return window.__wbVideo ? window.__wbVideo.pause(\(JavaScript.stringLiteral(id))) : '0'; })();"
+    /// Pauses the video while the native player shows it; `like` (Full Screen Like an iPhone) tells
+    /// the page it went full screen. Answers each text track's `showing` after that, as JSON.
+    static func pauseVideo(id: String, like: Bool) -> String {
+        let call = "window.__wbVideo.pause(\(JavaScript.stringLiteral(id)), \(like))"
+        return "(function(){ return window.__wbVideo ? \(call) : ''; })();"
     }
 
     /// Fills the screen with the page's own video (a `blob:` source AVPlayer cannot open).
@@ -757,10 +770,10 @@ enum PageScripts {
     static let unfillVideo = "(function(){ return window.__wbVideo ? window.__wbVideo.unfill() : '0'; })();"
 
     /// Moves the video to `time` and sets its `playbackRate` to `rate` after the native player
-    /// closes; nil leaves either as it is.
-    static func restoreVideo(id: String, time: Double?, rate: Double?) -> String {
+    /// closes; nil leaves either as it is. `like` tells the page its video left full screen.
+    static func restoreVideo(id: String, time: Double?, rate: Double?, like: Bool) -> String {
         let id = JavaScript.stringLiteral(id)
-        let call = "window.__wbVideo.restore(\(id), \(time ?? -1), \(rate ?? -1))"
+        let call = "window.__wbVideo.restore(\(id), \(time ?? -1), \(rate ?? -1), \(like))"
         return "(function(){ return window.__wbVideo ? \(call) : '0'; })();"
     }
 

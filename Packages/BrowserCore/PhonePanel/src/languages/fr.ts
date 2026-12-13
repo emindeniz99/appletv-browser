@@ -207,6 +207,7 @@ const fr: Record<Key, Text> = {
   "libKindTabSwitch": "Au changement d’onglet",
   "libKindFullScreen": "Lecteur plein écran",
   "libKindVideoStart": "Au lancement d’une vidéo",
+  "libKindLikeIPhone": "Plein écran comme sur iPhone",
   "libKindClickThrough": "Laisser passer les clics",
   "libKindRedirects": "Redirections automatiques",
   "libKindReader": "Utiliser le lecteur automatiquement",

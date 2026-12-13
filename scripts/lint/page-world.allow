@@ -24,6 +24,10 @@ Packages/BrowserCore/Sources/BrowserCore/UserscriptRuntime.swift | world: .page,
 # no page holds its window first. They carry the lists' arguments and no name of the browser's.
 Browser/Userscripts/PageAddOns.swift | scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .page)) | the main frame only: no page can prepare its window; no name of the browser's in it
 
+# Full Screen Like an iPhone, in every frame: two getters that answer false. In a prepared frame the
+# page reads only that answer; the script holds no handler, name or secret of the browser's.
+Browser/Userscripts/PageAddOns.swift | PageScript(source: PageScripts.iPhoneFullScreen, injectionTime: 0, mainFrameOnly: false, world: .page)) | test: PageIsolationTests/testThePageFindsNoNameOfTheBrowsersStartScript, IPhoneFullScreenScriptTests/answersOff
+
 # An extension's content script in the page's world (`world: "MAIN"`): the extension's own code
 # behind an address check, with no handler, name or secret of the browser's.
 Browser/Extensions/ExtensionLibrary.swift | let entryWorld: PageScript.World = entry.mainWorld ? .page : world | the extension's own code: no name or secret of the browser's

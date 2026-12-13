@@ -164,6 +164,12 @@ final class BrowserSettings {
     var videoStart: VideoStart {
         didSet { defaults.set(videoStart.rawValue, forKey: Keys.videoStart) }
     }
+    /// Full Screen Like an iPhone (docs/engine.md, Video): pages are told only a video goes full
+    /// screen, so a player that adds its subtitles for an iPhone's player adds them for the
+    /// native player. On by default; a site may choose its own.
+    var fullScreenLikeIPhone: Bool {
+        didSet { defaults.set(fullScreenLikeIPhone, forKey: Keys.fullScreenLikeIPhone) }
+    }
     /// Let Clicks Through: invisible layers over the whole page that catch clicks get
     /// `pointer-events: none` (`ClickCatchers`). Off by default; a site may choose its own.
     var clickThroughLayers: Bool {
@@ -330,6 +336,7 @@ final class BrowserSettings {
         static let tabSwitchMedia = "settings.tabSwitchMedia"
         static let fullScreenPlayer = "settings.fullScreenPlayer"
         static let videoStart = "settings.videoStart"
+        static let fullScreenLikeIPhone = "settings.fullScreenLikeIPhone"
         static let clickThroughLayers = "settings.clickThroughLayers"
         static let blockRedirects = "settings.blockRedirects"
         static let checkVideoStreams = "settings.checkVideoStreams"
@@ -398,6 +405,7 @@ final class BrowserSettings {
             Keys.tabSwitchMedia: TabSwitchMedia.pause.rawValue,
             Keys.fullScreenPlayer: FullScreenPlayer.native.rawValue,
             Keys.videoStart: VideoStart.page.rawValue,
+            Keys.fullScreenLikeIPhone: true,
             Keys.clickThroughLayers: false,
             Keys.blockRedirects: false,
             Keys.checkVideoStreams: true,
@@ -470,6 +478,7 @@ final class BrowserSettings {
         fullScreenPlayer =
             FullScreenPlayer(rawValue: defaults.string(forKey: Keys.fullScreenPlayer) ?? "") ?? .native
         videoStart = VideoStart(rawValue: defaults.string(forKey: Keys.videoStart) ?? "") ?? .page
+        fullScreenLikeIPhone = defaults.bool(forKey: Keys.fullScreenLikeIPhone)
         clickThroughLayers = defaults.bool(forKey: Keys.clickThroughLayers)
         blockRedirects = defaults.bool(forKey: Keys.blockRedirects)
         checkVideoStreams = defaults.bool(forKey: Keys.checkVideoStreams)
@@ -563,6 +572,7 @@ final class BrowserSettings {
         take(\.tabSwitchMedia)
         take(\.fullScreenPlayer)
         take(\.videoStart)
+        take(\.fullScreenLikeIPhone)
         take(\.clickThroughLayers)
         take(\.blockRedirects)
         take(\.checkVideoStreams)
@@ -645,6 +655,12 @@ final class BrowserSettings {
     /// lives in memory (`PrivateSession`).
     func videoStart(for url: URL?, isPrivate: Bool) -> VideoStart {
         sitePreferences(for: url, isPrivate: isPrivate).videoStart(settings: videoStart)
+    }
+
+    /// Whether the page at `url` is told only a video goes full screen (Full Screen Like an
+    /// iPhone): the site's choice, else Settings'.
+    func isLikeIPhone(for url: URL?, isPrivate: Bool) -> Bool {
+        sitePreferences(for: url, isPrivate: isPrivate).isLikeIPhone(settings: fullScreenLikeIPhone)
     }
 
     /// Whether invisible click-catching layers on the page let clicks through: the site's

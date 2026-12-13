@@ -168,7 +168,8 @@ extension WebsiteSettingsIndex.Kind {
 
     private static let recordFields: Set<Self> = [
         .requestAs, .dark, .minimumFontSize, .textSize, .boldText, .hideStickyBars, .pointer, .autoplay, .popups,
-        .javaScript, .strict, .referrer, .tabSwitch, .fullScreen, .videoStart, .clickThrough, .redirects, .reader,
+        .javaScript, .strict, .referrer, .tabSwitch, .fullScreen, .videoStart, .likeIPhone, .clickThrough, .redirects,
+        .reader,
     ]
 
     /// What the site's own record holds for this kind, as the protocol names it: `on` and `off`
@@ -192,6 +193,7 @@ extension WebsiteSettingsIndex.Kind {
         case .tabSwitch: return record.tabSwitch?.rawValue
         case .fullScreen: return record.fullScreen?.rawValue
         case .videoStart: return record.videoStart?.rawValue
+        case .likeIPhone: return word(record.likeIPhone)
         case .clickThrough: return word(record.clickThrough)
         case .redirects: return record.redirects?.rawValue
         case .reader: return word(record.reader)
@@ -218,6 +220,7 @@ extension WebsiteSettingsIndex.Kind {
         case .tabSwitch: copy.tabSwitch = nil
         case .fullScreen: copy.fullScreen = nil
         case .videoStart: copy.videoStart = nil
+        case .likeIPhone: copy.likeIPhone = nil
         case .clickThrough: copy.clickThrough = nil
         case .redirects: copy.redirects = nil
         case .reader: copy.reader = nil

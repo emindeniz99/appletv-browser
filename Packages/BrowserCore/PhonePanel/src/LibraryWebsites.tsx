@@ -17,8 +17,8 @@ type Ask = { title: string; text: string; run: () => void };
 /** A kind's name: This Site's own words where the panel has them, else the Library's. */
 const KIND_NAMES: Record<string, Key> = {
   zoom: 'libKindZoom', strict: 'libKindStrict', referrer: 'libKindReferrer', tabSwitch: 'libKindTabSwitch',
-  fullScreen: 'libKindFullScreen', videoStart: 'libKindVideoStart', clickThrough: 'libKindClickThrough',
-  redirects: 'libKindRedirects', reader: 'libKindReader',
+  fullScreen: 'libKindFullScreen', videoStart: 'libKindVideoStart', likeIPhone: 'libKindLikeIPhone',
+  clickThrough: 'libKindClickThrough', redirects: 'libKindRedirects', reader: 'libKindReader',
   blockingOff: 'libKindBlockingOff', bannersOff: 'libKindBannersOff', parametersKept: 'libKindParametersKept',
   siteRules: 'libKindSiteRules',
 };

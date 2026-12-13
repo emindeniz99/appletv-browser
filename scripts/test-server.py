@@ -100,7 +100,7 @@ def index(handler, query):
         f'<li><a href="{path}">{html.escape(title)}</a></li>'
         for path, title in [
             ("/video", "Video: MP4 with a WebVTT track"),
-            ("/iphone-subtitles", "A player that adds its <track> only on an iPhone (touch, both fullscreenEnabled flags false, webkitEnterFullscreen) and draws the subtitles itself anywhere else (-WBFullscreenLikeIPhone)"),
+            ("/iphone-subtitles", "A player that adds its <track> only on an iPhone (touch, both fullscreenEnabled flags false, webkitEnterFullscreen) and draws the subtitles itself anywhere else (Full Screen Like an iPhone)"),
             ("/wk-fullscreen","WebKit's own video full screen probe (-WBWebKitFullscreen): a button that calls webkitEnterFullscreen, each media event to /beacon (?src=hls: HLS with a subtitle rendition)"),
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
@@ -224,7 +224,7 @@ def wk_fullscreen(handler, query):
     # Every media event and full-screen change goes to /beacon with the video's state, so the
     # server log shows what the page was told, and the media requests show who fetched the video.
     hls = query.get("src", [""])[0] == "hls"
-    source = "/schemes/master.m3u8?kind=subtitles" if hls else "/test.mp4"
+    source = "/schemes/master.m3u8?kind=stream-subtitles" if hls else "/test.mp4"
     track = "" if hls else '<track kind=subtitles label="English" srclang=en src="/test.vtt" default>'
     return page(
         "WebKit video full screen",
@@ -254,7 +254,9 @@ def iphone_subtitles(handler, query):
     # it adds a real <track kind=subtitles> (hidden, showing on webkitbeginfullscreen) only on an
     # iPhone or iPad (or MacIntel with touch points), with both fullscreenEnabled flags false, and
     # a video that has webkitEnterFullscreen. Anywhere else it fetches the file and draws the cues
-    # itself over the video, and the video gets no track. /beacon says which way it went.
+    # itself over the video, and the video gets no track. It reports which way it went, and each
+    # begin and end event with the track's mode, to /iphone-subtitles/report (/test-state
+    # "iphone-subtitles").
     return page(
         "Subtitles only for an iPhone",
         '<p><button id=full style="font-size:40px">Full screen</button></p>'
@@ -277,10 +279,12 @@ def iphone_subtitles(handler, query):
         " v.addEventListener('timeupdate', function () { var now = v.currentTime, line = '';"
         " cues.forEach(function (c) { if (now >= c[0] && now < c[1]) { line = c[2]; } });"
         " document.getElementById('drawn').textContent = line; }); }); }"
-        " fetch('/beacon?iphone-subs=' + way + '&touch=' + touch + '&fullscreenEnabled=' + document.fullscreenEnabled"
+        " function report(q) { fetch('/iphone-subtitles/report?' + q); }"
+        " report('event=load&way=' + way + '&touch=' + touch + '&fullscreenEnabled=' + document.fullscreenEnabled"
         " + '&webkitFullscreenEnabled=' + document.webkitFullscreenEnabled + '&tracks=' + v.textTracks.length);"
         " ['webkitbeginfullscreen', 'webkitendfullscreen'].forEach(function (e) { v.addEventListener(e, function () {"
-        " fetch('/beacon?iphone-subs=' + e); }); });"
+        " report('event=' + e + '&mode=' + (v.textTracks.length ? v.textTracks[0].mode : '')"
+        " + '&displaying=' + v.webkitDisplayingFullscreen + '&presentation=' + v.webkitPresentationMode); }); });"
         " document.getElementById('full').addEventListener('click', function () { v.webkitEnterFullscreen(); });"
         " })();</script>",
     )
@@ -2121,7 +2125,8 @@ def browser_names(handler, query):
         "<p id=names-box style='border:4px solid #c00; padding:16px'>Not checked yet.</p>" + target
         + "<p>Expect: <code>names=[] handlers=[] listed=0 open=native caught=[] styles=0 cancelled=no"
         " webkit=undefined plain=[] symbols=0 events=[]</code>, and in <code>replaced</code> only the video"
-        " shim's full-screen methods and getters and <code>MediaSession.prototype.setActionHandler</code>"
+        " shim's full-screen methods and getters (Document's two fullscreenEnabled getters with Full Screen Like"
+        " an iPhone) and <code>MediaSession.prototype.setActionHandler</code>"
         " (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md); no tab opens by itself; with"
         " <code>?click=open</code> or <code>?click=blank</code>, Select opens one. With <code>?video=1</code>,"
         " Select opens the native player: <code>now=yes</code> while it shows, <code>expando=[]</code> always."
@@ -6706,6 +6711,9 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
+        if url.path == "/iphone-subtitles/report":
+            STATE.setdefault("iphone-subtitles", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
         if url.path == "/fields/report":
             STATE.setdefault("fields", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
