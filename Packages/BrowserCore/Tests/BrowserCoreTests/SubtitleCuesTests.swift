@@ -10,7 +10,7 @@ import Testing
 /// so it stops after a time budget.
 @Suite struct SubtitleCuesTests {
     /// Runs `PageTextTrack.collect` on a stub video. `tracks` is a JavaScript array of
-    /// `{kind, label, mode, cues, element}` where `element` is `{src, readyState, default}` for a
+    /// `{kind, label, id, mode, cues, element}` where `element` is `{src, readyState, default}` for a
     /// `<track>` element and missing for a track built in script. `tick` is how many milliseconds
     /// the stub clock moves on each read.
     private func collect(_ tracks: String, tick: Double = 0, budget: Int = PageTextTrack.cueBudget) throws
@@ -21,7 +21,7 @@ import Testing
             """
             var specs = \(tracks), clock = 0;
             var textTracks = specs.map(function(s) {
-              return {kind: s.kind || 'subtitles', label: s.label || '', language: '', mode: s.mode || 'hidden', cues: s.cues};
+              return {kind: s.kind || 'subtitles', label: s.label || '', language: '', id: s.id || '', mode: s.mode || 'hidden', cues: s.cues};
             });
             var elements = [];
             specs.forEach(function(s, i) {
@@ -55,6 +55,20 @@ import Testing
     func scriptTrack() throws {
         let track = try #require(try collect("[{label: 'Script', cues: \(twoCues)}]").first)
         #expect(track.src == nil && track.inlineTimeline?.text(at: 8) == "Line two")
+        #expect(!track.isFromMedia, "addTextTrack gives no id: the page built it")
+    }
+
+    @Test("A track WebKit built from the stream is marked: no <track> owns it and it has WebKit's numeric id")
+    func mediaBuiltTrack() throws {
+        // Measured in tvOS 27.2's simulator on /wk-fullscreen?src=hls (2026-12-14): the HLS subtitle
+        // rendition shows as a `subtitles` track labelled English, language en, showing, with its cue
+        // loaded, no element, `id` "0".
+        let tracks = try collect(
+            "[{id: '0', label: 'English', mode: 'showing', cues: \(twoCues)},"
+                + " {id: '', label: 'Script', cues: \(twoCues)},"
+                + " {id: 'en', label: 'Element', element: {src: 'https://a.example/en.vtt', readyState: 0}}]")
+        #expect(tracks.map(\.isFromMedia) == [true, false, false], "a <track> with an id attribute is the page's")
+        #expect(tracks[0].cues == nil, "its cues are not read: they would only spend the page tracks' budget")
     }
 
     @Test("A loaded http(s) file's cues are shown without fetching the file again; one not loaded is fetched")
