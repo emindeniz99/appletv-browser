@@ -232,8 +232,9 @@ Record the tvOS build (Settings > General > About) with every result.
     without the Subtitles menu. Close it: the page's video still shows its
     picture, and the log says `Hand-back: the page was told its video left
     full screen (shadow)`. Then a film on a site whose player draws its
-    own subtitles: Play Video shows its Turkish subtitles, and after a skip forward they stay in time with
-    the speech. Turn the setting off in This Site: the page reloads, and
+    own subtitles, started with the site's own play button: the native
+    player shows its Turkish subtitles, and after a skip forward they stay
+    in time with the speech. Turn the setting off in This Site: the page reloads, and
     the player has no subtitles of its own again. See
     [`engine.md`](engine.md#video), "Full Screen Like an iPhone".
 
@@ -1023,6 +1024,7 @@ bottom, so an edge missing from a screenshot is not a layout bug.
 | 15 | Open | Subtitles show; their size from the couch needs a person. |
 | 16 | Pass after a fix | Page 3, five rounds in a row: hold Play/Pause, the video fills the screen and plays, Back, the page shows the video (paused). Two causes, fixed in dbf0372 and 28b9b4d: a `webkitendfullscreen` the page script fired stopped WebKit drawing the video (blank, then black; the simulator too, after the first round), and Back left the video playing, so tvOS sent the next Play/Pause to it instead of the browser. Page 4 not run. |
 | 17 | Pass | The YouTube watch page loads and plays inline; holding Play/Pause opens it in the native player. |
+| 17e | Pass, in part (2026-12-13, ed17b25c) | A film site's player, started with its own play button, opened the native player with its Turkish subtitles; after three skips forward each line showed inside its cue's time. `/iphone-subtitles` itself not run on the TV. |
 | 18 | Blocked | The prompt names the site and its fields carry the username and password types, but tvOS offers no saved login. Matching a site needs Associated Domains, which needs an explicit App ID (an own `APP_BUNDLE_ID` since 2026-11-12) and the domain's association file; neither is set up. |
 | 19 | Pass, in part | The iPhone shows the Apple TV keyboard notification for the prompt. Not confirmed: text typed there arriving; dictation. |
 | 20 | Pass, in part | Apple's accessibility audit found 0 issues on the menu and on the native player. Not run: Settings, VoiceOver itself. |

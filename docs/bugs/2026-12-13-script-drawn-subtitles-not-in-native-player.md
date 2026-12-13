@@ -1,6 +1,6 @@
 # A film site's subtitles do not reach the native player
 
-Status: fixed (8686e6e4)
+Status: fixed (8686e6e4, ed17b25c)
 
 On 2026-12-13 the owner watched a film in the native player from a film
 site's embedded player (a frame on `player.example`, the same site as
@@ -81,6 +81,26 @@ screen, and the video stops drawing (dbf03728).
 Measured on the probe's test page first (`/iphone-subtitles`, simulator,
 tvOS 27.2): the page added its track, and the player started on Türkçe
 without the Subtitles menu.
+
+On the Apple TV the first build was not enough: the owner opened the film
+with Play Video, which asked only the main frame. The player lives in a
+frame from another site, so Play Video played the stream that frame had
+loaded, with no tracks, and the only subtitle choice was the system's
+CC. ed17b25c makes Play Video ask the frames that reported media.
+
+The player script's rule, read from the frame on 2026-12-13, has one more
+condition than the three above: it adds the `<track>` only once its own
+play button has started the film, and only while its own subtitle choice
+is on. That choice starts on Turkish for a film in its original language
+and on the forced Turkish subtitles alone for a dubbed one. Its empty,
+label-less `captions` track stays `showing` throughout and holds no
+cues.
+
+On the TV (ed17b25c, the owner's normal tab): the site's play button
+opened the native player (When You Start a Video), the player showed the
+Turkish lines, and after three skips forward each line showed inside its
+cue's time in the file (15:53.87 to 15:55.22 at 15:54; 15:56.91 to
+15:58.70 at 15:57).
 
 What it costs: a page that checks `fullscreenEnabled` before offering its
 own full-screen button (a game, a slide show) hides it or does nothing,

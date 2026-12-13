@@ -5451,6 +5451,22 @@ own AVPlayerViewController
   menu, and the page heard both events (`shadow`). `/fullscreen`'s
   videos, which have no `controls`, got the end event by `controls` and
   stayed drawn, without controls.
+  On the Apple TV (2026-12-13, ed17b25c) the film site's player showed
+  its Turkish subtitles in the native player, and after three skips
+  forward the lines matched the subtitle file's cue times (a cue from
+  15:53.87 to 15:55.22 showed at 15:54, the next, from 15:56.91, at
+  15:57). That player adds its track only after its own play button
+  starts it and while its own subtitle choice is on, which it is by
+  default for a film in its original language; a dubbed one gets only
+  the forced Turkish subtitles. Play Video on a page whose player was
+  never started finds no track, so the film starts from the site's play
+  button: with When You Start a Video set to Open the Native Player, that
+  press opens the player with the track. Play Video reaches a player in
+  a frame from another site too: when the main frame has no video, it
+  asks the frames that reported media for theirs, a playing one first
+  (`BrowserTab.pickFramedVideo`). Before that it played the stream the
+  frame had loaded, with no tracks and no events
+  (`testIPhoneOnlySubtitlesInAFrameFromAnotherSite`).
   What the answer costs: a page that checks `fullscreenEnabled` before its
   own full-screen button hides the button or does nothing. In the
   simulator (2026-12-13, setting on against off), the screenfull library's
