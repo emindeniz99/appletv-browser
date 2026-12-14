@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.6.0](https://github.com/emindeniz99/appletv-browser/compare/v0.5.1...v0.6.0) (2026-12-13)
+
+
+### Features
+
+* **video:** add launch flags to probe WebKit's video full screen ([fb04ad2](https://github.com/emindeniz99/appletv-browser/commit/fb04ad2f1a8240faff8fc4a244413c3d327323a4))
+* **video:** answer element full screen like an iPhone, on by default ([8686e6e](https://github.com/emindeniz99/appletv-browser/commit/8686e6e4dfb124ad222075f638fbad463a4eec5d))
+* **video:** leave FairPlay videos to the page's own player ([51258b9](https://github.com/emindeniz99/appletv-browser/commit/51258b9afc8d5dc05c66d6b9c22922c46d0b4c7a))
+* **video:** one recovery ladder and a stall watchdog for the player ([3c613fc](https://github.com/emindeniz99/appletv-browser/commit/3c613fc1e985d159795856ba13a8e19cd3ae4220))
+* **video:** play once without the loader instead of asking the viewer ([1f89325](https://github.com/emindeniz99/appletv-browser/commit/1f89325679f9b0e3a9e4acc3aaf9ce97ac0c984e))
+* **video:** wait out a dropped network and renew expired addresses ([0ebd70a](https://github.com/emindeniz99/appletv-browser/commit/0ebd70abec85df2f074e414c785c1278bec6842d))
+
+
+### Bug Fixes
+
+* **video:** ask a playlist, key or init section again before failing ([c325147](https://github.com/emindeniz99/appletv-browser/commit/c3251479f764665192a68288bd51e2959271b42e))
+* **video:** ask a range again when its connection drops before a byte ([e8fdec2](https://github.com/emindeniz99/appletv-browser/commit/e8fdec23511e3843ae306baa94757999b8799899))
+* **video:** drop the Referer and cookie on a hop to another host ([a79d616](https://github.com/emindeniz99/appletv-browser/commit/a79d61640d362e6cc2cb3ad5dd35c95492eee993))
+* **video:** keep the format message after the try without the loader ([81d3f49](https://github.com/emindeniz99/appletv-browser/commit/81d3f49096848554ea03b39c5917cb5144355e43))
+* **video:** keep WebKit's copy of a stream's subtitles out of page tracks ([b7317ca](https://github.com/emindeniz99/appletv-browser/commit/b7317caeca85e9060e62e08b68640962d5b27b5d))
+* **video:** let Play Video take a video from a frame of another site ([ed17b25](https://github.com/emindeniz99/appletv-browser/commit/ed17b25cba393331fd204cd4f91b0ca96978f24e))
+* **video:** play on after a lone host's 429 or 503 wait ([6c67225](https://github.com/emindeniz99/appletv-browser/commit/6c6722586675f4f57af72c3c9ceff8264ae0db77))
+* **video:** play on when one of a stream's segment hosts refuses ([2cdeb47](https://github.com/emindeniz99/appletv-browser/commit/2cdeb47ec5c5afe346a90db2145115eda1cab99f))
+* **video:** resume short ranges and keep the file's length honest ([9401d97](https://github.com/emindeniz99/appletv-browser/commit/9401d97e2b95d752f6751bd87970f326caaafd74))
+* **video:** say in plain words when Apple TV cannot play a format ([3906c36](https://github.com/emindeniz99/appletv-browser/commit/3906c36011c623062269077c4ca1a71963bbbce9))
+* **video:** send a live stream to its live edge after a long pause ([5b664a5](https://github.com/emindeniz99/appletv-browser/commit/5b664a5dd35b2070e0836d06487fd9421656f246))
+* **video:** stop spending the video's address before playback ([2520488](https://github.com/emindeniz99/appletv-browser/commit/252048803e639e27372cc508c7e6f4aa593e29ef))
+
 ## [0.5.1](https://github.com/emindeniz99/appletv-browser/compare/v0.5.0...v0.5.1) (2026-12-08)
 
 
