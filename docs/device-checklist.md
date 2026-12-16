@@ -1036,6 +1036,10 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        This Site > Full Screen Like an iPhone > Off, reload, start again:
        the subtitles still show, now as a fetched file. Put the setting
        back.
+    d. The same film site with When You Start a Video set to Open the
+       Native Player: start the film from the site's play button. The
+       player opens at once, and its subtitles show within a few seconds
+       without the Subtitles menu; the log says `arrived after it opened`.
 
 ## Results
 
