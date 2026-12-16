@@ -39,3 +39,18 @@ Change the two `axe screenshot` and `axe describe-ui` lines in
 reader (a `simctl io` screenshot compared before and after the press would
 do, since the check only asks whether anything changed). Or pin axe below
 2.2 if an earlier release still reads tvOS; that was not checked here.
+
+## Fix
+
+The pool's key check reads the screen with `xcrun simctl io <udid>
+screenshot` and compares a hash of the picture before and after Down and
+Up. Settings at rest gave the same picture three times in a row on
+tvOS 27.2, and each press changed it. A claim on 2026-12-17 said
+`WB-Pool-tv1 takes key presses` again; before the fix the same claim said
+the screen could not be read and then, wrongly, that it took key presses.
+That second line went too: a check that could not run now says only that.
+
+[`testing.md`](../testing.md#driving-the-simulator-with-axe) names
+`simctl io` for screenshots and `mise run wb -- ui` for the screen as
+text; `axe` stays for key presses, which 2.2 still sends. An older axe
+was not tried.

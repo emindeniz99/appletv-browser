@@ -817,14 +817,18 @@ presses until it reboots, while the agent channel still works
 (`docs/bugs/2026-11-15-sim-stops-taking-key-presses.md`). A new claim of one
 (not a renewal, which would put Settings in front of the holder's app)
 launches tvOS's Settings app, which needs none of ours, presses Down (then
-Up) with `axe key` and compares `axe describe-ui` before and after (an idle
-tree does not change; a moved focus does), then closes Settings. Output:
-`<name> takes key presses`. When neither press changed the screen the claim
-says `<name> does not take key presses: rebooting it`, shuts the simulator
-down, slims it again, boots it and checks once more; if it is still deaf it
-says so and hands it out anyway, with the advice to `release --erase`. It
-adds about 5 to 10 s to a claim. Without `axe`, or when the tree cannot be
-read, it checks nothing and says so. The iPhone simulator is not checked.
+Up) with `axe key` and compares `xcrun simctl io <udid> screenshot` before
+and after (Settings at rest gives the same picture every time; a moved focus
+does not), then closes Settings. Output: `<name> takes key presses`. When
+neither press changed the screen the claim says `<name> does not take key
+presses: rebooting it`, shuts the simulator down, slims it again, boots it
+and checks once more; if it is still deaf it says so and hands it out
+anyway, with the advice to `release --erase`. It adds about 5 to 10 s to a
+claim. Without `axe`, or when no screenshot can be taken, it checks nothing
+and says only that (`<name>'s screen could not be read: key presses are not
+checked`). The iPhone simulator is not checked. The check read the screen
+with `axe describe-ui` until axe 2.2 refused Apple TV simulators
+([bug](bugs/2026-12-16-axe-refuses-tvos-screenshots.md)).
 
 To open a page from the Mac, use the app's URL scheme (the URL is
 percent-encoded):
@@ -892,16 +896,19 @@ launch times as usual).
 
 ## Driving the simulator with axe
 
-`axe` sends remote presses as keyboard keycodes, takes screenshots and
-dumps the accessibility tree, without a window in front. The simulator maps
-keys to the Siri Remote: 40 (Return) is select, 41 (Escape) is Menu, 44
-(Space) is Play/Pause, and 79 to 82 are right, left, down and up.
+`axe` sends remote presses as keyboard keycodes without a window in front.
+The simulator maps keys to the Siri Remote: 40 (Return) is select, 41
+(Escape) is Menu, 44 (Space) is Play/Pause, and 79 to 82 are right, left,
+down and up. Since 2.2, axe refuses `screenshot` and `describe-ui` on an
+Apple TV simulator ("This simulator has no built-in touch display"); take
+the screenshot with `simctl` and read the screen through agent access
+([Reading the screen as text](#reading-the-screen-as-text)).
 
 ```bash
 axe key 41 --duration 0.15 --udid <sim-udid>   # Menu
 axe key 40 --udid <sim-udid>                   # select
-axe screenshot --udid <sim-udid> --output shot.png
-axe describe-ui --udid <sim-udid>
+xcrun simctl io <sim-udid> screenshot shot.png  # 3840 × 2160; sips -Z 960 shot.png to read it cheaply
+mise run wb -- ui                              # the screen as text, after a launch with agent access
 ```
 
 Traps found while testing this app:
