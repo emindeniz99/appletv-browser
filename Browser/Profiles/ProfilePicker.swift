@@ -17,6 +17,19 @@ import UIKit
 @MainActor
 enum ProfileLockState {
     static var isLocked = false
+    /// The profile whose PIN was typed in this run to open it, on the TV or on a phone that opened
+    /// the TV, until it locks again: Lock After, the TV's sleep, a new PIN, or opening another
+    /// profile. While it is the active profile and the TV is not locked, every paired phone's
+    /// session rides on it and asks for no PIN (`PhoneRemote.updateSessionLocks`; owner,
+    /// 2026-12-17). A launch starts with none, so a relaunch within Lock After, which opens the
+    /// profile without its PIN, has the phones ask for it.
+    static var pinTyped: String?
+
+    /// `pinTyped` for opening profile `id`: chosen on a picker or the TV's pad, after its PIN when
+    /// it has one.
+    static func opened(_ id: String) {
+        pinTyped = Profiles.shared.list.profile(id)?.hasPIN == true ? id : nil
+    }
 }
 
 /// Why the picker is on screen.
@@ -305,6 +318,7 @@ final class ProfilePickerHost: UIHostingController<AnyView> {
                 onChoose: { [weak host] id in
                     guard let window = host?.view.window else { return }
                     // The picker asked for the PIN of a profile with one.
+                    ProfileLockState.opened(id)
                     ProfileSwitch.show(id, in: window, locked: false)
                 },
                 onCancel: {}))
@@ -326,12 +340,15 @@ enum ProfileActions {
         }
         ProfileLockState.isLocked = false
         // Chosen on the picker (after its PIN) or from the phone (after the TV's pad).
+        ProfileLockState.opened(id)
         Task { await ProfileSwitch.open(id, in: window, locked: false) }
     }
 
     /// The right PIN over a locked profile: the picker goes and its pages are there again.
     static func unlock() {
         ProfileLockState.isLocked = false
+        ProfileLockState.opened(ProfileContext.current.id)
+        PhoneRemote.shared.updateSessionLocks(relock: false)
         ProfilePIN.markUnlocked(ProfileContext.current.id)
         guard let browser = window?.rootViewController as? BrowserViewController else { return }
         // The tabs' pictures a locked launch left in Caches (`TabManager.restoreSession`).
@@ -378,6 +395,8 @@ enum ProfileActions {
     private static func leave(_ id: String) async {
         guard id == ProfileContext.current.id, let window else { return }
         let next = ProfileOpening.afterDeleting(id, in: Profiles.shared.list)
+        // Opened without a PIN typed for it (behind its picker if it has one).
+        ProfileLockState.pinTyped = nil
         await ProfileSwitch.open(next.id, in: window, locked: next.locked)
     }
 }

@@ -22,6 +22,12 @@ public enum StartPageShelf: Equatable, Sendable, CaseIterable {
     /// Text cells are three to a row; Recently Closed takes up to two rows.
     public static let textCellColumns = 3
 
+    /// The favourites the shelf shows, in the list's order: the first `limit`. The phone remote's
+    /// Type tab lists these same ones (docs/remote.md, The panel).
+    public static func shownFavorites<Item>(_ favorites: [Item]) -> [Item] {
+        Array(favorites.prefix(Self.favorites.limit))
+    }
+
     /// The most items the shelf draws.
     public var limit: Int {
         switch self {

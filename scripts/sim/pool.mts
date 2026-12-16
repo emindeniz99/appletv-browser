@@ -22,9 +22,14 @@
 // A booted Apple TV simulator sometimes stops taking `axe key` presses until it reboots while the
 // agent channel still works (docs/bugs/2026-11-15-sim-stops-taking-key-presses.md). A claim of one
 // presses Down (then Up) in the Settings app, which needs none of ours, and reboots the simulator
-// when the screen did not change.
+// when the screen did not change. The screen is read with `simctl io screenshot`: axe 2.2 reads no
+// Apple TV screen (docs/bugs/2026-12-16-axe-refuses-tvos-screenshots.md), only its key presses work.
 
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export type Kind = 'tv' | 'ios';
 export const pool: Record<Kind, string[]> = {
@@ -200,9 +205,9 @@ export class Pool {
         this.xcrun('simctl', 'spawn', sim.udid, 'defaults', 'write', '-g', 'WBRemotePortBase', '-int', String(portBases[name]));
       writePorts();
       // A renewal keeps what its holder is running: the check would put Settings in front of it.
-      const keysWork = !renewal && kind === 'tv' ? await this.takesKeyPresses(sim) : true;
-      if (!renewal && kind === 'tv' && keysWork) this.tools.log(`${name} takes key presses`);
-      if (!keysWork) {
+      const keysWork = !renewal && kind === 'tv' ? await this.takesKeyPresses(sim) : null;
+      if (keysWork) this.tools.log(`${name} takes key presses`);
+      if (keysWork === false) {
         this.tools.log(`${name} does not take key presses: rebooting it (docs/bugs/2026-11-15-sim-stops-taking-key-presses.md)`);
         this.xcrun('simctl', 'shutdown', sim.udid);
         this.slim({ ...sim, state: 'Shutdown' }, slimProfiles[kind]);
@@ -223,24 +228,24 @@ export class Pool {
   }
 
   /** Whether `axe key` presses reach the simulator: in Settings, Down or Up moves the focus, which
-   * changes the accessibility tree, and an idle tree does not change. Without axe the answer is yes
-   * (nothing to check with), and so it is when the tree cannot be read: only a press that is seen
-   * not to arrive counts as a fault. Leaves Settings closed. */
-  private async takesKeyPresses(sim: Simulator): Promise<boolean> {
+   * changes the screen, and an idle screen does not change. Null when nothing could check it (no
+   * axe, or a screen that cannot be read): only a press that is seen not to arrive counts as a
+   * fault. Leaves Settings closed. */
+  private async takesKeyPresses(sim: Simulator): Promise<boolean | null> {
     if (this.tools.run('axe', ['--version']).status !== 0) {
       this.tools.log('axe is not installed: key presses are not checked');
-      return true;
+      return null;
     }
     try {
       this.tools.run('xcrun', ['simctl', 'launch', sim.udid, settingsBundle]);
-      let before = await this.settledTree(sim.udid);
+      let before = await this.settledScreen(sim.udid);
       if (before === null) {
         this.tools.log(`${sim.name}'s screen could not be read: key presses are not checked`);
-        return true;
+        return null;
       }
       for (const key of [keyDown, keyUp]) {
         this.tools.run('axe', ['key', key, '--udid', sim.udid]);
-        const after = await this.settledTree(sim.udid);
+        const after = await this.settledScreen(sim.udid);
         if (after !== null && after !== before) return true;
         before = after ?? before;
       }
@@ -250,18 +255,32 @@ export class Pool {
     }
   }
 
-  /** The accessibility tree once two reads a second apart agree (an app launching or a focus moving
-   * is still animating before), or null when `axe describe-ui` fails. */
-  private async settledTree(udid: string): Promise<string | null> {
+  /** The screen once two screenshots a second apart agree (an app launching or a focus moving is
+   * still animating before), as a hash of the picture, or null when no screenshot can be taken.
+   * Settings at rest gives the same picture every time (measured on tvOS 27.2, 2026-12-17). */
+  private async settledScreen(udid: string): Promise<string | null> {
     let last: string | null = null;
     for (let read = 0; read < 8; read++) {
-      const result = this.tools.run('axe', ['describe-ui', '--udid', udid]);
-      if (result.status !== 0) return null;
-      if (result.stdout === last) return last;
-      last = result.stdout;
+      const shot = this.screenshot(udid);
+      if (shot === null) return null;
+      if (shot === last) return last;
+      last = shot;
       await this.tools.sleep(1000);
     }
     return last;
+  }
+
+  /** A hash of one `simctl io screenshot`, or null when it fails. */
+  private screenshot(udid: string): string | null {
+    const file = join(tmpdir(), `wb-pool-${udid}-${process.pid}.png`);
+    try {
+      if (this.tools.run('xcrun', ['simctl', 'io', udid, 'screenshot', file]).status !== 0) return null;
+      return createHash('sha256').update(readFileSync(file)).digest('hex');
+    } catch {
+      return null;
+    } finally {
+      rmSync(file, { force: true });
+    }
   }
 
   /** Makes a simulator slim with `profile`. A shut-down one gets the profile before it boots, so its

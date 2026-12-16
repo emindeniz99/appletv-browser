@@ -53,6 +53,27 @@ public enum SiteMonogram: Equatable, Sendable {
         return contrastWithWhite < 3
     }
 
+    /// The tile as the phone remote draws a favourite (docs/remote.md, The panel), so a site looks
+    /// the same on the phone as on the TV's start page: the letter (nil for the globe), the
+    /// background as `#RRGGBB` and whether the letter is black, all as the TV's Dark draws them.
+    public var phoneTile: PhoneTile {
+        let color = background[.dark]
+        let letter: String? =
+            switch self {
+            case .letter(let letter, _): letter
+            case .globe: nil
+            }
+        return PhoneTile(
+            letter: letter, color: String(format: "#%02X%02X%02X", color.red, color.green, color.blue),
+            darkInk: labelIsDark(in: .dark))
+    }
+
+    public struct PhoneTile: Equatable, Sendable {
+        public let letter: String?
+        public let color: String
+        public let darkInk: Bool
+    }
+
     /// A site icon smaller than this many pixels is too small to stand alone on a tile: at its own
     /// size it would be a speck, and enlarged it would be soft.
     public static let smallestIconPixels = 64.0

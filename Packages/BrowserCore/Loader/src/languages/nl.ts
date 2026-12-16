@@ -5,7 +5,7 @@ const nl: Record<string, string> = {
   "offline": "Niet verbonden met de Apple TV, opnieuw proberen…",
   "unreachable": "Kan de Apple TV niet bereiken. Als die een nieuwe code toont, scan die dan opnieuw.",
   "unpairedTitle": "Niet gekoppeld",
-  "unpairedText": "Open op de Apple TV het menu, kies 'Telefoonbediening' en scan de code met de camera van je telefoon.",
+  "unpairedText": "Open op de Apple TV 'Instellingen' > 'Telefoonbediening' > 'Koppel een telefoon' en scan de code met de camera van je telefoon.",
   "forgotten": "De Apple TV is deze telefoon vergeten. Scan de code op de Apple TV opnieuw.",
   "full": "De Apple TV heeft al zoveel telefoons gekoppeld als mogelijk is. Verwijder er een in 'Instellingen' > 'Telefoonbediening' op de Apple TV en scan de code daarna opnieuw.",
   "used": "Deze code is al gebruikt. Scan de code op de Apple TV opnieuw.",

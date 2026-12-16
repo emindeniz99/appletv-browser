@@ -75,7 +75,7 @@ const EN = {
   offline: 'Not connected to the TV, retrying…',
   unreachable: "Can't reach the TV. If it shows a new code, scan it again.",
   unpairedTitle: 'Not paired',
-  unpairedText: "On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.",
+  unpairedText: "On the TV, open Settings > Phone Remote > Pair a Phone, and scan the code with your phone's camera.",
   forgotten: 'The TV forgot this phone. Scan the code on the TV again.',
   full: 'The TV has as many phones as it can pair. Remove one in its Settings > Phone Remote, then scan the code again.',
   used: 'This code was already used. Scan the code on the TV again.',
