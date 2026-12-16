@@ -28,6 +28,8 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(
         _ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo,
         trigger: NativePlaybackTrigger)
+    /// Subtitles reached `video` while the native player shows it (`LateSubtitles`).
+    func tab(_ tab: BrowserTab, hasLateSubtitlesFor video: PageVideo)
     /// The address the user typed as `text` could not be reached; offer a search for it instead.
     func tab(_ tab: BrowserTab, offersSearchFor text: String)
     /// Something the user should know about the tab's page, for a toast.
@@ -2616,6 +2618,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard let json = body as? String else { return }
         if let started = StartedVideo.of(message: json) {
             videoStarted(started, in: webView, frame: frame)
+            return
+        }
+        // Only a video the native player shows posts these (the bridge's `native` set).
+        if let video = LateSubtitles.video(message: json) {
+            delegate?.tab(self, hasLateSubtitlesFor: video)
             return
         }
         // The page on screen's choice: its video asks, not a site it started loading.

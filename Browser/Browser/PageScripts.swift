@@ -136,6 +136,21 @@ enum PageScripts {
           var ids = new WeakMap(), next = 1, native = new WeakSet(), encrypted = new WeakSet();
           // The subtitle files this frame's script read (`FetchedSubtitles`), the newest last.
           var fetched = [], keepFetched = \#(FetchedSubtitles.keep);
+          // Subtitles that reach a video while the native player shows it (`LateSubtitles`): the
+          // video as it is now, posted 300 ms after the last change.
+          var lateWatched = new WeakSet(), watchLate = \#(LateSubtitles.watch), lateVideos = [], lateTimer = null;
+          function lateSoon(v) {
+            if (lateVideos.indexOf(v) < 0) { lateVideos.push(v); }
+            if (lateTimer) { return; }
+            lateTimer = setTimeout(function() {
+              var list = lateVideos;
+              lateVideos = []; lateTimer = null;
+              list.forEach(function(x) {
+                if (!native.has(x)) { return; }
+                try { handler.postMessage(JSON.stringify({via: 'subtitles', video: info(x)})); } catch (err) {}
+              });
+            }, 300);
+          }
           // A protected video says so by these events, which do not bubble: caught on the way down.
           ['encrypted', 'webkitneedkey'].forEach(function(name) {
             document.addEventListener(name, function(e) { if (e.target && e.target.tagName === 'VIDEO') { encrypted.add(e.target); } }, true);
@@ -294,6 +309,7 @@ enum PageScripts {
               if (!v) { return ''; }
               v.pause();
               native.add(v);
+              watchLate(v, lateWatched, function(x) { return native.has(x); }, lateSoon);
               if (like) { try { fullscreenEvent(v, true); } catch (err) {} }
               var list = v.textTracks || [], shown = [];
               for (var i = 0; i < list.length; i++) { shown.push(list[i].mode === 'showing'); }
@@ -434,7 +450,13 @@ enum PageScripts {
           }
           (\#(PageFunctions.videoRequests))(window, \#(JavaScript.stringLiteral(channel)), post, function(el) {
             return fullscreenVideo(el, lastDown && lastDown.isConnected ? lastDown : null, document);
-          }, native, framed, function(detail) { fetched = keepFetched(fetched, detail); });
+          }, native, framed, function(detail) {
+            var before = fetched.length ? fetched[fetched.length - 1] : null;
+            fetched = keepFetched(fetched, detail);
+            if (fetched.length && fetched[fetched.length - 1] !== before) {
+              deepVideos(document).forEach(function(x) { if (native.has(x)) { lateSoon(x); } });
+            }
+          });
           // Each video that starts playing, for When You Start a Video: the browser decides from
           // the site's choice and its last click whether it opens in the native player
           // (`NativeOnPlay`), and only then asks for the video (`describe`).
