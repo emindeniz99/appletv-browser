@@ -2,7 +2,7 @@
 //  SafariListConverter.swift
 //  BrowserBlocking
 //
-//  The block list converter on the TV: AdGuard's SafariConverterLib, vendored at v4.3.2
+//  The block list converter on the TV: AdGuard's SafariConverterLib, vendored at v4.3.3
 //  (Vendor/SafariConverterLib). The block list builder (scripts/blocklists) calls
 //  this same code, so a group converted on the TV is the group the build would make from the
 //  same text. Audit: docs/audits/2026-11-07-safariconverterlib.md.
