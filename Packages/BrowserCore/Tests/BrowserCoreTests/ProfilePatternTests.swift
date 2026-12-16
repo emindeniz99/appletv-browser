@@ -8,7 +8,7 @@ import Testing
 /// however long, a ring click is never counted twice, Back takes a step off before it leaves, and
 /// the pattern is kept and tried exactly like a PIN, waits included.
 @Suite struct ProfilePatternTests {
-    private let now = Date(timeIntervalSinceReferenceDate: 784_000_000)
+    private let now = UnlockStamp(wall: Date(timeIntervalSinceReferenceDate: 784_000_000), running: 3_600, awake: 3_000)
 
     @Test("A pattern is 4 to 6 of U, D, L and R; a PIN is not a pattern, nor the other way round")
     func validity() {

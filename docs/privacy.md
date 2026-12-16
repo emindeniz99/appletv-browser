@@ -742,7 +742,10 @@ settings are stored as they are without a PIN
   still only 10,000 guesses for someone who can read that item.
 - The count of wrong PINs is in the Keychain item too, so killing the app
   does not reset it. After 5 wrong PINs the pad waits 30 seconds, then
-  twice as long after each further one, up to 15 minutes.
+  twice as long after each further one, up to 15 minutes. The wait runs on
+  the device's own clock, so setting the clock does not end it; a restart
+  of the Apple TV, or a clock set by more than a minute, starts it again in
+  full.
 - A forgotten PIN has no reset: deleting the profile, with its data, is
   the way past it.
 - A pattern (2026-11-15) is kept, counted and forgotten the same way: the

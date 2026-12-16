@@ -7,7 +7,8 @@ import Testing
 /// Keychain keeps must not give the PIN back cheaply, and the wait after wrong PINs must make
 /// trying all 10,000 take days, survive a kill, and never lock anyone out for good.
 @Suite struct ProfilePINsTests {
-    private let now = Date(timeIntervalSinceReferenceDate: 784_000_000)
+    /// A moment on the device's clocks, an hour after boot.
+    private let now = UnlockStamp(wall: Date(timeIntervalSinceReferenceDate: 784_000_000), running: 3_600, awake: 3_000)
 
     private struct Fixed: RandomNumberGenerator {
         var value: UInt64
@@ -95,12 +96,11 @@ import Testing
     @Test("The wait counts down from the last failure and ends")
     func remaining() {
         let last = now
-        #expect(PINBackoff.remaining(failures: 5, lastFailure: last, now: last) == 30)
-        #expect(PINBackoff.remaining(failures: 5, lastFailure: last, now: last + 10) == 20)
-        #expect(PINBackoff.remaining(failures: 5, lastFailure: last, now: last + 30) == 0)
-        #expect(PINBackoff.remaining(failures: 5, lastFailure: last, now: last + 3_600) == 0, "never negative")
-        #expect(PINBackoff.remaining(failures: 4, lastFailure: last, now: last) == 0)
-        #expect(PINBackoff.remaining(failures: 9, lastFailure: nil, now: last) == 0)
+        #expect(PINBackoff.remaining(failures: 5, since: last, now: last) == 30)
+        #expect(PINBackoff.remaining(failures: 5, since: last, now: last + 10) == 20)
+        #expect(PINBackoff.remaining(failures: 5, since: last, now: last + 30) == 0)
+        #expect(PINBackoff.remaining(failures: 5, since: last, now: last + 3_600) == 0, "never negative")
+        #expect(PINBackoff.remaining(failures: 4, since: last, now: last) == 0)
     }
 
     @Test("A test launch's time scale shortens every wait alike, the cap included; the count is the same")
@@ -110,7 +110,7 @@ import Testing
         #expect(PINBackoff.wait(after: 6, scale: 0.25) == 15)
         #expect(PINBackoff.wait(after: 11, scale: 0.25) == 225, "15 minutes at 0.25")
         let last = now
-        #expect(PINBackoff.remaining(failures: 5, lastFailure: last, now: last + 5, scale: 0.25) == 2.5)
+        #expect(PINBackoff.remaining(failures: 5, since: last, now: last + 5, scale: 0.25) == 2.5)
         var record = try #require(PINRecord.make(pin: "1234"))
         for _ in 0..<4 { _ = record.check("0000", now: last, scale: 0.25) }
         #expect(record.check("0000", now: last, scale: 0.25) == .wrong(wait: 7.5))
@@ -118,29 +118,81 @@ import Testing
         #expect(record.check("1234", now: last + 7.5, scale: 0.25) == .right)
     }
 
-    @Test("A clock that went back never makes the wait longer than the wait itself, negative or infinite")
-    func clockGoingBackwards() {
-        let future = now + 86_400 * 365
-        let remaining = PINBackoff.remaining(failures: 6, lastFailure: future, now: now)
-        #expect(remaining == 60, "a failure in the future counts as now")
-        let nan = Date(timeIntervalSinceReferenceDate: .nan)
-        #expect(PINBackoff.remaining(failures: 6, lastFailure: nan, now: now) == 0)
-        #expect(PINBackoff.remaining(failures: 6, lastFailure: now, now: nan) == 0)
-        let distant = PINBackoff.remaining(failures: 6, lastFailure: .distantFuture, now: .distantPast)
-        #expect(distant.isFinite && distant >= 0 && distant <= PINBackoff.longestWait)
+    /// The wait ran on the wall clock, which network time or a clock set by hand moves: a clock
+    /// moved forward ended it (docs/bugs/2026-12-17-pin-wait-follows-the-wall-clock.md).
+    @Test("Moving the clock forward does not end the wait; it starts again in full")
+    func clockMovedForward() throws {
+        var record = try #require(PINRecord.make(pin: "1234"))
+        for _ in 1...5 { _ = record.check("0000", now: now) }
+        // A second later on the device, a day later on the wall clock.
+        var moved = now + 1
+        moved.wall += 86_400
+        #expect(record.check("1234", now: moved) == .waiting(30), "the right PIN, a second into a 30 s wait")
+        // The wait now runs from the moment the change was seen, on the device's clock.
+        #expect(record.check("1234", now: moved + 29) == .waiting(1))
+        #expect(record.check("1234", now: moved + 30) == .right)
     }
 
-    @Test("After the clock went back the stored failure moves to now, so the wait ends instead of lasting a year")
-    func clampFuture() throws {
+    @Test("Setting the clock back never makes the wait longer than the wait itself, negative or infinite")
+    func clockMovedBack() throws {
+        var record = try #require(PINRecord.make(pin: "1234"))
+        for _ in 1...5 { _ = record.check("0000", now: now) }
+        var back = now + 10
+        back.wall -= 86_400 * 365
+        #expect(record.check("1234", now: back) == .waiting(30), "starts again, one wait at most")
+        #expect(record.check("1234", now: back + 30) == .right)
+        var odd = now
+        odd.running = .nan
+        let remaining = PINBackoff.remaining(failures: 6, since: odd, now: now)
+        #expect(remaining.isFinite && remaining >= 0 && remaining <= PINBackoff.longestWait)
+    }
+
+    @Test("Time asleep counts: a TV that slept through the wait wakes with it over")
+    func sleepCounts() throws {
+        var record = try #require(PINRecord.make(pin: "1234"))
+        for _ in 1...5 { _ = record.check("0000", now: now) }
+        // 40 s on the continuous clock, 1 s awake: the uptime stood still while the TV slept.
+        let woke = UnlockStamp(wall: now.wall + 40, running: now.running + 40, awake: now.awake + 1)
+        #expect(record.remaining(now: woke) == 0)
+        #expect(record.check("1234", now: woke) == .right)
+    }
+
+    @Test("A relaunch keeps the wait; a restart starts it again in full, once")
+    func relaunchAndRestart() throws {
+        var record = try #require(PINRecord.make(pin: "1234"))
+        for _ in 1...5 { _ = record.check("0000", now: now) }
+        // A relaunch on the same boot: the record comes back from the Keychain, the clock runs on.
+        var relaunched = try #require(PINRecord.decoded(record.encoded()))
+        let sameBoot = relaunched.restartUntimedWait(now: now + 10)
+        #expect(!sameBoot, "nothing to write on the same boot")
+        #expect(relaunched.remaining(now: now + 10) == 20)
+        // A restart: the continuous clock began again from zero.
+        let booted = UnlockStamp(wall: now.wall + 15, running: 90, awake: 90)
+        let afterRestart = relaunched.restartUntimedWait(now: booted)
+        #expect(afterRestart, "the app writes the new start back")
+        #expect(relaunched.remaining(now: booted) == 30)
+        let again = relaunched.restartUntimedWait(now: booted + 10)
+        #expect(!again, "once: then it counts down")
+        #expect(relaunched.remaining(now: booted + 10) == 20)
+    }
+
+    @Test("A record from before the change keeps its count, and a wait it was in starts again in full")
+    func recordWithWallTime() throws {
         var record = try #require(PINRecord.make(pin: "1234"))
         record.failures = 5
-        record.lastFailure = now + 86_400 * 365
-        let moved = record.clampFuture(now: now)
-        #expect(moved, "the app writes the moved time back")
-        #expect(record.lastFailure == now)
-        #expect(record.remaining(now: now + 30) == 0)
-        let movedAgain = record.clampFuture(now: now + 31)
-        #expect(!movedAgain, "a failure in the past stays where it is")
+        let encoded = try #require(record.encoded())
+        var json = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        json["t"] = 700_000_000.0
+        var old = try #require(PINRecord.decoded(try JSONSerialization.data(withJSONObject: json)))
+        #expect(old.failures == 5 && old.lastFailure == nil)
+        let restarted = old.restartUntimedWait(now: now)
+        #expect(restarted)
+        #expect(old.remaining(now: now) == 30)
+        // No wait running: nothing to start.
+        var free = try #require(PINRecord.make(pin: "1234"))
+        free.failures = 4
+        let nothing = free.restartUntimedWait(now: now)
+        #expect(!nothing)
     }
 
     @Test("Five wrong PINs start the wait; during it even the right PIN is not looked at; then it works and resets")
@@ -174,9 +226,16 @@ import Testing
         #expect(decoded == record)
         #expect(decoded.remaining(now: now + 5) == 25)
         let keys = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any]).keys
-        #expect(Set(keys) == ["s", "h", "f", "t"], "compact keys, and nothing that holds the PIN")
+        #expect(Set(keys) == ["s", "h", "f", "c"], "compact keys, and nothing that holds the PIN")
         #expect(PINRecord.decoded(Data("{}".utf8)) == nil)
         #expect(PINRecord.decoded(nil) == nil)
+    }
+}
+
+extension UnlockStamp {
+    /// `seconds` later on every clock: the TV awake, its clock untouched.
+    static func + (stamp: UnlockStamp, seconds: TimeInterval) -> UnlockStamp {
+        UnlockStamp(wall: stamp.wall + seconds, running: stamp.running + seconds, awake: stamp.awake + seconds)
     }
 }
 

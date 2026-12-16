@@ -5,7 +5,8 @@
 //  A profile's PIN (docs/design/profiles.md, The PIN): four digits, a lock against the family,
 //  not encryption. The Keychain keeps a verifier, never the PIN: a random 16-byte salt and
 //  PBKDF2-SHA256 with 100,000 rounds over the digits, with the count of wrong PINs and the time
-//  of the last one, so killing the app does not reset the wait. The app reads and writes the
+//  of the last one on the device's clocks, so killing the app does not reset the wait and setting
+//  the clock does not end it. The app reads and writes the
 //  Keychain item (`ProfilePIN`); the rules are here.
 //
 
@@ -73,16 +74,19 @@ public enum PINBackoff {
         return min(longestWait, firstWait * Double(1 << doublings)) * scale
     }
 
-    /// Seconds left before the pad takes digits again, 0 when it does. A last failure in the
-    /// future (the clock went back) counts as now, so the wait is never longer than `wait`, and
-    /// never negative or infinite.
-    public static func remaining(failures: Int, lastFailure: Date?, now: Date, scale: Double = 1) -> TimeInterval {
+    /// Seconds left before the pad takes digits again, 0 when it does. The wait runs on the
+    /// device's continuous clock (`UnlockStamp.running`), which counts sleep and which nobody can
+    /// set: moving the wall clock, by hand or by network time, used to end it
+    /// (docs/bugs/2026-12-17-pin-wait-follows-the-wall-clock.md). A last failure this boot's clock
+    /// cannot time (none, a restart since, clocks that disagree) leaves the whole wait;
+    /// `PINRecord.restartUntimedWait` starts it from then. Never negative or infinite.
+    public static func remaining(
+        failures: Int, since lastFailure: UnlockStamp?, now: UnlockStamp, scale: Double = 1
+    ) -> TimeInterval {
         let wait = wait(after: failures, scale: scale)
-        guard wait > 0, let lastFailure, lastFailure.timeIntervalSinceReferenceDate.isFinite,
-            now.timeIntervalSinceReferenceDate.isFinite
-        else { return 0 }
-        let elapsed = max(0, now.timeIntervalSince(lastFailure))
-        return max(0, wait - elapsed)
+        guard wait > 0 else { return 0 }
+        guard let lastFailure, now.isSameBoot(as: lastFailure) else { return wait }
+        return min(wait, max(0, wait - (now.running - lastFailure.running)))
     }
 }
 
@@ -107,7 +111,10 @@ public struct PINRecord: Codable, Equatable, Sendable {
     public var length: Int
     /// Wrong PINs in a row.
     public var failures: Int
-    public var lastFailure: Date?
+    /// The last wrong PIN, on the device's clocks (`c`). Builds before 2026-12-17 kept it on the
+    /// wall clock alone (`t`), which is no longer read: such a record keeps its count, and a wait
+    /// it was in starts again in full (`restartUntimedWait`).
+    public var lastFailure: UnlockStamp?
     /// The last moment the profile was open and unlocked on this TV (`ProfileRelaunch`). Kept in
     /// this item, so it lives exactly as long as the PIN, never reaches a backup, iCloud or another
     /// profile, and a new PIN starts without one.
@@ -115,7 +122,7 @@ public struct PINRecord: Codable, Equatable, Sendable {
 
     public init(
         salt: Data, hash: Data, kind: LockKind = .pin, length: Int = PINVerifier.length, failures: Int = 0,
-        lastFailure: Date? = nil, unlocked: UnlockStamp? = nil
+        lastFailure: UnlockStamp? = nil, unlocked: UnlockStamp? = nil
     ) {
         self.salt = salt
         self.hash = hash
@@ -160,23 +167,27 @@ public struct PINRecord: Codable, Equatable, Sendable {
     }
 
     /// Seconds left before a PIN may be tried, 0 when one may; `scale` as in `PINBackoff`.
-    public func remaining(now: Date, scale: Double = 1) -> TimeInterval {
-        PINBackoff.remaining(failures: failures, lastFailure: lastFailure, now: now, scale: scale)
+    public func remaining(now: UnlockStamp, scale: Double = 1) -> TimeInterval {
+        PINBackoff.remaining(failures: failures, since: lastFailure, now: now, scale: scale)
     }
 
-    /// Moves a last failure that lies in the future (the clock went back) to `now`, so the wait
-    /// runs from the moment it was noticed instead of until the clock catches up. True when it
-    /// changed and must be written back.
-    public mutating func clampFuture(now: Date) -> Bool {
-        guard let lastFailure, lastFailure > now else { return false }
-        self.lastFailure = now
+    /// Starts a running wait again in full from `now` when this boot's clock cannot time it: the
+    /// Apple TV restarted since the last failure (the continuous clock starts again from zero),
+    /// the wall clock was set by more than a minute (`ProfileRelaunch.clockTolerance`; a clock set
+    /// back or forward never shortens the wait), or the record has no time on that clock (one
+    /// written before 2026-12-17, whose `t` was the wall clock). True when it changed and must be
+    /// written back. A relaunch on the same boot changes nothing: the wait runs on.
+    public mutating func restartUntimedWait(now: UnlockStamp) -> Bool {
+        guard PINBackoff.wait(after: failures) > 0 else { return false }
+        if let lastFailure, now.isSameBoot(as: lastFailure) { return false }
+        lastFailure = now
         return true
     }
 
     /// Checks `pin` and counts the result: during a wait nothing is checked or counted, a right
     /// PIN resets the count, a wrong one adds to it and may start a wait.
-    public mutating func check(_ pin: String, now: Date, scale: Double = 1) -> PINOutcome {
-        _ = clampFuture(now: now)
+    public mutating func check(_ pin: String, now: UnlockStamp, scale: Double = 1) -> PINOutcome {
+        _ = restartUntimedWait(now: now)
         let waiting = remaining(now: now, scale: scale)
         if waiting > 0 { return .waiting(waiting) }
         if matches(pin) {
@@ -200,7 +211,7 @@ public struct PINRecord: Codable, Equatable, Sendable {
         case salt = "s"
         case hash = "h"
         case failures = "f"
-        case lastFailure = "t"
+        case lastFailure = "c"
         case unlocked = "u"
         case kind = "k"
         case length = "n"
@@ -216,7 +227,8 @@ public struct PINRecord: Codable, Equatable, Sendable {
             throw DecodingError.dataCorruptedError(forKey: .length, in: container, debugDescription: "pattern length")
         }
         failures = max(0, try container.decodeIfPresent(Int.self, forKey: .failures) ?? 0)
-        lastFailure = try container.decodeIfPresent(Date.self, forKey: .lastFailure)
+        // A damaged time is no time: the wait starts again in full, and the verifier still reads.
+        lastFailure = try? container.decodeIfPresent(UnlockStamp.self, forKey: .lastFailure)
         // A damaged stamp is no stamp: the PIN asks, and the verifier still reads.
         unlocked = try? container.decodeIfPresent(UnlockStamp.self, forKey: .unlocked)
     }

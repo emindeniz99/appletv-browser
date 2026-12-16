@@ -349,16 +349,30 @@ and `PINRecord` in BrowserCore) keeps one generic password per profile:
 - The item is JSON with one-letter keys: a random 16-byte salt (`s`),
   PBKDF2-HMAC-SHA256 with 100,000 rounds over the four digits (`h`, 32
   bytes), the count of wrong PINs in a row (`f`) and the time of the last
-  one (`t`). The PIN itself is never stored. A test pins the rounds and
+  one (`c`, on the three clocks of the last unlock below). The PIN itself
+  is never stored. A test pins the rounds and
   the salt length, and checks the hash against published PBKDF2-SHA256
   vectors.
 - The count is written at every wrong PIN, so killing the app does not
   reset the wait. Four wrong PINs cost nothing; the fifth starts a 30
   second wait, each further one doubles it, up to 15 minutes. During a
   wait no PIN is checked or counted. A right PIN resets the count.
-- A clock set back puts the last failure in the future. The check then
-  moves it to now and writes it back, so the wait runs its normal length
-  from that moment instead of until the clock catches up.
+- The wait runs on `mach_continuous_time`, which counts the time the TV
+  sleeps and which nobody can set (`PINBackoff.remaining`). Until
+  2026-12-17 it ran on the wall clock, and a clock moved forward ended it
+  ([`bugs/2026-12-17-pin-wait-follows-the-wall-clock.md`](bugs/2026-12-17-pin-wait-follows-the-wall-clock.md)).
+  A relaunch keeps the wait where it was. The continuous clock starts
+  again from zero at a restart, so a wait the last failure's clocks cannot
+  time (a restart since, the wall clock set by more than a minute either
+  way, as for the last unlock) starts again in full from the first look at
+  the pad after it, and that moment is written back
+  (`PINRecord.restartUntimedWait`). Moving the clock therefore never
+  shortens a wait, and at most adds one wait's length.
+- The time of the last failure was the wall clock alone (`t`) until
+  2026-12-17. A record that has `t` keeps its count; `t` is not read, so a
+  wait it was in starts again in full. No version step: the new key is
+  optional, and a build from before reads such a record with no wait
+  running.
 - A pattern (`k` is `pattern`, 2026-11-15) keeps its steps as the
   letters U, D, L and R, hashed the same way, and its length in `n` (4 to
   6). A PIN's item has neither key. The count and the waits are the same.

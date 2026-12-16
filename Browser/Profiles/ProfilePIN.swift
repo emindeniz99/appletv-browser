@@ -71,7 +71,7 @@ enum ProfilePIN {
     /// Checks `pin` for profile `id` and writes the count back. A profile with no readable PIN
     /// item fails closed: wrong, and nothing counted. Deleting the profile is the way past it,
     /// as for a forgotten PIN.
-    static func check(_ pin: String, for id: String, now: Date = Date()) -> Check {
+    static func check(_ pin: String, for id: String, now: UnlockStamp = .now()) -> Check {
         guard id != Profile.guestID, var record = read(id) else { return .wrong(wait: nil) }
         let before = record
         let outcome = record.check(pin, now: now, scale: TestMode.timeScale)
@@ -79,10 +79,11 @@ enum ProfilePIN {
         return outcome
     }
 
-    /// Seconds before profile `id`'s pad takes digits again, nil when it does now.
-    static func waitRemaining(for id: String, now: Date = Date()) -> TimeInterval? {
+    /// Seconds before profile `id`'s pad takes digits again, nil when it does now. A wait the
+    /// device's clock cannot time (after a restart) starts again here and is written back.
+    static func waitRemaining(for id: String, now: UnlockStamp = .now()) -> TimeInterval? {
         guard id != Profile.guestID, var record = read(id) else { return nil }
-        if record.clampFuture(now: now) { _ = write(record, for: id) }
+        if record.restartUntimedWait(now: now) { _ = write(record, for: id) }
         let remaining = record.remaining(now: now, scale: TestMode.timeScale)
         return remaining > 0 ? remaining : nil
     }
