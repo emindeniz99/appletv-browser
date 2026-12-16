@@ -180,7 +180,8 @@ tab. Recently Closed
 lives in memory only, as before, and so does each tab's scroll position (`ScrollRestore`). With
 Settings > Privacy > Clear History On Exit on, the history, the video
 positions, the subtitle delays and the subtitle files from the phone are deleted from the store, and their blobs from its suites, whenever the app goes to the
-background ([`privacy.md`](privacy.md)), and so are Recent Searches. The Small items step's settings
+background ([`privacy.md`](privacy.md)), and so are Recent Searches and the site
+icons of sites no favourite or bookmark of any profile names. The Small items step's settings
 (Pointer Mode, On Launch, which keeps the old `settings.restoreTabs` key,
 Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
 in the settings' 16 KB. WebKit's cookie file sits outside Caches (next section).
@@ -205,7 +206,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | WebKit's HSTS hosts, HTTP/3 hints, tracking prevention's database, media keys and the other folders WebKit keeps for a store | `Library/Caches/Profiles/<id>/WebKit/HSTS`, `AlternativeServices`, `ResourceLoadStatistics`, `MediaKeys`, `DeviceIdHashSalts`, … (`initWithDirectory:`; before 2026-11-12 WebKit's default folders, shared by every profile) | yes |
 | WebKit's shader cache: Metal's compiled programs of WebKit's GPU process, one for every profile, with the source of each page's WebGL program | `Library/Caches/com.apple.WebKit.GPU/com.apple.metal/`, `.../com.apple.metalfe/` | yes; removed at every launch and at every profile switch, once the GPU process has ended (`WebKitProcesses`, [`privacy.md`](privacy.md#profiles-and-guest)) |
 | WebKit's per-process folders: no files, only empty `BlobRegistryFiles-…` folders of the network process (measured 2026-12-03 after Guest and normal sessions) | `tmp/com.apple.WebKit.WebContent`, `.Networking`, `.GPU` | yes |
-| Site icons | `Library/Caches/Favicons/` | yes |
+| Site icons, one folder for every profile; Clear History keeps only those of the sites the favourites and bookmarks of any profile name ([`privacy.md`](privacy.md#what-stays-on-the-tv)) | `Library/Caches/Favicons/<SHA-256 of the site>.png` | yes |
 | Favourites' large icons (from the site's manifest or touch icon), one PNG per distinct icon, at most 256 pixels | `Library/Caches/FavoriteIcons/<16 hex digits of its SHA-256>.png` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |

@@ -66,6 +66,22 @@ final class FaviconStore {
         await session.reset()
     }
 
+    /// Forgets every icon but those of `pages`' sites, on disk and in memory (Clear History and
+    /// Clear History On Exit, which keep the icons of favourites and bookmarks). The folder's file
+    /// names are a hash of each site, which anyone can compute from a list of sites, so the icons
+    /// of the sites visited go with the history
+    /// (docs/bugs/2026-12-17-site-icons-outlive-clear-history.md).
+    func removeAll(keeping pages: [URL]) {
+        let kept = Set(pages.compactMap(FaviconSource.siteKey))
+        for (key, task) in inFlight where !kept.contains(key) {
+            task.cancel()
+            inFlight[key] = nil
+        }
+        memory = memory.filter { kept.contains($0.key) }
+        missing.removeAll()
+        disk?.removeAll(keeping: kept)
+    }
+
     /// The first of `candidates` that downloads as an image at least `minPixels` on each side,
     /// redrawn at most `maxPixels` square: the same session, size limit and no cookies as site
     /// icons. Favourite icons (`FavoriteIconStore`) come through here too.

@@ -512,7 +512,7 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | A copy of the persistent cookies of normal tabs, one per profile | the Keychain, this device only, at most 256 KB for the default profile and 128 KB for each other one ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data and Clear History & Website Data (the active profile's copy); deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch deletes every profile's copy before anything is restored) |
 | A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > Advanced; tvOS may empty Caches |
-| Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data and Clear History & Website Data |
+| Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200; one folder for every profile | Clear Cookies & Website Data and Clear History & Website Data take them all. Clear History and Clear History On Exit keep only the icons of sites a favourite or bookmark of any profile names: a file name is the SHA-256 of a site, which anyone can compute from a list of sites ([`bugs/2026-12-17-site-icons-outlive-clear-history.md`](bugs/2026-12-17-site-icons-outlive-clear-history.md)) |
 | A PDF link's file, while its reader is up | a normal tab's in `tmp/PDFs/`, under a random name; a private tab's in memory only, its file removed once the download is checked ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing (a switch closes every tab: measured gone within a second, a download on its way included); every launch empties `tmp/PDFs/` |
 | What pages and WebKit's own drawing compiled for the GPU (WebGL programs, with their source) | WebKit's GPU process, in its memory and in `Library/Caches/com.apple.WebKit.GPU`, one for every profile, Guest and private tab | each profile switch, once the old profile's pages have closed and the process has ended (at most 5 s later); each launch; tvOS may empty Caches. Within a profile, normal and private tabs share it while the process lives |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
@@ -563,8 +563,8 @@ choice is the profile's, in its keep suite, and travels with its backup
 and its iCloud copy ([`storage.md`](storage.md#remove-history-items)).
 
 Settings > Privacy > Clear History On Exit (off by default) clears the
-history, the video positions behind Continue Watching, the subtitle delays
-and Recently Closed
+history, the video positions behind Continue Watching, the subtitle delays,
+Recently Closed and the site icons of sites no favourite or bookmark names
 whenever the app goes to the background or is quit. It keeps cookies and
 website data, the open tabs (On Launch can still bring them back) and the
 per-site lists (zoom, This Site's choices, blocking, banners, tracking

@@ -108,6 +108,18 @@ public struct FaviconDiskCache: Sendable {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    /// Removes every file but the icons of `sites` (keys as `FaviconSource.siteKey` makes them):
+    /// Clear History keeps the icons of favourites and bookmarks and drops the rest, since a file
+    /// name is a hash anyone can compute from a list of sites.
+    public func removeAll(keeping sites: Set<String>) {
+        let kept = Set(sites.map { fileURL(forSite: $0).lastPathComponent })
+        guard let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        else { return }
+        for file in files where !kept.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
     /// The file name is a hash, so the folder does not list the sites in plain text.
     public func fileURL(forSite key: String) -> URL {
         let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
