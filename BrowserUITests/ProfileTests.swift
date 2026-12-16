@@ -300,6 +300,12 @@ nonisolated final class ProfileTests: XCTestCase {
         typePIN(app, "1234")
         typePIN(app, "1234")
         XCTAssertTrue(app.buttons["profiles.edit.changePIN"].waitForExistence(timeout: 5), "the PIN was not set")
+        // Focus stays by the lock, on the row Set PIN became; it fell to the name at the top
+        // (first-time walkthrough, 2026-12-16).
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true AND label == 'Change PIN'"))
+                .firstMatch.waitForExistence(timeout: 5),
+            "focus left the lock's rows after Set PIN")
         // Back pops Edit Profile, then the Profiles page; on Settings' first page it closes
         // Settings. Each press waits for the page before it, or the next press is dropped.
         XCUIRemote.shared.press(.menu)
@@ -336,6 +342,10 @@ nonisolated final class ProfileTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         typePIN(app, "1234")
         XCTAssertTrue(app.buttons["profiles.edit.setPIN"].waitForExistence(timeout: 5), "the PIN was not removed")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true AND label == 'Set PIN'"))
+                .firstMatch.waitForExistence(timeout: 5),
+            "focus left the lock's rows after Remove PIN")
         app.terminate()
     }
 

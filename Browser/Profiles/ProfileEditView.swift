@@ -30,6 +30,11 @@ struct ProfileEditView: View {
     @State private var confirmDelete = false
     /// The name field: a name the add refused puts focus there, beside its message.
     @FocusState private var nameFocused: Bool
+    /// The lock's first row (Set PIN, Change PIN, Change Pattern). Back from the pad, whatever it
+    /// did, focus returns there: Set PIN's row became Change PIN, and with the row it was on gone,
+    /// focus fell to the name at the top (first-time walkthrough, 2026-12-16).
+    @FocusState private var lockFocused: Bool
+    @State private var returnsToLock = false
 
     private var profile: Profile? { profileID.flatMap(profiles.list.profile) }
 
@@ -173,6 +178,11 @@ struct ProfileEditView: View {
             } else {
                 avatar = ProfileAvatar.next(after: profiles.list.profiles.map(\.avatar))
             }
+            if returnsToLock {
+                returnsToLock = false
+                // After the pop has made the page focusable again.
+                DispatchQueue.main.async { lockFocused = true }
+            }
         }
         .onDisappear(perform: saveName)
         // Pushed, like Edit Profile itself: Menu on the pad cancels and comes back here.
@@ -185,6 +195,7 @@ struct ProfileEditView: View {
                 PinPadView(
                     purpose: item.purpose, profileID: profile.id, profileName: profile.name, newLock: item.newLock
                 ) { _ in
+                    returnsToLock = true
                     pinPurpose = nil
                 }
             }
@@ -257,11 +268,13 @@ struct ProfileEditView: View {
         switch lock?.kind {
         case nil:
             Button(String(localized: "profiles.pin.set", defaultValue: "Set PIN")) { open(.set, .pin) }
+                .focused($lockFocused)
                 .accessibilityIdentifier("profiles.edit.setPIN")
             Button(String(localized: "profiles.pattern.set", defaultValue: "Set Pattern")) { patternPurpose = .set }
                 .accessibilityIdentifier("profiles.edit.setPattern")
         case .pin:
             Button(String(localized: "profiles.pin.change", defaultValue: "Change PIN")) { open(.change, .pin) }
+                .focused($lockFocused)
                 .accessibilityIdentifier("profiles.edit.changePIN")
             Button(String(localized: "profiles.pattern.instead", defaultValue: "Use a Pattern Instead")) {
                 patternPurpose = .change
@@ -273,6 +286,7 @@ struct ProfileEditView: View {
             Button(String(localized: "profiles.pattern.change", defaultValue: "Change Pattern")) {
                 patternPurpose = .change
             }
+            .focused($lockFocused)
             .accessibilityIdentifier("profiles.edit.changePIN")
             Button(String(localized: "profiles.pin.instead", defaultValue: "Use a PIN Instead")) {
                 open(.change, .pin)

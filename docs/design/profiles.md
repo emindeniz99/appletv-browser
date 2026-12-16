@@ -402,7 +402,9 @@ Owner, 2026-11-15, from option 4 of
 A profile's lock can be a direction pattern instead of the PIN. Edit
 Profile offers Set PIN and Set Pattern; a locked profile offers Change,
 Use a Pattern Instead (or Use a PIN Instead) and Remove. Each asks for the
-lock the profile has first. Setting a lock stays on the TV: the phone
+lock the profile has first. Back from the pad, focus is on the lock's first
+row (Change PIN after Set PIN); it fell to the name at the top of the page
+until 2026-12-17 (first-time walkthrough, finding 11). Setting a lock stays on the TV: the phone
 never sets one and never learns which kind a profile has until it is
 asked for it.
 
