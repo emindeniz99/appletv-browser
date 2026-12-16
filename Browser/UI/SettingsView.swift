@@ -274,7 +274,12 @@ struct SettingsView: View {
         case .profiles: Profiles.shared.list.profiles.count.formatted()
         case .phoneRemote: settings.phoneRemote ? String(localized: "On") : String(localized: "Off")
         case .iCloud:
-            ICloudService.shared.isOn ? String(localized: "On") : String(localized: "Off")
+            switch ICloudRowValue(isOn: ICloudService.shared.isOn, availability: ICloudService.shared.availability) {
+            case .on: String(localized: "On")
+            case .off: String(localized: "Off")
+            case .notSignedIn: String(localized: "Not Signed In", comment: "Settings: the iCloud row with no account")
+            case .unavailable: String(localized: "Unavailable")
+            }
         case .about:
             UpdateChecker.shared.available == nil ? Self.shortVersion : String(localized: "Update Available")
         default: nil
