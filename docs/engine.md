@@ -1805,6 +1805,24 @@ screen. It takes the site's colour as the capsule did, with white or black
 text by that colour (`PillInk`), and keeps its plain glass where neither
 reads over a white and a black page.
 
+**Still loading** (owner, 2026-12-17). A load that stops moving looks like
+one still working: the line sits where it was. After 15 s with no change in
+the shown tab's progress (`StalledLoad` in BrowserCore, tested there) the
+pill adds "Still loading. Press Play/Pause for Stop." after the host, and
+VoiceOver hears it in place of "Loading". Play/Pause raises the toolbar,
+whose Reload is Stop while the page loads. The note goes as soon as the
+progress changes, the load ends, or another tab is shown, whose own load
+counts from its start. Not while the page's media plays
+(`BrowserTab.isPlayingMedia`): a stream can hold a load open as long as it
+plays. The browser looks again when the 15 s are up, so the note comes
+even when nothing else changes. The log says `Still loading: no progress
+for 15 s`, without the address. The idea is sofa-tv-browser's (`3641a4b`,
+GPL-3.0, idea only), which says it of a full-screen video; the native
+player has AVKit's spinner and its own stall watchdog and recovery
+(`PlaybackRecovery`), so it is said of the page here. In the simulator,
+`/hang?s=30` on the test server holds its answer for 30 s
+(`StalledLoadTests`).
+
 ### The old menu and where its buttons went
 
 Until design stage 6d (2026-11-15) a full-screen Play/Pause menu held the
