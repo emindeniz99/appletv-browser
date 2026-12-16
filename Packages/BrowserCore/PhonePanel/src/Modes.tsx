@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button, Form, Input, Label, TextField } from 'react-aria-components';
-import { ArrowDown, ArrowUp, ChevronsUpDown, History, Lock, Minus, Pause, Play, Plus, RotateCcw, RotateCw, LibraryBig, Scan, Tv, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronsUpDown, Globe, History, Lock, Minus, Pause, Play, Plus, RotateCcw, RotateCw, LibraryBig, Scan, Tv, X } from 'lucide-react';
 import { queue } from './motion';
 import { send, toast, useStore } from './store';
 import { t } from './strings';
 import { SubtitlesCard } from './Subtitles';
+import type { Favorite } from './types';
 import { formatTime, HoldButton, host } from './ui';
 
 /** The page zoom row: Zoom Out, the level (a tap is 100%), Zoom In, and optionally Fit to Width. */
@@ -220,12 +221,19 @@ function OpenCard() {
   );
 }
 
-/** A coloured tile with the first letter of the site, the same colour for the same host. */
-function Tile({ name, big }: { name: string; big?: boolean }) {
+/** A tab's coloured tile with the first letter of the site, the same colour for the same host. */
+function Tile({ name }: { name: string }) {
   const colours = ['#ff6b5a', '#ff9f0a', '#30b85a', '#14a5c8', '#5e6bff', '#b35cff', '#ff4f8b', '#6c7a89'];
   const sum = [...name].reduce((total, c) => total + c.charCodeAt(0), 0);
-  return <span className={big ? 'tile big' : 'tile'} aria-hidden="true" style={{ background: colours[sum % colours.length] }}>
+  return <span className="tile" aria-hidden="true" style={{ background: colours[sum % colours.length] }}>
     {(name.replace(/^www\./, '')[0] || '?').toUpperCase()}</span>;
+}
+
+/** A favourite's tile as the TV's start page draws it without an icon: the TV sends the letter, colour
+ *  and ink, so a site looks the same on both. */
+function FavoriteTile({ favorite }: { favorite: Favorite }) {
+  return <span className={favorite.darkInk ? 'tile big dark-ink' : 'tile big'} aria-hidden="true" style={{ background: favorite.color }}>
+    {favorite.letter ?? <Globe />}</span>;
 }
 
 function Favorites() {
@@ -236,7 +244,7 @@ function Favorites() {
     <div className="favs" id="favList">
       {favorites.map((favorite) => (
         <Button key={favorite.id} className="fav" onPress={() => { if (send({ t: 'fav', id: favorite.id })) toast(t('opened')); }}>
-          <Tile name={host(favorite.url) || favorite.title} big />
+          <FavoriteTile favorite={favorite} />
           <span className="ellipsis">{favorite.title}</span>
         </Button>
       ))}

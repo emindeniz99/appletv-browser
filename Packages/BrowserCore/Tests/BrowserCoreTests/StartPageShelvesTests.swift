@@ -54,4 +54,14 @@ import Testing
         #expect(StartPageShelf.savedForLater.limit == 6)
         #expect(StartPageShelf.continueWatching.limit == ShelfWatching.maxItems)
     }
+
+    // The phone listed every favourite while the TV's shelf shows two rows of them, so a long list
+    // showed tiles on the phone that the start page did not.
+    @Test("The phone's favourites are the ones the shelf shows, in the shelf's order")
+    func phoneFavoritesAreTheShelfs() {
+        let all = Array(1...20)
+        #expect(StartPageShelf.shownFavorites(all) == Array(1...12))
+        #expect(StartPageShelf.favorites.limit == 12, "two rows of six tiles")
+        #expect(StartPageShelf.shownFavorites([3, 1, 2]) == [3, 1, 2], "the order is the list's, never sorted")
+    }
 }

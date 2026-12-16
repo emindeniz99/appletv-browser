@@ -71,10 +71,17 @@ export interface Tab {
   active: boolean;
 }
 
+/** A favourite as the TV's start page shows it, with the tile the TV draws (SiteMonogram.phoneTile). */
 export interface Favorite {
   id: string;
   title: string;
   url: string;
+  /** The tile's letter; absent for the globe (an address, localhost). */
+  letter?: string;
+  /** The tile's colour, `#RRGGBB`. */
+  color: string;
+  /** The letter is black on a light colour, as on the TV. */
+  darkInk: boolean;
 }
 
 export interface Prompt {

@@ -66,4 +66,19 @@ import Testing
         // A large icon is drawn for a home screen and fills the room.
         #expect(SiteMonogram.iconSide(pixels: 256, room: 190, isLarge: true) == 190)
     }
+
+    // The phone's favourites drew their own letters on their own eight colours, so a site looked
+    // different on the phone and on the TV beside it (first-time walkthrough, 2026-12-16, finding 14).
+    @Test("The phone gets the tile the start page draws: the same letter, colour and ink, or the globe")
+    func phoneTile() {
+        let named = SiteMonogram.of(host: "example.com").phoneTile
+        #expect(named.letter == "E")
+        #expect(named.color == "#33C773", "monogram-3, the colour example.com's tile has on the TV")
+        #expect(named.darkInk == SiteMonogram.letter("E", .monogram3).labelIsDark())
+        let yellow = SiteMonogram.letter("Y", .monogram8).phoneTile
+        #expect(yellow.color == "#FAC733" && yellow.darkInk, "black on the light yellow, as on the TV")
+        let address = SiteMonogram.of(host: "127.0.0.1").phoneTile
+        #expect(address.letter == nil, "an address gets the globe, not a digit")
+        #expect(address.color == "#48484A" && !address.darkInk, "the neutral monogram as the TV's Dark draws it")
+    }
 }

@@ -5,7 +5,7 @@ const it: Record<string, string> = {
   "offline": "Non connesso ad Apple TV, nuovo tentativo…",
   "unreachable": "Impossibile raggiungere Apple TV. Se mostra un nuovo codice, scansionalo di nuovo.",
   "unpairedTitle": "Non abbinato",
-  "unpairedText": "Su Apple TV, apri il menu, scegli “Telecomando da telefono” e scansiona il codice con la fotocamera del telefono.",
+  "unpairedText": "Su Apple TV, apri Impostazioni > Telecomando da telefono > Abbina un telefono e scansiona il codice con la fotocamera del telefono.",
   "forgotten": "Apple TV ha dimenticato questo telefono. Scansiona di nuovo il codice su Apple TV.",
   "full": "Apple TV ha già tutti i telefoni che può abbinare. Rimuovine uno in Impostazioni > Telecomando da telefono su Apple TV, poi scansiona di nuovo il codice.",
   "used": "Questo codice è già stato usato. Scansiona di nuovo il codice su Apple TV.",
