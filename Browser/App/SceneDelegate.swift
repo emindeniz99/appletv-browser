@@ -162,7 +162,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 scale: TestMode.timeScale)
             || (profile.hasPIN && TestMode.profileLockSeconds.map { awayWall >= $0 } == true)
         guard locks else { return }
-        // The phones' sessions lock with the TV.
+        // The phones' sessions lock with the TV, those that rode on its PIN too.
+        ProfileLockState.pinTyped = nil
         PhoneRemote.shared.updateSessionLocks(relock: true)
         ProfileLockState.isLocked = true
         // A kill while locked must not open it at the next launch.

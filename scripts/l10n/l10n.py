@@ -495,7 +495,92 @@ def validate_sources(root):
     errors += readme_findings(root, languages)
     errors += formatted_count_findings(root)
     errors += page_words_findings(root, languages)
+    errors += settings_path_errors(root, entries)
     return errors, warnings
+
+
+# ---- Places on the TV that the phone's text names ------------------------------------------------
+
+# The phone's "Not paired" page told people to "open the menu, choose Phone Remote" for months after
+# the TV's menu was gone (docs/bugs/2026-12-16-unpaired-page-names-a-removed-menu.md). The panel and
+# the loader cannot see the TV's screens, so each Settings path they name is held to the app's code:
+# the first name is a page of SettingsPage, every later one a label the app shows, and each language
+# names the same labels as the app does in that language.
+SETTINGS_VIEW = "Browser/UI/SettingsView.swift"
+SETTINGS_PATH = re.compile(r"\bSettings(?=\s*>)")
+PATH_STEP = re.compile(r"\s*>\s*")
+# Places the TV no longer has, with where they went.
+REMOVED_PLACES = [
+    (re.compile(r"(?<!page )\bthe menu\b|\bthe TV[’']s menu\b", re.IGNORECASE),
+     "names the TV's menu, which went in design stage 6d (docs/engine.md, The old menu and where its "
+     "buttons went): name the Settings path instead, as Settings > Phone Remote > Pair a Phone"),
+]
+
+
+def settings_pages(root):
+    """The titles of the TV's Settings pages, from `SettingsPage.title` in the app."""
+    text = (root / SETTINGS_VIEW).read_text(encoding="utf-8")
+    block = re.search(r"enum SettingsPage\b.*?var title: LocalizedStringKey \{(.*?)\n    \}", text, re.S)
+    if not block:
+        raise Unsupported(f"{SETTINGS_VIEW}: no SettingsPage.title; teach scripts/l10n/l10n.py where the pages are")
+    return set(re.findall(r'case [^:]+: "([^"]+)"', block.group(1)))
+
+
+def settings_paths(english, pages, labels):
+    """The Settings paths one English text names, each as its list of names, and its errors."""
+    paths, errors = [], []
+    for match in SETTINGS_PATH.finditer(english):
+        rest, names, path = english[match.end():], pages, []
+        while step := PATH_STEP.match(rest):
+            rest = rest[step.end():]
+            name = max((n for n in names if rest.startswith(n) and not rest[len(n):len(n) + 1].isalnum()),
+                       key=len, default=None)
+            if name is None:
+                shown = rest[:40] + ("…" if len(rest) > 40 else "")
+                errors.append(f"says Settings > {' > '.join(path + [shown])}, but "
+                              + ("that is not one of the pages of Settings (SettingsPage in "
+                                 f"{SETTINGS_VIEW})" if not path else "that names no row the app shows"))
+                break
+            path.append(name)
+            rest, names = rest[len(name):], labels
+        if path:
+            paths.append(path)
+    return paths, errors
+
+
+def settings_path_findings(entries, pages):
+    """Errors for the panel's and the loader's text that names a place on the TV that is not there."""
+    labels = {}
+    for entry in entries:
+        if entry["where"] == "Localizable" and isinstance(entry["values"].get("en"), str):
+            labels.setdefault(entry["values"]["en"], entry["values"])
+    errors = []
+    for entry in entries:
+        if entry["where"] not in TABLES:
+            continue
+        english = entry["values"].get("en")
+        texts = [english] if isinstance(english, str) else list(next(iter((english or {}).values()), {}).values())
+        for text in texts:
+            for pattern, why in REMOVED_PLACES:
+                if pattern.search(text):
+                    errors.append(f"{label(entry)} {why}")
+            paths, found = settings_paths(text, pages, set(labels))
+            errors += [f"{label(entry)} {x}" for x in found]
+            for lang, value in entry["values"].items():
+                translated = value if isinstance(value, str) else " ".join(next(iter(value.values())).values())
+                for name in [n for path in paths for n in path]:
+                    own = labels.get(name, {}).get(lang)
+                    if lang != "en" and own and own not in translated:
+                        errors.append(f"{label(entry)} [{lang}] does not name {own!r}, the app's {lang} for "
+                                      f"{name!r} in the path English names")
+    return errors
+
+
+def settings_path_errors(root, entries):
+    """settings_path_findings for the repository; the pages are read only when a table names a path."""
+    if not any(e["where"] in TABLES and SETTINGS_PATH.search(json.dumps(e["values"].get("en"))) for e in entries):
+        return settings_path_findings(entries, set())
+    return settings_path_findings(entries, settings_pages(root))
 
 
 def interpolations(literal):

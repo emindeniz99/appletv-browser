@@ -5,7 +5,7 @@ const fr: Record<string, string> = {
   "offline": "Non connecté à l’Apple TV, nouvelle tentative…",
   "unreachable": "Impossible de joindre l’Apple TV. Si elle affiche un nouveau code, scannez-le de nouveau.",
   "unpairedTitle": "Non jumelé",
-  "unpairedText": "Sur l’Apple TV, ouvrez le menu, choisissez « Télécommande mobile », puis scannez le code avec l’appareil photo de votre téléphone.",
+  "unpairedText": "Sur l’Apple TV, ouvrez Réglages > Télécommande mobile > Jumeler un téléphone, puis scannez le code avec l’appareil photo de votre téléphone.",
   "forgotten": "L’Apple TV a oublié ce téléphone. Scannez de nouveau le code affiché sur l’Apple TV.",
   "full": "L’Apple TV a atteint le nombre maximal de téléphones jumelés. Supprimez-en un dans ses Réglages > Télécommande mobile, puis scannez de nouveau le code.",
   "used": "Ce code a déjà été utilisé. Scannez de nouveau le code affiché sur l’Apple TV.",

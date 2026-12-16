@@ -150,13 +150,38 @@ import Testing
     @Test("A normal tab on screen is published with its prompt label, never a value")
     func normalTab() {
         let state = RemoteState.make(
-            tabs: tabs, selected: normal, favorites: [(UUID(), "Fav", URL(string: "https://fav.example")!)],
+            tabs: tabs, selected: normal,
+            favorites: [
+                .init(
+                    id: UUID(), title: "Fav", url: URL(string: "https://fav.example")!, letter: "F", color: "#FAC733",
+                    darkInk: true)
+            ],
             prompt: (title: "Search", secure: true), media: nil)
         #expect(state.page == .init(title: "News", url: "https://news.example/a"))
         #expect(state.tabs.first?.active == true)
         #expect(state.prompt == .init(title: "Search", secure: true))
         #expect(state.favorites.count == 1)
         #expect(state.message["t"] as? String == "state")
+    }
+
+    // The phone drew favourites with its own letters and colours (first-time walkthrough,
+    // 2026-12-16, finding 14): the TV now sends the tile it draws, and the phone draws only that.
+    @Test("A favourite goes out with the TV's tile: its letter, colour and ink; the globe has no letter")
+    func favoriteTile() throws {
+        let favorites: [RemoteState.Favorite] = [
+            .init(
+                id: UUID(), title: "Example", url: URL(string: "https://example.com")!, letter: "E", color: "#33C773",
+                darkInk: false),
+            .init(
+                id: UUID(), title: "Router", url: URL(string: "http://192.0.2.1")!, letter: nil, color: "#48484A",
+                darkInk: false),
+        ]
+        let state = RemoteState.make(tabs: [], selected: nil, favorites: favorites, prompt: nil, media: nil)
+        let sent = try #require(state.message["favorites"] as? [[String: Any]])
+        #expect(sent.map { $0["title"] as? String } == ["Example", "Router"], "in the TV's order")
+        #expect(sent[0]["letter"] as? String == "E" && sent[0]["color"] as? String == "#33C773")
+        #expect(sent[0]["darkInk"] as? Bool == false)
+        #expect(sent[1]["letter"] == nil && sent[1]["color"] as? String == "#48484A", "the globe")
     }
 
     @Test("Over a private tab the Page tab has no site name and no value for what it cannot change")

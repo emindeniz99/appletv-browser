@@ -5,7 +5,7 @@ const ptBR: Record<string, string> = {
   "offline": "Sem conexão com a Apple TV, tentando de novo…",
   "unreachable": "Não é possível acessar a Apple TV. Se ela mostrar um novo código, escaneie-o de novo.",
   "unpairedTitle": "Não emparelhado",
-  "unpairedText": "Na Apple TV, abra o menu, escolha “Controle pelo Celular” e escaneie o código com a câmera do celular.",
+  "unpairedText": "Na Apple TV, abra Ajustes > Controle pelo Celular > Emparelhar um Celular e escaneie o código com a câmera do celular.",
   "forgotten": "A Apple TV esqueceu este celular. Escaneie de novo o código na Apple TV.",
   "full": "A Apple TV já está emparelhada com o máximo de celulares. Remova um em Ajustes > Controle pelo Celular, na Apple TV, e escaneie o código de novo.",
   "used": "Este código já foi usado. Escaneie de novo o código na Apple TV.",
