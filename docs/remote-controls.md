@@ -78,7 +78,9 @@ File names in the cells are short:
   page; only a panel's first page closes it.
 - **Search**: the search screen (`UISearchController` with the system
   keyboard). The text prompt for a page's field (`PageEntryViewController`)
-  behaves the same for Back.
+  behaves the same for Back. Down from its field goes to Go (or Search),
+  which fills the field and submits it; Done, beside it, only fills it.
+  Down went to Done, under the field's middle, until 2026-12-17.
 - **Native player**: `AVPlayerViewController` (AVKit's own controls; the app
   adds only the Subtitles and speed menus).
 - **In-page full screen**: a `blob:` video the native player cannot open,
