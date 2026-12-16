@@ -959,10 +959,25 @@ would close the picker and leave the pages open without the PIN, so they
 are refused too.
 
 **Each phone session is locked to a profile with a PIN** (owner,
-2026-11-08: a paired phone is not the profile's owner). While the active
-profile has a PIN, every phone session starts locked, even with the TV
-itself unlocked and in use (`SessionLocks` in BrowserRemote, kept by the
-server per session):
+2026-11-08: a paired phone is not the profile's owner), **unless the TV
+took that PIN** (owner, 2026-12-17: the PIN is typed once). While the
+active profile has a PIN, every phone session starts locked
+(`SessionLocks` in BrowserRemote, kept by the server per session). While
+the TV has that profile open with its PIN typed in this run, every session
+of a paired phone is open without a prompt, those that start meanwhile
+too, and locks again when the TV does:
+
+- **The TV took the PIN** when the PIN opened the active profile in this
+  run: on the TV's pad (the picker, the locked picker, Ask at Launch, a
+  switch from a phone) or on a phone's lock screen that unlocked the TV
+  (`ProfileLockState.pinTyped`). It ends with Lock After, the TV's sleep,
+  a new PIN and opening another profile, and a launch starts without it:
+  a relaunch within Lock After opens the profile without its PIN, so the
+  phones ask. A phone that types the PIN while the TV is open without it
+  unlocks only its own session. Only a session that authenticated as a
+  paired phone rides on it; the threat model below says what that
+  exposes. Changes to profiles still ask each session for the PIN
+  ([Profiles on the phone](#profiles-on-the-phone)).
 
 - A locked session gets only `{"phoneLocked": true, "profile": …,
   "pin": {"profile": "Kids", "digits": n, "step": "current", "msg": …}}`:
@@ -978,22 +993,22 @@ server per session):
   the Keychain); the right PIN unlocks that session. When the TV itself
   waits for that profile's PIN (its locked picker, or its pad for that
   profile), the right PIN unlocks the TV too, so nobody types it twice
-  (2026-11-15; `PhoneRemote.unlockTV`). A TV pad for another profile is
-  someone at the TV choosing another card: it stays, and the TV stays
-  locked. Other sessions, of the same phone or another, stay locked until
-  they type it. The digits never leave the TV.
+  (2026-11-15; `PhoneRemote.unlockTV`), and the other paired phones with
+  it. A TV pad for another profile is someone at the TV choosing another
+  card: it stays, and the TV stays locked. Otherwise other sessions, of the
+  same phone or another, stay locked until they type it. The digits never
+  leave the TV.
 - Switching to a profile with a PIN, a new PIN on the open profile, Lock
-  After and the TV's sleep lock every session again. The phone that
-  switched by typing the profile's PIN on the TV's pad itself stays
-  unlocked: only when it typed every digit of the entry that was right
-  (`PinEntryTypists`, `PinPadModel.rightEntryPhone`). A PIN typed at the TV,
-  or one the phone typed only part of, unlocks the TV and no phone; before
-  2026-11-15 a count of the phone's digits since its request was enough, so
-  four wrong ones and the right PIN at the TV unlocked it too
+  After and the TV's sleep lock every session again. A switch typed on the
+  TV's pad opens the new profile for every paired phone at once, since the
+  TV took its PIN. The phone that typed every digit of the right entry
+  itself also keeps its own unlock (`PinEntryTypists`,
+  `PinPadModel.rightEntryPhone`), as it did before 2026-12-17, when a PIN
+  typed at the TV unlocked the TV and no phone
   ([bug](bugs/2026-11-15-tv-pin-unlocks-asking-phone.md)). A profile without
-  a PIN, and Guest, need no unlocking. A new
-  session (the panel reopened, the app back from the background) starts
-  locked.
+  a PIN, and Guest, need no unlocking. A new session (the panel reopened,
+  the app back from the background) starts locked unless the TV still has
+  the profile open with its PIN.
 - The lock is checked twice: when a message arrives, and again just before
   the app runs its command on the main thread. A command that waited while
   its session locked (a switch, Lock After) answers `locked` and does not
@@ -2233,7 +2248,7 @@ otherwise.
 
 | Threat | Defence |
 | --- | --- |
-| Another member of the household's paired phone controls a profile with a PIN while its owner uses it on the TV | every session to a profile with a PIN starts locked and gets nothing of it until that phone types the PIN (`SessionLocks`); switching, Lock After and sleep lock again |
+| Another member of the household's paired phone controls a profile with a PIN while its owner uses it on the TV | every session to a profile with a PIN starts locked and gets nothing of it until that phone types the PIN (`SessionLocks`); switching, Lock After and sleep lock again. The exception (owner, 2026-12-17): while the TV has the profile open with its PIN typed in this run, every paired phone has it too, as anyone holding the Siri Remote has. What that adds over the Siri Remote: a phone in another room sees the profile and drives it, and reads its Library (history, bookmarks, website settings) and backs it up, until the TV locks. It needs a phone someone already paired, which took Allow on the TV; unpaired pages, a phone being paired and agent access get nothing more. Lock After, sleep, a switch, a new PIN and a relaunch end it, and changes to profiles still ask each phone for the PIN. There is no setting to turn the exception off; removing a phone in Settings > Phone Remote ends its access |
 | Someone guessing the typed code | 2.75 × 10^10 codes, the per-address lockout and a TV-wide budget of failed pairings: at most about 80 guesses in a code's life, and a right guess still waits for Allow on the TV ([The typed code](#the-typed-code)). |
 | A recording of a typed-code pairing on the TV's own page | The code can be guessed offline from the token, but the credential went sealed to the page's X25519 key and the session closed right after. |
 | A shared link to the page | It holds no secret, or at most a used or expired transfer secret ([Add to Home Screen](#add-to-home-screen)). |
