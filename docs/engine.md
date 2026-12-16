@@ -6760,6 +6760,17 @@ The rule is `RedirectGuard` in BrowserCore, one per tab, asked from
   signed-in provider returns the user with no click. A load the page
   started passes nothing on: its server's next hop is judged on its own,
   so a page cannot step onto its own site and have the server send it on.
+- **Search engines' bounce pages.** A result on Bing or Brave Search goes
+  through the engine's own page (Bing's `/ck/a`, Brave Search's `/go/`),
+  whose script sends the tab on once the page is up, after the click's
+  activation ended with the results page. Such a page may send the tab
+  on when a load the user started brought it there
+  (`RedirectGuard.isSearchBounce`, reason `searchBounce`); a results
+  page's own timer that steps onto its bounce page gets no pass.
+  DuckDuckGo's `/l/` counts too, though link cleaning usually unwraps it
+  on the click, as it does Google's `/url`. The idea and the paths come
+  from wBlock's redirect guard (GPL-3.0, idea only), which lets those
+  pages through whoever opened them.
 - **What the viewer sees.** The page stays where it is, a toast says
   "Stopped a redirect to ads.example. The page menu can open it.", and the
   page menu offers two rows above Zoom: Open ads.example (loaded as the

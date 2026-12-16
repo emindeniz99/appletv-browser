@@ -18,9 +18,15 @@
 //  continues a load already allowed (a server redirect), posts a form, or goes back to a site the
 //  user came through since their last action: sign-in (OAuth, OpenID Connect, SAML) and payment
 //  (3-D Secure) flows hand back to the site that sent the user, by a script or an auto-submitted
-//  form, with no click. What is left, a page sending the user to a site they never chose, is
-//  stopped, and the page menu offers it: Allow Once loads it as the browser's own load, and Always
-//  Allow on This Site sets the site to Allow.
+//  form, with no click. A search engine's bounce page the user clicked a result into (Bing's
+//  `/ck/a`, Brave Search's `/go/`, DuckDuckGo's `/l/`) may send them on: its only job is to forward
+//  the result, by a script that runs once the page is up. What is left, a page sending the user to
+//  a site they never chose, is stopped, and the page menu offers it: Allow Once loads it as the
+//  browser's own load, and Always Allow on This Site sets the site to Allow.
+//
+//  The bounce paths come from wBlock's redirect guard (commit 3920898, GPL-3.0; the idea and the
+//  public URL paths only, no code). wBlock lets those pages through whoever opened them; here only
+//  a bounce page the user's own load committed counts.
 //
 
 import Foundation
@@ -73,6 +79,8 @@ public struct RedirectGuard: Equatable, Sendable {
         case postedForm
         /// Back to a site the user came through since their last action: a sign-in's return.
         case backToChain
+        /// From a search engine's bounce page the user clicked a result into, to that result.
+        case searchBounce
         /// Blocking is not on for the page's site.
         case notBlocking
     }
@@ -86,6 +94,8 @@ public struct RedirectGuard: Equatable, Sendable {
     private var activation: Date?
     private var loadStarted: Date?
     private var chain: [String] = []
+    /// The page on screen is a search engine's bounce page that a load the user started committed.
+    private var onClickedBounce = false
 
     public init() {}
 
@@ -106,6 +116,9 @@ public struct RedirectGuard: Equatable, Sendable {
     /// A main-frame load committed `url`: the activation ends with the document it was given to,
     /// and the page's site joins the chain.
     public mutating func committed(_ url: URL?) {
+        // A bounce page counts only when the user's load brought it: a page's own timer that steps
+        // onto its engine's bounce page (same site, allowed) gets no pass for the next hop.
+        onClickedBounce = loadStarted != nil && url.map(Self.isSearchBounce) == true
         activation = nil
         loadStarted = nil
         if let site = Self.site(of: url), chain.last != site {
@@ -130,7 +143,7 @@ public struct RedirectGuard: Equatable, Sendable {
         // (within its site, a posted form) has each of its hops judged again, or a page could
         // step onto its own site and let the server send it on to an ad host.
         switch verdict {
-        case .allow(.userAction), .allow(.history), .allow(.noPage):
+        case .allow(.userAction), .allow(.history), .allow(.noPage), .allow(.searchBounce):
             if !Self.isSameDocument(target, page) { loadStarted = now }
         case .allow(.continuesLoad):
             break
@@ -154,6 +167,7 @@ public struct RedirectGuard: Equatable, Sendable {
         if pageSite == targetSite { return .allow(.sameSite) }
         if kind == .formSubmitted, method?.uppercased() == "POST" { return .allow(.postedForm) }
         if chain.contains(targetSite) { return .allow(.backToChain) }
+        if onClickedBounce, let page, Self.isSearchBounce(page) { return .allow(.searchBounce) }
         guard blocking else { return .allow(.notBlocking) }
         return .block(target: target)
     }
@@ -169,6 +183,22 @@ public struct RedirectGuard: Equatable, Sendable {
             let host = url.host(percentEncoded: false), !host.isEmpty
         else { return nil }
         return MediaRequest.site(of: host)
+    }
+
+    /// A search engine's page that only forwards a clicked result to its site: Bing's `/ck/a`,
+    /// Brave Search's `/go/`, DuckDuckGo's `/l/`. Google's `/url` never reaches the guard: link
+    /// cleaning unwraps it on the click, as it does DuckDuckGo's when the link carries the target.
+    static func isSearchBounce(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+            let host = url.host(percentEncoded: false)?.lowercased()
+        else { return false }
+        let path = url.path(percentEncoded: true)
+        switch host {
+        case "www.bing.com", "bing.com": return path == "/ck/a" || path.hasPrefix("/ck/a/")
+        case "search.brave.com": return path.hasPrefix("/go/")
+        case "duckduckgo.com": return path.hasPrefix("/l/")
+        default: return host.hasSuffix(".duckduckgo.com") && path.hasPrefix("/l/")
+        }
     }
 
     /// A jump within the page (only the fragment differs) loads no document.
