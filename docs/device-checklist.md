@@ -1036,6 +1036,22 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        This Site > Full Screen Like an iPhone > Off, reload, start again:
        the subtitles still show, now as a fetched file. Put the setting
        back.
+89. **Select held in the native player** (2026-12-17; about five
+    minutes; [remote-controls.md](remote-controls.md#in-the-native-player)).
+    In a private tab, test page 1 (`/video`): Play Video, and wait until
+    the transport bar has gone.
+    a. Hold the clickpad's centre for about 3 s. The video plays at
+       double speed with a "2×" badge in the top corner; let go and it
+       plays on at normal speed with the badge gone. The log says
+       `Native player: 2× while Select is held` and `Select let go, back
+       to 1×`.
+    b. A short click still does what AVKit does (pause, with the
+       transport bar). A hold while the bar shows or the video is paused
+       does not speed it up.
+    c. The speed menu at 1.5×, then a hold: back to 1.5× at the release.
+       Put the speed back.
+    d. Holding on the clickpad's left or right edge still scans as AVKit
+       does; only the centre holds for 2×.
 
 ## Results
 
