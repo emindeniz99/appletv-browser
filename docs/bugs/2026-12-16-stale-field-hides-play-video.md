@@ -1,6 +1,6 @@
 # After a search on YouTube the toolbar offers Send Enter instead of Play Video
 
-Status: open
+Status: fixed (9524bc14)
 
 Found in the first-time user's walkthrough
 ([`2026-12-16-first-time-walkthrough.md`](../research/2026-12-16-first-time-walkthrough.md)),
@@ -59,3 +59,30 @@ History API navigation. Send Enter's own script (`PageScripts.sendEnter`)
 can keep the remembered field, so Send Enter right after the prompt
 closes still works. A test: a page that pushes a new history entry after
 a field is filled, with a video, and expects Play Video.
+
+## The fix
+
+Clearing the record on `blur` would not do: WebKit blurs the focused
+element when the web view loses focus, which is exactly when the text
+prompt opens, so Send Enter after the prompt would lose its field. The
+record is checked where it is read instead (`ActiveField` in BrowserCore,
+which replaced `PageScripts.activeField`):
+
+- A click on a field keeps the page's address with it
+  (`window.__wbFocusedAt`). A kept field that is no longer in the document,
+  or that was kept on another address (a History API move included), is
+  dropped when it is read.
+- The offer tells a field that has focus from one only remembered
+  (`ActiveField.offer`: `focused` or `remembered`). `MenuContext.pick`
+  lets a page video that plays win over a remembered field; a field that
+  has focus still wins over a video.
+
+Tests: `ActiveFieldTests` (JavaScriptCore with a stand-in DOM: a field
+kept across a History API move, one taken out of the document, a filled
+one the page took the focus from, one in a shadow root),
+`MenuLayoutTests` (the offer's order), and
+`PageFieldTests/testSearchThatPlaysAVideoOffersPlayVideo` on the test
+server's `/fields?only=search` ([`test-pages.md`](../test-pages.md) row
+10f), whose Enter moves the page with `pushState` and plays a video. That
+UI test failed on the code before the fix with Send Enter where it expects
+Play Video.

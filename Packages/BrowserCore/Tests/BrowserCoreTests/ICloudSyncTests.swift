@@ -523,6 +523,16 @@ struct ICloudSyncTests {
         #expect(ICloudAvailability.check(hasAccount: true, storeAnswers: false) == .noEntitlement)
     }
 
+    /// Settings' iCloud row read "On" with no account signed in, though nothing was copied
+    /// (first-time walkthrough, 2026-12-16).
+    @Test("Settings' iCloud row says Not Signed In with no account, and On only when it copies")
+    func rowValue() {
+        #expect(ICloudRowValue(isOn: true, availability: .noAccount) == .notSignedIn)
+        #expect(ICloudRowValue(isOn: true, availability: .noEntitlement) == .unavailable)
+        #expect(ICloudRowValue(isOn: true, availability: .available) == .on)
+        #expect(ICloudRowValue(isOn: false, availability: .noAccount) == .off, "the user's Off says Off")
+    }
+
     @Test("A profile another TV removed from iCloud stays here with its data, on this TV only")
     func removedElsewhere() {
         let cloud = MemoryICloud()

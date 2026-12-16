@@ -37,22 +37,31 @@ expected. Nothing in the app was changed; the owner picks what to fix.
 
 | # | What | Kind | Suggested fix | Size |
 | --- | --- | --- | --- | --- |
-| 1 | After a search on YouTube the toolbar offers Send Enter, not Play Video, so the native player is out of reach while the video plays | bug, [`2026-12-16-stale-field-hides-play-video.md`](../bugs/2026-12-16-stale-field-hides-play-video.md) | Count the remembered field only while it still has focus; clear it on blur and History API navigation | S |
+| 1 | After a search on YouTube the toolbar offers Send Enter, not Play Video, so the native player is out of reach while the video plays | bug, [`2026-12-16-stale-field-hides-play-video.md`](../bugs/2026-12-16-stale-field-hides-play-video.md), fixed in `9524bc14` | Count the remembered field only while it still has focus; clear it on blur and History API navigation | S |
 | 2 | The phone's "Not paired" page says to open a menu with Phone Remote in it; the TV has none | bug, [`2026-12-16-unpaired-page-names-a-removed-menu.md`](../bugs/2026-12-16-unpaired-page-names-a-removed-menu.md); fixed in `080bf1ef` | Name Settings > Phone Remote > Pair a Phone, in all eleven languages | S |
-| 3 | A page's `default` subtitle track starts Off in the native player on a fresh TV | candidate | Start a `default` track when the page marks one, or change test page 1's expectation | S |
-| 4 | Nothing on a page says how to get the toolbar back | candidate | A one-time hint on the first page a profile opens: "Press Play/Pause for the toolbar" | S |
-| 5 | A page field's prompt: Down from the field lands on Done, not Go | candidate | Make Go the preferred focus below the field, or drop Done | S |
-| 6 | After a click changes the page, the highlight is gone and the next Select only shows it again | candidate | Put the highlight on the nearest element after a click that changed the page | M |
-| 7 | Opening a page from the phone leaves the TV's sidebar open over it | candidate | Close the sidebar and the toolbar when the phone opens an address | S |
-| 8 | All Tabs' held menu starts with red Close This Tab focused | candidate | Focus New Private Tab first, or put the destructive rows last | S |
+| 3 | A page's `default` subtitle track starts Off in the native player on a fresh TV | candidate, fixed in `b69ea315` | Start a `default` track when the page marks one, or change test page 1's expectation | S |
+| 4 | Nothing on a page says how to get the toolbar back | already there, see below | A one-time hint on the first page a profile opens: "Press Play/Pause for the toolbar" | S |
+| 5 | A page field's prompt: Down from the field lands on Done, not Go | candidate, fixed in `c5038dda` | Make Go the preferred focus below the field, or drop Done | S |
+| 6 | After a click changes the page, the highlight is gone and the next Select only shows it again | candidate, fixed in `b66ed3dc` | Put the highlight on the nearest element after a click that changed the page | M |
+| 7 | Opening a page from the phone leaves the TV's sidebar open over it | candidate, fixed in `a40f797f` | Close the sidebar and the toolbar when the phone opens an address | S |
+| 8 | All Tabs' held menu starts with red Close This Tab focused | candidate, fixed in `43ae8472` | Focus New Private Tab first, or put the destructive rows last | S |
 | 9 | After switching to a profile with a PIN on the TV, the paired phone asks for the same PIN again | candidate; fixed in `c6b49d8d` | Let the TV's pad unlock the phones watching it, as the phone's pad unlocks the TV | M |
-| 10 | Settings shows "iCloud, On" with no iCloud account signed in | candidate | Show "Not Signed In" as the row's value | XS |
-| 11 | After Set PIN, focus jumps to the Name field at the top | candidate | Keep focus on the PIN row (now Change PIN) | XS |
-| 12 | Ad Blocking is row 17 of General's 21, 16 Downs past the video options | candidate | A top-level Settings page for blocking, userscripts and extensions | S |
-| 13 | The profile colour swatches have no labels for VoiceOver | candidate | Name each colour | XS |
+| 10 | Settings shows "iCloud, On" with no iCloud account signed in | candidate, fixed in `3fbe2551` | Show "Not Signed In" as the row's value | XS |
+| 11 | After Set PIN, focus jumps to the Name field at the top | candidate, fixed in `3e9331bd` | Keep focus on the PIN row (now Change PIN) | XS |
+| 12 | Ad Blocking is row 17 of General's 21, 16 Downs past the video options | candidate, fixed in `87819137` | A top-level Settings page for blocking, userscripts and extensions | S |
+| 13 | The profile colour swatches have no labels for VoiceOver | candidate, fixed in `1a6a52d7` | Name each colour | XS |
 | 14 | The phone's favourites show other letters and colours than the TV's tiles | candidate; fixed in `7c6a7ff0` | Use the TV's tile colour and letter on the phone | S |
 | 15 | The address search starts empty, so fixing one character of the current address means typing it all | candidate | A first row "Edit current address" that fills the field | S |
 | 16 | axe 2.2 refuses screenshots and `describe-ui` on a tvOS simulator (agents' tooling, not the app) | bug, [`2026-12-16-axe-refuses-tvos-screenshots.md`](../bugs/2026-12-16-axe-refuses-tvos-screenshots.md); fixed in `beba6e1f` | `simctl io` screenshots in `testing.md`; another reader for the pool's key check | S |
+
+Fixed on 2026-12-17, one commit each, with the owner's choices: 1, 3, 5,
+6, 7, 8, 10, 11, 12 (General's blocking rows moved to the top of the page,
+not a page of their own) and 13. Finding 4's hint already exists: "Press
+Play/Pause for the toolbar" is a 6 s toast on the first web page a profile
+loads (`TeachingHint.playPauseForToolbar`, stage 6d). On a fresh install
+on 2026-12-17 it showed over the first favourite's page. It is small and
+sits at the bottom of the screen for 6 s, so the walkthrough most likely
+missed it; nothing was changed.
 
 ## The walkthrough
 

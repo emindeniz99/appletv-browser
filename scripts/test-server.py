@@ -1340,10 +1340,14 @@ def fields(handler, query):
     # input, change and click goes to /fields/report (GET /fields/state lists them, ?reset=1 empties
     # it), with the field's value or text. Before 2026-12-08 only the plain field opened the
     # browser's prompt (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md).
+    # ?only=search is a search box as a single-page video site has one: Enter moves the page on
+    # with the History API, takes the focus off the box, keeps it in the document and plays a
+    # video (reported as ev=watch). The toolbar must then offer Play Video, not Send Enter
+    # (docs/bugs/2026-12-16-stale-field-hides-play-video.md).
     only = query.get("only", ["text"])[0]
     box = ('style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); width:900px;'
            ' min-height:120px; font-size:48px; border:3px solid #333; background:#fff"')
-    if only in ("date", "time", "datetime-local", "month", "week", "text"):
+    if only in ("date", "time", "datetime-local", "month", "week", "text", "search"):
         field = f'<input id=f type={only} aria-label="The {only} field" {box}>'
     elif only == "editable":
         field = f"<div id=f contenteditable {box}></div>"
@@ -1360,7 +1364,15 @@ def fields(handler, query):
         "function report(ev) { var v = f.tagName === 'INPUT' ? f.value : f.innerText;"
         f" fetch('/fields/report?only={html.escape(only)}&ev=' + ev + '&value=' + encodeURIComponent(v)); }}"
         "['input', 'change', 'click'].forEach(function (ev) { f.addEventListener(ev, function () { report(ev); }); });"
-        "</script>",
+        + (
+            "f.addEventListener('keydown', function (e) { if (e.key !== 'Enter') { return; } e.preventDefault();"
+            " history.pushState({}, '', '/fields?only=search&watch=' + encodeURIComponent(f.value)); f.blur();"
+            " var v = document.createElement('video'); v.src = '/test.mp4'; v.loop = true; v.playsInline = true;"
+            " v.width = 640; document.body.appendChild(v); v.play(); report('watch'); });"
+            if only == "search"
+            else ""
+        )
+        + "</script>",
     )
 
 
@@ -3355,7 +3367,9 @@ def links(handler, query):
     # over the top of a player's picture and a progress button in its control row; player-swap: an
     # unnamed play poster that a click replaces with a player frame from another origin, titled
     # "Film frame", whose layer has no name; player-controls: a player whose click shows its
-    # controls, Play in the middle, which reports "play".
+    # controls, Play in the middle, which reports "play". search-swap: a search button that a click
+    # hides, putting a search field far wider than the button where it was, as a video site's
+    # header does (first-time walkthrough, 2026-12-16).
     kind = query.get("kind", ["grid"])[0]
     if kind == "late-modal":
         cards = "".join(f'<a href="#" data-id="card-{i}">Card {i}</a>' for i in range(1, 7))
@@ -3397,6 +3411,19 @@ def links(handler, query):
             '<div data-id="poster" style="width:100%;height:100%;cursor:pointer"></div></div>'
             "<script>document.querySelector('[data-id=poster]').addEventListener('click',function(){"
             f"setTimeout(function(){{document.getElementById('box').innerHTML={json.dumps(frame)}}},50)}})</script>"
+        )
+    elif kind == "search-swap":
+        body = (
+            '<p><a href="#" data-id="above">Above the search</a></p>'
+            '<div id="head" style="position:relative;height:90px;margin-top:20px">'
+            '<button data-id="search-button" aria-label="Open search" '
+            'style="position:absolute;left:40px;top:10px;width:70px;height:70px">S</button></div>'
+            '<p><a href="#" data-id="below">Below the search</a></p>'
+            "<script>document.querySelector('[data-id=search-button]').addEventListener('click',function(){"
+            "var b=this;setTimeout(function(){b.style.display='none';var i=document.createElement('input');"
+            "i.setAttribute('data-id','search-field');i.setAttribute('aria-label','Search the site');"
+            "i.style.cssText='position:absolute;left:40px;right:40px;top:10px;height:70px';"
+            "document.getElementById('head').appendChild(i)},50)})</script>"
         )
     elif kind == "player-controls":
         body = (

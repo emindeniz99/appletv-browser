@@ -907,7 +907,12 @@ check('the toolbar has no More since the old menu went (stage 6d)', !reply.text.
 reply = await act({ t: 'key', key: 'playpause' }, inSidebar);
 check('key playpause again opens the sidebar beside the toolbar', inSidebar(reply.text),
   reply.error || reply.text.split('\n')[0]);
-reply = await act({ t: 'key', key: 'playpause' }, onPage);
+// A page the phone opens is what the viewer looks at next: the sidebar and the toolbar close over
+// it. The sidebar stayed open over the new page (first-time walkthrough, 2026-12-16).
+agent.send({ t: 'open', text: `${pageURL}#phone`, newTab: false });
+reply = await act({ t: 'ui' }, (text) => onPage(text) && !inSidebar(text) && !inToolbar(text));
+check('a page the phone opens closes the sidebar and the toolbar over it',
+  onPage(reply.text) && !inSidebar(reply.text) && !inToolbar(reply.text), reply.error || reply.text.split('\n')[0]);
 reply = await openAllTabs();
 check('press by identifier opens All Tabs', !!reply.result && inTabs(reply.text),
   reply.error || reply.text.split('\n')[0]);

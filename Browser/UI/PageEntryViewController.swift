@@ -38,6 +38,14 @@ final class PageEntryViewController: UIViewController {
     private var textFields: [SiteBoundTextField] = []
     /// Shown under the fields when a value fails its field's `check`.
     private let hintLabel = UILabel()
+    /// Go, the primary button: where Down from the fields goes. The fields are as wide as the
+    /// prompt, and the focus engine took the button under their middle, Done, which fills the
+    /// field without submitting it (first-time walkthrough, 2026-12-16). A focus guide across the
+    /// gap, and one over the buttons' row, did not win that move in the simulator, so
+    /// `shouldUpdateFocus` turns it to Go.
+    private weak var goButton: UIButton?
+    /// Set while focus is being moved to Go, for `preferredFocusEnvironments`.
+    private var focusingGo = false
 
     init(title: String, site: URL?, fields: [Field], primaryTitle: String, onFinish: @escaping ([String], Bool) -> Void)
     {
@@ -68,10 +76,14 @@ final class PageEntryViewController: UIViewController {
         titleLabel.numberOfLines = 2
 
         textFields = fields.map(makeTextField)
+        let primary = makeButton(primaryTitle, id: "pageEntry.primary") { [weak self] in self?.finish(submit: true) }
+        goButton = primary
         let buttons = UIStackView(arrangedSubviews: [
-            makeButton(primaryTitle) { [weak self] in self?.finish(submit: true) },
-            makeButton(String(localized: "Done")) { [weak self] in self?.finish(submit: false) },
-            makeButton(String(localized: "Cancel")) { [weak self] in self?.dismiss(animated: true) },
+            primary,
+            makeButton(String(localized: "Done"), id: "pageEntry.done") { [weak self] in self?.finish(submit: false) },
+            makeButton(String(localized: "Cancel"), id: "pageEntry.cancel") { [weak self] in
+                self?.dismiss(animated: true)
+            },
         ])
         buttons.axis = .horizontal
         buttons.spacing = 40
@@ -99,8 +111,27 @@ final class PageEntryViewController: UIViewController {
         ])
     }
 
+    /// Down from a field onto Done or Cancel goes to Go instead. Right and Left along the buttons
+    /// and Up from them move as before.
+    override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
+        guard context.previouslyFocusedView is UITextField, context.focusHeading.contains(.down),
+            let next = context.nextFocusedView as? UIButton, let goButton, next !== goButton
+        else { return super.shouldUpdateFocus(in: context) }
+        // The engine asks again for each candidate it falls back to; one move to Go is enough.
+        // A second one, run after the first had cleared the flag, put focus back on the field.
+        guard !focusingGo else { return false }
+        focusingGo = true
+        DispatchQueue.main.async { [weak self] in
+            self?.setNeedsFocusUpdate()
+            self?.updateFocusIfNeeded()
+            self?.focusingGo = false
+        }
+        return false
+    }
+
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        [textFields.first { ($0.text ?? "").isEmpty } ?? textFields.first].compactMap { $0 }
+        if focusingGo, let goButton { return [goButton] }
+        return [textFields.first { ($0.text ?? "").isEmpty } ?? textFields.first].compactMap { $0 }
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
@@ -192,9 +223,10 @@ final class PageEntryViewController: UIViewController {
         return textField
     }
 
-    private func makeButton(_ title: String, action: @escaping () -> Void) -> UIButton {
+    private func makeButton(_ title: String, id: String, action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system)
         button.setTitle(title, for: .normal)
+        button.accessibilityIdentifier = id
         button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         return button
     }

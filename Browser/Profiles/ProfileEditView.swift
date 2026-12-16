@@ -30,6 +30,11 @@ struct ProfileEditView: View {
     @State private var confirmDelete = false
     /// The name field: a name the add refused puts focus there, beside its message.
     @FocusState private var nameFocused: Bool
+    /// The lock's first row (Set PIN, Change PIN, Change Pattern). Back from the pad, whatever it
+    /// did, focus returns there: Set PIN's row became Change PIN, and with the row it was on gone,
+    /// focus fell to the name at the top (first-time walkthrough, 2026-12-16).
+    @FocusState private var lockFocused: Bool
+    @State private var returnsToLock = false
 
     private var profile: Profile? { profileID.flatMap(profiles.list.profile) }
 
@@ -108,6 +113,7 @@ struct ProfileEditView: View {
                         // Chosen: the checkmark, drawn dark on the platter while focused.
                         .buttonStyle(ToolbarButtonStyle())
                         .accessibilityIdentifier("profiles.edit.color.\(index)")
+                        .accessibilityLabel(Self.colorName(index))
                         .accessibilityAddTraits(avatar.color == index ? .isSelected : [])
                     }
                 }
@@ -173,6 +179,11 @@ struct ProfileEditView: View {
             } else {
                 avatar = ProfileAvatar.next(after: profiles.list.profiles.map(\.avatar))
             }
+            if returnsToLock {
+                returnsToLock = false
+                // After the pop has made the page focusable again.
+                DispatchQueue.main.async { lockFocused = true }
+            }
         }
         .onDisappear(perform: saveName)
         // Pushed, like Edit Profile itself: Menu on the pad cancels and comes back here.
@@ -185,6 +196,7 @@ struct ProfileEditView: View {
                 PinPadView(
                     purpose: item.purpose, profileID: profile.id, profileName: profile.name, newLock: item.newLock
                 ) { _ in
+                    returnsToLock = true
                     pinPurpose = nil
                 }
             }
@@ -257,11 +269,13 @@ struct ProfileEditView: View {
         switch lock?.kind {
         case nil:
             Button(String(localized: "profiles.pin.set", defaultValue: "Set PIN")) { open(.set, .pin) }
+                .focused($lockFocused)
                 .accessibilityIdentifier("profiles.edit.setPIN")
             Button(String(localized: "profiles.pattern.set", defaultValue: "Set Pattern")) { patternPurpose = .set }
                 .accessibilityIdentifier("profiles.edit.setPattern")
         case .pin:
             Button(String(localized: "profiles.pin.change", defaultValue: "Change PIN")) { open(.change, .pin) }
+                .focused($lockFocused)
                 .accessibilityIdentifier("profiles.edit.changePIN")
             Button(String(localized: "profiles.pattern.instead", defaultValue: "Use a Pattern Instead")) {
                 patternPurpose = .change
@@ -273,6 +287,7 @@ struct ProfileEditView: View {
             Button(String(localized: "profiles.pattern.change", defaultValue: "Change Pattern")) {
                 patternPurpose = .change
             }
+            .focused($lockFocused)
             .accessibilityIdentifier("profiles.edit.changePIN")
             Button(String(localized: "profiles.pin.instead", defaultValue: "Use a PIN Instead")) {
                 open(.change, .pin)
@@ -319,6 +334,44 @@ struct ProfileEditView: View {
             problem = Self.describe(nameProblem)
             // Focus goes where the fix is, not left on the button (focus audit, 2026-11-16).
             nameFocused = true
+        }
+    }
+
+    /// The spoken name of `ProfileAvatar.colors[index]` (`ProfileAvatar.colorNames`).
+    static func colorName(_ index: Int) -> String {
+        switch ProfileAvatar.colorNames[index] {
+        case "blue":
+            String(
+                localized: "profiles.color.blue", defaultValue: "Blue",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "red":
+            String(
+                localized: "profiles.color.red", defaultValue: "Red",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "green":
+            String(
+                localized: "profiles.color.green", defaultValue: "Green",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "purple":
+            String(
+                localized: "profiles.color.purple", defaultValue: "Purple",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "orange":
+            String(
+                localized: "profiles.color.orange", defaultValue: "Orange",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "teal":
+            String(
+                localized: "profiles.color.teal", defaultValue: "Teal",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "pink":
+            String(
+                localized: "profiles.color.pink", defaultValue: "Pink",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        default:
+            String(
+                localized: "profiles.color.gray", defaultValue: "Gray",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
         }
     }
 

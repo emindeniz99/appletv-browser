@@ -808,7 +808,7 @@ Phone to TV (`t`), over either transport:
 | `s` | `dx`, `dy` | scrolls what is under the anchor, else the page (times the Scroll Speed setting; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)) |
 | `c` | | a click under the pointer (`detail` 1) |
 | `d` | | the second click of a double click (`detail` 2) |
-| `open` | `text`, `newTab` | an address or a search, in the tab on screen or a new one |
+| `open` | `text`, `newTab` | an address or a search, in the tab on screen or a new one; the TV's sidebar and toolbar close over it, as for a page chosen on the TV |
 | `open` | `share: true`, `text`, `newTab` (default true) | a link from Open on TV: only an `http` or `https` address; answered with a notice ([Shared links](#shared-links)) |
 | `type` | `text`, `submit` | fills the TV's open text prompt; `submit` presses its Go button |
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |

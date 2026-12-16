@@ -16,6 +16,7 @@
 //
 
 import CoreGraphics
+import Foundation
 
 /// An arrow, or a swipe that crossed `LinkSwipe.step`.
 public enum LinkDirection: String, Sendable, CaseIterable {
@@ -149,6 +150,35 @@ public enum LinkNavigation {
             if share >= 0.5, share > best?.share ?? 0 { best = (index, share) }
         }
         return best?.index
+    }
+
+    /// What the page put under the spot Select clicked, when the clicked element went away and
+    /// nothing took its place (`replacement`): the smallest candidate on screen whose box holds
+    /// `old`'s middle, where the hidden pointer sat. A site that turns its search button into
+    /// its search bar on a click left no highlight, and the next Select only brought it back
+    /// (first-time walkthrough, 2026-12-16). Only what lies under that spot: a link elsewhere,
+    /// however near, keeps the old rule, Select shows the highlight before it clicks anything.
+    public static func successor(of old: CGRect, candidates: [CGRect], visible: [Bool]) -> Int? {
+        let middle = CGPoint(x: old.midX, y: old.midY)
+        var best: (index: Int, area: CGFloat)?
+        for (index, rect) in candidates.enumerated() where index < visible.count && visible[index] {
+            guard rect.insetBy(dx: -1, dy: -1).contains(middle) else { continue }
+            let area = rect.width * rect.height
+            if area < best?.area ?? .infinity { best = (index, area) }
+        }
+        return best?.index
+    }
+
+    /// How long a highlight the page moved (after a click, `successor` or `replacement`) shows
+    /// before Select acts on it. A Select that comes sooner leaves it where it is: the viewer
+    /// may have pressed before seeing it move, and a click must land only on what they saw.
+    public static let movedRingSettle: TimeInterval = 0.5
+
+    /// Whether Select clicks the highlight, which the page moved at `movedAt` (nil when an arrow
+    /// or a swipe put it there), at `now`, on the same clock.
+    public static func selectActs(movedAt: TimeInterval?, now: TimeInterval) -> Bool {
+        guard let movedAt else { return true }
+        return now - movedAt >= movedRingSettle
     }
 
     /// The candidates inside `rect` (to a pixel), other than `skip`: what an element holds.

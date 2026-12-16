@@ -24,6 +24,10 @@ public struct ProfileAvatar: Codable, Sendable, Equatable, Hashable {
     public static let colors = [
         "#1F5FBF", "#B3261E", "#1B7A3A", "#7E3BB0", "#A04F00", "#00707A", "#A3195B", "#4A4F57",
     ]
+    /// Each colour's name, in `colors`' order: the key VoiceOver's label is localized under
+    /// (`profiles.color.<name>`). The swatches had no label at all (first-time walkthrough,
+    /// 2026-12-16); a test holds each name to its colour's hue.
+    public static let colorNames = ["blue", "red", "green", "purple", "orange", "teal", "pink", "gray"]
 
     public var symbol: Int
     public var color: Int

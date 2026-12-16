@@ -2149,7 +2149,8 @@ No iCloud account for the TV user (`ubiquityIdentityToken` is nil), or a
 build without the entitlement (`synchronize()` says false, or a free-account
 build, `WB_FREE_ACCOUNT = YES`, where the app does not ask): nothing is read
 or written, the log says it once per run, and Settings says iCloud is not
-available. Nothing else changes. A free-account build also lacks
+available: the iCloud row's value reads Not Signed In or Unavailable, not On
+(`ICloudRowValue`; it read On until 2026-12-17). Nothing else changes. A free-account build also lacks
 `runs-as-current-user`, so every tvOS user of that Apple TV shares one set
 of data and one set of profiles.
 

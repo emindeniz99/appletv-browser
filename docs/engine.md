@@ -1121,7 +1121,15 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   three; when the element now holds targets it did not hold when the ring
   came (`LinkNavigation.added`: a player that showed its controls), the
   ring moves onto the new one nearest the hidden pointer, which sat on the
-  element's middle, its play button.
+  element's middle, its play button. When the element went away and
+  neither applies, the ring moves onto the smallest target that now lies
+  under that middle (`LinkNavigation.successor`): a search button the site
+  turned into its search bar. Before 2026-12-17 the ring was simply gone,
+  and the next Select only brought it back (first-time walkthrough,
+  finding 6). A target beside the spot does not count. A ring moved in any
+  of these ways takes Select only once it has shown for 0.5 s
+  (`LinkNavigation.movedRingSettle`): a Select that comes sooner, perhaps
+  pressed before the move could be seen, leaves it where it is.
   Whether a site's player then starts on the browser's click is the
   site's: a player that ignores untrusted clicks needs Trusted Clicks.
 - **Hover on Select** (owner's rule A,
@@ -1692,6 +1700,21 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   answered sat under that host's name and lock
   (docs/bugs/2026-12-07-toolbar-names-pending-load.md;
   `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`).
+- **The page's offer** is `MenuContext.pick` in BrowserCore, from what
+  `ActiveField.offer` finds: Send Enter for a text field with the page's
+  focus; Play Video for a video; Send Enter for a field the user filled
+  through the prompt that has lost the focus, unless a video plays. The
+  click script remembers the field with the page's address
+  (`ActiveField.remember`), and the record counts only while the field is in
+  the document and the page is on that address: a single-page site that
+  searched with the History API kept its search box, and before 2026-12-17
+  the box held the offer on Send Enter while the video played, with no way
+  into the native player
+  (docs/bugs/2026-12-16-stale-field-hides-play-video.md;
+  `PageFieldTests/testSearchThatPlaysAVideoOffersPlayVideo`). It is not
+  cleared on `blur`: WebKit blurs the focused element whenever the web
+  view loses focus, which it does each time the prompt comes up, and the
+  fill needs the record.
 - **When it shows** is `ToolbarMachine` in BrowserCore (`ToolbarState.swift`):
   hidden, the pill, expanded, expanded with the sidebar; the remote's inputs
   and the page's changes are its events, each giving the next state and
@@ -1744,9 +1767,10 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   update so the window lets go of it (`releaseFocusFromSurface`;
   [`2026-11-15-toolbar-focus-held-on-surface.md`](bugs/2026-11-15-toolbar-focus-held-on-surface.md)).
 - **Held Select:** Back and Forward, Tab History; New Tab, New Private Tab and
-  Reopen Closed Tab; All Tabs, Close This Tab, Close Other Tabs and New
-  Private Tab. Each is also an accessibility action, so VoiceOver lists it and
-  the phone presses it.
+  Reopen Closed Tab; All Tabs, New Private Tab, Close This Tab and Close
+  Other Tabs (a menu opens on its first row, so the safe one comes first;
+  it opened on the red Close This Tab until 2026-12-17). Each is also an
+  accessibility action, so VoiceOver lists it and the phone presses it.
 - **Glass.** Tinted as the page menu that hangs from it (`chrome-tint`, the
   private grey in a private tab) over a page; `surface-raised-2` over the
   start page, where the dark tint on the dark backdrop left it no visible
@@ -2040,7 +2064,10 @@ the compiled block lists with their rule counts, compile times and
 warnings (`BlockingInternals`), My Filters, and each installed
 userscript's and extension's SHA-256 and id (`AddOnInternals`). Ad
 Blocking, Website Settings, Userscripts and Extensions are rows of
-General that push their own pages.
+General that push their own pages. They open General, with Answer Cookie
+Banners among them, above the two languages and the page and video rows:
+Ad Blocking was row 17 of 21 until 2026-12-17, 16 Downs in (first-time
+walkthrough, finding 12).
 
 Each page draws the panel's header (`panelPage` in `Components.swift`):
 Title 2 on the safe area's top leading corner, the list in the 1160 pt
@@ -5928,7 +5955,13 @@ own AVPlayerViewController
   of the user's caption languages (`MACaptionAppearanceCopySelectedLanguages`,
   matched on the language alone), else the page's `<track default>`, else
   the first (`PageVideo.startingSubtitleIndex`). A track the page shows
-  always wins. AVKit's `appliesMediaSelectionCriteriaAutomatically` covers
+  always wins. With the setting off, the page's `<track default>` starts,
+  as HTML shows a default track, unless Remember Subtitle Language holds
+  Off (the viewer's last choice in the player, for every site). WebKit on
+  a fresh tvOS left such a track disabled, so before 2026-12-17 the player
+  started with Off on `/video`, whose test page expects "First subtitle
+  line" (first-time walkthrough, finding 3).
+  AVKit's `appliesMediaSelectionCriteriaAutomatically` covers
   only a stream's own text tracks, not the page's WebVTT drawn here.
 - Requests (`MediaRequest`): the video and subtitle requests carry what
   the browser's own request would have. The Referer follows

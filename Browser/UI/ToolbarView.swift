@@ -344,10 +344,17 @@ struct ToolbarView: View {
             .accessibilityAction(named: Text("New Private Tab")) { onAction(.newPrivateTab) }
     }
 
-    /// All Tabs; held, Close This Tab, Close Other Tabs and New Private Tab.
+    /// All Tabs; held, New Private Tab, Close This Tab and Close Other Tabs. The menu opens on its
+    /// first row, so the closing rows come after it: it opened on Close This Tab, in red, where
+    /// a second Select closed the tab (first-time walkthrough, 2026-12-16).
     private var allTabsButton: some View {
         button(.allTabs, "square.on.square")
             .contextMenu {
+                Button {
+                    onAction(.newPrivateTab)
+                } label: {
+                    Label("New Private Tab", systemImage: "hand.raised")
+                }
                 Button(role: .destructive) {
                     onAction(.closeTab)
                 } label: {
@@ -356,15 +363,10 @@ struct ToolbarView: View {
                 Button(action: onCloseOtherTabs) {
                     Label("Close Other Tabs", systemImage: "xmark.square")
                 }
-                Button {
-                    onAction(.newPrivateTab)
-                } label: {
-                    Label("New Private Tab", systemImage: "hand.raised")
-                }
             }
-            .accessibilityAction(named: Text("New Private Tab")) { onAction(.newPrivateTab) }
             .accessibilityAction(named: Text("Close Other Tabs"), onCloseOtherTabs)
             .accessibilityAction(named: Text("Close This Tab")) { onAction(.closeTab) }
+            .accessibilityAction(named: Text("New Private Tab")) { onAction(.newPrivateTab) }
     }
 
     // MARK: The name

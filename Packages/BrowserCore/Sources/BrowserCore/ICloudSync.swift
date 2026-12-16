@@ -747,6 +747,29 @@ public enum ICloudAvailability: String, Sendable {
     }
 }
 
+/// The value Settings' iCloud row shows. Sync with iCloud on and no account signed in read "On",
+/// though nothing was copied (first-time walkthrough, 2026-12-16).
+public enum ICloudRowValue: Equatable, Sendable {
+    case on
+    case off
+    /// On, with no iCloud account for this Apple TV user.
+    case notSignedIn
+    /// On, in a build without the store's entitlement.
+    case unavailable
+
+    public init(isOn: Bool, availability: ICloudAvailability) {
+        guard isOn else {
+            self = .off
+            return
+        }
+        switch availability {
+        case .available: self = .on
+        case .noAccount: self = .notSignedIn
+        case .noEntitlement: self = .unavailable
+        }
+    }
+}
+
 @MainActor public final class ICloudSync {
     private let store: any ICloudStore
     private let host: any ICloudSyncHost
