@@ -349,6 +349,9 @@ final class BrowserViewController: UIViewController {
         case menu(tab: BrowserTab, url: URL?, owner: BrowserTab.LinkOwner)
     }
     private var linkHover = LinkHoverState.none
+    /// The ring the page moved after a click (`followSelect`), by its serial, and when: Select
+    /// waits `LinkNavigation.movedRingSettle` before it acts on it.
+    private var ringMovedByPage: (serial: Int, at: CFTimeInterval)?
     /// The targets the ring's element held when the ring moved onto it (`LinkNavigation.contained`),
     /// in page coordinates: after Select, new ones are controls it showed (`followSelect`).
     private var linkFocusHeld: [CGRect] = []
@@ -2460,6 +2463,12 @@ final class BrowserViewController: UIViewController {
             moveLinkFocus(nil)
             return
         }
+        // The page moved the ring a moment ago: this press may have been meant before it moved.
+        if let moved = ringMovedByPage, moved.serial == linkFocusSerial,
+            !LinkNavigation.selectActs(movedAt: moved.at, now: CACurrentMediaTime())
+        {
+            return
+        }
         let serial = linkFocusSerial
         Task {
             let now = await tab.linkRect(of: focus.candidate)
@@ -2503,7 +2512,11 @@ final class BrowserViewController: UIViewController {
     /// with its player), the ring moves onto it, so the next Select starts the film; when the
     /// element now holds targets it did not when the ring came (a player that showed its
     /// controls), the ring moves onto the new one nearest the hidden pointer, which sat on the
-    /// element's middle (its play button). Second trial, 2026-11-15.
+    /// element's middle (its play button). Second trial, 2026-11-15. When the element went away
+    /// and neither applies, the ring goes to what now lies under that middle
+    /// (`LinkNavigation.successor`: a search button that became the search bar; first-time
+    /// walkthrough, 2026-12-16). A ring moved this way takes Select only after
+    /// `LinkNavigation.movedRingSettle`.
     private func followSelect(
         tab: BrowserTab, webView: BrowserWebView, owner: BrowserTab.LinkOwner, serial: Int, page: CGRect
     ) {
@@ -2547,17 +2560,26 @@ final class BrowserViewController: UIViewController {
             let shown = LinkNavigation.added(
                 inside.map { rects[$0].offsetBy(dx: scan.scroll.x, dy: scan.scroll.y) }, since: held
             ).map { inside[$0] }
-            guard !shown.isEmpty else { return false }
-            let point = pagePoint(for: cursor.hotspot, in: webView)
-            let pointer = CGPoint(x: point.x - scan.scroll.x, y: point.y - scan.scroll.y)
-            index = LinkNavigation.nearest(
-                to: pointer, candidates: shown.map { rects[$0] }, visible: shown.map { !scan.candidates[$0].isHidden }
-            ).map { shown[$0] }
+            if !shown.isEmpty {
+                let point = pagePoint(for: cursor.hotspot, in: webView)
+                let pointer = CGPoint(x: point.x - scan.scroll.x, y: point.y - scan.scroll.y)
+                index = LinkNavigation.nearest(
+                    to: pointer, candidates: shown.map { rects[$0] },
+                    visible: shown.map { !scan.candidates[$0].isHidden }
+                ).map { shown[$0] }
+            }
+        }
+        // The element went away and nothing took its place: what the page put under the click (a
+        // search button that became the search bar), so the next Select acts there.
+        if index == nil, current == nil {
+            index = LinkNavigation.successor(
+                of: old, candidates: rects, visible: scan.candidates.map { !$0.isHidden })
         }
         guard let index else { return false }
         followLinkHover(onto: scan.candidates[index], tab: tab)
         linkFocusHeld = Self.held(by: index, rects: rects, scroll: scan.scroll)
         await focusLink(scan.candidates[index], tab: tab, webView: webView)
+        ringMovedByPage = (linkFocusSerial, CACurrentMediaTime())
         return true
     }
 

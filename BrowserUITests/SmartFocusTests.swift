@@ -395,6 +395,22 @@ nonisolated final class SmartFocusTests: XCTestCase {
         XCTAssertEqual(pageState(app).clicked, "play", "the second Select did not click Play")
     }
 
+    /// Select on a search button that the page hides, putting its search field where the button
+    /// was: the ring moves onto the field, and the next Select opens the prompt. The ring was gone,
+    /// and that Select only brought it back (first-time walkthrough, 2026-12-16, finding 6).
+    @MainActor
+    func testSearchButtonThatBecomesAFieldKeepsTheRing() {
+        let app = launch(page: "/links?kind=search-swap")
+        expectRing(app, "Above the search", "the ring starts above the search")
+        XCTAssertTrue(press(.down, app, until: ["Open search"]), "Down did not reach the search button")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        expectRing(app, "Search the site", "the ring moved onto the field that took the button's spot")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            app.textFields.firstMatch.waitForExistence(timeout: 5), "the Select after the change opened no prompt")
+    }
+
     /// Held Select on a highlighted link opens the link menu (C5), which shows where the link goes,
     /// and Open in New Tab opens that address in a new tab after this one: the relative link's
     /// address is the one WebKit resolved, and Back on the new tab's first page returns to the page

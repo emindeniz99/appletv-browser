@@ -3234,7 +3234,9 @@ def links(handler, query):
     # over the top of a player's picture and a progress button in its control row; player-swap: an
     # unnamed play poster that a click replaces with a player frame from another origin, titled
     # "Film frame", whose layer has no name; player-controls: a player whose click shows its
-    # controls, Play in the middle, which reports "play".
+    # controls, Play in the middle, which reports "play". search-swap: a search button that a click
+    # hides, putting a search field far wider than the button where it was, as a video site's
+    # header does (first-time walkthrough, 2026-12-16).
     kind = query.get("kind", ["grid"])[0]
     if kind == "late-modal":
         cards = "".join(f'<a href="#" data-id="card-{i}">Card {i}</a>' for i in range(1, 7))
@@ -3276,6 +3278,19 @@ def links(handler, query):
             '<div data-id="poster" style="width:100%;height:100%;cursor:pointer"></div></div>'
             "<script>document.querySelector('[data-id=poster]').addEventListener('click',function(){"
             f"setTimeout(function(){{document.getElementById('box').innerHTML={json.dumps(frame)}}},50)}})</script>"
+        )
+    elif kind == "search-swap":
+        body = (
+            '<p><a href="#" data-id="above">Above the search</a></p>'
+            '<div id="head" style="position:relative;height:90px;margin-top:20px">'
+            '<button data-id="search-button" aria-label="Open search" '
+            'style="position:absolute;left:40px;top:10px;width:70px;height:70px">S</button></div>'
+            '<p><a href="#" data-id="below">Below the search</a></p>'
+            "<script>document.querySelector('[data-id=search-button]').addEventListener('click',function(){"
+            "var b=this;setTimeout(function(){b.style.display='none';var i=document.createElement('input');"
+            "i.setAttribute('data-id','search-field');i.setAttribute('aria-label','Search the site');"
+            "i.style.cssText='position:absolute;left:40px;right:40px;top:10px;height:70px';"
+            "document.getElementById('head').appendChild(i)},50)})</script>"
         )
     elif kind == "player-controls":
         body = (

@@ -1121,7 +1121,15 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   three; when the element now holds targets it did not hold when the ring
   came (`LinkNavigation.added`: a player that showed its controls), the
   ring moves onto the new one nearest the hidden pointer, which sat on the
-  element's middle, its play button.
+  element's middle, its play button. When the element went away and
+  neither applies, the ring moves onto the smallest target that now lies
+  under that middle (`LinkNavigation.successor`): a search button the site
+  turned into its search bar. Before 2026-12-17 the ring was simply gone,
+  and the next Select only brought it back (first-time walkthrough,
+  finding 6). A target beside the spot does not count. A ring moved in any
+  of these ways takes Select only once it has shown for 0.5 s
+  (`LinkNavigation.movedRingSettle`): a Select that comes sooner, perhaps
+  pressed before the move could be seen, leaves it where it is.
   Whether a site's player then starts on the browser's click is the
   site's: a player that ignores untrusted clicks needs Trusted Clicks.
 - **Hover on Select** (owner's rule A,

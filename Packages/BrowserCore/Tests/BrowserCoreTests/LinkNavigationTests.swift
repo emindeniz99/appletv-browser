@@ -98,6 +98,33 @@ import Testing
         #expect(LinkNavigation.replacement(of: poster, candidates: []) == nil)
     }
 
+    /// The walkthrough's YouTube search: Select on the search button, the site put its search bar
+    /// there, and the highlight was gone until a second Select. The bar is far wider than the
+    /// button, so `replacement`'s half of the joint area never matched it.
+    @Test("After the clicked element went away, the highlight goes to what lies under the click")
+    func successorUnderTheClick() {
+        let button = CGRect(x: 1700, y: 20, width: 60, height: 60)
+        let bar = CGRect(x: 120, y: 20, width: 1680, height: 60)
+        let clear = CGRect(x: 1720, y: 30, width: 40, height: 40)
+        let nearby = CGRect(x: 1600, y: 100, width: 80, height: 40)
+        #expect(LinkNavigation.replacement(of: button, candidates: [bar]) == nil, "the old rule found nothing")
+        #expect(LinkNavigation.successor(of: button, candidates: [nearby, bar], visible: [true, true]) == 1)
+        #expect(
+            LinkNavigation.successor(of: button, candidates: [bar, clear], visible: [true, true]) == 1,
+            "the smallest under the spot: the bar's own clear button")
+        #expect(
+            LinkNavigation.successor(of: button, candidates: [nearby], visible: [true]) == nil,
+            "a link beside the spot is not where the click went")
+        #expect(LinkNavigation.successor(of: button, candidates: [bar], visible: [false]) == nil, "not one hidden")
+    }
+
+    @Test("A highlight the page moved takes Select only once it has shown for half a second")
+    func movedRingSettles() {
+        #expect(LinkNavigation.selectActs(movedAt: nil, now: 10))
+        #expect(!LinkNavigation.selectActs(movedAt: 10, now: 10.2), "pressed before the move could be seen")
+        #expect(LinkNavigation.selectActs(movedAt: 10, now: 10.5))
+    }
+
     @Test("What an element holds, and where the ring starts in a modal")
     func containedAndModalStart() {
         let player = CGRect(x: 0, y: 0, width: 600, height: 340)
