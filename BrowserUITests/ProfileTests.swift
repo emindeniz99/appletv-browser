@@ -294,6 +294,11 @@ nonisolated final class ProfileTests: XCTestCase {
         let row = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Test \(Self.beta)'")
         XCTAssertTrue(pressDown(app, until: row, presses: 60), "the beta profile is not in Settings")
         XCUIRemote.shared.press(.select)
+        // VoiceOver reads each picture colour by name; the swatches had no label (first-time
+        // walkthrough, 2026-12-16).
+        let blue = app.descendants(matching: .any)["profiles.edit.color.0"].firstMatch
+        XCTAssertTrue(blue.waitForExistence(timeout: 5), "Edit Profile has no colours")
+        XCTAssertEqual(blue.label, "Blue", "the first colour's spoken name")
         let setPIN = NSPredicate(format: "hasFocus == true AND label == 'Set PIN'")
         XCTAssertTrue(pressDown(app, until: setPIN, presses: 30), "Edit Profile has no Set PIN")
         XCUIRemote.shared.press(.select)

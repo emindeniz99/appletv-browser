@@ -636,7 +636,9 @@ who can also pick up the Siri Remote.
   their digit.
 - The PIN's progress is announced as a count, never the digits.
 - Avatars are a symbol on a colour, never colour alone; the 8 colours keep
-  4.5:1 against the symbol.
+  4.5:1 against the symbol. Each colour swatch in Edit Profile is read by
+  its name (`profiles.color.blue` and the others, `ProfileAvatar.colorNames`);
+  they had no label until 2026-12-17 (first-time walkthrough, finding 13).
 - Reduce Motion: no shake, no card zoom beyond tvOS's own focus effect.
 - Bold Text and larger text sizes: names wrap to two lines under the card.
 
@@ -655,6 +657,7 @@ comment for translators:
 | `profiles.name` | Name |
 | `profiles.avatar` | Picture |
 | `profiles.pin.set` | Set PIN |
+| `profiles.color.blue` … `profiles.color.gray` | Blue, Red, Green, Purple, Orange, Teal, Pink, Gray |
 | `profiles.pin.change` | Change PIN |
 | `profiles.pin.remove` | Remove PIN |
 | `profiles.pin.enter` | Enter the PIN for %@ |

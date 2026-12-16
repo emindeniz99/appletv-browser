@@ -114,6 +114,49 @@ import Testing
         #expect(ProfileAvatar.symbols.count == 12 && ProfileAvatar.colors.count == 8)
     }
 
+    /// VoiceOver reads each swatch by its name (`colorNames`); the swatches had no label
+    /// (first-time walkthrough, 2026-12-16). A colour changed in the palette must not keep the
+    /// old colour's name.
+    @Test("Every picture colour has a name, and the name fits the colour's hue")
+    func colourNames() {
+        #expect(ProfileAvatar.colorNames.count == ProfileAvatar.colors.count)
+        #expect(Set(ProfileAvatar.colorNames).count == ProfileAvatar.colorNames.count, "two colours share a name")
+        // Hue in degrees, and saturation, of `#rrggbb`.
+        func hueAndSaturation(_ hex: String) -> (hue: Double, saturation: Double) {
+            let value = Int(hex.dropFirst(), radix: 16) ?? 0
+            let r = Double((value >> 16) & 0xff) / 255
+            let g = Double((value >> 8) & 0xff) / 255
+            let b = Double(value & 0xff) / 255
+            let high = max(r, g, b)
+            let low = min(r, g, b)
+            let range = high - low
+            guard range > 0 else { return (0, 0) }
+            var hue: Double
+            if high == r {
+                hue = (g - b) / range
+            } else if high == g {
+                hue = (b - r) / range + 2
+            } else {
+                hue = (r - g) / range + 4
+            }
+            hue = (hue * 60).truncatingRemainder(dividingBy: 360)
+            return (hue < 0 ? hue + 360 : hue, range / high)
+        }
+        let hues: [String: ClosedRange<Double>] = [
+            "orange": 20...45, "green": 90...160, "teal": 165...195, "blue": 200...250, "purple": 260...300,
+            "pink": 300...345,
+        ]
+        for (name, colour) in zip(ProfileAvatar.colorNames, ProfileAvatar.colors) {
+            let (hue, saturation) = hueAndSaturation(colour)
+            switch name {
+            case "gray": #expect(saturation < 0.2, "\(colour) is not gray")
+            case "red": #expect(hue >= 345 || hue <= 15, "\(colour) is not red: \(hue)")
+            default:
+                #expect(hues[name]?.contains(hue) == true, "\(colour) is not \(name): \(hue)")
+            }
+        }
+    }
+
     @Test("Every profile, the default one included, has the same layout named after its id")
     func uniformPaths() {
         for id in [Profile.defaultID, "0000000a"] {

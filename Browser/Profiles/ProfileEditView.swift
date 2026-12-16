@@ -113,6 +113,7 @@ struct ProfileEditView: View {
                         // Chosen: the checkmark, drawn dark on the platter while focused.
                         .buttonStyle(ToolbarButtonStyle())
                         .accessibilityIdentifier("profiles.edit.color.\(index)")
+                        .accessibilityLabel(Self.colorName(index))
                         .accessibilityAddTraits(avatar.color == index ? .isSelected : [])
                     }
                 }
@@ -333,6 +334,44 @@ struct ProfileEditView: View {
             problem = Self.describe(nameProblem)
             // Focus goes where the fix is, not left on the button (focus audit, 2026-11-16).
             nameFocused = true
+        }
+    }
+
+    /// The spoken name of `ProfileAvatar.colors[index]` (`ProfileAvatar.colorNames`).
+    static func colorName(_ index: Int) -> String {
+        switch ProfileAvatar.colorNames[index] {
+        case "blue":
+            String(
+                localized: "profiles.color.blue", defaultValue: "Blue",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "red":
+            String(
+                localized: "profiles.color.red", defaultValue: "Red",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "green":
+            String(
+                localized: "profiles.color.green", defaultValue: "Green",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "purple":
+            String(
+                localized: "profiles.color.purple", defaultValue: "Purple",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "orange":
+            String(
+                localized: "profiles.color.orange", defaultValue: "Orange",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "teal":
+            String(
+                localized: "profiles.color.teal", defaultValue: "Teal",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        case "pink":
+            String(
+                localized: "profiles.color.pink", defaultValue: "Pink",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
+        default:
+            String(
+                localized: "profiles.color.gray", defaultValue: "Gray",
+                comment: "Edit Profile: a picture colour's name, spoken on its swatch")
         }
     }
 
