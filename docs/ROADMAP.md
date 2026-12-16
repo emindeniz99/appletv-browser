@@ -1431,7 +1431,10 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
 
 ### Parked by the owner (2026-11-22)
 
-- **The name and the icon.** Five names and three icons in
+- **The name and the icon: decided on 2026-12-04.** The icon is Closest
+  glass, the compass (`6de55e8`); the tile stays "Web Browser" and the
+  repository `appletv-browser`. Only a neutral name for the loader's
+  address is left, for when it is hosted. The history: five names and three icons in
   [`design/2026-11-21-name-and-icon.md`](design/2026-11-21-name-and-icon.md);
   the agent's pick is Tenfoot with the sofa icon, the runner-up Divan. The
   owner liked them and will choose later. The rename, the README text, the
