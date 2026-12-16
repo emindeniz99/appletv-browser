@@ -72,6 +72,21 @@ enum PageScripts {
             apply(add, window, [channel + kind, function(e) { apply(stop, e, []); then(); }, true]);
           }
           function later(then) { apply(queue, window, [then]); }
+          // Subtitle files the page's script reads (`FetchedSubtitles.hook`): told at the window
+          // with the address as the event's detail, a string, which reaches the bridge's world.
+          var CE = window.CustomEvent, TD = window.TextDecoder, U8 = window.Uint8Array;
+          var decoder = TD ? new TD('utf-8') : null, decode = decoder && TD.prototype.decode;
+          var byteLength = window.ArrayBuffer && Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength');
+          function head(buffer) {
+            var length = apply(byteLength.get, buffer, []);
+            return apply(decode, decoder, [new U8(buffer, 0, Math.min(length, \(FetchedSubtitles.headLength)))]);
+          }
+          if (CE && decoder && U8 && byteLength) {
+            (\(FetchedSubtitles.hook))(window.Response && Response.prototype,
+              window.XMLHttpRequest && XMLHttpRequest.prototype, head, function(detail) {
+                apply(dispatch, window, [new CE(channel + 'subtitle', {detail: detail})]);
+              });
+          }
           (\(PageFunctions.fullscreenRequests))(\(TestMode.webKitFullscreen ? "null" : "window.HTMLVideoElement && HTMLVideoElement.prototype"),
             window.Element && Element.prototype, window.Document && Document.prototype, tell);
           if (\(sessionChain)) {
@@ -119,6 +134,8 @@ enum PageScripts {
           var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.__wbVideo;
           if (!handler) { return; }
           var ids = new WeakMap(), next = 1, native = new WeakSet(), encrypted = new WeakSet();
+          // The subtitle files this frame's script read (`FetchedSubtitles`), the newest last.
+          var fetched = [], keepFetched = \#(FetchedSubtitles.keep);
           // A protected video says so by these events, which do not bubble: caught on the way down.
           ['encrypted', 'webkitneedkey'].forEach(function(name) {
             document.addEventListener(name, function(e) { if (e.target && e.target.tagName === 'VIDEO') { encrypted.add(e.target); } }, true);
@@ -140,7 +157,7 @@ enum PageScripts {
                     duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended, rate: v.playbackRate || 1,
                     title: document.title || '', tracks: collectTracks(v, Date.now, \#(PageTextTrack.cueBudget)), preload: v.preload || '',
                     pageCaptionsOn: !!document.querySelector(\#(JavaScript.stringLiteral(PageVideo.pageCaptionsSelector))),
-                    encrypted: !!(v.mediaKeys || v.webkitKeys) || encrypted.has(v)};
+                    encrypted: !!(v.mediaKeys || v.webkitKeys) || encrypted.has(v), fetched: fetched.slice()};
           }
           // Enlarged elements of this document (the in-page full screen), with their old style.
           var enlarged = [], savedOverflow = null;
@@ -406,9 +423,18 @@ enum PageScripts {
               sweepSoon();
             }, true);
           });
+          // A wrapper around another site's player frame: the frames it holds, for the browser to ask
+          // (`PageFunctions.fullscreenFrames`, `FullScreenRequest.framePaths`).
+          var fullscreenFrames = \#(PageFunctions.fullscreenFrames), framePath = \#(PageFunctions.framePath);
+          function framed(el) {
+            var paths = fullscreenFrames(el, framePath);
+            if (!paths.length) { return false; }
+            try { handler.postMessage(JSON.stringify({via: 'element', frames: paths})); } catch (err) {}
+            return true;
+          }
           (\#(PageFunctions.videoRequests))(window, \#(JavaScript.stringLiteral(channel)), post, function(el) {
             return fullscreenVideo(el, lastDown && lastDown.isConnected ? lastDown : null, document);
-          }, native);
+          }, native, framed, function(detail) { fetched = keepFetched(fetched, detail); });
           // Each video that starts playing, for When You Start a Video: the browser decides from
           // the site's choice and its last click whether it opens in the native player
           // (`NativeOnPlay`), and only then asks for the video (`describe`).

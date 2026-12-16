@@ -102,6 +102,8 @@ def index(handler, query):
         f'<li><a href="{path}">{html.escape(title)}</a></li>'
         for path, title in [
             ("/video", "Video: MP4 with a WebVTT track"),
+            ("/wrapped-player?decoy=1", "A page that asks full screen for its wrapper around another site's player frame (?anyclick=1, ?nested=1)"),
+            ("/fetched-subtitles", "A player that fetches its subtitle file by script and draws it itself (?via=xhr, ?file=vtt|srt, ?track=1, ?framed=1)"),
             ("/iphone-subtitles", "A player that adds its <track> only on an iPhone (touch, both fullscreenEnabled flags false, webkitEnterFullscreen) and draws the subtitles itself anywhere else (Full Screen Like an iPhone)"),
             ("/wk-fullscreen","WebKit's own video full screen probe (-WBWebKitFullscreen): a button that calls webkitEnterFullscreen, each media event and the video's text tracks to /test-state \"wk-fullscreen\" (?src=hls: HLS with a subtitle rendition; &webkit-subs=refuse: its subtitles refused to WebKit's own player)"),
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
@@ -305,6 +307,137 @@ def iphone_subtitles(handler, query):
         " report('event=' + e + '&mode=' + (v.textTracks.length ? v.textTracks[0].mode : '')"
         " + '&displaying=' + v.webkitDisplayingFullscreen + '&presentation=' + v.webkitPresentationMode); }); });"
         " document.getElementById('full').addEventListener('click', function () { v.webkitEnterFullscreen(); });"
+        " })();</script>",
+    )
+
+
+@route("/wrapped-player")
+def wrapped_player(handler, query):
+    # A page that wraps another site's player frame, as a film site embeds a player from another
+    # site and asks full screen for its own wrapper: the frame (on the server's other name) holds
+    # the video with a shown English track; the page's Full screen button, outside the frame, asks
+    # requestFullscreen on the wrapper, which holds no video of its own. ?anyclick=1: a click
+    # anywhere but a button asks it too, so a UI test can ask from where the pointer starts.
+    # ?decoy=1: a small muted looping video before the wrapper, the document's first video, which
+    # the request must not take. ?nested=1: the frame holds the player in a frame of its own (from
+    # the first name). Page and frame report to /wrapped-player/report (/test-state
+    # "wrapped-player").
+    port = handler.server.server_port
+    nested = "1" if query.get("nested", [""])[0] == "1" else "0"
+    back = html.escape(handler.headers.get("Host") or "")
+    frame = f"//{other_host(handler)}:{port}/wrapped-player/frame?nested={nested}&back={back}"
+    decoy = (
+        '<video playsinline muted loop autoplay width=200 src="/test.mp4?wrapped=decoy"></video>'
+        if query.get("decoy", [""])[0] == "1"
+        else ""
+    )
+    anyclick = query.get("anyclick", [""])[0] == "1"
+    # The click area keeps the middle of the screen, where the pointer starts, off the frame: a
+    # click there would go to the frame's document, not the page's.
+    area = '<div id=area style="height:900px;background:#eef">Click anywhere here: full screen</div>' if anyclick else ""
+    listener = (
+        "document.addEventListener('click', function(e) { if (!(e.target.closest && e.target.closest('button'))) { full(); } });"
+        if anyclick
+        else ""
+    )
+    return page(
+        "A wrapper around another site's player frame",
+        f"{decoy}{area}<p><button id=full style=\"font-size:36px\">Full screen</button></p>"
+        f'<div id=wrap style="width:960px;height:540px;background:#000"><iframe src="{frame}" width=960 height=540'
+        ' style="border:0" allow="fullscreen; autoplay"></iframe></div>'
+        "<script>function report(q) { fetch('/wrapped-player/report?from=page&' + q); }"
+        "function full() { var w = document.getElementById('wrap'); report('event=request');"
+        " w.requestFullscreen().then(function() { report('event=resolved'); },"
+        " function(e) { report('event=rejected&e=' + encodeURIComponent(e)); }); }"
+        "document.getElementById('full').addEventListener('click', full);"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        " report('event=change&element=' + (e ? e.id : 'none')); });"
+        f"{listener}</script>",
+    )
+
+
+@route("/wrapped-player/frame")
+def wrapped_player_frame(handler, query):
+    # The player frame of /wrapped-player: its video plays muted from the start, as an embedded
+    # player's does after its own play button, and with its shown English track reports each
+    # full-screen event (Full Screen Like an iPhone) to /wrapped-player/report. With nested=1 it
+    # holds that player in a frame from the first name instead.
+    port = handler.server.server_port
+    back = query.get("back", [""])[0]
+    if query.get("nested", [""])[0] == "1" and back:
+        return (
+            "<!doctype html><body style=\"margin:0;background:#000\">"
+            f'<iframe src="//{html.escape(back)}/wrapped-player/frame?nested=0" width=960 height=540'
+            ' style="border:0" allow="fullscreen; autoplay"></iframe></body>'
+        )
+    return (
+        "<!doctype html><body style=\"margin:0;background:#000\">"
+        '<video id=v playsinline muted autoplay loop width=960 height=540 src="/test.mp4?wrapped=frame">'
+        '<track kind=subtitles label="English" srclang=en src="/test.vtt" default></video>'
+        "<script>(function () { var v = document.getElementById('v');"
+        " v.textTracks[0].mode = 'showing';"
+        " function report(q) { fetch('/wrapped-player/report?from=frame&' + q); }"
+        " report('event=load&host=' + location.host);"
+        " ['webkitbeginfullscreen', 'webkitendfullscreen', 'play', 'pause'].forEach(function (e) {"
+        " v.addEventListener(e, function () { report('event=' + e + '&t=' + v.currentTime.toFixed(1)); }); });"
+        " })();</script></body>"
+    )
+
+
+@route("/fetched-subtitles")
+def fetched_subtitles(handler, query):
+    # A player that fetches its subtitle file by script and draws the cues itself, as a film
+    # site's embedded player does: the video gets no <track>. ?via=fetch (default, read with
+    # text()) or xhr (responseText); ?file=token (default: an address without an extension,
+    # text/vtt, a fresh token each load), vtt or srt (SubRip served as text/plain). Before its
+    # subtitles it fetches seek-preview sprites as WebVTT (/fetched-subs/thumbs.vtt), which must not
+    # be offered. ?track=1 also gives the video a hidden <track> with the same address, which must
+    # not show up twice. ?framed=1 puts the player in a frame from the server's other name. The
+    # page reports to /fetched-subtitles/report, and each request for a subtitle file goes to
+    # /test-state "fetched-subs" with its Referer and agent.
+    port = handler.server.server_port
+    if query.get("framed", [""])[0] == "1":
+        rest = "&".join(f"{k}={quote(v[0])}" for k, v in query.items() if k != "framed")
+        return page(
+            "A player that fetches its subtitles, in a frame",
+            f'<iframe src="//{other_host(handler)}:{port}/fetched-subtitles?{rest}" width=900 height=620'
+            ' style="border:0" allow="fullscreen"></iframe>',
+        )
+    via = "xhr" if query.get("via", [""])[0] == "xhr" else "fetch"
+    kind = query.get("file", ["token"])[0]
+    address = {
+        "vtt": "/fetched-subs/tr.vtt",
+        "srt": "/fetched-subs/film.srt",
+    }.get(kind, f"/fetched-subs/s?token={os.urandom(6).hex()}")
+    track = (
+        f"var t = document.createElement('track'); t.kind = 'subtitles'; t.label = 'Own'; t.src = {json.dumps(address)};"
+        " v.appendChild(t); t.track.mode = 'hidden';"
+        if query.get("track", [""])[0] == "1"
+        else ""
+    )
+    load = (
+        "function load(url, then) { var x = new XMLHttpRequest(); x.open('GET', url);"
+        " x.onload = function () { then(x.responseText); }; x.send(); }"
+        if via == "xhr"
+        else "function load(url, then) { fetch(url).then(function (r) { return r.text(); }).then(then); }"
+    )
+    return page(
+        "A player that fetches its subtitles",
+        '<div style="position:relative;width:640px"><video id=v controls playsinline width=640 src="/test.mp4?subs=fetched"></video>'
+        '<div id=drawn style="position:absolute;bottom:40px;width:100%;text-align:center;color:#fff;'
+        'font-size:28px;text-shadow:0 0 4px #000"></div></div>'
+        "<script>(function () { var v = document.getElementById('v');"
+        f" {track} {load}"
+        " function report(q) { fetch('/fetched-subtitles/report?' + q); }"
+        " function seconds(x) { return x.replace(',', '.').split(':').reduce(function (a, b) { return a * 60 + parseFloat(b); }, 0); }"
+        " load('/fetched-subs/thumbs.vtt', function () {"
+        f" load({json.dumps(address)}, function (text) {{"
+        " var cues = []; text.replace(/\\r/g, '').split(/\\n\\n+/).forEach(function (block) {"
+        " var m = /([\\d:.,]+) --> ([\\d:.,]+)\\n([\\s\\S]*)/.exec(block); if (m) { cues.push([seconds(m[1]), seconds(m[2]), m[3]]); } });"
+        " report('event=drawn&cues=' + cues.length + '&tracks=' + v.textTracks.length);"
+        " v.addEventListener('timeupdate', function () { var now = v.currentTime, line = '';"
+        " cues.forEach(function (c) { if (now >= c[0] && now < c[1]) { line = c[2]; } });"
+        " document.getElementById('drawn').textContent = line; }); }); });"
         " })();</script>",
     )
 
@@ -6792,6 +6925,32 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
+        if url.path in ("/wrapped-player/report", "/fetched-subtitles/report"):
+            name = url.path.split("/")[1]
+            STATE.setdefault(name, []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path.startswith("/fetched-subs/"):
+            STATE.setdefault("fetched-subs", []).append(
+                {
+                    "path": url.path,
+                    "host": self.headers.get("Host") or "",
+                    "referer": self.headers.get("Referer") or "",
+                    "agent": (self.headers.get("User-Agent") or "")[:50],
+                    "at": round(time.time(), 2),
+                }
+            )
+            del STATE["fetched-subs"][:-100]
+            if url.path.endswith("/thumbs.vtt"):
+                return self.send(
+                    200,
+                    "WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n/sprite.jpg#xywh=0,0,160,90\n",
+                    "text/vtt",
+                )
+            if url.path.endswith(".srt"):
+                return self.send(
+                    200, "1\r\n00:00:00,500 --> 00:00:25,000\r\nFetched SubRip line\r\n", "text/plain; charset=utf-8"
+                )
+            return self.send(200, "WEBVTT\n\n00:00:00.500 --> 00:00:25.000\nFetched line one\n", "text/vtt")
         if url.path == "/iphone-subtitles/report":
             STATE.setdefault("iphone-subtitles", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
