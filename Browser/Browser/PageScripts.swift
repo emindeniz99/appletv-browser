@@ -311,6 +311,9 @@ enum PageScripts {
               native.add(v);
               watchLate(v, lateWatched, function(x) { return native.has(x); }, lateSoon);
               if (like) { try { fullscreenEvent(v, true); } catch (err) {} }
+              // What came between the app reading the video and this pause (a file fetched as it
+              // started) is posted once too; what the player already has changes nothing.
+              lateSoon(v);
               var list = v.textTracks || [], shown = [];
               for (var i = 0; i < list.length; i++) { shown.push(list[i].mode === 'showing'); }
               return JSON.stringify(shown);

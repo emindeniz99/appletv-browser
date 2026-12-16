@@ -1776,10 +1776,31 @@ nonisolated final class PlaybackHardening: XCTestCase {
             waitsFor: "added")
     }
 
+    /// A player that fetches its file as its video starts: the video was read at the play event and
+    /// the file came before the player opened, so no change came after it. The bridge posts the
+    /// video once as the player opens (on the Apple TV, 2026-12-17, the film site's file came that
+    /// way).
+    @MainActor
+    func testFetchedFileAtTheStartReachesTheOpenPlayer() throws {
+        try expectLateSubtitles(
+            kind: "atplay", line: "Late fetched line", logs: "(1 fetched), turned on", waitsFor: "fetched")
+    }
+
+    /// Full Screen Like an iPhone: a track added inside the `webkitbeginfullscreen` listener came
+    /// after the player read the video's tracks, and was lost.
+    @MainActor
+    func testTrackAddedInTheBeginEventReachesTheOpenPlayer() throws {
+        try expectLateSubtitles(kind: "onbegin", line: "Late track line", logs: "(0 fetched), turned on")
+    }
+
     @MainActor
     private func expectLateSubtitles(kind: String, line: String, logs: String, waitsFor: String? = nil) throws {
         resetState()
-        let app = launch(page: "/late-subtitles?kind=\(kind)", arguments: ["-settings.videoStart", "native"])
+        // No remembered choice: an Off another test remembered for this site would rightly leave
+        // them off.
+        let app = launch(
+            page: "/late-subtitles?kind=\(kind)",
+            arguments: ["-settings.videoStart", "native", "-settings.playerChoices", ""])
         let container = clearAppLog()
         // The page's Go button fills the screen, under the pointer.
         XCUIRemote.shared.press(.select)

@@ -394,8 +394,9 @@ def late_subtitles(handler, query):
     # and a clip of a minute or less may be a pre-roll, which stays in the page. ?kind=fetch (the default) fetches the file by script (an address with a token
     # and no extension, text/vtt) and draws the cues itself; track adds a <track> of
     # /late-subs/tr.vtt, shown; begin adds that track 1 s after webkitbeginfullscreen (Full
-    # Screen Like an iPhone), not on play; both fetches the file and adds the track of it 1 s
-    # later. With When You Start a Video set to Open the Native Player the player is open by then.
+    # Screen Like an iPhone), not on play; onbegin adds it inside the webkitbeginfullscreen
+    # listener, at once; atplay fetches the file at once on play, not 1 s later; both fetches the
+    # file and adds the track of it 1 s later. With When You Start a Video set to Open the Native Player the player is open by then.
     # The page reports to /late-subtitles/report (/test-state "late-subtitles"), and each request
     # for a file goes to "late-subs" with its Referer.
     kind = query.get("kind", ["fetch"])[0]
@@ -420,10 +421,12 @@ def late_subtitles(handler, query):
         " cues.forEach(function (c) { if (now >= c[0] && now < c[1]) { line = c[2]; } });"
         " document.getElementById('drawn').textContent = line; });"
         " report('event=fetched&cues=' + cues.length); if (then) { setTimeout(then, 1000); } }); }"
-        " v.addEventListener('play', function () { report('event=play'); if (done || kind === 'begin') { return; } done = true;"
+        " v.addEventListener('play', function () { report('event=play');"
+        " if (done || kind === 'begin' || kind === 'onbegin') { return; } done = true;"
+        " if (kind === 'atplay') { fetchFile(null); return; }"
         " setTimeout(function () { if (kind === 'track') { addTrack(); } else { fetchFile(kind === 'both' ? addTrack : null); } }, 1000); });"
-        " v.addEventListener('webkitbeginfullscreen', function () { report('event=begin');"
-        " if (kind === 'begin' && !done) { done = true; setTimeout(addTrack, 1000); } });"
+        " v.addEventListener('webkitbeginfullscreen', function () { report('event=begin'); if (done) { return; }"
+        " if (kind === 'onbegin') { done = true; addTrack(); } else if (kind === 'begin') { done = true; setTimeout(addTrack, 1000); } });"
         " document.getElementById('go').addEventListener('click', function () { v.play(); });"
         " report('event=load&kind=' + kind); })();</script>",
     )
