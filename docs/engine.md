@@ -1767,9 +1767,10 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   update so the window lets go of it (`releaseFocusFromSurface`;
   [`2026-11-15-toolbar-focus-held-on-surface.md`](bugs/2026-11-15-toolbar-focus-held-on-surface.md)).
 - **Held Select:** Back and Forward, Tab History; New Tab, New Private Tab and
-  Reopen Closed Tab; All Tabs, Close This Tab, Close Other Tabs and New
-  Private Tab. Each is also an accessibility action, so VoiceOver lists it and
-  the phone presses it.
+  Reopen Closed Tab; All Tabs, New Private Tab, Close This Tab and Close
+  Other Tabs (a menu opens on its first row, so the safe one comes first;
+  it opened on the red Close This Tab until 2026-12-17). Each is also an
+  accessibility action, so VoiceOver lists it and the phone presses it.
 - **Glass.** Tinted as the page menu that hangs from it (`chrome-tint`, the
   private grey in a private tab) over a page; `surface-raised-2` over the
   start page, where the dark tint on the dark backdrop left it no visible

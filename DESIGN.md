@@ -709,7 +709,7 @@ the safe area (y 60). One focus row. Leading to trailing:
 | 7 | Reload, or Stop while loading (inside the field, trailing) | Reloads or stops | |
 | 8 | Share | Menu: Add Bookmark, Add to Favorites, Save for Later; Send to Phone, QR Code; Open in YouTube, Open in Infuse when they apply | |
 | 9 | New Tab | A new tab on the start page | Menu: New Private Tab, Reopen Closed Tab |
-| 10 | All Tabs | The grid of all tabs | Menu: Close This Tab, Close Other Tabs, New Private Tab |
+| 10 | All Tabs | The grid of all tabs | Menu: New Private Tab, Close This Tab, Close Other Tabs (the safe row first: the menu opens on it) |
 
 - **Icon only, 66 pt circles, 12 pt apart; groups 28 pt apart.** Three
   groups: navigation, the address field (720 pt), actions. This is the

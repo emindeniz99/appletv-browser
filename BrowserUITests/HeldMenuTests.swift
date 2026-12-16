@@ -56,6 +56,35 @@ nonisolated final class HeldMenuTests: XCTestCase {
             "the first Select after the row's menu closed did not open the tab")
     }
 
+    /// The toolbar's All Tabs held: its menu opens on New Private Tab, not on the red Close This
+    /// Tab, where the next Select closed the tab (first-time walkthrough, 2026-12-16).
+    @MainActor
+    func testAllTabsHeldMenuOpensOnASafeRow() {
+        let app = launch()
+        ToolbarPath.raise(app)
+        let button = app.descendants(matching: .any)["toolbar.allTabs"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 3), "the toolbar has no All Tabs")
+        for _ in 0..<12 where !button.hasFocus {
+            XCUIRemote.shared.press(.right)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(button.hasFocus, "could not move focus to All Tabs")
+        XCUIRemote.shared.press(.select, forDuration: 1.2)
+        let row = { (label: String) in
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        }
+        XCTAssertTrue(row("Close This Tab").waitForExistence(timeout: 5), "holding Select opened no menu")
+        // XCUITest reports no focus inside a held menu, so the menu's first row is told by what
+        // Select does there: New Private Tab opens a private tab; Close This Tab would close the
+        // page.
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        // A new private tab opens on the start page's Private Browsing heading.
+        let privateStart = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Private Browsing'"))
+        XCTAssertTrue(
+            privateStart.firstMatch.waitForExistence(timeout: 5), "Select on the menu's first row did not open a private tab")
+    }
+
     // MARK: Helpers
 
     private var server: String {
