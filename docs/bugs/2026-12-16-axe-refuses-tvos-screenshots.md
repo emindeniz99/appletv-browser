@@ -1,6 +1,6 @@
 # axe 2.2 no longer takes screenshots or reads the screen of an Apple TV simulator
 
-Status: open
+Status: fixed (beba6e1f)
 
 Found in the first-time user's walkthrough
 ([`2026-12-16-first-time-walkthrough.md`](../research/2026-12-16-first-time-walkthrough.md)),

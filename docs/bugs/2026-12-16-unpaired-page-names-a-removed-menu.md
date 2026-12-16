@@ -1,6 +1,6 @@
 # The phone's "Not paired" page sends you to a menu the TV no longer has
 
-Status: open
+Status: fixed (080bf1ef)
 
 Found in the first-time user's walkthrough
 ([`2026-12-16-first-time-walkthrough.md`](../research/2026-12-16-first-time-walkthrough.md)),
