@@ -2063,7 +2063,10 @@ the compiled block lists with their rule counts, compile times and
 warnings (`BlockingInternals`), My Filters, and each installed
 userscript's and extension's SHA-256 and id (`AddOnInternals`). Ad
 Blocking, Website Settings, Userscripts and Extensions are rows of
-General that push their own pages.
+General that push their own pages. They open General, with Answer Cookie
+Banners among them, above the two languages and the page and video rows:
+Ad Blocking was row 17 of 21 until 2026-12-17, 16 Downs in (first-time
+walkthrough, finding 12).
 
 Each page draws the panel's header (`panelPage` in `Components.swift`):
 Title 2 on the safe area's top leading corner, the list in the 1160 pt

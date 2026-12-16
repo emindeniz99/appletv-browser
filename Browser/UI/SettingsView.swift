@@ -305,7 +305,56 @@ struct SettingsView: View {
 
     // MARK: Pages
 
+    /// Blocking and the site rules first, where a new user looks for them: Ad Blocking was row 17
+    /// of 21, under the languages and the video rows (first-time walkthrough, 2026-12-16).
     @ViewBuilder private var generalPage: some View {
+        Section {
+            NavigationLink {
+                AdBlockingView(settings: settings, library: BlocklistLibrary.shared)
+            } label: {
+                HStack {
+                    Text("Ad Blocking")
+                    Spacer()
+                    Text(adBlockingValue).foregroundStyle(Theme.color(.secondary))
+                }
+            }
+            .accessibilityIdentifier("settings.adBlocking")
+            ChoiceRow(
+                "Answer Cookie Banners", selection: $settings.cookieBanners,
+                choices: CookieBannerMode.allCases.map { ($0.localizedName, $0) }, about: About.cookieBanners
+            )
+            .accessibilityIdentifier("settings.cookieBanners")
+            NavigationLink {
+                WebsiteSettingsView()
+            } label: {
+                HStack {
+                    Text("Website Settings")
+                    Spacer()
+                    Text(websiteSettingsValue).foregroundStyle(Theme.color(.secondary))
+                }
+            }
+            .accessibilityIdentifier("settings.websiteSettings")
+            NavigationLink {
+                UserscriptsView(library: UserscriptLibrary.shared)
+            } label: {
+                HStack {
+                    Text("Userscripts")
+                    Spacer()
+                    Text(userscriptsValue).foregroundStyle(Theme.color(.secondary))
+                }
+            }
+            .accessibilityIdentifier("settings.userscripts")
+            NavigationLink {
+                ExtensionsView(library: ExtensionLibrary.shared)
+            } label: {
+                HStack {
+                    Text("Extensions")
+                    Spacer()
+                    Text(extensionsValue).foregroundStyle(Theme.color(.secondary))
+                }
+            }
+            .accessibilityIdentifier("settings.extensions")
+        }
         languageSection
         Section {
             ChoiceRow(
@@ -373,53 +422,6 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.clickThroughLayers")
             SettingToggle("Block Automatic Redirects", isOn: $settings.blockRedirects, about: About.blockRedirects)
                 .accessibilityIdentifier("settings.blockRedirects")
-        }
-        Section {
-            NavigationLink {
-                AdBlockingView(settings: settings, library: BlocklistLibrary.shared)
-            } label: {
-                HStack {
-                    Text("Ad Blocking")
-                    Spacer()
-                    Text(adBlockingValue).foregroundStyle(Theme.color(.secondary))
-                }
-            }
-            .accessibilityIdentifier("settings.adBlocking")
-            ChoiceRow(
-                "Answer Cookie Banners", selection: $settings.cookieBanners,
-                choices: CookieBannerMode.allCases.map { ($0.localizedName, $0) }, about: About.cookieBanners
-            )
-            .accessibilityIdentifier("settings.cookieBanners")
-            NavigationLink {
-                WebsiteSettingsView()
-            } label: {
-                HStack {
-                    Text("Website Settings")
-                    Spacer()
-                    Text(websiteSettingsValue).foregroundStyle(Theme.color(.secondary))
-                }
-            }
-            .accessibilityIdentifier("settings.websiteSettings")
-            NavigationLink {
-                UserscriptsView(library: UserscriptLibrary.shared)
-            } label: {
-                HStack {
-                    Text("Userscripts")
-                    Spacer()
-                    Text(userscriptsValue).foregroundStyle(Theme.color(.secondary))
-                }
-            }
-            .accessibilityIdentifier("settings.userscripts")
-            NavigationLink {
-                ExtensionsView(library: ExtensionLibrary.shared)
-            } label: {
-                HStack {
-                    Text("Extensions")
-                    Spacer()
-                    Text(extensionsValue).foregroundStyle(Theme.color(.secondary))
-                }
-            }
-            .accessibilityIdentifier("settings.extensions")
         }
     }
 
