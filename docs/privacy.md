@@ -22,7 +22,10 @@ block lists ([`engine.md`](engine.md#the-apps-own-requests)). A video
 file the native player's loader streams to AVPlayer is the one body with no
 cap, since it is the film; 30 s of silence ends it. A PDF link's
 file is not among them: WebKit fetches it in the tab's own session
-([`engine.md`](engine.md#pdfs)).
+([`engine.md`](engine.md#pdfs)). None of them follows a redirect from https
+to plain http, and a request with a rule on its addresses (block lists,
+a userscript's files, an extension's `fetch`) holds every redirect to that
+rule ([`engine.md`](engine.md#the-apps-own-requests)).
 
 | Request | When | Goes to | Private tab |
 | --- | --- | --- | --- |
@@ -31,7 +34,7 @@ file is not among them: WebKit fetches it in the tab's own session
 | A favourite's web app manifest and large icon | A normal tab finishes loading a page on the origin of a bookmark (once per site and launch), or the page is made a favourite | The page's own origin for the manifest its `<link rel="manifest">` names (a manifest elsewhere is not fetched), then the best icon in it or the page's Apple touch icon, which can sit on the site's CDN; never over http for an https page. At most 64 KB for the manifest, 512 KB for the icon. WebKit also fetches the manifest itself, with the page's cookies, whatever the app does | never |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
 | Block lists | At launch, on return to the front and when you turn a list on or off: each list that is on and past its `! Expires:` interval, and its `!#include` files whenever its group is converted | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > General > Ad Blocking | not per tab |
-| A userscript and its `@require` and `@resource` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > General > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` and `@resource` file's (https only, or http on the script's own host for a local test server). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
+| A userscript and its `@require` and `@resource` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > General > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` and `@resource` file's (https only, or http on the script's own host for a local test server; their redirects too). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
 | Update check | At launch and each return to the front, at most once every 5 minutes, while Settings > About > Check for Updates is on (on by default); and Check Now. Never before a time a 403 or 429 named | The address in `UPDATE_FEED_URL`: `api.github.com`, this repository's latest release, once the repository is public (empty until then, and the check is off); Debug builds ask the test server on the Mac. One `GET` with the app's user agent, `Accept`, `X-GitHub-Api-Version` and the last answer's ETag; no cookies, no token. Nothing is downloaded or installed | not per tab |
 | Userscript update check | Once a day, 20 s after a launch, when the last check is a day old | Each installed script's `@updateURL` (else `@downloadURL`, else the address it came from); no cookies. Nothing is installed | not per tab |
 | `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered for the run only |
@@ -509,7 +512,7 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | A copy of the persistent cookies of normal tabs, one per profile | the Keychain, this device only, at most 256 KB for the default profile and 128 KB for each other one ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data and Clear History & Website Data (the active profile's copy); deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch deletes every profile's copy before anything is restored) |
 | A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > Advanced; tvOS may empty Caches |
-| Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data and Clear History & Website Data |
+| Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200; one folder for every profile | Clear Cookies & Website Data and Clear History & Website Data take them all. Clear History and Clear History On Exit keep only the icons of sites a favourite or bookmark of any profile names: a file name is the SHA-256 of a site, which anyone can compute from a list of sites ([`bugs/2026-12-17-site-icons-outlive-clear-history.md`](bugs/2026-12-17-site-icons-outlive-clear-history.md)) |
 | A PDF link's file, while its reader is up | a normal tab's in `tmp/PDFs/`, under a random name; a private tab's in memory only, its file removed once the download is checked ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing (a switch closes every tab: measured gone within a second, a download on its way included); every launch empties `tmp/PDFs/` |
 | What pages and WebKit's own drawing compiled for the GPU (WebGL programs, with their source) | WebKit's GPU process, in its memory and in `Library/Caches/com.apple.WebKit.GPU`, one for every profile, Guest and private tab | each profile switch, once the old profile's pages have closed and the process has ended (at most 5 s later); each launch; tvOS may empty Caches. Within a profile, normal and private tabs share it while the process lives |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
@@ -560,8 +563,8 @@ choice is the profile's, in its keep suite, and travels with its backup
 and its iCloud copy ([`storage.md`](storage.md#remove-history-items)).
 
 Settings > Privacy > Clear History On Exit (off by default) clears the
-history, the video positions behind Continue Watching, the subtitle delays
-and Recently Closed
+history, the video positions behind Continue Watching, the subtitle delays,
+Recently Closed and the site icons of sites no favourite or bookmark names
 whenever the app goes to the background or is quit. It keeps cookies and
 website data, the open tabs (On Launch can still bring them back) and the
 per-site lists (zoom, This Site's choices, blocking, banners, tracking
@@ -739,7 +742,10 @@ settings are stored as they are without a PIN
   still only 10,000 guesses for someone who can read that item.
 - The count of wrong PINs is in the Keychain item too, so killing the app
   does not reset it. After 5 wrong PINs the pad waits 30 seconds, then
-  twice as long after each further one, up to 15 minutes.
+  twice as long after each further one, up to 15 minutes. The wait runs on
+  the device's own clock, so setting the clock does not end it; a restart
+  of the Apple TV, or a clock set by more than a minute, starts it again in
+  full.
 - A forgotten PIN has no reset: deleting the profile, with its data, is
   the way past it.
 - A pattern (2026-11-15) is kept, counted and forgotten the same way: the

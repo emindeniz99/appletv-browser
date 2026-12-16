@@ -220,7 +220,8 @@ today's shares in its own suite.
 - **The PIN verifier, per profile**, service `<bundle id>.profile-pin`,
   account `<id>`, this device only: a random 16-byte salt, PBKDF2-SHA256
   with 100,000 rounds over the PIN, and the failed-attempt count with the
-  time of the last failure (so a kill does not reset the wait). Not
+  time of the last failure on the device's continuous clock (so a kill
+  does not reset the wait, and setting the clock does not end it). Not
   reversible from the plist or a backup, but four digits are four digits:
   this is a lock against the family, not against someone with the device
   and a Mac.

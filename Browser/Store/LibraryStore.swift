@@ -393,6 +393,20 @@ final class LibraryStore {
         historyChanged()
     }
 
+    /// The address of every bookmark and favourite of every profile: the active one's as they are
+    /// now, the others' read from their keep suites without opening them. The site icons kept when
+    /// history is cleared (`FaviconStore.removeAll(keeping:)`): the icon folder is shared by every
+    /// profile. Guest keeps no bookmarks and is not in the list.
+    static func everyProfilesBookmarkedPages() -> [URL] {
+        var pages = shared.bookmarks.map(\.url)
+        for profile in Profiles.shared.list.profiles where profile.id != ProfileStorage.current.id {
+            let suite = ProfilePaths(id: profile.id).keepSuiteName(bundleID: ProfileStorage.bundleID)
+            let rows = KeepDefaults.storedValues(inSuite: suite)[Keys.bookmarks] as? Data
+            pages += (BookmarkRows.decode(rows) ?? []).map(\.url)
+        }
+        return pages
+    }
+
     // MARK: Recent Searches
 
     /// Keeps `input`, submitted on the search screen, when it is a search from a normal tab

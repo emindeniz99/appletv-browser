@@ -4591,7 +4591,7 @@ the same extension installs over it, and it has no Check for Updates.
   the TV's own (no phone may answer it, as with "Allow Trusted Rules?"),
   and the compatibility round saw one extension ask (Consent-O-Matic's
   options page); a switch per permission in Settings is Safari's other
-  way, Settings > Extensions > the extension's websites.
+  way, Settings > General > Extensions > the extension's websites.
 - **Host access.** Where the extension may reach a page (`executeScript`
   and the other injections, the background's `fetch`, registered content
   scripts) is the hosts it holds: required ones and optional ones turned on.
@@ -7786,6 +7786,19 @@ answers with the first bytes instead, for the playlist sniff, whose server
 may ignore `Range` and send the whole video. A redirect rule (a task
 delegate's `willPerformHTTPRedirection`) is passed through. `timeoutIntervalForResource`
 bounds the whole request, redirects and body.
+
+A rule on where a fetch may go holds for every redirect, not only for the
+address asked for. Until 2026-12-17 the block lists (their `!#include`
+files too) and a userscript's `@require` and `@resource` files checked
+their https rule on the first address, and URLSession then followed a
+redirect to plain http
+([`bugs/2026-12-17-https-rule-first-address-only.md`](bugs/2026-12-17-https-rule-first-address-only.md)).
+Now a caller with no redirect rule of its own gets one that refuses a hop
+from https to plain http, and `CappedFetch.data(onlyTo:)` applies the
+caller's rule to the first address and to each hop (`BlocklistRefresh.allows`,
+`UserscriptDependency.allows`). Either throws `CappedFetch.Failure.refused`
+with the address refused. The native player's requests pass their own rule
+(`MediaRedirects`), which treats a hop to plain http as another host.
 
 | Request | Cap | Whole request |
 | --- | --- | --- |

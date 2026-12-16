@@ -25,6 +25,10 @@ public enum CappedFetch {
     public enum Failure: Error, Equatable {
         /// The body, declared or received, passed the cap.
         case tooLarge
+        /// An address the fetch may not go to: one its rule refuses (`data(onlyTo:)`), the first or
+        /// a redirect's, or a redirect from https to plain http, which no fetch follows unless its
+        /// caller decides its redirects itself.
+        case refused(URL?)
     }
 
     /// What happens at the cap.
@@ -37,12 +41,19 @@ public enum CappedFetch {
     }
 
     /// The body of `request` and its response, at most `maxBytes` of it. `redirects`, when given,
-    /// decides each redirect as a task delegate would (`willPerformHTTPRedirection`). Throws
-    /// `Failure.tooLarge`, or URLSession's error (a resource timeout is `URLError.timedOut`).
+    /// decides each redirect as a task delegate would (`willPerformHTTPRedirection`); without it, a
+    /// redirect from https to plain http ends the fetch with `Failure.refused`, so a caller that
+    /// asks for an https address never reads an answer sent in clear
+    /// (docs/bugs/2026-12-17-https-rule-first-address-only.md). Throws `Failure.tooLarge`, or
+    /// URLSession's error (a resource timeout is `URLError.timedOut`).
     public static func data(
         for request: URLRequest, session: URLSession, maxBytes: Int, overflow: Overflow = .fail,
         redirects: (any URLSessionTaskDelegate & Sendable)? = nil
     ) async throws -> (Data, URLResponse) {
+        guard let redirects else {
+            return try await data(
+                for: request, session: session, maxBytes: maxBytes, overflow: overflow, onlyTo: { _ in true })
+        }
         let collector = Collector(maxBytes: maxBytes, overflow: overflow, redirects: redirects)
         let task = session.dataTask(with: request)
         task.delegate = collector
@@ -53,6 +64,22 @@ public enum CappedFetch {
         } onCancel: {
             task.cancel()
         }
+    }
+
+    /// `data(for:)` for a fetch with a rule on its addresses: the first address and every
+    /// redirect must pass `allows`, and a hop from https to plain http never does
+    /// (`FetchRedirectGuard`). Throws `Failure.refused` with the address refused; nothing is asked
+    /// of a first address the rule refuses.
+    public static func data(
+        for request: URLRequest, session: URLSession, maxBytes: Int, overflow: Overflow = .fail,
+        onlyTo allows: @escaping @Sendable (URL) -> Bool
+    ) async throws -> (Data, URLResponse) {
+        guard let url = request.url, allows(url) else { throw Failure.refused(request.url) }
+        let hops = FetchRedirectGuard(allows: allows)
+        let answer = try await data(
+            for: request, session: session, maxBytes: maxBytes, overflow: overflow, redirects: hops)
+        if let refused = hops.refused { throw Failure.refused(refused) }
+        return answer
     }
 
     /// The task's own delegate: gathers the body, stops it at the cap, and answers once.

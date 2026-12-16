@@ -122,6 +122,35 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: cache.directory.path(percentEncoded: false)))
     }
 
+    /// A file name is the SHA-256 of a site, which anyone can compute from a list of sites, so the
+    /// folder told which sites were visited after Clear History had removed them
+    /// (docs/bugs/2026-12-17-site-icons-outlive-clear-history.md).
+    @Test("Clearing history keeps only the icons of the sites asked for, and nothing else in the folder")
+    func removeAllKeeping() throws {
+        let cache = makeCache()
+        defer { cache.removeAll() }
+        for site in ["https://favourite.example", "https://visited.example", "http://visited.example:8080"] {
+            cache.store(Data([1]), forSite: site)
+        }
+        try Data([7]).write(to: cache.directory.appending(path: "stray.png"))
+        let kept = Set(["https://favourite.example", "https://never-fetched.example"])
+        cache.removeAll(keeping: kept)
+        #expect(cache.data(forSite: "https://favourite.example") == Data([1]))
+        #expect(cache.data(forSite: "https://visited.example") == nil)
+        #expect(cache.data(forSite: "http://visited.example:8080") == nil)
+        let left = try FileManager.default.contentsOfDirectory(atPath: cache.directory.path(percentEncoded: false))
+        #expect(left == [cache.fileURL(forSite: "https://favourite.example").lastPathComponent])
+        // Nothing kept: the folder empties.
+        cache.removeAll(keeping: [])
+        #expect(cache.data(forSite: "https://favourite.example") == nil)
+    }
+
+    @Test("A bookmark's address keeps its site's icon: the key is the page's origin")
+    func keysOfBookmarks() {
+        let pages = [URL(string: "https://www.example.com/watch?v=1")!, URL(string: "about:blank")!]
+        #expect(Set(pages.compactMap(FaviconSource.siteKey)) == ["https://www.example.com"])
+    }
+
     @Test("The cache stays small: past its limit the oldest icons go first")
     func prunesOldest() throws {
         let cache = makeCache(limit: 2)

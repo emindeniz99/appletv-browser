@@ -4550,8 +4550,8 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Clear History (Settings, the History panel) and Clear History & Website Data: the visited
-    /// pages, the per-site zoom list and the sites with blocking off (both name visited hosts), and
-    /// Recently Closed.
+    /// pages, the per-site zoom list and the sites with blocking off (both name visited hosts),
+    /// Recently Closed, and the site icons of all but favourites and bookmarks.
     func clearHistory() {
         library.clearHistory()
         settings.clearSiteZooms()
@@ -4562,16 +4562,19 @@ final class BrowserViewController: UIViewController {
         TrackingParameterRemoval.clearKeptSites()
         tabManager.clearRecentlyClosed()
         tabManager.forgetTabHistory()
+        FaviconStore.shared.removeAll(keeping: LibraryStore.everyProfilesBookmarkedPages())
     }
 
     /// Clear History On Exit, as the app goes to the background or is quit: the visited pages, the
-    /// video positions (Continue Watching) and Recently Closed. Not cookies, the open tabs, nor the
+    /// video positions (Continue Watching), Recently Closed and the site icons of all but favourites
+    /// and bookmarks. Not cookies, the open tabs, nor the
     /// per-site settings that Clear History also takes.
     private func clearHistoryIfLeaving() {
         guard settings.clearHistoryOnExit else { return }
         library.clearHistory()
         tabManager.clearRecentlyClosed()
         tabManager.forgetTabHistory()
+        FaviconStore.shared.removeAll(keeping: LibraryStore.everyProfilesBookmarkedPages())
         Diagnostics.log(.storage, "Cleared history on exit")
     }
 
@@ -5329,7 +5332,7 @@ final class BrowserViewController: UIViewController {
                 )
                 : String(
                     localized:
-                        "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains, also after a reload. Settings > Userscripts lists it."
+                        "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains, also after a reload. Settings > General > Userscripts lists it."
                 )
             let alert = UIAlertController(
                 title: String(localized: "Hide This Element?"), message: message, preferredStyle: .alert)
@@ -5352,7 +5355,8 @@ final class BrowserViewController: UIViewController {
             toast.show(String(localized: "Hidden on \(site)"))
         case .full:
             toast.show(
-                String(localized: "There's no room for more site rules. Delete one in Settings > Userscripts."))
+                String(
+                    localized: "There's no room for more site rules. Delete one in Settings > General > Userscripts."))
         case .invalid, .loadsAddress:
             toast.show(String(localized: "That element can't be hidden with a rule"))
         }

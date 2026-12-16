@@ -2,7 +2,7 @@
 //  ExtensionsView.swift
 //  Browser
 //
-//  The extension install sheet, and Settings > Extensions: installed extensions with their
+//  The extension install sheet, and Settings > General > Extensions: installed extensions with their
 //  switches, popup and options pages, size, digest and Delete, and installing one from an address.
 //  The sheet is the TV's alone, as the userscript one (`UserscriptInstallView`): `tvOnly.` buttons,
 //  and the phones' commands answer `busy` while it is up.
@@ -148,7 +148,8 @@ struct ExtensionInstallView: View {
                         value: [
                             manifest.popupPage.map { _ in String(localized: "Popup") },
                             manifest.optionsPage.map { _ in String(localized: "Options") },
-                        ].compactMap { $0 }.joined(separator: ", ") + String(localized: ", in Settings > Extensions")
+                        ].compactMap { $0 }.joined(separator: ", ")
+                            + String(localized: ", in Settings > General > Extensions")
                     )
                     .infoRow()
                 }
@@ -157,7 +158,7 @@ struct ExtensionInstallView: View {
                         .foregroundStyle(Theme.color(host == "<all_urls>" ? .warning : .primary))
                         .infoRow()
                 }
-                // Optional ones are off until turned on in Settings > Extensions
+                // Optional ones are off until turned on in Settings > General > Extensions
                 // (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
                 ForEach(ExtensionPermissions.optional(in: manifest), id: \.self) { item in
                     LabeledContent(

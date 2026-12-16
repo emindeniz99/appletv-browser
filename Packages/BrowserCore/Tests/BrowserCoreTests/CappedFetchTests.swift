@@ -82,6 +82,46 @@ import Testing
         #expect(response.url?.host() == "stub.example")
     }
 
+    @Test("With no rule of the caller's, a hop from https to plain http is not followed")
+    func noDowngrade() async throws {
+        // An https-only fetch checked its first address and then read whatever the redirects
+        // reached: a list's trusted scriptlets or a `@require` from plain http
+        // (docs/bugs/2026-12-17-https-rule-first-address-only.md).
+        StubServer.serve("/down", .init(chunks: 1, chunkSize: 10, redirectTo: "http://stub.example/plain"))
+        StubServer.serve("/plain", .init(chunks: 1, chunkSize: 10))
+        await #expect(throws: CappedFetch.Failure.refused(URL(string: "http://stub.example/plain"))) {
+            _ = try await CappedFetch.data(for: request("/down"), session: session(), maxBytes: 1024)
+        }
+        #expect(StubServer.sent("/plain") == 0, "the plain-http hop was read")
+        // A hop that stays https is followed.
+        StubServer.serve("/up", .init(chunks: 1, chunkSize: 10, redirectTo: "https://other.example/secure"))
+        StubServer.serve("/secure", .init(chunks: 1, chunkSize: 10))
+        let (data, _) = try await CappedFetch.data(for: request("/up"), session: session(), maxBytes: 1024)
+        #expect(data.count == 10)
+    }
+
+    @Test("A rule on the addresses is applied to the first one and to every redirect")
+    func onlyTo() async throws {
+        let rule: @Sendable (URL) -> Bool = { $0.host() != "refused.example" }
+        // The first address: nothing is asked.
+        StubServer.serve("/first", .init(chunks: 1, chunkSize: 10))
+        await #expect(throws: CappedFetch.Failure.refused(URL(string: "https://refused.example/first"))) {
+            _ = try await CappedFetch.data(
+                for: URLRequest(url: URL(string: "https://refused.example/first")!), session: session(),
+                maxBytes: 1024, onlyTo: rule)
+        }
+        #expect(StubServer.sent("/first") == 0)
+        // A redirect, plain http to plain http: no downgrade, but the rule refuses the host.
+        StubServer.serve("/hop", .init(chunks: 1, chunkSize: 10, redirectTo: "http://refused.example/target"))
+        StubServer.serve("/target", .init(chunks: 1, chunkSize: 10))
+        await #expect(throws: CappedFetch.Failure.refused(URL(string: "http://refused.example/target"))) {
+            _ = try await CappedFetch.data(
+                for: URLRequest(url: URL(string: "http://allowed.example/hop")!), session: session(), maxBytes: 1024,
+                onlyTo: rule)
+        }
+        #expect(StubServer.sent("/target") == 0)
+    }
+
     @Test("The configuration keeps nothing and bounds the whole request")
     func configuration() {
         let configuration = URLSessionConfiguration.browserEphemeral(resourceTimeout: 15)
@@ -103,8 +143,9 @@ private final class RefuseRedirects: NSObject, URLSessionTaskDelegate, Sendable 
 }
 
 /// A server for one path at a time: its body in chunks, with a delay between them, and how many it
-/// sent before the client stopped it.
-private final class StubServer: URLProtocol, @unchecked Sendable {
+/// sent before the client stopped it. Paths are shared by every host and scheme; other suites use
+/// it too, so each test serves its own paths.
+final class StubServer: URLProtocol, @unchecked Sendable {
     struct Plan: Sendable {
         var chunks: Int
         var chunkSize: Int

@@ -45,6 +45,18 @@ public struct UnlockStamp: Codable, Equatable, Sendable {
             wall: Date(), running: seconds(mach_continuous_time()), awake: seconds(mach_absolute_time()))
     }
 
+    /// Whether this moment and `earlier` are on one boot, so the continuous clock times what lies
+    /// between them: it moved forward, and as far as the wall clock (`ProfileRelaunch.clockTolerance`
+    /// either way allows for the clock being set). A restart parts the two by at least the uptime
+    /// at `earlier`; a clock set by more than the tolerance counts as one too.
+    public func isSameBoot(as earlier: UnlockStamp) -> Bool {
+        let running = running - earlier.running
+        let awake = awake - earlier.awake
+        let wall = wall.timeIntervalSince(earlier.wall)
+        return running.isFinite && awake.isFinite && wall.isFinite && running >= 0 && awake >= 0
+            && abs(wall - running) < ProfileRelaunch.clockTolerance
+    }
+
     /// Seconds the device slept from `earlier` to this moment: the continuous clock ran on while
     /// the uptime stood still. Meaningful only on one boot.
     public func asleep(since earlier: UnlockStamp) -> TimeInterval {
@@ -84,12 +96,8 @@ public enum ProfileRelaunch {
         testLimit: TimeInterval? = nil
     ) -> Reason? {
         guard let stamp else { return .noUnlock }
+        guard now.isSameBoot(as: stamp) else { return .restarted }
         let running = now.running - stamp.running
-        let awake = now.awake - stamp.awake
-        let wall = now.wall.timeIntervalSince(stamp.wall)
-        guard running.isFinite, awake.isFinite, wall.isFinite, running >= 0, awake >= 0,
-            abs(wall - running) < clockTolerance
-        else { return .restarted }
         if ProfileLock.slept(from: stamp, to: now) { return .slept }
         if let limit = lockAfter.seconds, running >= limit * scale { return .lockAfter }
         if let testLimit, running >= testLimit { return .lockAfter }

@@ -180,7 +180,8 @@ tab. Recently Closed
 lives in memory only, as before, and so does each tab's scroll position (`ScrollRestore`). With
 Settings > Privacy > Clear History On Exit on, the history, the video
 positions, the subtitle delays and the subtitle files from the phone are deleted from the store, and their blobs from its suites, whenever the app goes to the
-background ([`privacy.md`](privacy.md)), and so are Recent Searches. The Small items step's settings
+background ([`privacy.md`](privacy.md)), and so are Recent Searches and the site
+icons of sites no favourite or bookmark of any profile names. The Small items step's settings
 (Pointer Mode, On Launch, which keeps the old `settings.restoreTabs` key,
 Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
 in the settings' 16 KB. WebKit's cookie file sits outside Caches (next section).
@@ -205,7 +206,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | WebKit's HSTS hosts, HTTP/3 hints, tracking prevention's database, media keys and the other folders WebKit keeps for a store | `Library/Caches/Profiles/<id>/WebKit/HSTS`, `AlternativeServices`, `ResourceLoadStatistics`, `MediaKeys`, `DeviceIdHashSalts`, … (`initWithDirectory:`; before 2026-11-12 WebKit's default folders, shared by every profile) | yes |
 | WebKit's shader cache: Metal's compiled programs of WebKit's GPU process, one for every profile, with the source of each page's WebGL program | `Library/Caches/com.apple.WebKit.GPU/com.apple.metal/`, `.../com.apple.metalfe/` | yes; removed at every launch and at every profile switch, once the GPU process has ended (`WebKitProcesses`, [`privacy.md`](privacy.md#profiles-and-guest)) |
 | WebKit's per-process folders: no files, only empty `BlobRegistryFiles-…` folders of the network process (measured 2026-12-03 after Guest and normal sessions) | `tmp/com.apple.WebKit.WebContent`, `.Networking`, `.GPU` | yes |
-| Site icons | `Library/Caches/Favicons/` | yes |
+| Site icons, one folder for every profile; Clear History keeps only those of the sites the favourites and bookmarks of any profile name ([`privacy.md`](privacy.md#what-stays-on-the-tv)) | `Library/Caches/Favicons/<SHA-256 of the site>.png` | yes |
 | Favourites' large icons (from the site's manifest or touch icon), one PNG per distinct icon, at most 256 pixels | `Library/Caches/FavoriteIcons/<16 hex digits of its SHA-256>.png` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
@@ -348,16 +349,30 @@ and `PINRecord` in BrowserCore) keeps one generic password per profile:
 - The item is JSON with one-letter keys: a random 16-byte salt (`s`),
   PBKDF2-HMAC-SHA256 with 100,000 rounds over the four digits (`h`, 32
   bytes), the count of wrong PINs in a row (`f`) and the time of the last
-  one (`t`). The PIN itself is never stored. A test pins the rounds and
+  one (`c`, on the three clocks of the last unlock below). The PIN itself
+  is never stored. A test pins the rounds and
   the salt length, and checks the hash against published PBKDF2-SHA256
   vectors.
 - The count is written at every wrong PIN, so killing the app does not
   reset the wait. Four wrong PINs cost nothing; the fifth starts a 30
   second wait, each further one doubles it, up to 15 minutes. During a
   wait no PIN is checked or counted. A right PIN resets the count.
-- A clock set back puts the last failure in the future. The check then
-  moves it to now and writes it back, so the wait runs its normal length
-  from that moment instead of until the clock catches up.
+- The wait runs on `mach_continuous_time`, which counts the time the TV
+  sleeps and which nobody can set (`PINBackoff.remaining`). Until
+  2026-12-17 it ran on the wall clock, and a clock moved forward ended it
+  ([`bugs/2026-12-17-pin-wait-follows-the-wall-clock.md`](bugs/2026-12-17-pin-wait-follows-the-wall-clock.md)).
+  A relaunch keeps the wait where it was. The continuous clock starts
+  again from zero at a restart, so a wait the last failure's clocks cannot
+  time (a restart since, the wall clock set by more than a minute either
+  way, as for the last unlock) starts again in full from the first look at
+  the pad after it, and that moment is written back
+  (`PINRecord.restartUntimedWait`). Moving the clock therefore never
+  shortens a wait, and at most adds one wait's length.
+- The time of the last failure was the wall clock alone (`t`) until
+  2026-12-17. A record that has `t` keeps its count; `t` is not read, so a
+  wait it was in starts again in full. No version step: the new key is
+  optional, and a build from before reads such a record with no wait
+  running.
 - A pattern (`k` is `pattern`, 2026-11-15) keeps its steps as the
   letters U, D, L and R, hashed the same way, and its length in `n` (4 to
   6). A PIN's item has neither key. The count and the waits are the same.
