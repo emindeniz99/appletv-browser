@@ -270,6 +270,42 @@ public enum PageFunctions {
         }
         """
 
+    /// The most frames one full-screen request names (`fullscreenFrames`).
+    public static let maximumFullscreenFrames = 8
+
+    /// `function(el, framePath) -> [path]`: the frames a full-screen request on `el` means when
+    /// `el` holds no video of its own: `el` itself when it is a frame, else the `<iframe>` and
+    /// `<frame>` elements under it, shadow roots included, largest first, each as its path in the
+    /// frame tree (`framePath`), at most `maximumFullscreenFrames`. A page that wraps another
+    /// site's player frame asks full screen for the wrapper, and the video is out of this
+    /// document's reach: the browser asks those frames for their video instead
+    /// (`FullScreenRequest.framePaths`). After TV Bro's `e0a6bcc`, which tells such frames by
+    /// `postMessage`. Empty when `el` is or holds a video, so `fullscreenVideo` decides, and for
+    /// a frame whose place cannot be found (a path with -1).
+    public static let fullscreenFrames = """
+        function(el, framePath) {
+          if (!el || el.tagName === 'VIDEO' || !el.querySelectorAll) { return []; }
+          if ((\(deepVideos))(el).length) { return []; }
+          var list = el.tagName === 'IFRAME' || el.tagName === 'FRAME' ? [el]
+            : Array.prototype.slice.call(el.querySelectorAll('iframe, frame'));
+          var roots = (\(shadowRoots))(el);
+          for (var i = 0; i < roots.length; i++) {
+            var inner = roots[i].querySelectorAll('iframe, frame');
+            for (var j = 0; j < inner.length; j++) { list.push(inner[j]); }
+          }
+          var found = [], seen = {};
+          for (var k = 0; k < list.length; k++) {
+            var w = list[k].contentWindow, path = w ? framePath(w) : '';
+            if (!path || seen[path] || ('.' + path + '.').indexOf('.-1.') >= 0) { continue; }
+            seen[path] = true;
+            var r = list[k].getBoundingClientRect();
+            found.push({path: path, area: Math.max(0, r.width) * Math.max(0, r.height), at: k});
+          }
+          found.sort(function(a, b) { return b.area - a.area || a.at - b.at; });
+          return found.slice(0, \(maximumFullscreenFrames)).map(function(f) { return f.path; });
+        }
+        """
+
     /// `function(videoProto, elementProto, documentProto, tell)`: the video shim's full-screen entry
     /// points, run in the page's own world, since a page's own calls can only be caught there.
     /// `tell(target, kind)` hands `target` to the video bridge in the browser's world
@@ -380,11 +416,16 @@ public enum PageFunctions {
     /// prepared can send these events: each asks no more than the call it stands for, which the
     /// page can make anyway. The node is the first of the event's composed path, so a video in a
     /// shadow root counts where this world may read the root.
-    /// 'video' posts the video with `post(video, 'video')`; 'element' posts the video the request
-    /// means (`find(element)`, `fullscreenVideo`) as 'element' and answers whether there was one;
+    /// 'video' posts the video with `post(video, 'video')`; 'element' first lets `framed(element)`
+    /// post the frames the request means when the element holds no video but holds frames
+    /// (`fullscreenFrames`; it answers whether it posted), else posts the video the request means
+    /// (`find(element)`, `fullscreenVideo`) as 'element', and answers whether either did;
     /// 'native' answers whether `native`, the WeakSet of videos the native player shows, holds it.
+    /// 'subtitle' is told at `window` with the address of a subtitle file the page's script read
+    /// as its `detail` (`FetchedSubtitles.hook`), handed to `fetched(detail)`; a page that forges
+    /// one only adds a file to its own video's list, as a `<track>` of its own would.
     public static let videoRequests = """
-        function(win, channel, post, find, native) {
+        function(win, channel, post, find, native, framed, fetched) {
           function on(kind, act) {
             win.addEventListener(channel + kind, function(e) {
               e.stopImmediatePropagation();
@@ -397,11 +438,18 @@ public enum PageFunctions {
             return false;
           });
           on('element', function(el) {
+            if (framed && framed(el)) { return true; }
             var v = find(el);
             if (v) { post(v, 'element'); }
             return !!v;
           });
           on('native', function(v) { return native.has(v); });
+          if (fetched) {
+            win.addEventListener(channel + 'subtitle', function(e) {
+              e.stopImmediatePropagation();
+              if (typeof e.detail === 'string') { fetched(e.detail); }
+            }, true);
+          }
         }
         """
 

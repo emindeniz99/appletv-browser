@@ -37,6 +37,9 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     /// `webkitKeys`, or an `encrypted` or `webkitneedkey` event seen on it): FairPlay content
     /// whose keys come from the page's own key server, which only WebKit's player can ask.
     public var isEncrypted: Bool
+    /// Subtitle files the script of the video's frame fetched and read (`FetchedSubtitles`), the
+    /// newest last: a player that draws its own subtitles from a file.
+    public var fetchedFiles: [FetchedSubtitles.File]
 
     /// What marks a player's captions as on when the player draws them itself: a captions
     /// button whose class says so, or YouTube's pressed subtitles button. After Nebula's
@@ -48,7 +51,7 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     public init(
         id: String, src: String, sources: [String] = [], time: Double = 0, duration: Double? = nil,
         paused: Bool = true, rate: Double = 1, title: String = "", tracks: [PageTextTrack] = [], preload: String = "",
-        pageCaptionsOn: Bool = false, isEncrypted: Bool = false
+        pageCaptionsOn: Bool = false, isEncrypted: Bool = false, fetchedFiles: [FetchedSubtitles.File] = []
     ) {
         self.id = id
         self.src = src
@@ -62,6 +65,7 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         self.preload = preload
         self.pageCaptionsOn = pageCaptionsOn
         self.isEncrypted = isEncrypted
+        self.fetchedFiles = fetchedFiles
     }
 
     public init(from decoder: any Decoder) throws {
@@ -81,11 +85,13 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         preload = try container.decodeIfPresent(String.self, forKey: .preload) ?? ""
         pageCaptionsOn = try container.decodeIfPresent(Bool.self, forKey: .pageCaptionsOn) ?? false
         isEncrypted = try container.decodeIfPresent(Bool.self, forKey: .isEncrypted) ?? false
+        fetchedFiles = try container.decodeIfPresent([FetchedSubtitles.File].self, forKey: .fetchedFiles) ?? []
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, src, sources, time, duration, paused, rate, title, tracks, preload, pageCaptionsOn
         case isEncrypted = "encrypted"
+        case fetchedFiles = "fetched"
     }
 
     /// The first source AVPlayer can open. Only http(s) URLs qualify: a `blob:` source is a
@@ -127,8 +133,21 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     /// (`isFromMedia`) is not the page's: the player has the same rendition from AVFoundation, and
     /// listing it would put the stream's own subtitles behind a page copy whose cues WebKit may or
     /// may not have loaded yet (docs/bugs/2026-12-14-hls-subtitle-race.md).
+    ///
+    /// A video without a subtitle track of the page's own gets the files its frame's script
+    /// fetched instead (`fetchedFiles`, `isFetched`), after them, in the order fetched. With a
+    /// track of its own they are left out: a player that fetches a file and also gives it to the
+    /// video, as a `<track>` with the same address or a `blob:` one made from its text, would
+    /// show the same subtitles twice in the menu.
     public var subtitleTracks: [PageTextTrack] {
-        tracks.filter(isSubtitleTrack)
+        let own = tracks.filter(isSubtitleTrack)
+        guard own.isEmpty else { return own }
+        var seen: Set<String> = []
+        return fetchedFiles.compactMap { file in
+            guard let url = PageVideo.playable(file.src), seen.insert(url.absoluteString).inserted else { return nil }
+            return PageTextTrack(
+                kind: "subtitles", language: FetchedSubtitles.language(of: url), src: file.src, isFetched: true)
+        }
     }
 
     private func isSubtitleTrack(_ track: PageTextTrack) -> Bool {
@@ -170,7 +189,8 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     /// remembered choice (`remembered`, from `PlayerChoices.subtitleStart`). Then a track the page
     /// switched to `showing` when it was told its video went full screen (`shownOnBegin`, each of
     /// `tracks`' modes after `webkitbeginfullscreen`, Full Screen Like an iPhone): the page's own
-    /// default for its full-screen player, as on an iPhone. Then the system's captions setting.
+    /// default for its full-screen player, as on an iPhone. Then the newest file the page fetched
+    /// and drew itself (`isFetched`). Then the system's captions setting.
     /// `shownOnBegin` counts only while it lists as many tracks as `tracks`: a page that added or
     /// removed one in between gives indexes that no longer match.
     public func startingSubtitles(
@@ -188,6 +208,9 @@ public struct PageVideo: Decodable, Equatable, Sendable {
             let subtitles = tracks.indices.filter { isSubtitleTrack(tracks[$0]) }
             if let index = subtitles.firstIndex(where: { shownOnBegin[$0] }) { return index }
         }
+        // A file the page fetched was fetched to be drawn: players fetch a file when its subtitles
+        // are turned on, so the newest is the one the page showed.
+        if let fetched = subtitleTracks.lastIndex(where: \.isFetched) { return fetched }
         return startingSubtitleIndex(captionsAlwaysOn: captionsAlwaysOn, preferredLanguages: preferredLanguages)
     }
 
@@ -223,10 +246,14 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
     /// `id` WebKit gives an in-band track, where a track a script added with `addTextTrack` has
     /// none. The native player gets the same rendition from AVFoundation.
     public var isFromMedia: Bool
+    /// A file the page's script fetched and drew itself (`PageVideo.fetchedFiles`), not a track
+    /// of the video: no label, perhaps SubRip, and never set by the page script's JSON.
+    public var isFetched: Bool
 
     public init(
         kind: String, label: String = "", language: String = "", src: String? = nil, showing: Bool = false,
-        isDefault: Bool = false, cues: [SubtitleCue]? = nil, cut: Bool = false, isFromMedia: Bool = false
+        isDefault: Bool = false, cues: [SubtitleCue]? = nil, cut: Bool = false, isFromMedia: Bool = false,
+        isFetched: Bool = false
     ) {
         self.kind = kind
         self.label = label
@@ -237,6 +264,7 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
         self.cues = cues
         self.cut = cut
         self.isFromMedia = isFromMedia
+        self.isFetched = isFetched
     }
 
     /// How long the page script may spend reading cues, in milliseconds, for all of a video's
@@ -295,6 +323,7 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
         cues = try container.decodeIfPresent([SubtitleCue].self, forKey: .cues)
         cut = try container.decodeIfPresent(Bool.self, forKey: .cut) ?? false
         isFromMedia = try container.decodeIfPresent(Bool.self, forKey: .isFromMedia) ?? false
+        isFetched = false
     }
 
     private enum CodingKeys: String, CodingKey {

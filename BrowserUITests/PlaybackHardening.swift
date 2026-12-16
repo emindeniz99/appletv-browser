@@ -1554,9 +1554,11 @@ nonisolated final class PlaybackHardening: XCTestCase {
     }
 
     /// With the setting off, element full screen answers on as WebKit's does, the page draws its
-    /// subtitles itself, and the player gets no track and no begin event: what the setting fixes.
+    /// subtitles itself from the file it fetched, and gets no begin event. Until 2026-12-16 the
+    /// player then showed no subtitles, what the setting fixed; now it offers the file the page
+    /// fetched (`FetchedSubtitles`), and starts with it, the one the page drew.
     @MainActor
-    func testWithoutIPhoneFullScreenThePageDrawsItsSubtitles() throws {
+    func testWithoutIPhoneFullScreenTheFetchedFileStillShows() throws {
         resetState()
         let app = launch(
             page: "/iphone-subtitles",
@@ -1565,9 +1567,11 @@ nonisolated final class PlaybackHardening: XCTestCase {
             waitForIPhoneReport { $0["event"] == "load" }, "the page did not report: \(iPhoneReports())")
         XCTAssertEqual(load["way"], "drawn", "\(load)")
         XCTAssertEqual(load["fullscreenEnabled"], "true", "\(load)")
+        Thread.sleep(forTimeInterval: 1)
         openNativePlayer(app)
-        Thread.sleep(forTimeInterval: 3)
-        XCTAssertFalse(app.staticTexts["Turkish subtitle"].exists, "the player showed a track the page never added")
+        XCTAssertTrue(
+            app.staticTexts["Turkish subtitle"].firstMatch.waitForExistence(timeout: 6),
+            "the file the page fetched and drew did not start on")
         pressMenu(app, until: [Self.surface])
         XCTAssertFalse(
             iPhoneReports().contains { $0["event"] != "load" },
@@ -1585,7 +1589,8 @@ nonisolated final class PlaybackHardening: XCTestCase {
     func testHLSSubtitleRenditionWithIPhoneFullScreen() throws {
         let app = launch(page: "/wk-fullscreen?src=hls", arguments: Self.englishStreamSubtitles)
         let page = waitForReport("wk-fullscreen") { ($0["tracks"] ?? "").hasPrefix("subtitles:English:en:showing:1:") }
-        XCTAssertNotNil(page, "WebKit did not show the stream's subtitles in the page: \(state()?["wk-fullscreen"] ?? "")")
+        XCTAssertNotNil(
+            page, "WebKit did not show the stream's subtitles in the page: \(state()?["wk-fullscreen"] ?? "")")
         resetState()
         openNativePlayer(app)
         try expectStreamSubtitlesThroughTheBrowser(app)
@@ -1599,7 +1604,8 @@ nonisolated final class PlaybackHardening: XCTestCase {
         let app = launch(page: "/wk-fullscreen?src=hls&webkit-subs=refuse", arguments: Self.englishStreamSubtitles)
         let page = waitForReport("wk-fullscreen") { ($0["tracks"] ?? "").hasPrefix("subtitles:English:en:") }
         XCTAssertNotNil(page, "the page has no subtitle track: \(state()?["wk-fullscreen"] ?? "")")
-        XCTAssertFalse(page?["tracks"]?.hasPrefix("subtitles:English:en:showing:1:") ?? true, "WebKit loaded the cue anyway")
+        XCTAssertFalse(
+            page?["tracks"]?.hasPrefix("subtitles:English:en:showing:1:") ?? true, "WebKit loaded the cue anyway")
         resetState()
         openNativePlayer(app)
         try expectStreamSubtitlesThroughTheBrowser(app)
@@ -1616,6 +1622,125 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(
             seen.contains { ($0["path"] ?? "").hasPrefix("/schemes/master.m3u8?kind=stream-subtitles") },
             "not the stream: \(seen)")
+    }
+
+    // MARK: A wrapper around another site's player frame, and subtitles the page fetched
+
+    /// A film site's page wraps another site's player frame and asks full screen for the wrapper,
+    /// which holds no video: the video is in the frame, out of the page's reach. The frame's video
+    /// must open, with its track and its full-screen events; not the page's own muted preview,
+    /// the document's first video, which the request used to fall back to
+    /// (docs/research/2026-12-13-tracked-sources.md, item 2).
+    @MainActor
+    func testWrapperOfAPlayerFrameOpensTheFramesVideo() throws {
+        try expectWrappedFrameOpens(page: "/wrapped-player?anyclick=1&decoy=1")
+    }
+
+    /// The same with the player one frame deeper, inside the wrapper's frame.
+    @MainActor
+    func testWrapperOfANestedPlayerFrameOpensItsVideo() throws {
+        try expectWrappedFrameOpens(page: "/wrapped-player?anyclick=1&nested=1")
+    }
+
+    @MainActor
+    private func expectWrappedFrameOpens(page: String) throws {
+        resetState()
+        let app = launch(page: page, arguments: ["-settings.playerChoices", ""])
+        XCTAssertNotNil(
+            waitForList("wrapped-player") { $0["from"] == "frame" && $0["event"] == "load" },
+            "the player frame did not load: \(list("wrapped-player"))")
+        // The page asks full screen for its wrapper on a click anywhere but a button.
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player for the wrapper's request", timeout: 10)
+        XCTAssertNotNil(
+            waitForList("wrapped-player") { $0["from"] == "frame" && $0["event"] == "webkitbeginfullscreen" },
+            "the frame was not told its video went full screen: \(list("wrapped-player"))")
+        XCTAssertTrue(
+            app.staticTexts["First subtitle line"].firstMatch.waitForExistence(timeout: 8),
+            "the frame's shown track did not start on: the player did not take the frame's video")
+        pressMenu(app, until: [Self.surface])
+        XCTAssertNotNil(
+            waitForList("wrapped-player") { $0["from"] == "frame" && $0["event"] == "webkitendfullscreen" },
+            "the frame was not told its video left full screen: \(list("wrapped-player"))")
+    }
+
+    /// A film site's player fetched its subtitle file by script and drew it itself, so the video had
+    /// no track and the native player showed none
+    /// (docs/bugs/2026-12-13-script-drawn-subtitles-not-in-native-player.md). The file the page
+    /// fetched now starts on in the player, fetched again with the page as its Referer; the seek
+    /// previews it fetched as WebVTT are not offered.
+    @MainActor
+    func testSubtitlesThePageFetchedShowInTheNativePlayer() throws {
+        let fetched = try expectFetchedSubtitles(page: "/fetched-subtitles", line: "Fetched line one")
+        let again = fetched.filter { ($0["path"] ?? "") == "/fetched-subs/s" }
+        XCTAssertEqual(again.count, 2, "the page's fetch, then the player's: \(fetched)")
+        XCTAssertTrue(again.last?["referer"]?.contains("/fetched-subtitles") ?? false, "\(again)")
+        XCTAssertEqual(
+            fetched.filter { ($0["path"] ?? "").hasSuffix("thumbs.vtt") }.count, 1, "previews fetched again: \(fetched)"
+        )
+    }
+
+    /// The same from a frame of another site, read with XMLHttpRequest, in SubRip: the file is the
+    /// frame's, so the player's request carries the frame's address as its Referer.
+    @MainActor
+    func testSubRipAFrameFetchedShowsWithTheFramesReferer() throws {
+        let fetched = try expectFetchedSubtitles(
+            page: "/fetched-subtitles?framed=1&via=xhr&file=srt", line: "Fetched SubRip line")
+        let again = fetched.filter { ($0["path"] ?? "") == "/fetched-subs/film.srt" }
+        XCTAssertEqual(again.count, 2, "\(fetched)")
+        let frameHost = again.first?["host"] ?? "-"
+        XCTAssertTrue(
+            again.last?["referer"]?.contains("\(frameHost)/fetched-subtitles") ?? false,
+            "not the frame's Referer: \(again)")
+    }
+
+    /// A page that fetches its file and also gives the video a `<track>` of it: the menu lists the
+    /// page's own track once, not the file a second time.
+    @MainActor
+    func testFetchedFileWithAPageTrackIsOfferedOnce() throws {
+        resetState()
+        let app = launch(page: "/fetched-subtitles?file=vtt&track=1", arguments: ["-settings.playerChoices", ""])
+        let container = clearAppLog()
+        XCTAssertNotNil(waitForList("fetched-subtitles") { $0["event"] == "drawn" }, "\(list("fetched-subtitles"))")
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 2)
+        pressMenu(app, until: [Self.surface])
+        let log = appLog(container)
+        XCTAssertTrue(
+            log.contains("Native player: the page fetched 1 subtitle file(s)"), "no fetched file reached the player")
+        XCTAssertTrue(
+            log.contains("Native player: the page fetched 1 subtitle file(s); 0 offered beside 1 track(s) of its own"),
+            "the fetched file was offered beside the page's own track")
+    }
+
+    @MainActor
+    private func expectFetchedSubtitles(page: String, line: String) throws -> [[String: String]] {
+        resetState()
+        let app = launch(page: page, arguments: ["-settings.playerChoices", ""])
+        let drawn = waitForList("fetched-subtitles") { $0["event"] == "drawn" }
+        XCTAssertEqual(drawn?["tracks"], "0", "the page gave its video a track: \(list("fetched-subtitles"))")
+        openNativePlayer(app)
+        XCTAssertTrue(
+            app.staticTexts[line].firstMatch.waitForExistence(timeout: 8),
+            "the file the page fetched did not start on: \(list("fetched-subs"))")
+        pressMenu(app, until: [Self.surface])
+        return list("fetched-subs")
+    }
+
+    /// A list a page or the server keeps in `/test-state`.
+    private func list(_ name: String) -> [[String: String]] {
+        (state()?[name] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }
+    }
+
+    private func waitForList(
+        _ name: String, timeout: TimeInterval = 10, _ accepts: ([String: String]) -> Bool
+    ) -> [String: String]? {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let entry = list(name).first(where: accepts) { return entry }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return nil
     }
 
     private func iPhoneReports() -> [[String: String]] {

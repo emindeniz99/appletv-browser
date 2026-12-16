@@ -4933,15 +4933,30 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(.video, "Reading the page's subtitle cues stopped after \(PageTextTrack.cueBudget) ms")
         }
         // A video's text tracks belong to the video's own frame. Cues WebKit has loaded are shown
-        // as they are; a file is fetched only for a track without them (`inlineTimeline`).
+        // as they are; a file is fetched only for a track without them (`inlineTimeline`). Files
+        // the frame's script fetched and drew itself come the same way, with the frame's Referer
+        // (`FetchedSubtitles`); with no label of their own, two of the same name get a number.
+        var names: [String: Int] = [:]
         let subtitles = (video?.subtitleTracks ?? []).map { track in
-            NativeVideoPlayer.Subtitles(
-                name: track.localizedDisplayName, language: track.language,
+            var name = track.localizedDisplayName
+            if track.isFetched {
+                names[name, default: 0] += 1
+                if let count = names[name], count > 1 { name += " \(count)" }
+            }
+            return NativeVideoPlayer.Subtitles(
+                name: name, language: track.language,
                 request: track.url.map {
                     subtitleRequest(
                         for: $0, page: shown, frameURL: videoFrameURL, cookies: storedCookies, userAgent: userAgent)
                 },
-                cues: track.inlineTimeline)
+                cues: track.inlineTimeline, readsAnyFormat: track.isFetched)
+        }
+        if let video, !video.fetchedFiles.isEmpty {
+            let offered = video.subtitleTracks.filter(\.isFetched).count
+            Diagnostics.log(
+                .video,
+                "Native player: the page fetched \(video.fetchedFiles.count) subtitle file(s); \(offered) offered "
+                    + "beside \(video.subtitleTracks.count - offered) track(s) of its own")
         }
         // A normal tab remembers where each video stopped; a private tab neither reads nor writes it,
         // in Picture in Picture too.
