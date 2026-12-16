@@ -194,6 +194,80 @@ class TableTests(unittest.TestCase):
         self.assertIn("'pt-BR': ptBR", l10n.index_text("PhonePanel", ["de", "pt-BR"]))
 
 
+
+def entry(where, key, **values):
+    return {"where": where, "key": key, "values": values, "done": {lang: True for lang in values}}
+
+
+class SettingsPathTests(unittest.TestCase):
+    """The phone's "Not paired" page sent people to "the menu, choose Phone Remote" for months after
+    the TV's menu was gone (docs/bugs/2026-12-16-unpaired-page-names-a-removed-menu.md): text on the
+    phone names TV places that only the app's code can confirm, so the lint checks each one."""
+
+    PAGES = {"General", "Phone Remote", "About"}
+    LABELS = [entry("Localizable", "Phone Remote", en="Phone Remote", de="Telefon-Fernbedienung"),
+              entry("Localizable", "Pair a Phone", en="Pair a Phone", de="Telefon koppeln"),
+              entry("Localizable", "About", en="About", de="Info"),
+              entry("Localizable", "Userscripts", en="Userscripts", de="Userscripts")]
+
+    def findings(self, *tables):
+        return l10n.settings_path_findings(self.LABELS + list(tables), self.PAGES)
+
+    def test_a_real_path_and_its_translation_pass(self):
+        text = entry("Loader", "unpairedText", en="On the TV, open Settings > Phone Remote > Pair a Phone.",
+                     de="Öffne auf dem Apple TV Einstellungen > Telefon-Fernbedienung > Telefon koppeln.")
+        self.assertEqual(self.findings(text), [])
+
+    def test_a_path_ends_at_the_words_after_its_last_name(self):
+        text = entry("PhonePanel", "diagClearText", en="Settings > About on the TV has the same button.",
+                     de="Einstellungen > Info auf dem Apple TV hat dieselbe Taste.")
+        self.assertEqual(self.findings(text), [])
+
+    def test_the_removed_menu_is_an_error(self):
+        # The text the loader shipped from its first version until 2026-12-17.
+        text = entry("Loader", "unpairedText",
+                     en="On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.")
+        self.assertEqual(len(self.findings(text)), 1)
+        self.assertIn("the TV's menu", self.findings(text)[0])
+
+    def test_a_row_named_as_a_page_is_an_error(self):
+        # Userscripts is a row of General, not a page of Settings.
+        text = entry("PhonePanel", "x", en="See Settings > Userscripts.")
+        self.assertIn("not one of the pages", self.findings(text)[0])
+
+    def test_a_row_the_app_does_not_show_is_an_error(self):
+        text = entry("PhonePanel", "x", en="Settings > Phone Remote > Pair This Phone.")
+        self.assertIn("names no row", self.findings(text)[0])
+
+    def test_a_translation_without_the_paths_names_is_an_error(self):
+        # The German text as it was: the old menu, with the page's name but not the row's.
+        text = entry("Loader", "unpairedText", en="On the TV, open Settings > Phone Remote > Pair a Phone.",
+                     de="Öffne auf dem Apple TV das Menü, wähle „Telefon-Fernbedienung“.")
+        found = self.findings(text)
+        self.assertEqual(len(found), 1)
+        self.assertIn("[de]", found[0])
+        self.assertIn("Telefon koppeln", found[0])
+
+    def test_the_word_settings_may_be_inflected(self):
+        # Russian puts Settings in the prepositional case ("в Настройках"); only the names after it are
+        # the app's labels as they stand.
+        labels = [entry("Localizable", "Phone Remote", en="Phone Remote", ru="Пульт на телефоне")]
+        text = entry("PhonePanel", "nameHelp", en="The TV lists phones in Settings > Phone Remote.",
+                     ru="Apple TV показывает телефоны в Настройках > Пульт на телефоне.")
+        self.assertEqual(l10n.settings_path_findings(labels + [text], self.PAGES), [])
+
+    def test_the_app_strings_are_not_checked(self):
+        # The TV's own text names tvOS's Settings too ("the Apple TV's Settings > Accessibility").
+        text = entry("Localizable", "x", en="Choose one in the Apple TV's Settings > Accessibility > Voice.")
+        self.assertEqual(self.findings(text), [])
+
+    def test_the_settings_pages_are_read_from_the_app(self):
+        pages = l10n.settings_pages(l10n.ROOT)
+        self.assertIn("Phone Remote", pages)
+        self.assertIn("General", pages)
+        self.assertNotIn("Userscripts", pages)
+
+
 ENGLISH_PANEL = ("const en = {\n  // Status\n  connecting: 'Connecting…',\n  version: 'Version {0}',\n"
                  "  lines: { one: '{0} line', other: '{0} lines' },\n};\n")
 ENGLISH_LOADER = "const EN = {\n  approve: 'Check that the TV shows %s.',\n};\n"

@@ -5,7 +5,7 @@ const ko: Record<string, string> = {
   "offline": "Apple TV에 연결되지 않음, 재시도 중…",
   "unreachable": "Apple TV에 연결할 수 없습니다. Apple TV에 새로운 코드가 표시되면 다시 스캔하십시오.",
   "unpairedTitle": "페어링되지 않음",
-  "unpairedText": "Apple TV에서 메뉴를 열고 ‘휴대폰 리모컨’을 선택한 다음 휴대폰 카메라로 코드를 스캔하십시오.",
+  "unpairedText": "Apple TV에서 설정 > 휴대폰 리모컨 > 휴대폰 페어링을 열고 휴대폰 카메라로 코드를 스캔하십시오.",
   "forgotten": "Apple TV에서 이 휴대폰을 지웠습니다. Apple TV의 코드를 다시 스캔하십시오.",
   "full": "Apple TV에 페어링할 수 있는 최대 수의 휴대폰이 페어링되어 있습니다. Apple TV의 설정 > 휴대폰 리모컨에서 하나를 제거한 다음 코드를 다시 스캔하십시오.",
   "used": "이미 사용된 코드입니다. Apple TV의 코드를 다시 스캔하십시오.",

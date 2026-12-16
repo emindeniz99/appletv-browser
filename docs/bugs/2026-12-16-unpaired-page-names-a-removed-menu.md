@@ -40,3 +40,17 @@ own names for Settings and Pair a Phone from the app's String Catalog,
 then `mise run loader` and `lint:loader`. A check that would have caught
 it: a test that every Settings path the loader's strings name exists in
 the app's catalog, as `lint:doc-refs` does for the docs.
+
+## Fix
+
+The loader's `unpairedText` now reads "On the TV, open Settings > Phone
+Remote > Pair a Phone, and scan the code with your phone's camera.", and
+each of the eleven languages names the same three places with the app's
+own words for them from the String Catalog.
+
+`lint:strings` now checks every place the panel and the loader name on the
+TV ([`localization.md`](../localization.md#what-the-lint-checks)): a
+Settings path starts at a page of `SettingsPage`, every later name is a
+label the app shows, each translation holds that language's labels, and
+"the menu" fails outright. Run against the old text, it reported this
+string and nothing else.

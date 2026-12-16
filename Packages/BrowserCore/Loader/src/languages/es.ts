@@ -5,7 +5,7 @@ const es: Record<string, string> = {
   "offline": "Sin conexión con el Apple TV; reintentando…",
   "unreachable": "No se puede acceder al Apple TV. Si muestra un código nuevo, vuelve a escanearlo.",
   "unpairedTitle": "No enlazado",
-  "unpairedText": "En el Apple TV, abre el menú, selecciona “Mando en el teléfono” y escanea el código con la cámara del teléfono.",
+  "unpairedText": "En el Apple TV, abre Ajustes > Mando en el teléfono > Enlazar un teléfono y escanea el código con la cámara del teléfono.",
   "forgotten": "El Apple TV ha olvidado este teléfono. Vuelve a escanear el código del Apple TV.",
   "full": "El Apple TV ya tiene todos los teléfonos que puede enlazar. Elimina uno en Ajustes > Mando en el teléfono del Apple TV y vuelve a escanear el código.",
   "used": "Este código ya se ha usado. Vuelve a escanear el código del Apple TV.",
