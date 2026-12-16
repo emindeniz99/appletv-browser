@@ -1633,9 +1633,24 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// lives in such a frame, and only its own frame can read its text tracks or hear the
     /// full-screen events.
     func pickFramedVideo() async -> (video: PageVideo, frame: WebKitFrameInfo)? {
+        await pickVideo(among: mediaFrames.values.filter { !$0.isMainFrame })
+    }
+
+    /// For a page's full-screen request on a wrapper around another site's player frame
+    /// (`FullScreenRequest.framePaths`): the main video of the frames at `paths` and of the frames
+    /// inside them, as each reported its path (`frameTargets`), a playing one first, else the
+    /// first in the order of `paths` (the largest frame first).
+    func pickFramedVideo(inside paths: [String]) async -> (video: PageVideo, frame: WebKitFrameInfo)? {
+        func rank(_ path: String) -> Int { paths.firstIndex { path == $0 || path.hasPrefix($0 + ".") } ?? paths.count }
+        let frames = frameTargets.filter { FullScreenRequest.frame($0.key, isIn: paths) }
+            .sorted { (rank($0.key), $0.key.count, $0.key) < (rank($1.key), $1.key.count, $1.key) }.map(\.value)
+        return await pickVideo(among: frames)
+    }
+
+    private func pickVideo(among frames: [WebKitFrameInfo]) async -> (video: PageVideo, frame: WebKitFrameInfo)? {
         guard let webView else { return nil }
         var found: (video: PageVideo, frame: WebKitFrameInfo)?
-        for frame in mediaFrames.values where !frame.isMainFrame {
+        for frame in frames {
             guard let json = await webView.evaluateVideo(PageScripts.pickVideo(x: nil, y: nil), in: frame),
                 !json.isEmpty, let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
             else { continue }
@@ -2609,9 +2624,23 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             Diagnostics.log(.video, "Page full screen left to the site's player")
             return
         }
-        guard NativePlayback.acceptsPageRequest(at: Date(), lastClick: lastPageClick),
-            let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
-        else { return }
+        guard NativePlayback.acceptsPageRequest(at: Date(), lastClick: lastPageClick) else { return }
+        // A wrapper around another site's player frame went full screen: its video is one of
+        // those frames', asked in each as Play Video asks (`pickFramedVideo`). TV Bro's e0a6bcc
+        // has the same case (docs/SOURCES.md).
+        if let paths = FullScreenRequest.framePaths(message: json) {
+            lastPageClick = nil
+            Task {
+                guard let found = await pickFramedVideo(inside: paths) else {
+                    Diagnostics.log(.video, "Page full screen on a frame's wrapper: no frame inside has a video")
+                    return
+                }
+                Diagnostics.log(.video, "Page full screen on a frame's wrapper: took the video of a frame inside")
+                delegate?.tab(self, requestsNativePlaybackOf: found.video, in: found.frame, trigger: .pageFullScreen)
+            }
+            return
+        }
+        guard let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8)) else { return }
         lastPageClick = nil
         delegate?.tab(self, requestsNativePlaybackOf: video, in: frame, trigger: .pageFullScreen)
     }

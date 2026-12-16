@@ -28,7 +28,7 @@ job today.
 | swift-psl 1.1.209 | **Taken: 1.1.212 in `7e5704cc`**: three list updates, data only; then **1.1.215 in `10097c26`** on 2026-12-13 |
 | React Aria (four packages in the phone panel) | **Taken in `d915387f`** on 2026-12-13 |
 | cryptography 51.0.1, idna 3.21 (TV scripts' lock) | **Taken in `80f8cb2b`** on 2026-12-13 |
-| ClearURLs rules | Take `c10b137` after 2026-12-14 19:51 UTC: one LinkedIn exception. Still waiting on 2026-12-13 |
+| ClearURLs rules | Take `c10b137` after 2026-12-14 18:51 UTC: one LinkedIn exception. **Taken in `e1fe6047`** on 2026-12-16 |
 | mise in CI, 2026.11.14 | **Take 2026.11.16**: code read after the check (below). Then **2026.12.4 in `531d8c6d`** on 2026-12-13 |
 | PR #9, jdx/mise-action 5.4.0 to 5.5.0 | **Merged into the 2026-12-13 branch** (`d8c8a644`, Dependabot's `7df069ab`) |
 | lucide-react 1.82.0 | **Taken: 1.88.0 in `76e6b45b`** on 2026-12-13 |
@@ -514,6 +514,169 @@ throughout ([bug of 2026-11-21](../bugs/2026-11-21-e2e-load-rises-during-run.md)
 | srptools | 1.0.1 | 2.0.0 | Held: breaks pyatv 0.18.0's pairing ([audit](../audits/2026-12-05-tv-script-deps.md)) |
 | zod, citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.4.0's ranges |
 | @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed (`bunfig.toml`), and its packages are prebuilt native binaries nobody can read |
+
+## 2026-12-16: updates taken
+
+Branch `deps/updates-2026-12-16`, cut from main at `0fe82ec9`. `deps.py
+check` ran at 20:59 UTC; its output is
+[`check-output-2026-12-16.md`](2026-12-08-dependencies/check-output-2026-12-16.md).
+A release counts when it was published before 2026-12-09 21:00 UTC. The
+check found newer passing releases than the brief named for three
+dependencies (autoconsent 18.22.0, mise 2026.12.6, swift-psl 1.1.218);
+those went in. Nothing was built or run from a package before its read.
+Downloads and clones sit in a downloads folder outside the repository;
+every npm tarball matched the registry's `dist.integrity`, every wheel
+the lock's hash.
+
+| Dependency | From | To (released) | Commit | Read |
+| --- | --- | --- | --- | --- |
+| jdx/mise-action | 5.5.0 | 5.6.0 (2026-12-07 23:29 UTC) | `a6fec1c8` | Every changed line of `action.yml`, `package.json` and `src/`; the whole `dist/index.js` diff and the source map's module diff |
+| googleapis/release-please-action | 5.0.0 | 5.0.1 (2026-12-08 17:51 UTC) | `e1a1ce30` | `action.yml`, `src/` (unchanged), `package.json`, the lock, the `dist/index.js` diff; release-please 17.6.0 to 17.6.1's source diff |
+| mise in CI | 2026.12.4 | 2026.12.6 (2026-12-09 11:49 UTC) | `e32323ac` | Below |
+| @duckduckgo/autoconsent | 18.19.0 | 18.22.0 (2026-12-09 11:32 UTC) | `6f74b25e` | The whole bundle diff; rules compared by script ([audit](../audits/2026-12-16-autoconsent-18.22.0.md)) |
+| zeroconf, protobuf (TV scripts' lock) | 0.154.0, 7.36.2 | 0.154.1 (2026-12-08), 7.37.0 (2026-12-09 16:24 UTC) | `ac1ffb76` | The Python files of both wheels' diffs in full; the compiled parts not |
+| lucide-react | 1.88.0 | 1.89.0 (2026-12-08 06:14 UTC) | `c3438d36` | Every non-icon file; the two changed icons |
+| ClearURLs rules | `7c30a16` | `c10b137` (2026-12-07 18:51 UTC) | `e1fe6047` | The whole data diff, by provider |
+| swift-psl | 1.1.215 | 1.1.218 (2026-12-09 00:29 UTC) | `5e23e02d` | Three commits, data files only; the manifest |
+| SafariConverterLib | 4.3.2 | 4.3.3 (2026-12-08 10:12 UTC) | `48eac4fe` | The whole diff, 7 files ([audit](../audits/2026-11-07-safariconverterlib.md#v433-2026-12-16)) |
+
+Dependabot's PR #12 moves the same two actions to the same SHAs as
+`a6fec1c8` and `e1a1ce30`; with this branch merged it changes nothing.
+
+### What the reads found
+
+- **mise 2026.12.6.** 46 commits, 181 files, +13,706/−1,709. One
+  reviewer read the parts CI runs, on the questions of the 2026-12-08
+  read, about 3,600 changed lines in full. `bun.rs`, `python.rs`, the
+  core plugins, `mise-sigstore`, `http.rs` and `versions_host.rs` have no
+  diff, and the `astral-sh/uv` registry entry is byte for byte the same.
+  The rewritten aqua registry wrapper only builds a downloaded registry,
+  which the defaults (`aqua.baked_registry`, no floating registry) never
+  ask for. Trust, `config_file/mod.rs` and `settings.toml` are unchanged;
+  run strings reach `sh -c` as before; the task-freshness changes apply
+  only to tasks with `sources`, which we have none of. No new host, and
+  no added line touches a token. New, off our path: an MSI and CAB
+  unpacker (three new crates), a `trusted_root` option for `packslip:`
+  tools, `remote_include` applied to tracked configs (a no-op without
+  `include`). `serde_json` moves to 1.0.157 (RUSTSEC-2026-0649 and 0650).
+  The tag is signed, and the release's `packslip.sigstore.json` names
+  `release.yml` at the tag and the macOS arm64 asset's digest.
+- **mise-action 5.6.0.** The tag is `138657d`, verified, with 38 of 38
+  upstream checks green, `Check dist/` among them. Three new inputs
+  (`cache_tasks` and two that go with it), all off by default; every new
+  branch, `process.env` read and child process sits behind them. packslip
+  1.11.5's bundled code is byte for byte 1.11.4's; the sigstore modules
+  change two version strings; `minimatch`, `brace-expansion` and `glob`
+  take small fixes. No new address, `require` or `eval`.
+- **release-please-action 5.0.1.** The tag is `21a2b05`, verified. The
+  only code change is release-please 17.6.1's: a GraphQL call that gets a
+  502 retries with half the batch. Nothing changes what it writes or where
+  the token goes. Upstream's `build-dist` job only builds and does not
+  compare with the committed `dist/`, so the bundle diff was matched to the
+  library's source diff by hand (30 lines). Two things for the next move:
+  5.0.2 raised `package.json` to release-please 17.12.0 but did not rebuild
+  `dist/`, so it runs 17.6.1; 5.0.3 is the first to ship 17.12.0, whose
+  notes count a capitalised `Feat:` as a feature when choosing the next
+  version.
+- **autoconsent 18.22.0.** Three page-world snippets added and one removed:
+  two call the Clarip consent manager's own save method with its
+  necessary-only value, one removes `inert` from the children of `body`
+  after its rule closes a dialog. No network, `eval` or style element; the
+  local change applied in its four places. 229 notice rules (77 generic).
+- **zeroconf 0.154.1.** Names compare case-insensitively where RFC 6762
+  says so, NSEC bitmap windows must come in order, a goodbye beats a live
+  copy of the same record in one response, and listeners hear about records
+  the cache's size cap evicts. The wheel carries PyPI provenance from
+  `python-zeroconf/python-zeroconf`, `ci.yml`. The Cython-compiled
+  modules match their `.py` sources only by assumption.
+- **protobuf 7.37.0.** Descriptor pools take a lock, `Timestamp` and
+  `Duration` accept floats, MessageSet parsing keeps the first type id, and
+  JSON parsing warns on a bool for an enum or float field. One surprise: a
+  test-only `allocation_count` module, which reaches hooks in the compiled
+  `upb` extension (`_AllocationCount_FailOn` makes allocations fail), now
+  ships in the release wheel. Nothing calls it unless imported. The upb
+  extension itself is compiled and was not read; protobuf's wheels carry
+  no PyPI provenance, as before.
+- **lucide-react 1.89.0.** `Icon.mjs` changes only its licence comment;
+  the export list is reordered with no icon added or removed; the two
+  camcorder icons have their paths written with spaces. The panel uses
+  neither: `app.js` changes only in its licence line.
+- **ClearURLs `c10b137`.** One change: an exception on LinkedIn's provider
+  for its job-search request. The 2026-12-08 note gave its time as 19:51
+  UTC; it is 19:51 in UTC+1, 18:51 UTC.
+- **SafariConverterLib 4.3.3.** `Sources` is unchanged; the release only
+  moves the `Extension` package to the scriptlets and Extended CSS
+  versions the app already ships. The version file now reports 2.6.0 and
+  2.3.0 instead of 2.3.1 and 2.1.1. The library version is in
+  `SafariListConverter.outputFormat`, so lists added by address convert
+  once more on the TV, to the same rules. The update script's own tests
+  named the old pin literally and failed after the move; `46eeb27d` makes
+  them read the pin from the vendored README.
+
+### Held: Python 3.14.11
+
+CPython 3.14.11 was released on 2026-12-08 15:41 UTC and passes the rule
+by its own date. But mise installs it from python-build-standalone, and
+picks the newest build that carries the version: on 2026-12-16 that was
+`cpython-3.14.11+20261215`, published 2026-12-15 21:46 UTC, one day old.
+mise has no setting that names a build. So `.python-version` stays at
+3.14.10 until 2026-12-22 21:46 UTC, or seven days after any newer build
+of 3.14.11. Found by installing it (`mise install -v`; removed again,
+nothing ran from it). The same applies to every Python move: check the
+standalone build's date, not only CPython's.
+
+### What ran
+
+`deps.py check` (2026-12-16 20:59 UTC, output beside the note);
+`mise run lint` (`lint:design` the same 91 warnings as before,
+`lint:strings` 177 warnings, no errors); `test:only` for `CookieBanner`
+(22 tests), `TrackingParameters` (8), the swift-psl set (47 and 47, in
+both packages) and the converter set (59 and 47); the autoconsent
+checks (`rules.py`: compact rules equal `rules.json`; 920 prehide
+selectors, none refused); `atv:deps-check` (6 tests), `uv lock --script
+--check` for the three locked scripts, and the unittests of
+`scripts/touch` (4) and `scripts/device` (16); `lint:loader` after the
+panel rebuild; `lint:package-urls`; the update script's 19 tests, against
+both the old pin and the new; 53 bun tests of `scripts/remote` and
+`scripts/blocklists`. In pool simulator `WB-Pool-tv1`: the Debug build
+and the phone remote's quick tier, `e2e` 63 of 63 and `e2e-secure` 84 of
+84. No Apple TV step; the full gate is left to the merge.
+
+The first `e2e-secure` run failed 15 of 70 checks while other sessions
+held the one-minute load near 300: a Guest switch that took over 15 s,
+then the checks that depend on it, and the bookmarks group stopped. Run
+again as the gate runs it, through `wait-for-quiet.mts` (615 s of wait)
+and `watch-load.mts`, it passed every check, with the load at 16.3 at
+the start and 25.4 at its highest
+([bug of 2026-11-21](../bugs/2026-11-21-e2e-load-rises-during-run.md)).
+
+### Not taken, and when each can come in
+
+| Dependency | Pinned | Next release past seven days | Why not today |
+| --- | --- | --- | --- |
+| SafariConverterLib | 4.3.3 | 4.3.4, 2026-12-17 07:44 UTC | Too new. It changes `RuleConverter.swift`, which holds a local change: a merge by hand |
+| @types/node, undici-types | 26.6.11, 8.9.0 | 26.6.12, 2026-12-17 11:38 UTC | Too new; undici-types moves with it |
+| uv | 0.13.13 | 0.13.14, 2026-12-17 15:16 UTC by its GitHub release, which mise installs (on PyPI 14:47); 0.13.15 on 2026-12-19 10:36, 0.13.16 on 2026-12-23 | Too new |
+| @google/design.md | 0.4.0 | 0.5.0, 2026-12-17 16:19 UTC | Too new. Its zod range decides whether the zod advisory can go |
+| @adguard/scriptlets | 2.6.0 | 3.0.0, 2026-12-17 15:09 UTC; 3.0.1 2026-12-18 11:39 UTC | Too new. Read ahead ([audit](../audits/2026-12-16-scriptlets-3.0.0.md)): the file's format and the call are the same; the new `cxense` fetches from its own hosts and goes into `ScriptletLibrary.excluded` with the move |
+| idna | 3.21 | 3.22, 2026-12-17 23:00 UTC | Too new |
+| acorn (scripts lock) | 8.19.0 | 8.19.2, 2026-12-18 09:56 UTC | Too new |
+| @duckduckgo/autoconsent | 18.22.0 | 18.23.0, 2026-12-18 13:41 UTC; 19.0.0 2026-12-21 | Too new; 19 is a major version |
+| ClearURLs rules | `c10b137` | `dd46755`, 2026-12-19 15:46 UTC | Too new; adds a YouTube parameter |
+| tinytag (TV scripts) | 2.3.2 | 2.3.3, 2026-12-19 23:23 UTC | Too new |
+| lucide-react | 1.89.0 | 1.90.0, 2026-12-18 06:13 UTC (1.93.0 on 2026-12-23) | Too new |
+| swift-psl | 1.1.218 | 1.1.219, 2026-12-17 04:50 UTC (1.1.222 on 2026-12-22) | Too new; data only |
+| mise in CI | 2026.12.6 | 2026.12.7, 2026-12-19 11:45 UTC (2026.12.10 on 2026-12-23) | Too new |
+| release-please-action | 5.0.1 | 5.0.2, 2026-12-16 23:27 UTC; 5.0.3 2026-12-21 17:40 UTC | 5.0.2 runs the same code as 5.0.1 (above); take 5.0.3 and read its 17.12.0 bundle |
+| Xcode | 27.2 | 27.3, 2026-12-21 | Too new |
+| @types/react | 19.3.3 | 19.3.4, 2026-12-21 16:42 UTC | Too new |
+| multidict, urllib3 (TV scripts) | 7.2.1, 2.8.0 | 7.3.0 2026-12-22 17:13 UTC; 2.8.1 2026-12-22 06:58 UTC | Too new |
+| Python | 3.14.10 | 3.14.11, 2026-12-22 21:46 UTC | Held above: its standalone build is one day old |
+| jdx/mise-action | 5.6.0 | 5.6.1 2026-12-21 01:29 UTC; 5.6.2 2026-12-23 04:37 UTC | Too new. 5.6.1 is for GitHub Enterprise only; 5.6.2 hardens the cached-bin and download paths |
+| PunycodeSwift | 3.0.0 | 5.0.0 | Held: swift-psl 1.1.218 still asks for exactly 3.0.0 |
+| srptools | 1.0.1 | 2.0.0 | Held: breaks pyatv 0.18.0's pairing ([audit](../audits/2026-12-05-tv-script-deps.md)) |
+| zod, citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.4.0's ranges |
+| @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed |
 
 ## How the list was found
 

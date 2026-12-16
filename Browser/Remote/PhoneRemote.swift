@@ -971,12 +971,15 @@ final class PhoneRemote {
     // MARK: Profiles
 
     /// Every phone session to a profile with a PIN starts locked and must type the PIN on its own
-    /// pad (`SessionLocks`); `relock` locks the unlocked ones again (a switch, Lock After, the
-    /// TV's sleep, a new PIN).
+    /// pad (`SessionLocks`), unless the TV has the profile open with its PIN typed in this run
+    /// (`ProfileLockState.pinTyped`; owner, 2026-12-17); `relock` locks the unlocked ones again (a
+    /// switch, Lock After, the TV's sleep, a new PIN).
     func updateSessionLocks(relock: Bool) {
         let required = Profiles.shared.active?.hasPIN == true
-        server?.setSessionLocks(required: required, relock: relock)
-        if relock || !required { sessionPads = [:] }
+        let tvUnlocked =
+            required && !ProfileLockState.isLocked && ProfileLockState.pinTyped == Profiles.shared.activeID
+        server?.setSessionLocks(required: required, relock: relock, tvUnlocked: tvUnlocked)
+        if relock || !required || tvUnlocked { sessionPads = [:] }
         if relock { profileManager.relock() }
         sent = nil
         sentLocked = nil
@@ -1365,7 +1368,12 @@ final class PhoneRemote {
                 RemoteState.TabInput(id: $0.id, title: $0.displayTitle, url: $0.url, isPrivate: $0.isPrivate)
             },
             selected: manager.selectedTab?.id,
-            favorites: LibraryStore.shared.favorites.map { ($0.id, $0.title, $0.url) },
+            favorites: StartPageShelf.shownFavorites(LibraryStore.shared.favorites).map {
+                let tile = SiteMonogram.of(host: URLResolver.displayHost($0.url)).phoneTile
+                return RemoteState.Favorite(
+                    id: $0.id, title: $0.tileTitle, url: $0.url, letter: tile.letter, color: tile.color,
+                    darkInk: tile.darkInk)
+            },
             prompt: entry?.remoteDescription, media: currentMedia(browser), site: PhonePage.state(browser),
             screen: screen.current, profile: Self.activeProfile, profiles: Self.switchableProfiles,
             pin: Self.pinPad, locked: ProfileLockState.isLocked)

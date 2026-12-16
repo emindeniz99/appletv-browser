@@ -5,7 +5,7 @@ const zhHans: Record<string, string> = {
   "offline": "未连接Apple TV，正在重试…",
   "unreachable": "无法连接Apple TV。如果它显示了新的二维码，请重新扫描。",
   "unpairedTitle": "未配对",
-  "unpairedText": "在Apple TV上打开菜单，选择“手机遥控器”，然后用手机相机扫描二维码。",
+  "unpairedText": "在Apple TV上打开“设置”>“手机遥控器”>“配对手机”，然后用手机相机扫描二维码。",
   "forgotten": "Apple TV已忽略此手机。请重新扫描Apple TV上的二维码。",
   "full": "Apple TV已配对的手机数量已达上限。请在其“设置”>“手机遥控器”中移除一部手机，然后重新扫描二维码。",
   "used": "此二维码已被使用。请重新扫描Apple TV上的二维码。",

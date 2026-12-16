@@ -13,6 +13,7 @@ its own promise that a local change upstream changed too is a merge by hand, not
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -31,6 +32,12 @@ WRITTEN = (
     "scripts/blocklists/build.sh",
     VERSION,
 )
+# The revision the repository pins now, from the vendored README: the fixture rewrites it to its
+# own v4.3.2, so these tests do not depend on (or break at) the next real update.
+PINNED_COMMIT, PINNED_TAG = re.search(
+    r"`([0-9a-f]{40})` \(tag (v[^)]+)\)", (ROOT / "Vendor/SafariConverterLib/README.md").read_text()
+).groups()
+PINNED_SHORT = PINNED_COMMIT[:7]
 # git takes this as a tag name, and `sort -V` puts it after every release.
 HOSTILE_TAG = "v99.0.0$(touch${IFS}pwned)"
 # Git's own settings only: no signing, no hooks, no global defaults from the machine.
@@ -83,8 +90,10 @@ class Update(unittest.TestCase):
         short = self.old[:7]
         write(self.checkout, {
             "scripts/vendor/update-safariconverter.sh": SCRIPT.read_text(),
-            "scripts/blocklists/build.sh": BUILD.read_text().replace("175c4b8", short),
-            VERSION: (ROOT / VERSION).read_text().replace("175c4b8", short),
+            "scripts/blocklists/build.sh": BUILD.read_text().replace(
+                f"{PINNED_TAG} ({PINNED_SHORT})", f"v4.3.2 ({short})"
+            ),
+            VERSION: (ROOT / VERSION).read_text().replace(f"{PINNED_SHORT} ({PINNED_TAG})", f"{short} (v4.3.2)"),
             "Vendor/SafariConverterLib/README.md": f"Pinned at\n`{self.old}` (tag v4.3.2).\n",
             "Vendor/SafariConverterLib/Package.swift": f"// upstream at {short} (v4.3.2)\n",
             "Vendor/SafariConverterLib/LICENSE": "GPL-3.0\n",
@@ -189,7 +198,8 @@ class Update(unittest.TestCase):
     # not run there. On main it was a double-quoted string.
     def test_build_sh_label_is_a_literal(self):
         line = next(text for text in BUILD.read_text().split("\n") if text.startswith("CONVERTER_LABEL="))
-        hostile = line.replace("v4.3.2", HOSTILE_TAG)
+        self.assertIn(PINNED_TAG, line)
+        hostile = line.replace(PINNED_TAG, HOSTILE_TAG)
         result = subprocess.run(
             ["/bin/bash", "-c", f'{hostile}\nprintf %s "$CONVERTER_LABEL"'],
             cwd=self.tmp, capture_output=True, text=True,

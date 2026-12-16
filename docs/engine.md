@@ -5513,11 +5513,82 @@ own AVPlayerViewController
   Site > Full Screen Like an iPhone > Off. With the setting off, pages see
   element full screen as WebKit has it and get neither event.
   Tests: `PlaybackHardening.testIPhoneOnlySubtitlesShowWithoutTheMenu`,
-  `testWithoutIPhoneFullScreenThePageDrawsItsSubtitles`,
+  `testWithoutIPhoneFullScreenTheFetchedFileStillShows`,
   `testHLSSubtitleRenditionWithIPhoneFullScreen` (WebKit loaded the
   rendition first), `testHLSSubtitleRenditionBeforeWebKitLoadsIt` (it did
   not), and
   `IPhoneFullScreenTests.swift`.
+- **A wrapper around another site's player frame** (2026-12-16). A film
+  site's page embeds a player from another site in a frame and asks
+  full screen for its own wrapper around that frame. The page's document
+  holds no video there, so `PageFunctions.fullscreenVideo` fell back to the
+  document's first video (a muted preview, or none) and the site's player
+  went full screen in WebKit. Now, when the requested element holds no
+  video, the bridge names the frames inside it, the largest first
+  (`PageFunctions.fullscreenFrames`, at most 8, paths as in
+  `PageFunctions.framePath`), and posts them instead
+  (`{via: 'element', frames: [...]}`). The tab asks those frames, and the
+  frames inside them, for their main video as Play Video does, a playing
+  one first (`BrowserTab.pickFramedVideo(inside:)`, frames as they
+  reported their path), and opens the native player for it with that
+  frame's tracks, Referer and full-screen events. The click rule is the
+  same as for any page request. TV Bro has the same case (`e0a6bcc`): it
+  asks the frames by `postMessage`; ours sends the page nothing and
+  reuses the frames the browser already knows. Tests:
+  `FramedFullScreenTests.swift`,
+  `PlaybackHardening.testWrapperOfAPlayerFrameOpensTheFramesVideo`,
+  `testWrapperOfANestedPlayerFrameOpensItsVideo` (test page
+  `/wrapped-player`).
+- **Subtitle files the page fetched** (2026-12-16). A player that fetches
+  its subtitle file by script and draws the lines itself gives its video
+  no track, so the native player had none
+  ([`2026-12-13-script-drawn-subtitles-not-in-native-player.md`](bugs/2026-12-13-script-drawn-subtitles-not-in-native-player.md),
+  the first option). A page-world hook in the video shim
+  (`FetchedSubtitles.hook`) looks at what the page's script reads:
+  `Response.text()` and `arrayBuffer()`, and an `XMLHttpRequest`'s
+  `responseText` and `response` once it is done. The first 2,048
+  characters decide, not the content type or the address: a body that
+  starts with `WEBVTT` (a byte order mark allowed) or with a SubRip cue is
+  noted with the response's address; seek-preview sprites (`#xywh=`) and
+  HLS subtitle segments (`X-TIMESTAMP-MAP`) are not. The hook wraps the
+  readers, not `fetch` or `open`, so it reads no body the page did not
+  read and returns the page's own promise; its replacements look like
+  WebKit's functions but for their source. It tells the bridge by an
+  event with a random name at the window, which the bridge stops. Each
+  frame keeps its last 8 files, the newest last (`FetchedSubtitles.keep`),
+  and sends them with its video (`PageVideo.fetchedFiles`). The player
+  offers them only when the video has no subtitle track of its own, so a
+  page that also adds a `<track>` (with Full Screen Like an iPhone) shows
+  each subtitle once. They are fetched again as a `<track>` file is, with
+  the video's frame as Referer, and read as SubRip or WebVTT
+  (`SubtitleFile.read`). The name is the language an address names
+  (`lang=tr`, `film_tr.vtt`, `subs-eng.srt`), else Subtitles, numbered when
+  two share one. The newest file starts on, after a track the page shows
+  on begin and after the viewer's remembered choice (Off stays off), since
+  the page drew that one last. Nothing of it is stored: a private tab's
+  files live in the page and the player only, and the log counts them
+  without addresses (`Native player: the page fetched N subtitle file(s);
+  M offered beside K track(s) of its own`). Only files read before the
+  player opens are seen. Looked at and not taken: wrapping `fetch` (a
+  well-known fingerprint, and the body would have to be copied), and TV
+  Bro's resource timing by extension (`.vtt`, `.srt`), which misses
+  tokenised addresses with no extension; WebKit gives no content type
+  for an entry. Tests: `FetchedSubtitlesTests.swift`,
+  `PlaybackHardening.testSubtitlesThePageFetchedShowInTheNativePlayer`,
+  `testSubRipAFrameFetchedShowsWithTheFramesReferer`,
+  `testFetchedFileWithAPageTrackIsOfferedOnce`,
+  `testWithoutIPhoneFullScreenTheFetchedFileStillShows` (test page
+  `/fetched-subtitles`, and `/iphone-subtitles` with the setting off).
+  On the Apple TV (2026-12-17, tvOS 27.2), with the film site's embedded
+  player and Full Screen Like an iPhone on: after the site's own play
+  button and Play Video, the log said `the page fetched 1 subtitle
+  file(s); 0 offered beside 1 track(s) of its own`, so the hook saw the
+  player's file in a frame from another site and the menu kept one
+  Turkish entry. The Turkish lines showed after four long skips forward
+  and two back. The first opening, by When You Start a Video 43 ms after
+  the play button, came before the player had fetched its file, as the
+  item above says of its track. The local test pages were not tried on the
+  TV: the Mac's test server got no request over the network that day.
 - A video opened again from its start (the page at less than 5 s) starts
   where the player last stopped in it, if that was saved (see
   [`storage.md`](storage.md#the-churn-suite)). The position is saved

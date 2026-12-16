@@ -5,7 +5,7 @@ const tr: Record<string, string> = {
   "offline": "TV’ye bağlı değil, yeniden deneniyor…",
   "unreachable": "TV’ye ulaşılamıyor. TV yeni bir kod gösteriyorsa yeniden okutun.",
   "unpairedTitle": "Eşleşmedi",
-  "unpairedText": "TV’de menüyü açın, Telefon Kumandası’nı seçin ve kodu telefonunuzun kamerasıyla okutun.",
+  "unpairedText": "TV’de Ayarlar > Telefon Kumandası > Telefon Eşle’yi açın ve kodu telefonunuzun kamerasıyla okutun.",
   "forgotten": "TV bu telefonu unuttu. TV’deki kodu yeniden okutun.",
   "full": "TV eşleştirebileceği kadar telefonla eşleşmiş. TV’de Ayarlar > Telefon Kumandası’ndan birini kaldırın, sonra kodu yeniden okutun.",
   "used": "Bu kod zaten kullanıldı. TV’deki kodu yeniden okutun.",

@@ -30,7 +30,8 @@ export interface SiteSetting { key: string; value?: string; fallback?: string; e
 export interface State extends Message {
   page?: { title: string; url: string };
   tabs: Tab[];
-  favorites: { id: string; title: string; url: string }[];
+  /** The start page's favourites (StartPageShelf.shownFavorites), each with the tile the TV draws. */
+  favorites: { id: string; title: string; url: string; letter?: string; color: string; darkInk: boolean }[];
   prompt?: { title?: string; secure: boolean };
   media?: { title?: string; playing: boolean; time: number; duration?: number; rate: number; native: boolean };
   site?: { name?: string; isPrivate: boolean; zoom: number; settings: SiteSetting[]; actions: Record<string, boolean> };
