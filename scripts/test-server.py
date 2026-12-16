@@ -1409,7 +1409,7 @@ def popups(handler, query):
             "<script>document.addEventListener('click', function () {"
             f"var w = window.open('/popups?n={n + 1}&hijacked=1');"
             "fetch('/beacon?popups-hijack-returned=' + (w === null ? 'null' : typeof w)); });</script>"
-            "<p>Expect with Settings > Userscripts > AdGuard Popup Blocker on: a click on the text "
+            "<p>Expect with Settings > General > Userscripts > AdGuard Popup Blocker on: a click on the text "
             "opens no tab, the blocker shows its notice, and the log reads "
             "<code>popups-hijack-returned=object</code>. With it off: one new tab "
             "(<code>/popups?…&amp;hijacked=1</code>) and <code>popups-hijack-returned=null</code>.</p>",

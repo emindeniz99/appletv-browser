@@ -2,7 +2,7 @@
 //  UserscriptsView.swift
 //  Browser
 //
-//  Settings > Userscripts: the built-in scripts' switches, the installed scripts (on or off, in
+//  Settings > General > Userscripts: the built-in scripts' switches, the installed scripts (on or off, in
 //  private tabs or not, size, digest, Check for Updates, Delete), installing from an address or
 //  from the curated list, and the user's own CSS and hidden elements per site.
 //

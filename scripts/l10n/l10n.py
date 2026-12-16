@@ -499,16 +499,24 @@ def validate_sources(root):
     return errors, warnings
 
 
-# ---- Places on the TV that the phone's text names ------------------------------------------------
+# ---- Places on the TV that the phone's and the TV's text names -----------------------------------
 
 # The phone's "Not paired" page told people to "open the menu, choose Phone Remote" for months after
-# the TV's menu was gone (docs/bugs/2026-12-16-unpaired-page-names-a-removed-menu.md). The panel and
-# the loader cannot see the TV's screens, so each Settings path they name is held to the app's code:
-# the first name is a page of SettingsPage, every later one a label the app shows, and each language
-# names the same labels as the app does in that language.
+# the TV's menu was gone (docs/bugs/2026-12-16-unpaired-page-names-a-removed-menu.md), and the TV's
+# own text still sent people to "Settings > Userscripts" after Userscripts became a row of General
+# (docs/bugs/2026-12-17-tv-text-names-moved-settings-pages.md). Each Settings path the panel, the
+# loader or the app's Localizable catalog names is held to the app's code: the first name is a page
+# of SettingsPage, every later one a label the app shows, and each language names the same labels as
+# the app does in that language. A path in the same sentence as "the Apple TV's" is tvOS's own
+# Settings app ("the Apple TV's Settings > Accessibility"), which the app does not draw.
 SETTINGS_VIEW = "Browser/UI/SettingsView.swift"
 SETTINGS_PATH = re.compile(r"\bSettings(?=\s*>)")
 PATH_STEP = re.compile(r"\s*>\s*")
+# The text whose Settings paths are checked: the phone's tables and the app's own strings.
+PATH_TEXTS = set(TABLES) | {"Localizable"}
+SYSTEM_SETTINGS = re.compile(r"Apple TV[’']s\b[^.]*$")
+# A name the app fills in ends a path: "Turn it on in Settings > General > Extensions > %@."
+FORMAT_STEP = re.compile(r"%(\d+\$)?(@|l{0,2}[dfu])")
 # Places the TV no longer has, with where they went.
 REMOVED_PLACES = [
     (re.compile(r"(?<!page )\bthe menu\b|\bthe TV[’']s menu\b", re.IGNORECASE),
@@ -530,9 +538,13 @@ def settings_paths(english, pages, labels):
     """The Settings paths one English text names, each as its list of names, and its errors."""
     paths, errors = [], []
     for match in SETTINGS_PATH.finditer(english):
+        if SYSTEM_SETTINGS.search(english[:match.start()]):
+            continue
         rest, names, path = english[match.end():], pages, []
         while step := PATH_STEP.match(rest):
             rest = rest[step.end():]
+            if path and FORMAT_STEP.match(rest):
+                break
             name = max((n for n in names if rest.startswith(n) and not rest[len(n):len(n) + 1].isalnum()),
                        key=len, default=None)
             if name is None:
@@ -549,14 +561,15 @@ def settings_paths(english, pages, labels):
 
 
 def settings_path_findings(entries, pages):
-    """Errors for the panel's and the loader's text that names a place on the TV that is not there."""
+    """Errors for the panel's, the loader's and the app's text that names a place on the TV that is not
+    there."""
     labels = {}
     for entry in entries:
         if entry["where"] == "Localizable" and isinstance(entry["values"].get("en"), str):
             labels.setdefault(entry["values"]["en"], entry["values"])
     errors = []
     for entry in entries:
-        if entry["where"] not in TABLES:
+        if entry["where"] not in PATH_TEXTS:
             continue
         english = entry["values"].get("en")
         texts = [english] if isinstance(english, str) else list(next(iter((english or {}).values()), {}).values())
@@ -577,8 +590,8 @@ def settings_path_findings(entries, pages):
 
 
 def settings_path_errors(root, entries):
-    """settings_path_findings for the repository; the pages are read only when a table names a path."""
-    if not any(e["where"] in TABLES and SETTINGS_PATH.search(json.dumps(e["values"].get("en"))) for e in entries):
+    """settings_path_findings for the repository; the pages are read only when some text names a path."""
+    if not any(e["where"] in PATH_TEXTS and SETTINGS_PATH.search(json.dumps(e["values"].get("en"))) for e in entries):
         return settings_path_findings(entries, set())
     return settings_path_findings(entries, settings_pages(root))
 

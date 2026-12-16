@@ -87,7 +87,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             guard self?.browser != nil, !ProfileContext.current.isGuest,
                 let count = await UserscriptLibrary.shared.checkForUpdatesIfDue(), count > 0
             else { return }
-            self?.browser?.toast.show(String(localized: "Userscript updates: \(count). See Settings > Userscripts."))
+            self?.browser?.toast.show(
+                String(localized: "Userscript updates: \(count). See Settings > General > Userscripts."))
         }
     }
 

@@ -5282,7 +5282,7 @@ final class BrowserViewController: UIViewController {
                 )
                 : String(
                     localized:
-                        "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains, also after a reload. Settings > Userscripts lists it."
+                        "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains, also after a reload. Settings > General > Userscripts lists it."
                 )
             let alert = UIAlertController(
                 title: String(localized: "Hide This Element?"), message: message, preferredStyle: .alert)
@@ -5305,7 +5305,8 @@ final class BrowserViewController: UIViewController {
             toast.show(String(localized: "Hidden on \(site)"))
         case .full:
             toast.show(
-                String(localized: "There's no room for more site rules. Delete one in Settings > Userscripts."))
+                String(
+                    localized: "There's no room for more site rules. Delete one in Settings > General > Userscripts."))
         case .invalid, .loadsAddress:
             toast.show(String(localized: "That element can't be hidden with a rule"))
         }

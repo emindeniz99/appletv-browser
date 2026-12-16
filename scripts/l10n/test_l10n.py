@@ -208,7 +208,9 @@ class SettingsPathTests(unittest.TestCase):
     LABELS = [entry("Localizable", "Phone Remote", en="Phone Remote", de="Telefon-Fernbedienung"),
               entry("Localizable", "Pair a Phone", en="Pair a Phone", de="Telefon koppeln"),
               entry("Localizable", "About", en="About", de="Info"),
-              entry("Localizable", "Userscripts", en="Userscripts", de="Userscripts")]
+              entry("Localizable", "General", en="General", de="Allgemein"),
+              entry("Localizable", "Userscripts", en="Userscripts", de="Userscripts"),
+              entry("Localizable", "Extensions", en="Extensions", de="Erweiterungen")]
 
     def findings(self, *tables):
         return l10n.settings_path_findings(self.LABELS + list(tables), self.PAGES)
@@ -256,9 +258,29 @@ class SettingsPathTests(unittest.TestCase):
                      ru="Apple TV показывает телефоны в Настройках > Пульт на телефоне.")
         self.assertEqual(l10n.settings_path_findings(labels + [text], self.PAGES), [])
 
-    def test_the_app_strings_are_not_checked(self):
-        # The TV's own text names tvOS's Settings too ("the Apple TV's Settings > Accessibility").
+    def test_the_app_strings_are_checked(self):
+        # The TV's toast sent people to "Settings > Userscripts" after Userscripts moved into General
+        # (docs/bugs/2026-12-17-tv-text-names-moved-settings-pages.md).
+        text = entry("Localizable", "Userscript updates: %lld. See Settings > Userscripts.",
+                     en="Userscript updates: %lld. See Settings > Userscripts.")
+        self.assertIn("not one of the pages", self.findings(text)[0])
+
+    def test_an_app_string_translation_without_the_paths_names_is_an_error(self):
+        text = entry("Localizable", ", in Settings > General > Extensions",
+                     en=", in Settings > General > Extensions", de=", unter Einstellungen > Erweiterungen")
+        found = self.findings(text)
+        self.assertEqual(len(found), 1)
+        self.assertIn("Allgemein", found[0])
+
+    def test_tvos_own_settings_are_not_checked(self):
+        # The app's text names tvOS's Settings app too, whose pages the app does not draw.
         text = entry("Localizable", "x", en="Choose one in the Apple TV's Settings > Accessibility > Voice.")
+        self.assertEqual(self.findings(text), [])
+
+    def test_a_name_the_app_fills_in_ends_a_path(self):
+        text = entry("Localizable", "x", en="%1$@ asks for more access. Turn it on in Settings > General > "
+                     "Extensions > %2$@.", de="%1$@ möchte mehr Zugriff. Schalte ihn unter Einstellungen > "
+                     "Allgemein > Erweiterungen > %2$@ ein.")
         self.assertEqual(self.findings(text), [])
 
     def test_the_settings_pages_are_read_from_the_app(self):

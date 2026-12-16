@@ -4564,7 +4564,7 @@ the same extension installs over it, and it has no Check for Updates.
   the TV's own (no phone may answer it, as with "Allow Trusted Rules?"),
   and the compatibility round saw one extension ask (Consent-O-Matic's
   options page); a switch per permission in Settings is Safari's other
-  way, Settings > Extensions > the extension's websites.
+  way, Settings > General > Extensions > the extension's websites.
 - **Host access.** Where the extension may reach a page (`executeScript`
   and the other injections, the background's `fetch`, registered content
   scripts) is the hosts it holds: required ones and optional ones turned on.

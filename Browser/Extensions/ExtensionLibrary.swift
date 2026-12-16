@@ -381,7 +381,7 @@ final class ExtensionLibrary {
         save()
     }
 
-    /// Turns one optional permission or host on or off (Settings > Extensions > the extension).
+    /// Turns one optional permission or host on or off (Settings > General > Extensions > the extension).
     func setGranted(_ item: String, _ on: Bool, for id: String) {
         guard let record = record(id) else { return }
         var granted = record.granted
