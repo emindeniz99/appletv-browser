@@ -3623,7 +3623,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// What the page offers in the address field's slot, asked each time the toolbar comes up: the
-    /// field being typed into (Send Enter), else a video (Play Video).
+    /// field being typed into (Send Enter), else a video (Play Video) (`MenuContext.pick`).
     private func refreshOffer() {
         guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else {
             if toolbarModel.context.offer != nil { toolbarModel.context.offer = nil }
@@ -3631,10 +3631,10 @@ final class BrowserViewController: UIViewController {
         }
         Task { [weak self, weak tab] in
             guard let tab else { return }
-            let hasField = await tab.evaluatePointer(PageScripts.hasActiveField, fallback: .page) == "1"
+            let field = await tab.evaluatePointer(ActiveField.offer, fallback: .page).flatMap(OfferField.init)
             let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
             guard let self, tab === self.currentTab else { return }
-            let offer = MenuContext.pick(hasActiveField: hasField, hasVideo: hasVideo)
+            let offer = MenuContext.pick(field: field, hasVideo: hasVideo, isMediaPlaying: tab.isPlayingMedia)
             if offer != self.toolbarModel.context.offer { self.toolbarModel.context.offer = offer }
         }
     }
@@ -4290,7 +4290,7 @@ final class BrowserViewController: UIViewController {
             // A form Enter submits, and where it goes, is the user's (`RedirectGuard`).
             tab.noteUserNavigation()
             Task {
-                switch await tab.evaluatePointer(PageScripts.sendEnter, fallback: .client) {
+                switch await tab.evaluatePointer(ActiveField.sendEnter, fallback: .client) {
                 case "submitted": toast.show(String(localized: "Submitted"))
                 case "sent": toast.show(String(localized: "Sent Enter"))
                 default: toast.show(String(localized: "Click a text field first"))

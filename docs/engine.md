@@ -1692,6 +1692,21 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   answered sat under that host's name and lock
   (docs/bugs/2026-12-07-toolbar-names-pending-load.md;
   `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`).
+- **The page's offer** is `MenuContext.pick` in BrowserCore, from what
+  `ActiveField.offer` finds: Send Enter for a text field with the page's
+  focus; Play Video for a video; Send Enter for a field the user filled
+  through the prompt that has lost the focus, unless a video plays. The
+  click script remembers the field with the page's address
+  (`ActiveField.remember`), and the record counts only while the field is in
+  the document and the page is on that address: a single-page site that
+  searched with the History API kept its search box, and before 2026-12-17
+  the box held the offer on Send Enter while the video played, with no way
+  into the native player
+  (docs/bugs/2026-12-16-stale-field-hides-play-video.md;
+  `PageFieldTests/testSearchThatPlaysAVideoOffersPlayVideo`). It is not
+  cleared on `blur`: WebKit blurs the focused element whenever the web
+  view loses focus, which it does each time the prompt comes up, and the
+  fill needs the record.
 - **When it shows** is `ToolbarMachine` in BrowserCore (`ToolbarState.swift`):
   hidden, the pill, expanded, expanded with the sidebar; the remote's inputs
   and the page's changes are its events, each giving the next state and

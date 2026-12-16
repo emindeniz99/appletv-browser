@@ -74,6 +74,24 @@ nonisolated final class PageFieldTests: XCTestCase {
         }
     }
 
+    /// A single-page video site's search: Enter moves the page on with the History API and plays
+    /// a video, and the search box stays in the document without the focus. The toolbar offered
+    /// Send Enter for that box, and Play Video, the way into the native player, was out of reach
+    /// (docs/bugs/2026-12-16-stale-field-hides-play-video.md).
+    @MainActor
+    func testSearchThatPlaysAVideoOffersPlayVideo() async throws {
+        let (app, phone) = try await open("search")
+        await phone.send(["t": "type", "text": "cats", "submit": true])
+        XCTAssertNotNil(waitForReport { $0["ev"] == "watch" }, "the page never moved on: \(reports())")
+        phone.close()
+        // The media reports reach the app within a second or two of playback starting.
+        try await Task.sleep(for: .seconds(3))
+        ToolbarPath.raise(app)
+        let offer = app.buttons["toolbar.pageOffer"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 4), "the address field offers nothing over a playing video")
+        XCTAssertEqual(offer.label, "Play Video", "the search box the page moved on from still won the offer")
+    }
+
     // MARK: Helpers
 
     var server: String {

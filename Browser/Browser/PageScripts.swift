@@ -1223,7 +1223,7 @@ enum PageScripts {
             var tag = field.tagName.toLowerCase();
             var type = (field.getAttribute('type') || '').toLowerCase();
             if (tag === 'select') {
-              window.__wbFocused = field;
+              \(ActiveField.remember)
               var opts = [];
               for (var i = 0; i < field.options.length; i++) { opts.push(field.options[i].text); }
               return JSON.stringify({kind:'select', options:opts, selected:field.selectedIndex});
@@ -1239,7 +1239,7 @@ enum PageScripts {
             }
             var typed = tag === 'input' && (textTypes.indexOf(type) >= 0 || dateTypes.indexOf(type) >= 0);
             if (tag === 'textarea' || field.isContentEditable || typed) {
-              window.__wbFocused = field;
+              \(ActiveField.remember)
               try { field.focus(); } catch (err) {}
               var label = field.getAttribute('aria-label') || field.getAttribute('placeholder') || field.getAttribute('name') || field.getAttribute('title') || '';
               if (!label) { label = (\(PageFunctions.labelText))(field.ownerDocument || document, field); }
@@ -1308,33 +1308,6 @@ enum PageScripts {
         })(\(x),\(y),\(JavaScript.stringLiteral(phase)));
         """
     }
-
-    /// The field Enter goes to: the one the browser last filled, the page's focused element, or
-    /// the sign-in form's password, whichever is first still a text field; null for none.
-    private static let activeField = """
-        function(){
-          var candidates = [window.__wbFocused, document.activeElement, window.__wbLogin && window.__wbLogin.pass];
-          for (var i = 0; i < candidates.length; i++) {
-            var f = candidates[i];
-            if (!f || !f.isConnected || !f.tagName) { continue; }
-            var tag = f.tagName.toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || f.isContentEditable) { return f; }
-          }
-          return null;
-        }
-        """
-
-    /// Presses Enter in the field the user last clicked (or the page's focused field, or the
-    /// sign-in form's password field). Returns "submitted", "sent", or "none" without a field.
-    static let sendEnter = """
-        (function(){
-          var f = (\(activeField))();
-          return f ? (\(PageFunctions.pressEnter))(f) : 'none';
-        })();
-        """
-
-    /// "1" when Send Enter has a field to press Enter in (the menu's context slot).
-    static let hasActiveField = "(function(){ return (\(activeField))() ? '1' : '0'; })();"
 
     /// Finds every match of `query` on the page and keeps them as ranges in the client world
     /// (`window.__wbFind`), the current one none yet. Returns the count. Nothing goes into the

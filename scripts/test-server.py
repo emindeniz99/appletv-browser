@@ -1207,10 +1207,14 @@ def fields(handler, query):
     # input, change and click goes to /fields/report (GET /fields/state lists them, ?reset=1 empties
     # it), with the field's value or text. Before 2026-12-08 only the plain field opened the
     # browser's prompt (docs/bugs/2026-12-07-date-and-editable-fields-no-prompt.md).
+    # ?only=search is a search box as a single-page video site has one: Enter moves the page on
+    # with the History API, takes the focus off the box, keeps it in the document and plays a
+    # video (reported as ev=watch). The toolbar must then offer Play Video, not Send Enter
+    # (docs/bugs/2026-12-16-stale-field-hides-play-video.md).
     only = query.get("only", ["text"])[0]
     box = ('style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); width:900px;'
            ' min-height:120px; font-size:48px; border:3px solid #333; background:#fff"')
-    if only in ("date", "time", "datetime-local", "month", "week", "text"):
+    if only in ("date", "time", "datetime-local", "month", "week", "text", "search"):
         field = f'<input id=f type={only} aria-label="The {only} field" {box}>'
     elif only == "editable":
         field = f"<div id=f contenteditable {box}></div>"
@@ -1227,7 +1231,15 @@ def fields(handler, query):
         "function report(ev) { var v = f.tagName === 'INPUT' ? f.value : f.innerText;"
         f" fetch('/fields/report?only={html.escape(only)}&ev=' + ev + '&value=' + encodeURIComponent(v)); }}"
         "['input', 'change', 'click'].forEach(function (ev) { f.addEventListener(ev, function () { report(ev); }); });"
-        "</script>",
+        + (
+            "f.addEventListener('keydown', function (e) { if (e.key !== 'Enter') { return; } e.preventDefault();"
+            " history.pushState({}, '', '/fields?only=search&watch=' + encodeURIComponent(f.value)); f.blur();"
+            " var v = document.createElement('video'); v.src = '/test.mp4'; v.loop = true; v.playsInline = true;"
+            " v.width = 640; document.body.appendChild(v); v.play(); report('watch'); });"
+            if only == "search"
+            else ""
+        )
+        + "</script>",
     )
 
 

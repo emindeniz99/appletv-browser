@@ -5,16 +5,29 @@ import Testing
 /// The toolbar's controls never move (owner, 2026-11-07): what the page offers sits in one fixed slot
 /// in the address field, and this rule decides what it shows.
 @Suite struct MenuLayoutTests {
-    @Test("A field being typed into offers Send Enter, even on a page with a video")
-    func fieldWins() {
-        #expect(MenuContext.pick(hasActiveField: true, hasVideo: true) == .sendEnter)
-        #expect(MenuContext.pick(hasActiveField: true, hasVideo: false) == .sendEnter)
+    @Test("A field with the page's focus offers Send Enter, even over a playing video")
+    func focusedFieldWins() {
+        #expect(MenuContext.pick(field: .focused, hasVideo: true, isMediaPlaying: true) == .sendEnter)
+        #expect(MenuContext.pick(field: .focused, hasVideo: false, isMediaPlaying: false) == .sendEnter)
+    }
+
+    /// The walkthrough's YouTube search: the search box the user filled stayed in the page while
+    /// the video played, and Play Video, the way into the native player, was never offered.
+    @Test("A filled field that lost the focus gives way to a playing video")
+    func playingVideoBeatsUnfocusedField() {
+        #expect(MenuContext.pick(field: .remembered, hasVideo: true, isMediaPlaying: true) == .playVideo)
+    }
+
+    @Test("A filled field that lost the focus still offers Send Enter when no video plays")
+    func unfocusedFieldWithoutPlayback() {
+        #expect(MenuContext.pick(field: .remembered, hasVideo: true, isMediaPlaying: false) == .sendEnter)
+        #expect(MenuContext.pick(field: .remembered, hasVideo: false, isMediaPlaying: true) == .sendEnter)
     }
 
     @Test("A page with a video offers Play Video; a page with neither leaves the slot empty")
     func videoOrNothing() {
-        #expect(MenuContext.pick(hasActiveField: false, hasVideo: true) == .playVideo)
-        #expect(MenuContext.pick(hasActiveField: false, hasVideo: false) == nil)
+        #expect(MenuContext.pick(field: nil, hasVideo: true, isMediaPlaying: false) == .playVideo)
+        #expect(MenuContext.pick(field: nil, hasVideo: false, isMediaPlaying: false) == nil)
     }
 }
 
