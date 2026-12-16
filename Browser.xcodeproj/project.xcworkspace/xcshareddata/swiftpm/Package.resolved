@@ -1,5 +1,5 @@
 {
-  "originHash" : "c6f95669bb259046488333b30ab98a9a89d210fbfb71498a621b2f917e060cd0",
+  "originHash" : "9334620a9d7a3ddceb27080d583af74bc6d43b1e22d22e302e2155e678fd026a",
   "pins" : [
     {
       "identity" : "punycodeswift",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ameshkov/swift-psl",
       "state" : {
-        "revision" : "4d0e6fa52e76a75b385f26abdd4a5dad1229337a",
-        "version" : "1.1.215"
+        "revision" : "b997edaa183a99ecbed4c9d0835c277546334ffa",
+        "version" : "1.1.218"
       }
     }
   ],

@@ -2,7 +2,7 @@
 
 AdGuard's filter list converter and advanced-rule engine, copied from
 <https://github.com/AdguardTeam/SafariConverterLib> at
-`175c4b8136d07567b1ea2ca007b1002981db807c` (tag v4.3.2). Licence: GPL-3.0,
+`a62146d0f7907c9781a497d0d5f335403ddc0148` (tag v4.3.3). Licence: GPL-3.0,
 in `LICENSE` next to this file.
 
 **Seven-day rule exception, for SafariConverterLib 4.3.2 only.** 4.3.2 was
@@ -41,7 +41,7 @@ script, which moves every `v<tag>` here, leaves this record alone.)
   plugin generated at this commit.
 - `Package.swift` is ours: the two targets, no plugin, no command-line tool,
   and the dependencies at exact versions (PunycodeSwift 3.0.0, swift-psl
-  1.1.215; neither has a plugin).
+  1.1.218; neither has a plugin).
 
 The app reaches it through `BrowserBlocking` in `Packages/BrowserCore`.
 
