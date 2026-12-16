@@ -5552,6 +5552,16 @@ own AVPlayerViewController
   `testFetchedFileWithAPageTrackIsOfferedOnce`,
   `testWithoutIPhoneFullScreenTheFetchedFileStillShows` (test page
   `/fetched-subtitles`, and `/iphone-subtitles` with the setting off).
+  On the Apple TV (2026-12-17, tvOS 27.2), with the film site's embedded
+  player and Full Screen Like an iPhone on: after the site's own play
+  button and Play Video, the log said `the page fetched 1 subtitle
+  file(s); 0 offered beside 1 track(s) of its own`, so the hook saw the
+  player's file in a frame from another site and the menu kept one
+  Turkish entry. The Turkish lines showed after four long skips forward
+  and two back. The first opening, by When You Start a Video 43 ms after
+  the play button, came before the player had fetched its file, as the
+  item above says of its track. The local test pages were not tried on the
+  TV: the Mac's test server got no request over the network that day.
 - A video opened again from its start (the page at less than 5 s) starts
   where the player last stopped in it, if that was saved (see
   [`storage.md`](storage.md#the-churn-suite)). The position is saved
