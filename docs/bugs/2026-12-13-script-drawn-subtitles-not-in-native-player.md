@@ -119,6 +119,15 @@ The options as they stood before the fix.
   text), and only files the page fetched before Play Video are seen.
   Resource timing cannot replace the hook: WebKit gives no content type
   for an entry.
+  **Built on 2026-12-16** as well, for players that never add a
+  `<track>`: the hook looks at the bodies the page's script reads
+  (`text()`, `arrayBuffer()`, an XHR's `responseText` and `response`), so
+  it needs neither type nor extension, and SubRip counts too. The files
+  are offered only when the video has no subtitle track of its own, so
+  with Full Screen Like an iPhone on, this film site's player shows its
+  own `<track>` once and the fetched copy stays out. It also covers the
+  setting turned off for the site. See [engine.md](../engine.md#video),
+  Subtitle files the page fetched.
 - **Answer `fullscreenEnabled` false on this site.** The script then adds
   its `<track>` as on an iPhone, and Play Video reads its cues. A
   per-site switch; the page's full-screen button then takes the

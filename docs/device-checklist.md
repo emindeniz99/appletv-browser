@@ -1017,6 +1017,25 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        Page closes the player and the page's player tries it.
     f. Page 1p's `player-only` again, as in item 83c2: no Play Without
        Checking anywhere, and the video plays.
+88. **A player frame's wrapper and subtitles the page fetched**
+    (2026-12-16; about ten minutes; [engine.md](engine.md#video)). In a
+    private tab, with the test server reachable from the TV:
+    a. Test page `/wrapped-player?decoy=1`: press Full screen. The native
+       player opens with the frame's film and its English line ("First
+       subtitle line"), not the small muted video above. Menu goes back
+       to the page. The log says `Page full screen on a frame's wrapper:
+       took the video of a frame inside`.
+    b. Test page `/fetched-subtitles`, then `?framed=1&via=xhr&file=srt`:
+       Play Video. The player starts with the page's line ("Fetched line
+       one", or "Fetched SubRip line"), and the Subtitles menu lists one
+       Subtitles entry, no thumbnails file. The log says `the page
+       fetched 1 subtitle file(s); 1 offered`.
+    c. A film site whose embedded player draws its own subtitles, with
+       Full Screen Like an iPhone on: start the film from the site's play
+       button. The Subtitles menu lists the site's language once. Then
+       This Site > Full Screen Like an iPhone > Off, reload, start again:
+       the subtitles still show, now as a fetched file. Put the setting
+       back.
 
 ## Results
 
