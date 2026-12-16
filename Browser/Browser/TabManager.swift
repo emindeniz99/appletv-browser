@@ -503,8 +503,9 @@ final class TabManager {
 
     /// Suspends the tabs past `maxLiveEngines`. A tab still loading cannot let go yet; it stays
     /// tracked and goes on a later call (the next tab switch, or when a page finishes loading). The
-    /// native player's tab stays too, and so do up to `maxKeptPastLimit` tabs with typed text or
-    /// media left playing, the newest first (`IdleTabs.capKeep`); a memory warning still takes theirs.
+    /// native player's tab stays too, and so do up to `maxKeptPastLimit` tabs with typed text, media
+    /// left playing or a window of theirs still open, the newest first (`IdleTabs.capKeep`); a
+    /// memory warning still takes theirs.
     func suspendSurplusEngines() {
         let player = nativePlayerTab()
         liveEngines.trim(
@@ -520,13 +521,13 @@ final class TabManager {
             hasWebView: tab.webView != nil, isShown: false, lastShown: tab.lastShown,
             isLoading: tab.webView?.isLoading ?? false, playsBehind: tab.playsBehind,
             hasPlayingMedia: tab.mediaPlayedWhenLeft, holdsNativePlayer: tab === nativePlayer,
-            hasTypedText: tab.hasTypedText)
+            hasTypedText: tab.hasTypedText, hasOpenWindow: openers.hasOpenWindow(tab.id))
     }
 
     /// Frees the engines of tabs nobody has looked at for `idleLimit`, as a memory warning does
     /// for every background tab, except what `IdleTabs` keeps: the shown tab, a page loading,
-    /// sound or video that goes on, the tab of the native player's video, typed text. Private tabs
-    /// too: their Back and Forward list waits in memory (`BrowserTab.keepPrivateHistory`), and
+    /// sound or video that goes on, the tab of the native player's video, typed text, the opener of
+    /// a window still open. Private tabs too: their Back and Forward list waits in memory (`BrowserTab.keepPrivateHistory`), and
     /// their cookies and storage in the private store, which lasts while any private tab is open.
     /// A freed tab keeps its order in `liveEngines`, as after a memory warning.
     func freeIdleTabs(now: Date = Date()) {

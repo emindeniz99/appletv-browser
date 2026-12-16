@@ -91,6 +91,22 @@ import Testing
         openers.opened(a, by: a, as: .newTab)
         #expect(openers.opener(of: a) == nil)
     }
+
+    @Test(
+        "A page's window keeps its opener marked until the window closes; a tab the user opened from a link does not")
+    func openWindows() {
+        var openers = TabOpeners<UUID>()
+        openers.opened(b, by: a, as: .window)
+        openers.opened(c, by: b, as: .link)
+        // The window moves through the provider's pages; it is still the opener's window.
+        openers.loadedPage(b)
+        #expect(openers.hasOpenWindow(a))
+        #expect(openers.opener(of: b) == a)
+        // A link the user opened in a new tab is no window of the page's.
+        #expect(!openers.hasOpenWindow(b))
+        openers.closed(b)
+        #expect(!openers.hasOpenWindow(a))
+    }
 }
 
 /// The focus guard hands focus back to the layer on top; stage 6a put the toolbar between the page

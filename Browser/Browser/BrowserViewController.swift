@@ -5325,11 +5325,13 @@ final class BrowserViewController: UIViewController {
 // MARK: - BrowserTabDelegate
 
 extension BrowserViewController: BrowserTabDelegate {
-    /// A link a private tab opens in a new tab stays private.
-    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool) {
+    /// A link a private tab opens in a new tab stays private. A `window.open` tab is its opener's
+    /// window, which keeps the opener's web view while it is open (`TabOpeners.hasOpenWindow`); a
+    /// `target=_blank` link or form opens without an opener in other browsers (`noopener`).
+    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool, scripted: Bool) {
         tabManager.newTab(
             url: url, select: !inBackground, after: tab, isPrivate: tabManager.opensPrivate(.link, from: tab),
-            openedBy: (tab, .link))
+            openedBy: (tab, scripted ? .window : .link))
         toast.show(String(localized: "Opened in New Tab"))
     }
 

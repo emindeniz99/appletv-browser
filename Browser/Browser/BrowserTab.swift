@@ -9,8 +9,8 @@ import UIKit
 
 protocol BrowserTabDelegate: AnyObject {
     /// The page opened a window. `inBackground`: it came without a click (This Site > Pop-ups >
-    /// Allow), so the new tab is not shown.
-    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool)
+    /// Allow), so the new tab is not shown. `scripted`: by `window.open`, not a link or a form.
+    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool, scripted: Bool)
     /// The page asked for a window without a click from the user, and got none.
     func tabDidBlockPopup(_ tab: BrowserTab)
     func tabDidUpdate(_ tab: BrowserTab)
@@ -2415,14 +2415,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// site: Block refuses every window, Allow takes windows without a click too, in tabs that
     /// stay in the background, so they load only when shown and a page that opens itself again
     /// cannot multiply.
-    func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL) {
+    func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL, scripted: Bool) {
         switch popupGuard.window(to: url, at: Date(), site: popupChoice) {
         case .refuse(let notice, let openLink):
             if notice { delegate?.tabDidBlockPopup(self) }
             if let openLink { openClickedLink(openLink) }
         case .open(let inBackground):
             if settings.openPopupsInNewTab {
-                delegate?.tab(self, requestsNewTabWith: url, inBackground: inBackground)
+                delegate?.tab(self, requestsNewTabWith: url, inBackground: inBackground, scripted: scripted)
             } else {
                 load(url)
             }

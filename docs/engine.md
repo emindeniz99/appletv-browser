@@ -200,9 +200,10 @@ relaunch or a crash, gets its Back and Forward list and session storage
 back (`WKWebView.interactionState`, `fetchDataOfTypes:` and `restoreData:`,
 each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab past the limit that is still loading keeps its web
 view for now but stays in the order, and is suspended on the next tab
-switch or when its page finishes loading. Three kinds of tab keep their
+switch or when its page finishes loading. Four kinds of tab keep their
 web view past the four, up to six web views: the native player's tab,
-media left playing and typed text ([Idle tabs](#idle-tabs)). Idle tabs
+media left playing, typed text and the opener of an open window
+([Idle tabs](#idle-tabs)). Idle tabs
 give theirs up sooner.
 
 ### User agent
@@ -390,8 +391,29 @@ What keeps its web view however long it waits:
   reload would empty the field. The app writes every typed text into
   pages itself (`PageFill`), so it knows without asking WebKit; text a
   page script put there, or a choice in a `<select>`, does not count.
+- A tab whose page opened a window with `window.open` while that window
+  is open (`TabOpeners.hasOpenWindow`, kind `window`): a sign-in or
+  payment page in the window finishes, and the page that opened it is
+  still there, with its state, when Back on the window's first page
+  closes it. A `target=_blank` link or form does not count: other
+  browsers open those without an opener (`noopener`), and a tab the user
+  opened from the link menu is theirs, not the page's. TV Bro spares such
+  a tab for the same reason (`fac7dd5`, idea only).
 
-The four-engine cap keeps the last three too, within a ceiling
+  The limit: the window has no `window.opener`. The UI delegate opens
+  the address as a new tab and gives WebKit no web view, so `window.open`
+  returns null in the opener and the window's `window.opener` is null
+  ([Page scripts](#page-scripts)). A sign-in script that answers its
+  opener by `postMessage` or by reading `window.opener` finds nothing, and many
+  pop-up sign-in libraries take the null from `window.open` for a blocked
+  pop-up. What keeping the opener gives is the rest: its page and state
+  stay, and a page that listens for the result through the shared
+  cookies, `localStorage` (`storage` events) or `BroadcastChannel` still
+  hears it. A flow that ends with a redirect back to the site finishes in
+  the window's tab, signed in, and the opener picks the sign-in up when
+  it next loads. A real web view for the window is a roadmap item.
+
+The four-engine cap keeps the last four too, within a ceiling
 (`IdleTabs.capKeep`, `LiveEngines.trim`, `TabManager.suspendSurplusEngines`).
 Until 2026-12-08 the cap took them: after four other tabs, a page whose
 video played in Picture in Picture could not take its time back
@@ -411,7 +433,8 @@ Why two: the TV warned of memory with two to four tabs open (its log of
 506 MB in the simulators. Without a ceiling, a viewer who watched one video
 after another kept an engine for each until a memory warning took them
 all, the player's tab with them. Two covers the usual cases (a video left
-playing, a form left half-filled) and stops the growth. The numbers are
+playing, a form left half-filled, a page waiting for its sign-in window)
+and stops the growth. The numbers are
 estimates, not measured on the TV; the app's own footprint stays small (9
 to 127 MB in that log), and under pressure the system ends page processes
 first. A background tab whose process ended loads its page again when
