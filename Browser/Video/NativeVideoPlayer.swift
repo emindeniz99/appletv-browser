@@ -120,6 +120,8 @@ final class NativeVideoPlayer: NSObject {
         /// A file the page's script fetched (`FetchedSubtitles`): read as SubRip or WebVTT, as a
         /// file from the phone is (`SubtitleFile.read`); a `<track>` file must be WebVTT.
         var readsAnyFormat = false
+        /// The page track's name across updates (`LateSubtitles.key`); "" for the phone's file.
+        var key = ""
     }
 
     let controller = AVPlayerViewController()
@@ -136,6 +138,9 @@ final class NativeVideoPlayer: NSObject {
     private var timeObserver: Any?
     private var subtitles: [Subtitles]
     private var selectedSubtitles: Int?
+    /// The viewer picked subtitles in this player, Off included, in its menu or from the phone:
+    /// subtitles that arrive later leave that choice alone (`LateSubtitles`).
+    private var viewerPickedSubtitles = false
     /// Seconds the page's cues are shown later (negative: earlier), from the Subtitle Delay menu.
     private var subtitleDelay: Double
     private var subtitleTask: Task<Void, Never>?
@@ -1354,10 +1359,13 @@ extension NativeVideoPlayer {
 
     private func subtitleMenu() -> UIMenu {
         let off = UIAction(title: String(localized: "Off"), state: selectedSubtitles == nil ? .on : .off) {
-            [weak self] _ in self?.selectSubtitles(nil)
+            [weak self] _ in
+            self?.viewerPickedSubtitles = true
+            self?.selectSubtitles(nil)
         }
         let tracks = subtitles.indices.map { index in
             UIAction(title: subtitles[index].name, state: selectedSubtitles == index ? .on : .off) { [weak self] _ in
+                self?.viewerPickedSubtitles = true
                 self?.selectSubtitles(index)
             }
         }
@@ -1394,6 +1402,7 @@ extension NativeVideoPlayer {
     /// Adds `file` as the phone's track, in place of one the phone sent before, and shows it at
     /// once. The Subtitle Delay applies to it like any track.
     func addPhoneSubtitles(_ file: SubtitleFile.Entry) {
+        viewerPickedSubtitles = true
         subtitles.removeAll(where: \.isFromPhone)
         subtitles.append(Subtitles(name: file.name, cues: SubtitleTimeline(cues: file.cues), isFromPhone: true))
         selectSubtitles(subtitles.count - 1)
@@ -1403,6 +1412,7 @@ extension NativeVideoPlayer {
     /// The phone's track on, or subtitles off; false without one.
     func showPhoneSubtitles(_ on: Bool) -> Bool {
         guard let index = subtitles.firstIndex(where: \.isFromPhone) else { return false }
+        viewerPickedSubtitles = true
         selectSubtitles(on ? index : nil)
         return true
     }
@@ -1410,11 +1420,47 @@ extension NativeVideoPlayer {
     /// Takes the phone's track out of the player and forgets it for this video; false without one.
     func removePhoneSubtitles() -> Bool {
         guard let index = subtitles.firstIndex(where: \.isFromPhone) else { return false }
+        viewerPickedSubtitles = true
         let wasShown = selectedSubtitles == index
         subtitles.remove(at: index)
         selectSubtitles(wasShown ? nil : selectedSubtitles.map { $0 > index ? $0 - 1 : $0 })
         onSubtitleFileChange?(nil)
         return true
+    }
+
+    // MARK: Subtitles that arrive after the player opened
+
+    /// The tracks the player has, for `LateSubtitles.plan`, and the one that shows.
+    var lateSubtitleState: (offered: [LateSubtitles.Offered], shown: Int?, viewerChose: Bool, names: [String]) {
+        (
+            subtitles.map { LateSubtitles.Offered(key: $0.isFromPhone ? "" : $0.key, isFetched: $0.readsAnyFormat) },
+            selectedSubtitles, viewerPickedSubtitles, subtitles.map(\.name)
+        )
+    }
+
+    /// Adds `added`, the page's subtitles that came after the player opened, and turns
+    /// `added[turnsOn]` on. With `dropsFetched` the files the page fetched go first: its own track
+    /// came after them (`LateSubtitles.Plan`). A choice the player made by itself stays its own,
+    /// so it is not remembered as the viewer's (`chosenTracks`).
+    func addLateSubtitles(_ added: [Subtitles], dropsFetched: Bool, turnsOn: Int?) {
+        func key(_ index: Int?) -> String? {
+            index.map { subtitles[$0].isFromPhone ? "\u{1}phone" : subtitles[$0].key }
+        }
+        func index(of key: String?) -> Int? {
+            key.flatMap { key in subtitles.firstIndex { ($0.isFromPhone ? "\u{1}phone" : $0.key) == key } }
+        }
+        let shownKey = key(selectedSubtitles)
+        let startedKey = key(startedSubtitles)
+        if dropsFetched { subtitles.removeAll(where: \.readsAnyFormat) }
+        let first = subtitles.count
+        subtitles.append(contentsOf: added)
+        let selection = turnsOn.map { first + $0 } ?? index(of: shownKey)
+        if selection != selectedSubtitles || dropsFetched {
+            selectSubtitles(selection)
+        } else {
+            updateTransportBarMenus()
+        }
+        startedSubtitles = viewerPickedSubtitles ? index(of: startedKey) : selectedSubtitles
     }
 
     /// Shows `message` in the subtitle box for a few seconds.

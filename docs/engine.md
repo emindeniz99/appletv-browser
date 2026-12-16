@@ -5587,8 +5587,46 @@ own AVPlayerViewController
   Turkish entry. The Turkish lines showed after four long skips forward
   and two back. The first opening, by When You Start a Video 43 ms after
   the play button, came before the player had fetched its file, as the
-  item above says of its track. The local test pages were not tried on the
+  item above says of its track (fixed by the next item). The local test pages were not tried on the
   TV: the Mac's test server got no request over the network that day.
+- **Subtitles that come after the player opened** (2026-12-17). When You
+  Start a Video opens the player as the page's video starts, and a film
+  site's player fetches its file or adds its track only then: on the Apple
+  TV the player opened 43 ms after the site's play button, with no
+  subtitles. Now, while the native player shows a video, its bridge
+  watches it (`LateSubtitles.watch`): a text track added to the video, a
+  `<track>` in it that loads, or a subtitle file its frame's script reads
+  posts the video again, 300 ms after the last change
+  (`{via: 'subtitles', video: {...}}`, only for a video in the bridge's
+  `native` set). The player adds what it lacks, named by address, else by
+  kind, label and language (`LateSubtitles.plan`). A new track turns on
+  only while nothing shows, the viewer has picked nothing in this player
+  (Off included, in the menu or from the phone) and the remembered choice
+  is not Off; which one: the remembered language, else one the page shows,
+  else the newest fetched file, else the first. A choice the player made
+  this way is not remembered as the viewer's. The page's own track after
+  the player took the fetched copy of its file replaces that copy, so the
+  menu lists it once. The same covers a track a page adds in or after
+  `webkitbeginfullscreen` (Full Screen Like an iPhone): the player read the
+  video before it told the page, so even a track added within the begin
+  event comes this way. What came between the app reading the video and
+  the pause (a file the player fetched as its video started, the first
+  thing the Apple TV run found missing) is posted once as the player opens,
+  and what the player already has changes nothing. The log
+  says `Native player: N subtitle track(s) arrived after it opened (K
+  fetched)`, with `the fetched copies gone` and `turned on` or `left off`.
+  On the Apple TV the film site still gave none this way (2026-12-17, two
+  runs, the second with the post at the pause): nothing reached its video
+  while the player showed it, and no file or track was there as it opened,
+  yet Play Video after the hand-back found the site's own track. That
+  player may set up its subtitles only while its video plays in the page,
+  which the native player stops (paused, media suspended); not confirmed.
+  Tests: `LateSubtitlesTests.swift`,
+  `PlaybackHardening.testFetchedFileAfterTheStartReachesTheOpenPlayer`,
+  `testTrackAddedAfterTheStartReachesTheOpenPlayer`,
+  `testTrackAddedAfterTheBeginEventReachesTheOpenPlayer`,
+  `testOwnTrackAfterTheFetchedFileTakesItsPlace` (test page
+  `/late-subtitles`).
 - A video opened again from its start (the page at less than 5 s) starts
   where the player last stopped in it, if that was saved (see
   [`storage.md`](storage.md#the-churn-suite)). The position is saved

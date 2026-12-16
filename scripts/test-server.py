@@ -103,6 +103,7 @@ def index(handler, query):
         for path, title in [
             ("/video", "Video: MP4 with a WebVTT track"),
             ("/wrapped-player?decoy=1", "A page that asks full screen for its wrapper around another site's player frame (?anyclick=1, ?nested=1)"),
+            ("/late-subtitles", "A player whose subtitles come 1 s after its video starts (?kind=fetch|track|begin|both)"),
             ("/fetched-subtitles", "A player that fetches its subtitle file by script and draws it itself (?via=xhr, ?file=vtt|srt, ?track=1, ?framed=1)"),
             ("/iphone-subtitles", "A player that adds its <track> only on an iPhone (touch, both fullscreenEnabled flags false, webkitEnterFullscreen) and draws the subtitles itself anywhere else (Full Screen Like an iPhone)"),
             ("/wk-fullscreen","WebKit's own video full screen probe (-WBWebKitFullscreen): a button that calls webkitEnterFullscreen, each media event and the video's text tracks to /test-state \"wk-fullscreen\" (?src=hls: HLS with a subtitle rendition; &webkit-subs=refuse: its subtitles refused to WebKit's own player)"),
@@ -381,6 +382,53 @@ def wrapped_player_frame(handler, query):
         " ['webkitbeginfullscreen', 'webkitendfullscreen', 'play', 'pause'].forEach(function (e) {"
         " v.addEventListener(e, function () { report('event=' + e + '&t=' + v.currentTime.toFixed(1)); }); });"
         " })();</script></body>"
+    )
+
+
+@route("/late-subtitles")
+def late_subtitles(handler, query):
+    # A player whose subtitles come after its video starts, as a film site's embedded player's
+    # do: its big Go button plays the three-minute film, and 1 s after the play event the player
+    # gets its subtitles. The button is not named Play, or the browser would take it for the
+    # video's play control and open the player at the Select, before the page hears the click;
+    # and a clip of a minute or less may be a pre-roll, which stays in the page. ?kind=fetch (the default) fetches the file by script (an address with a token
+    # and no extension, text/vtt) and draws the cues itself; track adds a <track> of
+    # /late-subs/tr.vtt, shown; begin adds that track 1 s after webkitbeginfullscreen (Full
+    # Screen Like an iPhone), not on play; onbegin adds it inside the webkitbeginfullscreen
+    # listener, at once; atplay fetches the file at once on play, not 1 s later; both fetches the
+    # file and adds the track of it 1 s later. With When You Start a Video set to Open the Native Player the player is open by then.
+    # The page reports to /late-subtitles/report (/test-state "late-subtitles"), and each request
+    # for a file goes to "late-subs" with its Referer.
+    kind = query.get("kind", ["fetch"])[0]
+    token = os.urandom(6).hex()
+    return page(
+        "A player whose subtitles come late",
+        '<button id=go style="font-size:40px;width:1800px;height:900px">Go</button>'
+        '<div style="position:relative;width:640px"><video id=v playsinline width=640 src="/test-film.mp4?subs=late"></video>'
+        '<div id=drawn style="position:absolute;bottom:40px;width:100%;text-align:center;color:#fff;'
+        'font-size:28px;text-shadow:0 0 4px #000"></div></div>'
+        "<script>(function () { var v = document.getElementById('v'), done = false;"
+        f" var kind = {json.dumps(kind)}, file = '/late-subs/s?token={token}';"
+        " function report(q) { fetch('/late-subtitles/report?' + q); }"
+        " function seconds(x) { return x.split(':').reduce(function (a, b) { return a * 60 + parseFloat(b); }, 0); }"
+        " function addTrack() { var t = document.createElement('track'); t.kind = 'subtitles'; t.label = 'Türkçe';"
+        " t.srclang = 'tr'; t.src = kind === 'both' ? file : '/late-subs/tr.vtt'; v.appendChild(t);"
+        " t.track.mode = 'showing'; report('event=added&tracks=' + v.textTracks.length); }"
+        " function fetchFile(then) { fetch(file).then(function (r) { return r.text(); }).then(function (text) {"
+        " var cues = []; text.split(/\\n\\n+/).forEach(function (block) {"
+        " var m = /([\\d:.]+) --> ([\\d:.]+)\\n([\\s\\S]*)/.exec(block); if (m) { cues.push([seconds(m[1]), seconds(m[2]), m[3]]); } });"
+        " v.addEventListener('timeupdate', function () { var now = v.currentTime, line = '';"
+        " cues.forEach(function (c) { if (now >= c[0] && now < c[1]) { line = c[2]; } });"
+        " document.getElementById('drawn').textContent = line; });"
+        " report('event=fetched&cues=' + cues.length); if (then) { setTimeout(then, 1000); } }); }"
+        " v.addEventListener('play', function () { report('event=play');"
+        " if (done || kind === 'begin' || kind === 'onbegin') { return; } done = true;"
+        " if (kind === 'atplay') { fetchFile(null); return; }"
+        " setTimeout(function () { if (kind === 'track') { addTrack(); } else { fetchFile(kind === 'both' ? addTrack : null); } }, 1000); });"
+        " v.addEventListener('webkitbeginfullscreen', function () { report('event=begin'); if (done) { return; }"
+        " if (kind === 'onbegin') { done = true; addTrack(); } else if (kind === 'begin') { done = true; setTimeout(addTrack, 1000); } });"
+        " document.getElementById('go').addEventListener('click', function () { v.play(); });"
+        " report('event=load&kind=' + kind); })();</script>",
     )
 
 
@@ -6952,10 +7000,17 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
-        if url.path in ("/wrapped-player/report", "/fetched-subtitles/report"):
+        if url.path in ("/wrapped-player/report", "/fetched-subtitles/report", "/late-subtitles/report"):
             name = url.path.split("/")[1]
             STATE.setdefault(name, []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
+        if url.path.startswith("/late-subs/"):
+            STATE.setdefault("late-subs", []).append(
+                {"path": url.path, "referer": self.headers.get("Referer") or "", "at": round(time.time(), 2)}
+            )
+            del STATE["late-subs"][:-100]
+            line = "Late track line" if url.path.endswith("/tr.vtt") else "Late fetched line"
+            return self.send(200, f"WEBVTT\n\n00:00:00.000 --> 00:00:30.000\n{line}\n", "text/vtt")
         if url.path.startswith("/fetched-subs/"):
             STATE.setdefault("fetched-subs", []).append(
                 {

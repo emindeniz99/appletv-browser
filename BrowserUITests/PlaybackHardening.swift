@@ -1743,6 +1743,82 @@ nonisolated final class PlaybackHardening: XCTestCase {
         return nil
     }
 
+    // MARK: Subtitles that come after the native player opened
+
+    /// When You Start a Video opened the native player as a film site's play button started the
+    /// video, before the site's player had fetched its subtitle file, and that opening had none
+    /// (Apple TV, 2026-12-17). Subtitles that come while the player shows the video now reach it
+    /// and turn on, nothing showing yet and the viewer having picked nothing.
+    @MainActor
+    func testFetchedFileAfterTheStartReachesTheOpenPlayer() throws {
+        try expectLateSubtitles(kind: "fetch", line: "Late fetched line", logs: "(1 fetched), turned on")
+    }
+
+    /// The same for a `<track>` the page adds a second after its video started.
+    @MainActor
+    func testTrackAddedAfterTheStartReachesTheOpenPlayer() throws {
+        try expectLateSubtitles(kind: "track", line: "Late track line", logs: "(0 fetched), turned on")
+    }
+
+    /// Full Screen Like an iPhone: a player that adds its track a second after
+    /// `webkitbeginfullscreen`, not at once, gets it into the player too.
+    @MainActor
+    func testTrackAddedAfterTheBeginEventReachesTheOpenPlayer() throws {
+        try expectLateSubtitles(kind: "begin", line: "Late track line", logs: "(0 fetched), turned on")
+    }
+
+    /// A page that fetched its file and then added its own track of it: the menu keeps the
+    /// track and drops the fetched copy, so the subtitles are listed once, and they stay on.
+    @MainActor
+    func testOwnTrackAfterTheFetchedFileTakesItsPlace() throws {
+        try expectLateSubtitles(
+            kind: "both", line: "Late fetched line", logs: "(0 fetched), the fetched copies gone, turned on",
+            waitsFor: "added")
+    }
+
+    /// A player that fetches its file as its video starts: the video was read at the play event and
+    /// the file came before the player opened, so no change came after it. The bridge posts the
+    /// video once as the player opens (on the Apple TV, 2026-12-17, the film site's file came that
+    /// way).
+    @MainActor
+    func testFetchedFileAtTheStartReachesTheOpenPlayer() throws {
+        try expectLateSubtitles(
+            kind: "atplay", line: "Late fetched line", logs: "(1 fetched), turned on", waitsFor: "fetched")
+    }
+
+    /// Full Screen Like an iPhone: a track added inside the `webkitbeginfullscreen` listener came
+    /// after the player read the video's tracks, and was lost.
+    @MainActor
+    func testTrackAddedInTheBeginEventReachesTheOpenPlayer() throws {
+        try expectLateSubtitles(kind: "onbegin", line: "Late track line", logs: "(0 fetched), turned on")
+    }
+
+    @MainActor
+    private func expectLateSubtitles(kind: String, line: String, logs: String, waitsFor: String? = nil) throws {
+        resetState()
+        // No remembered choice: an Off another test remembered for this site would rightly leave
+        // them off.
+        let app = launch(
+            page: "/late-subtitles?kind=\(kind)",
+            arguments: ["-settings.videoStart", "native", "-settings.playerChoices", ""])
+        let container = clearAppLog()
+        // The page's Go button fills the screen, under the pointer.
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player as the video starts", timeout: 10)
+        XCTAssertNotNil(
+            waitForList("late-subtitles", timeout: 8) {
+                $0["event"] == (waitsFor ?? (kind == "fetch" ? "fetched" : "added"))
+            },
+            "the page did not get its subtitles: \(list("late-subtitles"))")
+        let shows = app.staticTexts[line].firstMatch.waitForExistence(timeout: 8)
+        let log = appLog(container)
+        let lines = log.split(separator: "\n").filter { $0.contains("Native player") || $0.contains("native player") }
+        pressMenu(app, until: [Self.surface])
+        XCTAssertTrue(shows, "the subtitles that came after the player opened did not show: \(lines.suffix(8))")
+        XCTAssertTrue(
+            log.contains("arrived after it opened \(logs)"), "the log did not say \(logs): \(lines.suffix(8))")
+    }
+
     private func iPhoneReports() -> [[String: String]] {
         (state()?["iphone-subtitles"] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }
     }

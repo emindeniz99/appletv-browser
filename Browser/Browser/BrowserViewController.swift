@@ -191,6 +191,9 @@ final class BrowserViewController: UIViewController {
     /// (`BrowserTab.documentCount`): closing it, or another document in it, may end the session or
     /// its hand-back (`NativePlayerSession`).
     private weak var nativePlayerTab: BrowserTab?
+    /// Adds the page's subtitles that reach the shown video after the player opened
+    /// (`LateSubtitles`); set while a player is open.
+    private var nativePlayerLateSubtitles: ((PageVideo) -> Void)?
     private var nativePlayerDocument = 0
     /// The native player asked its page for a fresh address and the page reloads for it
     /// (`freshStream`): the new document is the player's own, its media stays paused under it.
@@ -4958,21 +4961,26 @@ final class BrowserViewController: UIViewController {
         // as they are; a file is fetched only for a track without them (`inlineTimeline`). Files
         // the frame's script fetched and drew itself come the same way, with the frame's Referer
         // (`FetchedSubtitles`); with no label of their own, two of the same name get a number.
-        var names: [String: Int] = [:]
-        let subtitles = (video?.subtitleTracks ?? []).map { track in
-            var name = track.localizedDisplayName
-            if track.isFetched {
-                names[name, default: 0] += 1
-                if let count = names[name], count > 1 { name += " \(count)" }
+        func playerSubtitles(_ tracks: [PageTextTrack], besides names: [String]) -> [NativeVideoPlayer.Subtitles] {
+            var names = names
+            return tracks.map { track in
+                var name = track.localizedDisplayName
+                if track.isFetched {
+                    let count = names.filter { $0 == name || $0.hasPrefix(name + " ") }.count
+                    if count > 0 { name += " \(count + 1)" }
+                }
+                names.append(name)
+                return NativeVideoPlayer.Subtitles(
+                    name: name, language: track.language,
+                    request: track.url.map {
+                        subtitleRequest(
+                            for: $0, page: shown, frameURL: videoFrameURL, cookies: storedCookies,
+                            userAgent: userAgent)
+                    },
+                    cues: track.inlineTimeline, readsAnyFormat: track.isFetched, key: LateSubtitles.key(of: track))
             }
-            return NativeVideoPlayer.Subtitles(
-                name: name, language: track.language,
-                request: track.url.map {
-                    subtitleRequest(
-                        for: $0, page: shown, frameURL: videoFrameURL, cookies: storedCookies, userAgent: userAgent)
-                },
-                cues: track.inlineTimeline, readsAnyFormat: track.isFetched)
         }
+        let subtitles = playerSubtitles(video?.subtitleTracks ?? [], besides: [])
         if let video, !video.fetchedFiles.isEmpty {
             let offered = video.subtitleTracks.filter(\.isFetched).count
             Diagnostics.log(
@@ -5110,6 +5118,7 @@ final class BrowserViewController: UIViewController {
         player.onOpenInInfuse = { [weak self] link in self?.openInInfuse(link) }
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
+            self?.nativePlayerLateSubtitles = nil
             // Before the hand-back below, which must reach a page that can move its video.
             tab?.suspendMedia(false, for: .nativePlayer)
             self?.updateMedia()
@@ -5142,6 +5151,25 @@ final class BrowserViewController: UIViewController {
         player.onPlayInPage = { [weak self, weak tab] in
             guard let self, let tab, let video, frame == nil || frame?.isMainFrame == true else { return }
             Task { await self.fillInPage(video, in: tab) }
+        }
+        // Subtitles the page fetches, or a track it adds, after the player opened: a player opened
+        // as the site's play button starts the video comes before the site's player has them.
+        nativePlayerLateSubtitles = { [weak player] update in
+            guard let player else { return }
+            let state = player.lateSubtitleState
+            let plan = LateSubtitles.plan(
+                update: update, offered: state.offered, shown: state.shown, viewerChose: state.viewerChose,
+                remembered: remembered.subtitles)
+            guard !plan.changesNothing else { return }
+            player.addLateSubtitles(
+                playerSubtitles(plan.added, besides: state.names), dropsFetched: plan.dropsFetched,
+                turnsOn: plan.turnsOn)
+            let fetched = plan.added.filter(\.isFetched).count
+            Diagnostics.log(
+                .video,
+                "Native player: \(plan.added.count) subtitle track(s) arrived after it opened (\(fetched) fetched)"
+                    + (plan.dropsFetched ? ", the fetched copies gone" : "")
+                    + (plan.turnsOn != nil ? ", turned on" : ", left off"))
         }
         nativePlayer = player
         isNativePlayerPrivate = tab.isPrivate
@@ -5543,6 +5571,11 @@ extension BrowserViewController: BrowserTabDelegate {
         trigger: NativePlaybackTrigger
     ) {
         Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: trigger) }
+    }
+
+    func tab(_ tab: BrowserTab, hasLateSubtitlesFor video: PageVideo) {
+        guard tab === nativePlayerTab else { return }
+        nativePlayerLateSubtitles?(video)
     }
 
     /// A new page starts in its site's Pointer Mode, or the profile's (smart focus unless
