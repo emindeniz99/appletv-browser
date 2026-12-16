@@ -49,4 +49,25 @@ public enum FullScreenRequest: String, Decodable, Sendable {
     public static func of(message json: String) -> FullScreenRequest {
         (try? JSONDecoder().decode(Message.self, from: Data(json.utf8)))?.via ?? .video
     }
+
+    private struct FramesMessage: Decodable {
+        var frames: [String]
+    }
+
+    /// The frames an element request means (`PageFunctions.fullscreenFrames`): a wrapper around
+    /// another site's player frame went full screen, and the video is in one of those frames.
+    /// Nil for a message that names a video. Each path names a frame below the top
+    /// (`FrameClickTarget.isPath`); the others, and those past
+    /// `PageFunctions.maximumFullscreenFrames`, are dropped, and nil is answered when none is left.
+    public static func framePaths(message json: String) -> [String]? {
+        guard let message = try? JSONDecoder().decode(FramesMessage.self, from: Data(json.utf8)) else { return nil }
+        let paths = message.frames.filter(FrameClickTarget.isPath).prefix(PageFunctions.maximumFullscreenFrames)
+        return paths.isEmpty ? nil : Array(paths)
+    }
+
+    /// Whether frame `path` is one of `paths` or lies inside one: the frame of a nested player
+    /// (a frame inside the wrapper's frame) holds the video as well.
+    public static func frame(_ path: String, isIn paths: [String]) -> Bool {
+        paths.contains { path == $0 || path.hasPrefix($0 + ".") }
+    }
 }

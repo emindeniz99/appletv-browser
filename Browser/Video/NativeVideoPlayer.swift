@@ -117,6 +117,9 @@ final class NativeVideoPlayer: NSObject {
         var request: URLRequest?
         var cues: SubtitleTimeline?
         var isFromPhone = false
+        /// A file the page's script fetched (`FetchedSubtitles`): read as SubRip or WebVTT, as a
+        /// file from the phone is (`SubtitleFile.read`); a `<track>` file must be WebVTT.
+        var readsAnyFormat = false
     }
 
     let controller = AVPlayerViewController()
@@ -1232,8 +1235,9 @@ extension NativeVideoPlayer {
         selectedSubtitles = index
         subtitleTask?.cancel()
         if let index, subtitles[index].cues == nil, let request = subtitles[index].request {
+            let anyFormat = subtitles[index].readsAnyFormat
             subtitleTask = Task { [weak self] in
-                let cues = await Self.fetchCues(request)
+                let cues = await Self.fetchCues(request, anyFormat: anyFormat)
                 guard let self, !Task.isCancelled else { return }
                 // An unreadable file leaves an empty timeline, so it is not fetched again.
                 self.subtitles[index].cues = SubtitleTimeline(cues: cues ?? [])
@@ -1424,15 +1428,18 @@ extension NativeVideoPlayer {
         }
     }
 
-    /// The cues of a WebVTT file, or nil when it cannot be fetched or is not WebVTT.
-    private static func fetchCues(_ request: URLRequest) async -> [SubtitleCue]? {
+    /// The cues of a WebVTT file, or nil when it cannot be fetched or is not WebVTT. With
+    /// `anyFormat` (a file the page fetched), SubRip and other text encodings read too
+    /// (`SubtitleFile.read`).
+    private static func fetchCues(_ request: URLRequest, anyFormat: Bool = false) async -> [SubtitleCue]? {
         guard
             let (data, response) = try? await CappedFetch.data(
                 for: request, session: subtitleSession, maxBytes: maxSubtitleBytes, redirects: MediaRedirects.headerRule
             ),
             (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
         else { return nil }
-        return WebVTT.parse(String(decoding: data, as: UTF8.self))
+        if anyFormat, case .success(let parsed) = SubtitleFile.read(data) { return parsed.cues }
+        return anyFormat ? nil : WebVTT.parse(String(decoding: data, as: UTF8.self))
     }
 }
 
