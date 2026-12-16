@@ -189,6 +189,29 @@ public enum UserscriptAddress {
     }
 }
 
+/// Where a script's `@require` and `@resource` files may come from: https, or plain http on the
+/// script's own host when the script has an address (a local test server). The rule holds for
+/// every redirect too (`CappedFetch.data(onlyTo:)`): the address alone used to be checked, and the
+/// fetch followed a redirect to plain http (docs/bugs/2026-12-17-https-rule-first-address-only.md).
+public enum UserscriptDependency {
+    /// `address` made absolute against `script`, nil when the rule refuses it.
+    public static func url(_ address: String, of script: URL?) -> URL? {
+        guard let url = URL(string: address, relativeTo: script)?.absoluteURL, allows(url, script: script) else {
+            return nil
+        }
+        return url
+    }
+
+    /// Whether a file of the script at `script` may come from `url`.
+    public static func allows(_ url: URL, script: URL?) -> Bool {
+        switch url.scheme?.lowercased() {
+        case "https": true
+        case "http": script != nil && url.host() != nil && url.host() == script?.host()
+        default: false
+        }
+    }
+}
+
 extension InstalledUserscript {
     /// Whether its code can be fetched again from where it came: installed from an address and not
     /// edited since. One that cannot (written or edited on the phone, from a file) has only the

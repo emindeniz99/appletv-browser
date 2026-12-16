@@ -977,3 +977,52 @@ extension UserscriptRuntimeTests {
                 .absoluteString == "https://y.test/a.user.js")
     }
 }
+
+/// A `@require` runs as the script's own code and a `@resource` is handed to it, so neither may
+/// come over plain http from anywhere but the script's own host. The rule was checked on the
+/// address only, and the install followed a redirect to plain http
+/// (docs/bugs/2026-12-17-https-rule-first-address-only.md).
+@Suite(.serialized) struct UserscriptDependencyTests {
+    private let script = URL(string: "http://scripts.example/a.user.js")!
+
+    @Test("https anywhere, plain http only on the script's own host")
+    func rule() {
+        #expect(UserscriptDependency.url("https://cdn.example/lib.js", of: script) != nil)
+        #expect(UserscriptDependency.url("lib.js", of: script)?.absoluteString == "http://scripts.example/lib.js")
+        #expect(UserscriptDependency.url("http://cdn.example/lib.js", of: script) == nil)
+        #expect(UserscriptDependency.url("http://cdn.example/lib.js", of: nil) == nil, "code from the phone")
+        #expect(UserscriptDependency.url("ftp://scripts.example/lib.js", of: script) == nil)
+    }
+
+    @Test("A redirect is held to the same rule as the address")
+    func redirects() async throws {
+        let configuration = URLSessionConfiguration.browserEphemeral(resourceTimeout: 30)
+        configuration.protocolClasses = [StubServer.self]
+        let session = URLSession(configuration: configuration)
+        let rule: @Sendable (URL) -> Bool = { [script] in UserscriptDependency.allows($0, script: script) }
+        // From the script's host to plain http elsewhere: refused, and nothing read there.
+        StubServer.serve("/dep-away", .init(chunks: 1, chunkSize: 10, redirectTo: "http://cdn.example/dep-far"))
+        StubServer.serve("/dep-far", .init(chunks: 1, chunkSize: 10))
+        await #expect(throws: CappedFetch.Failure.refused(URL(string: "http://cdn.example/dep-far"))) {
+            _ = try await CappedFetch.data(
+                for: URLRequest(url: URL(string: "http://scripts.example/dep-away")!), session: session,
+                maxBytes: 1024, onlyTo: rule)
+        }
+        #expect(StubServer.sent("/dep-far") == 0)
+        // From https to plain http, even on the script's own host: refused.
+        StubServer.serve("/dep-down", .init(chunks: 1, chunkSize: 10, redirectTo: "http://scripts.example/dep-near"))
+        StubServer.serve("/dep-near", .init(chunks: 1, chunkSize: 10))
+        await #expect(throws: CappedFetch.Failure.refused(URL(string: "http://scripts.example/dep-near"))) {
+            _ = try await CappedFetch.data(
+                for: URLRequest(url: URL(string: "https://cdn.example/dep-down")!), session: session, maxBytes: 1024,
+                onlyTo: rule)
+        }
+        // To another https host: followed.
+        StubServer.serve("/dep-moved", .init(chunks: 1, chunkSize: 10, redirectTo: "https://mirror.example/dep-new"))
+        StubServer.serve("/dep-new", .init(chunks: 1, chunkSize: 10))
+        let (data, _) = try await CappedFetch.data(
+            for: URLRequest(url: URL(string: "https://cdn.example/dep-moved")!), session: session, maxBytes: 1024,
+            onlyTo: rule)
+        #expect(data.count == 10)
+    }
+}

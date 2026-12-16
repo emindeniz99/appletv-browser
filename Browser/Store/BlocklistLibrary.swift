@@ -819,40 +819,14 @@ final class BlocklistLibrary {
         }
         return hosts
     }
-    /// One GET over the app's ephemeral session (no cookies, no cache, no credentials), stopped
-    /// at `maxBytes` (`CappedFetch`, which reads the network's chunks: an async byte sequence read
-    /// one byte at a time took 39 s for EasyList's 2 MB on the TV). HTTPS only, but for a list
-    /// added by address (`isCustom`), which may also be plain HTTP to the device's own loopback
-    /// (`CustomBlocklists.isSecure`).
+    /// One GET in the running refresh's lane (`BlocklistRefresh.fetch`).
     private func fetch(
         _ url: URL, ifNoneMatch: String? = nil, ifModifiedSince: String? = nil, maxBytes: Int,
         isCustom: Bool = false
     ) async -> BlocklistRefresh.Response {
-        var request = URLRequest(url: url, timeoutInterval: 30)
-        request.networkServiceType = lane.networkServiceType
-        if let ifNoneMatch { request.setValue(ifNoneMatch, forHTTPHeaderField: "If-None-Match") }
-        if let ifModifiedSince { request.setValue(ifModifiedSince, forHTTPHeaderField: "If-Modified-Since") }
-        do {
-            let (body, response) = try await CappedFetch.data(for: request, session: session, maxBytes: maxBytes)
-            guard let http = response as? HTTPURLResponse,
-                url.scheme == "https" || (isCustom && CustomBlocklists.isSecure(url))
-            else {
-                return .failed(isCustom ? "not an HTTPS or loopback HTTP response" : "not an HTTPS response")
-            }
-            if http.statusCode == 304 { return .notModified }
-            guard http.statusCode == 200 else { return .failed("HTTP \(http.statusCode)") }
-            return .ok(
-                body: body, etag: http.value(forHTTPHeaderField: "ETag"),
-                lastModified: http.value(forHTTPHeaderField: "Last-Modified"))
-        } catch CappedFetch.Failure.tooLarge {
-            return .failed("over the \(maxBytes / 1024) KB cap")
-        } catch let error as URLError {
-            // URLSession's text for it says only "A TLS error caused the secure connection to fail."
-            if TLSFloor.isServerTooOld(error) { return .oldTLS }
-            return .failed("URL error \(error.code.rawValue) (\(error.localizedDescription))")
-        } catch {
-            return .failed(error.localizedDescription)
-        }
+        await BlocklistRefresh.fetch(
+            url, session: session, serviceType: lane.networkServiceType, ifNoneMatch: ifNoneMatch,
+            ifModifiedSince: ifModifiedSince, maxBytes: maxBytes, isCustom: isCustom)
     }
 
     // MARK: Storage

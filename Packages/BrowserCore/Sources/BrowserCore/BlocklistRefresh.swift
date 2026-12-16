@@ -161,6 +161,50 @@ public enum BlocklistRefresh {
         }
     }
 
+    /// One GET over `session` (the app's ephemeral one: no cookies, no cache, no credentials),
+    /// stopped at `maxBytes` (`CappedFetch`, which reads the network's chunks: an async byte
+    /// sequence read one byte at a time took 39 s for EasyList's 2 MB on the TV). HTTPS only, but
+    /// for a list added by address (`isCustom`), which may also be plain HTTP to the device's own
+    /// loopback (`CustomBlocklists.isSecure`). The rule holds for every redirect too (`allows`).
+    public static func fetch(
+        _ url: URL, session: URLSession, serviceType: URLRequest.NetworkServiceType = .default,
+        ifNoneMatch: String? = nil, ifModifiedSince: String? = nil, maxBytes: Int, isCustom: Bool = false
+    ) async -> Response {
+        var request = URLRequest(url: url, timeoutInterval: 30)
+        request.networkServiceType = serviceType
+        if let ifNoneMatch { request.setValue(ifNoneMatch, forHTTPHeaderField: "If-None-Match") }
+        if let ifModifiedSince { request.setValue(ifModifiedSince, forHTTPHeaderField: "If-Modified-Since") }
+        do {
+            let (body, response) = try await CappedFetch.data(
+                for: request, session: session, maxBytes: maxBytes, onlyTo: { allows($0, isCustom: isCustom) })
+            guard let http = response as? HTTPURLResponse else { return .failed("not an HTTP response") }
+            if http.statusCode == 304 { return .notModified }
+            guard http.statusCode == 200 else { return .failed("HTTP \(http.statusCode)") }
+            return .ok(
+                body: body, etag: http.value(forHTTPHeaderField: "ETag"),
+                lastModified: http.value(forHTTPHeaderField: "Last-Modified"))
+        } catch CappedFetch.Failure.tooLarge {
+            return .failed("over the \(maxBytes / 1024) KB cap")
+        } catch CappedFetch.Failure.refused(let address) {
+            let what = isCustom ? "not HTTPS or loopback HTTP" : "not HTTPS"
+            return .failed(address == url ? "its address is \(what)" : "it redirected to an address that is \(what)")
+        } catch let error as URLError {
+            // URLSession's text for it says only "A TLS error caused the secure connection to fail."
+            if TLSFloor.isServerTooOld(error) { return .oldTLS }
+            return .failed("URL error \(error.code.rawValue) (\(error.localizedDescription))")
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    /// Whether a list, a catalog or an `!#include` file may come from `url`, the address asked for
+    /// and each redirect's: https, and for a list added by address also plain http to the device's
+    /// own loopback (`CustomBlocklists.isSecure`). A list's trusted scriptlets run as page code, so
+    /// nobody on the network path may write one.
+    public static func allows(_ url: URL, isCustom: Bool) -> Bool {
+        isCustom ? CustomBlocklists.isSecure(url) : url.scheme?.lowercased() == "https"
+    }
+
     /// A size for the diagnostics log: bytes below 1 KB, whole KB above.
     static func size(_ bytes: Int) -> String {
         bytes < 1024 ? "\(bytes) bytes" : "\(bytes / 1024) KB"

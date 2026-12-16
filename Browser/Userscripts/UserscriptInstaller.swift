@@ -102,41 +102,52 @@ enum UserscriptInstaller {
 
     /// A fresh copy of `url` from `session`, stopped past `maxBytes` (`CappedFetch`), with a server
     /// that offers only TLS 1.0 or 1.1 named as such (`TLSFloor`): URLSession's own text says only
-    /// that a TLS error happened.
-    static func data(from url: URL, maxBytes: Int) async throws -> (Data, URLResponse) {
+    /// that a TLS error happened. With `onlyTo`, every address, the first and each redirect's,
+    /// must pass it; without, a redirect from https to plain http is refused all the same. A
+    /// refused address is named as not https (`insecureRequire`).
+    static func data(
+        from url: URL, maxBytes: Int, onlyTo allows: (@Sendable (URL) -> Bool)? = nil
+    ) async throws -> (Data, URLResponse) {
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         do {
+            if let allows {
+                return try await CappedFetch.data(for: request, session: session, maxBytes: maxBytes, onlyTo: allows)
+            }
             return try await CappedFetch.data(for: request, session: session, maxBytes: maxBytes)
         } catch CappedFetch.Failure.tooLarge {
             throw UserscriptFetchError.tooLarge(url)
+        } catch CappedFetch.Failure.refused(let address) {
+            throw UserscriptFetchError.insecureRequire((address ?? url).absoluteString)
         } catch {
             throw TLSFloor.isServerTooOld(error) ? UserscriptFetchError.oldTLS(url) : error
         }
     }
 
     /// Fetches the text at `url`.
-    static func fetch(_ url: URL) async throws -> Data {
-        try await fetchTyped(url).data
+    static func fetch(_ url: URL, onlyTo allows: (@Sendable (URL) -> Bool)? = nil) async throws -> Data {
+        try await fetchTyped(url, onlyTo: allows).data
     }
 
     /// Fetches `url`, with the type its server gave.
-    static func fetchTyped(_ url: URL) async throws -> (data: Data, mimeType: String?) {
-        let (data, response) = try await data(from: url, maxBytes: maxBytes)
+    static func fetchTyped(
+        _ url: URL, onlyTo allows: (@Sendable (URL) -> Bool)? = nil
+    ) async throws -> (data: Data, mimeType: String?) {
+        let (data, response) = try await data(from: url, maxBytes: maxBytes, onlyTo: allows)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw UserscriptFetchError.badResponse(url, http.statusCode)
         }
         return (data, response.mimeType)
     }
 
-    /// A `@require` or `@resource` address may be https, or http on the script's own host (a
-    /// local test server).
-    private static func dependency(_ address: String, of url: URL?) throws -> URL {
-        guard let dependency = URL(string: address, relativeTo: url)?.absoluteURL,
-            dependency.scheme == "https"
-                || (dependency.scheme == "http" && url != nil && dependency.host() == url?.host())
-        else { throw UserscriptFetchError.insecureRequire(address) }
-        return dependency
+    /// A `@require` or `@resource` file at `address` (`UserscriptDependency`): its redirects are
+    /// held to the same rule as its address.
+    private static func fetchDependency(_ address: String, of script: URL?) async throws -> (Data, String?) {
+        guard let url = UserscriptDependency.url(address, of: script) else {
+            throw UserscriptFetchError.insecureRequire(address)
+        }
+        let file = try await fetchTyped(url, onlyTo: { UserscriptDependency.allows($0, script: script) })
+        return (file.data, file.mimeType)
     }
 
     /// Fetches the script at `url` and its `@require` files, and checks what it can before the
@@ -162,7 +173,7 @@ enum UserscriptInstaller {
         }
         var requires: [FetchedFile] = []
         for address in metadata.requires {
-            let file = try await fetch(try dependency(address, of: base))
+            let file = try await fetchDependency(address, of: base).0
             guard RequireIntegrity.check(file, from: address) else { throw UserscriptFetchError.integrity(address) }
             requires.append(
                 FetchedFile(
@@ -177,8 +188,10 @@ enum UserscriptInstaller {
         var missing: [String] = []
         for name in metadata.resources.keys.sorted() {
             guard let address = metadata.resources[name] else { continue }
-            let resourceURL = try dependency(address, of: base)
-            guard let (data, type) = try? await fetchTyped(resourceURL) else {
+            guard UserscriptDependency.url(address, of: base) != nil else {
+                throw UserscriptFetchError.insecureRequire(address)
+            }
+            guard let (data, type) = try? await fetchDependency(address, of: base) else {
                 missing.append(name)
                 continue
             }
