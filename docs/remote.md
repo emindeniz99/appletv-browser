@@ -631,6 +631,12 @@ three directions of the
 - **Type:** the TV's prompt when it asks (a password field for a secure
   one; Fill and Fill and Go), an address or search with Open and Open in
   New Tab, and the favorites.
+- **The favorites are the start page's:** the ones its shelf shows (the
+  first two rows, `StartPageShelf.shownFavorites`), in its order, each with
+  the tile's title and the tile the TV draws without an icon: the letter
+  and colour of `SiteMonogram`, black or white as on the TV, or the globe
+  for an address. The TV sends the tile, so the phone has no colours of its
+  own to drift. The whole list is in the Library's Favorites.
 - **The address field works as Safari's address bar on the iPhone**
   (owner, 2026-11-15). While it is empty it shows the site on the TV
   (`example.com`) where it would show "Address or search". A tap puts the

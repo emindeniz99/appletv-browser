@@ -249,9 +249,8 @@ struct StartPageView: View {
     /// favourites' own, since the shelf shows the first of them.
     private var favoritesGrid: TileCarry.Grid {
         let library = library
-        let limit = StartPageShelf.favorites.limit
         return TileCarry.Grid(
-            ids: { library.favorites.prefix(limit).map(\.id) },
+            ids: { StartPageShelf.shownFavorites(library.favorites).map(\.id) },
             columns: StartPageGrid.columns(.siteTile, typeSize).count,
             title: { id in library.favorites.first { $0.id == id }?.tileTitle ?? "" },
             place: { id, place in _ = library.moveFavorite(id, to: place, carrying: true) },
@@ -260,7 +259,7 @@ struct StartPageView: View {
 
     private var favoritesShelf: some View {
         shelf("Favorites") {
-            let shown = Array(library.favorites.prefix(StartPageShelf.favorites.limit))
+            let shown = StartPageShelf.shownFavorites(library.favorites)
             LazyVGrid(
                 columns: StartPageGrid.columns(.siteTile, typeSize), alignment: .leading,
                 spacing: StartPageGrid.gutter

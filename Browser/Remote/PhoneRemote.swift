@@ -1358,7 +1358,12 @@ final class PhoneRemote {
                 RemoteState.TabInput(id: $0.id, title: $0.displayTitle, url: $0.url, isPrivate: $0.isPrivate)
             },
             selected: manager.selectedTab?.id,
-            favorites: LibraryStore.shared.favorites.map { ($0.id, $0.title, $0.url) },
+            favorites: StartPageShelf.shownFavorites(LibraryStore.shared.favorites).map {
+                let tile = SiteMonogram.of(host: URLResolver.displayHost($0.url)).phoneTile
+                return RemoteState.Favorite(
+                    id: $0.id, title: $0.tileTitle, url: $0.url, letter: tile.letter, color: tile.color,
+                    darkInk: tile.darkInk)
+            },
             prompt: entry?.remoteDescription, media: currentMedia(browser), site: PhonePage.state(browser),
             screen: screen.current, profile: Self.activeProfile, profiles: Self.switchableProfiles,
             pin: Self.pinPad, locked: ProfileLockState.isLocked)
