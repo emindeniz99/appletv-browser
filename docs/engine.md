@@ -5579,11 +5579,21 @@ own AVPlayerViewController
   else the newest fetched file, else the first. A choice the player made
   this way is not remembered as the viewer's. The page's own track after
   the player took the fetched copy of its file replaces that copy, so the
-  menu lists it once. The same covers a track a page adds some time after
-  `webkitbeginfullscreen` (Full Screen Like an iPhone); one added within
-  the begin event is in the player from the start, as before. The log
+  menu lists it once. The same covers a track a page adds in or after
+  `webkitbeginfullscreen` (Full Screen Like an iPhone): the player read the
+  video before it told the page, so even a track added within the begin
+  event comes this way. What came between the app reading the video and
+  the pause (a file the player fetched as its video started, the first
+  thing the Apple TV run found missing) is posted once as the player opens,
+  and what the player already has changes nothing. The log
   says `Native player: N subtitle track(s) arrived after it opened (K
   fetched)`, with `the fetched copies gone` and `turned on` or `left off`.
+  On the Apple TV the film site still gave none this way (2026-12-17, two
+  runs, the second with the post at the pause): nothing reached its video
+  while the player showed it, and no file or track was there as it opened,
+  yet Play Video after the hand-back found the site's own track. That
+  player may set up its subtitles only while its video plays in the page,
+  which the native player stops (paused, media suspended); not confirmed.
   Tests: `LateSubtitlesTests.swift`,
   `PlaybackHardening.testFetchedFileAfterTheStartReachesTheOpenPlayer`,
   `testTrackAddedAfterTheStartReachesTheOpenPlayer`,
