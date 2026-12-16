@@ -5872,7 +5872,13 @@ own AVPlayerViewController
   of the user's caption languages (`MACaptionAppearanceCopySelectedLanguages`,
   matched on the language alone), else the page's `<track default>`, else
   the first (`PageVideo.startingSubtitleIndex`). A track the page shows
-  always wins. AVKit's `appliesMediaSelectionCriteriaAutomatically` covers
+  always wins. With the setting off, the page's `<track default>` starts,
+  as HTML shows a default track, unless Remember Subtitle Language holds
+  Off (the viewer's last choice in the player, for every site). WebKit on
+  a fresh tvOS left such a track disabled, so before 2026-12-17 the player
+  started with Off on `/video`, whose test page expects "First subtitle
+  line" (first-time walkthrough, finding 3).
+  AVKit's `appliesMediaSelectionCriteriaAutomatically` covers
   only a stream's own text tracks, not the page's WebVTT drawn here.
 - Requests (`MediaRequest`): the video and subtitle requests carry what
   the browser's own request would have. The Referer follows

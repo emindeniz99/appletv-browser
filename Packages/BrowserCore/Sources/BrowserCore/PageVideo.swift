@@ -149,12 +149,16 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     /// shows them as on (`pageCaptionsOn`) starts with the first track. Otherwise, with the system's "Closed Captions
     /// and SDH" on (`captionsAlwaysOn`), a track starts on anyway: the first in one of the user's
     /// caption languages (`preferredLanguages`, matched on the language alone, so "en" takes
-    /// "en-GB"), else the page's default track (`<track default>`), else the first.
+    /// "en-GB"), else the page's default track (`<track default>`), else the first. Without the
+    /// setting, the page's default track starts, as HTML shows a default track: WebKit on a fresh
+    /// tvOS left it disabled, so the page did not show it and the player started with Off
+    /// (first-time walkthrough, 2026-12-16).
     public func startingSubtitleIndex(captionsAlwaysOn: Bool, preferredLanguages: [String]) -> Int? {
         if let showing = initialSubtitleIndex { return showing }
         let tracks = subtitleTracks
         if pageCaptionsOn, !tracks.isEmpty { return 0 }
-        guard captionsAlwaysOn, !tracks.isEmpty else { return nil }
+        guard !tracks.isEmpty else { return nil }
+        guard captionsAlwaysOn else { return tracks.firstIndex { $0.isDefault } }
         func base(_ code: String) -> String {
             String(code.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first ?? "")
         }

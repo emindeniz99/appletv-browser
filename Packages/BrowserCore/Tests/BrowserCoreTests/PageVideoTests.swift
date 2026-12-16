@@ -161,8 +161,10 @@ import Testing
 
 /// With "Closed Captions and SDH" on, the user asked for captions everywhere, so a page video
 /// with subtitle tracks must start with one on: the user's language first, then the page's own
-/// default. A track the page already shows must never be swapped, and without the setting
-/// nothing turns on by itself.
+/// default. A track the page already shows must never be swapped. Without the setting, the
+/// page's `<track default>` starts, as HTML says a default track shows; WebKit on a fresh tvOS
+/// left it disabled and the player started with Off (first-time walkthrough, 2026-12-16). Only a
+/// remembered Off (`startingSubtitles`) keeps it off.
 @Suite struct StartingSubtitleTests {
     private func video(_ tracks: [PageTextTrack]) -> PageVideo {
         PageVideo(id: "1", src: "https://e.com/v.mp4", tracks: tracks)
@@ -174,10 +176,32 @@ import Testing
     private let german = PageTextTrack(
         kind: "subtitles", label: "Deutsch", language: "de", src: "https://e.com/de.vtt", isDefault: true)
 
-    @Test("Without the system setting, subtitles start off")
+    @Test("Without the system setting and without a default track, subtitles start off")
     func offByDefault() {
         #expect(
             video([english, turkish]).startingSubtitleIndex(captionsAlwaysOn: false, preferredLanguages: ["tr"]) == nil)
+    }
+
+    @Test("Without the system setting, the page's default track starts")
+    func pageDefaultStarts() {
+        #expect(video([english, german]).startingSubtitleIndex(captionsAlwaysOn: false, preferredLanguages: []) == 1)
+        #expect(
+            video([english, german]).startingSubtitleIndex(captionsAlwaysOn: false, preferredLanguages: ["en"]) == 1,
+            "the caption languages count only with the setting on")
+    }
+
+    @Test("A remembered Off keeps the page's default track off; a remembered language picks its track")
+    func rememberedChoiceBeatsDefault() {
+        let v = video([english, german])
+        #expect(
+            v.startingSubtitles(captionsAlwaysOn: false, preferredLanguages: [], remembered: .off, shownOnBegin: nil)
+                == nil)
+        #expect(
+            v.startingSubtitles(
+                captionsAlwaysOn: false, preferredLanguages: [], remembered: .track(0), shownOnBegin: nil) == 0)
+        #expect(
+            v.startingSubtitles(captionsAlwaysOn: false, preferredLanguages: [], remembered: nil, shownOnBegin: nil)
+                == 1)
     }
 
     @Test("A track the page shows wins, setting or not")
