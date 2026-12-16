@@ -27,11 +27,16 @@ public struct RemoteState: Codable, Sendable, Equatable {
         }
     }
 
+    /// A tab, with the tile the TV draws for its site without an icon, as for a favourite: absent
+    /// (no `color`) for a tab on the start page, which the TV draws as a house.
     public struct Tab: Codable, Sendable, Equatable {
         public var id: String
         public var title: String
         public var url: String
         public var active: Bool
+        public var letter: String?
+        public var color: String?
+        public var darkInk: Bool
     }
 
     /// A favourite as the TV's start page shows it: the tile's title, and the tile the TV draws
@@ -248,18 +253,28 @@ public struct RemoteState: Codable, Sendable, Equatable {
     /// while the profile is locked.
     public var filters: Int? = nil
 
-    /// A tab as the browser knows it.
+    /// A tab as the browser knows it, and the tile the TV draws for its site
+    /// (`SiteMonogram.phoneTile`): its letter (nil for the globe), its colour as `#RRGGBB` (nil on
+    /// the start page) and whether the letter is black.
     public struct TabInput: Sendable {
         public var id: UUID
         public var title: String
         public var url: URL?
         public var isPrivate: Bool
+        public var letter: String?
+        public var color: String?
+        public var darkInk: Bool
 
-        public init(id: UUID, title: String, url: URL?, isPrivate: Bool) {
+        public init(
+            id: UUID, title: String, url: URL?, isPrivate: Bool, letter: String?, color: String?, darkInk: Bool
+        ) {
             self.id = id
             self.title = title
             self.url = url
             self.isPrivate = isPrivate
+            self.letter = letter
+            self.color = color
+            self.darkInk = darkInk
         }
     }
 
@@ -302,7 +317,9 @@ public struct RemoteState: Codable, Sendable, Equatable {
         return RemoteState(
             page: page,
             tabs: tabs.filter { !$0.isPrivate }.map {
-                Tab(id: $0.id.uuidString, title: $0.title, url: $0.url?.absoluteString ?? "", active: $0.id == selected)
+                Tab(
+                    id: $0.id.uuidString, title: $0.title, url: $0.url?.absoluteString ?? "", active: $0.id == selected,
+                    letter: $0.letter, color: $0.color, darkInk: $0.darkInk)
             },
             favorites: favorites,
             prompt: prompt.map { Prompt(title: shownIsPrivate ? nil : $0.title, secure: $0.secure) },

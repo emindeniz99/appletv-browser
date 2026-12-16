@@ -44,3 +44,38 @@ import Testing
         #expect(try decode(#"{"id":"1","src":"https://e.com/a.mp4","rate":0}"#).rate == 1)
     }
 }
+
+/// Hold Select in the full-screen player to watch at double speed, and let go to go back: a quick
+/// way past a slow part without opening the speed menu. The rate the viewer chose must come back
+/// after the hold, and a hold must not start a paused video or speed up what cannot play fast.
+@Suite struct HeldDoubleSpeedTests {
+    @Test("A hold plays at 2× and the release goes back to the rate before it, a menu speed included")
+    func holdAndRelease() {
+        var hold = HeldDoubleSpeed()
+        #expect(hold.began(rate: 1, canPlayFast: true) == 2)
+        #expect(hold.isHeld)
+        #expect(hold.ended() == 1)
+        #expect(!hold.isHeld)
+        #expect(hold.began(rate: 1.25, canPlayFast: true) == 2)
+        #expect(hold.ended() == 1.25)
+    }
+
+    @Test(
+        "A paused video, or one that cannot play fast (a live stream at its edge), is left to the player's own Select")
+    func notWhenPausedOrSlowOnly() {
+        var hold = HeldDoubleSpeed()
+        #expect(hold.began(rate: 0, canPlayFast: true) == nil)
+        #expect(hold.began(rate: 1, canPlayFast: false) == nil)
+        #expect(!hold.isHeld)
+        // Nothing to give back for a hold that did nothing.
+        #expect(hold.ended() == nil)
+    }
+
+    @Test("A second start during a hold keeps the rate from before the first")
+    func secondStart() {
+        var hold = HeldDoubleSpeed()
+        _ = hold.began(rate: 1.5, canPlayFast: true)
+        #expect(hold.began(rate: 2, canPlayFast: true) == nil)
+        #expect(hold.ended() == 1.5)
+    }
+}

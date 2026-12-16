@@ -160,6 +160,11 @@ final class BrowserViewController: UIViewController {
     /// What the pill last saw of the shown tab, to tell a new site and a load's start and end.
     private var pillSite: String?
     private var pillSawLoading = false
+    /// The shown tab's load, for the pill's "Still loading" note (`StalledLoad`), the tab it is
+    /// about, and the look again when the note comes due.
+    private var stalledLoad = StalledLoad()
+    private var stalledLoadTab: UUID?
+    private var stalledLoadCheck: DispatchWorkItem?
     /// Smart focus: the arrow press or the swipe began with the page at its top, so an Up that
     /// finds nothing above raises the toolbar; one that scrolled first does not (fresh Up only).
     private var linkUpMayRaiseToolbar = false
@@ -3503,9 +3508,36 @@ final class BrowserViewController: UIViewController {
         if tab.progress != toolbarModel.progress { toolbarModel.progress = tab.progress }
         pill.update(
             url: shown, isPrivate: tab.isPrivate,
-            progress: tab.isLoading ? tab.progress : nil, siteColor: tab.isStartPage ? nil : tab.siteColor,
-            spokenMode: modeName)
+            progress: tab.isLoading ? tab.progress : nil, stalled: isLoadStalled(tab),
+            siteColor: tab.isStartPage ? nil : tab.siteColor, spokenMode: modeName)
         applyToolbar(focus)
+    }
+
+    /// Whether the shown tab's load made no progress for 15 s (`StalledLoad`): the pill then says
+    /// it is still loading and where Stop is, until the load moves or ends. Not over page media:
+    /// a stream can keep a load open as long as it plays. Looks again when the note comes due.
+    private func isLoadStalled(_ tab: BrowserTab) -> Bool {
+        let now = Date()
+        if stalledLoadTab != tab.id {
+            stalledLoad = StalledLoad()
+            stalledLoadTab = tab.id
+        }
+        stalledLoad.observe(isLoading: tab.isLoading && !tab.isStartPage, progress: tab.progress, now: now)
+        stalledLoadCheck?.cancel()
+        stalledLoadCheck = nil
+        if let due = stalledLoad.due(after: now) {
+            let check = DispatchWorkItem { [weak self] in
+                guard let self, let tab = self.currentTab, tab.id == self.stalledLoadTab else { return }
+                self.updateToolbar(for: tab)
+            }
+            stalledLoadCheck = check
+            DispatchQueue.main.asyncAfter(deadline: .now() + due.timeIntervalSince(now), execute: check)
+        }
+        let stalled = stalledLoad.isStalled(now: now, playingMedia: tab.isPlayingMedia)
+        if stalled, pill.isShowingStalledNote == false {
+            Diagnostics.log(.navigation, "Still loading: no progress for \(Int(StalledLoad.quietTime)) s")
+        }
+        return stalled
     }
 
     /// Shows what the state machine says, and moves focus where it says.
@@ -5379,11 +5411,13 @@ final class BrowserViewController: UIViewController {
 // MARK: - BrowserTabDelegate
 
 extension BrowserViewController: BrowserTabDelegate {
-    /// A link a private tab opens in a new tab stays private.
-    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool) {
+    /// A link a private tab opens in a new tab stays private. A `window.open` tab is its opener's
+    /// window, which keeps the opener's web view while it is open (`TabOpeners.hasOpenWindow`); a
+    /// `target=_blank` link or form opens without an opener in other browsers (`noopener`).
+    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool, scripted: Bool) {
         tabManager.newTab(
             url: url, select: !inBackground, after: tab, isPrivate: tabManager.opensPrivate(.link, from: tab),
-            openedBy: (tab, .link))
+            openedBy: (tab, scripted ? .window : .link))
         toast.show(String(localized: "Opened in New Tab"))
     }
 

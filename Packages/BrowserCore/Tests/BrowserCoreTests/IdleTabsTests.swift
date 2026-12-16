@@ -77,6 +77,16 @@ import Testing
         #expect(IdleTabs.keep(tab, now: now) == .typedText)
     }
 
+    /// A sign-in or payment page opened as a window hands its result back to the page that opened
+    /// it (`BroadcastChannel`, a `storage` event, a form the opener keeps): freed, the opener would
+    /// reload and lose what it was waiting with. TV Bro spares such a tab too.
+    @Test("A tab whose window is still open keeps its web view, however long ago it was shown")
+    func openerOfAnOpenWindowKept() {
+        var tab = idle(60)
+        tab.hasOpenWindow = true
+        #expect(IdleTabs.keep(tab, now: now) == .openWindow)
+    }
+
     /// The four-engine cap took these tabs' web views while the idle rule kept them
     /// (docs/bugs/2026-12-07-engine-cap-drops-kept-tabs.md).
     @Test("The cap always keeps the native player's tab, and typed text and media left playing while it has room")
@@ -94,6 +104,9 @@ import Testing
         var typed = recent
         typed.hasTypedText = true
         #expect(IdleTabs.capKeep(typed) == .kept)
+        var opener = recent
+        opener.hasOpenWindow = true
+        #expect(IdleTabs.capKeep(opener) == .kept)
         var gone = player
         gone.hasWebView = false
         #expect(IdleTabs.capKeep(gone) == .no)

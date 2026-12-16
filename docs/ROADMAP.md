@@ -1443,6 +1443,20 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   one agent; run it after this batch merges, so it sees the new defaults
   (owner, 2026-12-05: later).
 
+### Follow-ups from the 2026-12-17 batch
+
+- **Return a real web view from `createWebViewWith`**, so pop-up
+  sign-ins can answer through `window.opener`. Today a page's window is a
+  new tab with a web view of its own: `window.open` returns null, the
+  window has no `window.opener`, and a sign-in that hands its result back
+  by `postMessage` does not finish; many libraries report a blocked
+  pop-up. Keeping the opener's web view while its window is open landed
+  with this batch and is the first half
+  ([`engine.md`](engine.md#idle-tabs)). The second creates the tab's web
+  view from the configuration WebKit passes and gives it back, with the
+  pop-up rules unchanged; check a Google sign-in pop-up on a site that
+  offers one. No sign-in item on the roadmap covers it yet.
+
 ### Parked by the owner (2026-11-22)
 
 - **The name and the icon: decided on 2026-12-04.** The icon is Closest

@@ -147,7 +147,7 @@ def index(handler, query):
             ("/heavy", "Heavy JavaScript"),
             ("/webgpu", "WebGPU: navigator.gpu, an adapter, and a triangle read back (the -WBWebGPU probe)"),
             ("/shader-cache?mark=abc123", "A WebGL program named after the mark, compiled, drawn and timed (the GPU process's shared shader cache)"),
-            ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
+            ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start; ?window=1: window.open instead of a link)"),
             ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large, too many pages"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
@@ -1700,16 +1700,24 @@ def idle_probe(handler, query):
     # view (it loads again when shown) from one that kept it. ?audio=1 plays a looping tone from the
     # start, so the tab is left with its media playing. A link over the whole page opens
     # /idle-probe?id=<id>-opened in a new tab, so a test leaves the tab with Select wherever the
-    # pointer or the highlight is, not with Play/Pause (which pauses the tone).
+    # pointer or the highlight is, not with Play/Pause (which pauses the tone). ?window=1 makes it a
+    # button whose click calls window.open instead, so the new tab is the page's window and the
+    # probe tab its opener, which keeps its web view while the window is open.
     probe = query.get("id", [""])[0]
     if not re.fullmatch(r"[A-Za-z0-9-]{1,60}", probe):
         probe = "none"
     audio = '<audio autoplay loop src="/test.mp4"></audio>' if query.get("audio", [""])[0] == "1" else ""
+    style = "position:fixed; inset:0; padding-top:300px; text-align:center; font-size:60px"
+    if query.get("window", [""])[0] == "1":
+        opener = (
+            f'<div role="button" onclick="window.open(\'/idle-probe?id={probe}-opened\')" style="{style}">'
+            "Open a window</div>"
+        )
+    else:
+        opener = f'<a href="/idle-probe?id={probe}-opened" target="_blank" style="{style}">Open a new tab</a>'
     return page(
         "Idle probe",
-        f'<a href="/idle-probe?id={probe}-opened" target="_blank" style="position:fixed; inset:0;'
-        ' padding-top:300px; text-align:center; font-size:60px">Open a new tab</a>'
-        f"<p>Probe {probe}.</p>{audio}"
+        f"{opener}<p>Probe {probe}.</p>{audio}"
         "<script>window.addEventListener('pageshow', function() {"
         f"fetch('/idle-probe/report?id={probe}'); }});</script>",
     )

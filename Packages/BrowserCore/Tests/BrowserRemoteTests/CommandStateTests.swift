@@ -128,8 +128,12 @@ import Testing
 
     private var tabs: [RemoteState.TabInput] {
         [
-            .init(id: normal, title: "News", url: URL(string: "https://news.example/a"), isPrivate: false),
-            .init(id: secret, title: "Private thing", url: URL(string: "https://private.example/x"), isPrivate: true),
+            .init(
+                id: normal, title: "News", url: URL(string: "https://news.example/a"), isPrivate: false, letter: "N",
+                color: "#33C773", darkInk: false),
+            .init(
+                id: secret, title: "Private thing", url: URL(string: "https://private.example/x"), isPrivate: true,
+                letter: "P", color: "#FAC733", darkInk: true),
         ]
     }
 
@@ -182,6 +186,23 @@ import Testing
         #expect(sent[0]["letter"] as? String == "E" && sent[0]["color"] as? String == "#33C773")
         #expect(sent[0]["darkInk"] as? Bool == false)
         #expect(sent[1]["letter"] == nil && sent[1]["color"] as? String == "#48484A", "the globe")
+    }
+
+    // The phone drew tab tiles from its own eight colours after the favourites had moved to the
+    // TV's (walkthrough follow-up, 2026-12-17): a site's tile differed between the two lists.
+    @Test("A tab goes out with the TV's tile, as a favourite does; a tab on the start page has none")
+    func tabTile() throws {
+        let start = UUID()
+        let input =
+            tabs + [
+                .init(id: start, title: "", url: nil, isPrivate: false, letter: nil, color: nil, darkInk: false)
+            ]
+        let state = RemoteState.make(tabs: input, selected: normal, favorites: [], prompt: nil, media: nil)
+        let sent = try #require(state.message["tabs"] as? [[String: Any]])
+        #expect(sent.count == 2, "the private tab stays off the phone, tile and all")
+        #expect(sent[0]["letter"] as? String == "N" && sent[0]["color"] as? String == "#33C773")
+        #expect(sent[0]["darkInk"] as? Bool == false)
+        #expect(sent[1]["color"] == nil && sent[1]["letter"] == nil, "the start page: the phone draws the house")
     }
 
     @Test("Over a private tab the Page tab has no site name and no value for what it cannot change")

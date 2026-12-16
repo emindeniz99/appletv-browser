@@ -13,8 +13,9 @@
 //  Freeing is never worth losing what the user would notice: the tab on screen, a page loading,
 //  sound or a video that goes on (Keep Playing behind another tab, or the page's media suspended
 //  with the tab and playing on when it is shown), the tab whose video is in the native player or in
-//  Picture in Picture (it takes the video's time back when the player closes), and text the user
-//  typed into the page (a reload would empty the field).
+//  Picture in Picture (it takes the video's time back when the player closes), text the user
+//  typed into the page (a reload would empty the field), and a page whose window is still open (a
+//  sign-in or payment window; the page waits for what it brings back).
 //
 
 import Foundation
@@ -50,10 +51,13 @@ public enum IdleTabs {
         public var holdsNativePlayer: Bool
         /// The user typed into a field of the page on screen (the app's text prompt filled it).
         public var hasTypedText: Bool
+        /// A window the page opened is still open (`TabOpeners.hasOpenWindow`).
+        public var hasOpenWindow: Bool
 
         public init(
             hasWebView: Bool, isShown: Bool, lastShown: Date, isLoading: Bool = false, playsBehind: Bool = false,
-            hasPlayingMedia: Bool = false, holdsNativePlayer: Bool = false, hasTypedText: Bool = false
+            hasPlayingMedia: Bool = false, holdsNativePlayer: Bool = false, hasTypedText: Bool = false,
+            hasOpenWindow: Bool = false
         ) {
             self.hasWebView = hasWebView
             self.isShown = isShown
@@ -63,12 +67,14 @@ public enum IdleTabs {
             self.hasPlayingMedia = hasPlayingMedia
             self.holdsNativePlayer = holdsNativePlayer
             self.hasTypedText = hasTypedText
+            self.hasOpenWindow = hasOpenWindow
         }
     }
 
     /// Why a tab keeps its web view.
     public enum Keep: Equatable, Sendable {
         case noWebView, shown, recentlyShown, loading, playsBehind, playingMedia, nativePlayer, typedText
+        case openWindow
     }
 
     /// Why `tab` keeps its web view at `now`, or nil when it may give it up.
@@ -81,18 +87,19 @@ public enum IdleTabs {
         if tab.holdsNativePlayer { return .nativePlayer }
         if tab.hasPlayingMedia { return .playingMedia }
         if tab.hasTypedText { return .typedText }
+        if tab.hasOpenWindow { return .openWindow }
         return nil
     }
 
     /// Whether the four-engine cap (`LiveEngines`) leaves `tab`'s web view alone past the four: the
-    /// native player's tab always, media playing when it was left and typed text while there is
-    /// room (`LiveEngines.extra`). The cap took them until 2026-12-08
+    /// native player's tab always, media playing when it was left, typed text and the opener of an
+    /// open window while there is room (`LiveEngines.extra`). The cap took them until 2026-12-08
     /// (docs/bugs/2026-12-07-engine-cap-drops-kept-tabs.md). Time plays no part. A page loading
     /// and sound playing behind refuse by themselves (`BrowserTab.suspend`), and a memory warning
     /// still frees every background tab.
     public static func capKeep(_ tab: Tab) -> LiveEngineKeep {
         guard tab.hasWebView else { return .no }
         if tab.holdsNativePlayer { return .always }
-        return tab.hasPlayingMedia || tab.hasTypedText ? .kept : .no
+        return tab.hasPlayingMedia || tab.hasTypedText || tab.hasOpenWindow ? .kept : .no
     }
 }

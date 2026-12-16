@@ -57,11 +57,15 @@ public enum BackPress: Equatable, Sendable {
 
 /// Which tab opened which, for Back on a tab's first page. A link in a new tab and `window.open`
 /// keep their opener while the tab stays on its first page; a New Tab counts as opened by the tab
-/// you were on only until it loads a page.
+/// you were on only until it loads a page. A page's window also keeps its opener's web view while
+/// it is open (`hasOpenWindow`, `IdleTabs`).
 public struct TabOpeners<ID: Hashable & Sendable>: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
-        /// A link that opens in a new tab, or the page's `window.open`.
+        /// A link opened in a new tab (the user's, or a `target=_blank` link or form), or a
+        /// userscript's tab.
         case link
+        /// A window the page's script opened (`window.open`).
+        case window
         /// New Tab, from the toolbar or the menu.
         case newTab
     }
@@ -82,6 +86,11 @@ public struct TabOpeners<ID: Hashable & Sendable>: Equatable, Sendable {
 
     /// The tab that opened `tab`, if it is still open.
     public func opener(of tab: ID) -> ID? { openers[tab]?.opener }
+
+    /// Whether a window `tab`'s page opened is still open.
+    public func hasOpenWindow(_ tab: ID) -> Bool {
+        openers.values.contains { $0.opener == tab && $0.kind == .window }
+    }
 
     /// `tab` loaded a page: a New Tab is no longer the opener's.
     public mutating func loadedPage(_ tab: ID) {

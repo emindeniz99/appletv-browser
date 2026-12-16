@@ -739,6 +739,33 @@ nonisolated final class PlaybackHardening: XCTestCase {
         print("WB-FRESH-LINK \(measured.joined(separator: " | "))")
     }
 
+    /// Select held in the native player plays at double speed until it is let go, then the speed
+    /// from before comes back (docs/remote-controls.md, In the native player). The hold is the
+    /// player's alone: the browser's held-Select menu does not open under it, and the player stays
+    /// up. A short press after it is still AVKit's own, with no hold of ours.
+    @MainActor
+    func testHeldSelectPlaysTheNativePlayerAtDoubleSpeed() throws {
+        let app = launch(page: "/video")
+        let container = clearAppLog()
+        openNativePlayer(app)
+        // Past the transport bar the player shows when it opens: with it up, Select is its control's.
+        Thread.sleep(forTimeInterval: 6)
+        XCUIRemote.shared.press(.select, forDuration: 2.5)
+        Thread.sleep(forTimeInterval: 1)
+        var text = appLog(container)
+        XCTAssertTrue(text.contains("Native player: 2× while Select is held"), "the hold did not play at 2×")
+        XCTAssertTrue(text.contains("Native player: Select let go, back to 1×"), "the release did not go back to 1×")
+        expectFocus(app, notOn: Self.surface, "the native player after the hold")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "the hold opened a menu under the player")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1.5)
+        text = appLog(container)
+        XCTAssertEqual(
+            text.components(separatedBy: "while Select is held").count - 1, 1, "a short press started a hold")
+        expectFocus(app, notOn: Self.surface, "the native player after a short press")
+        pressMenu(app, until: [Self.surface])
+    }
+
     /// A media playlist that answers 503 once: the loader asks it again a second later itself,
     /// so the item never fails and the ladder never starts over.
     @MainActor

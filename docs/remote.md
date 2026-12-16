@@ -652,7 +652,11 @@ three directions of the
   fills nothing. The address follows the same rule as the title: no
   separate choice for it (decided 2026-11-15, when the field began to
   fill). While a profile waits for its PIN there is no `page` either.
-- **Tabs:** the TV's normal tabs (select, close), New Tab, Tab History and
+- **Tabs:** the TV's normal tabs (select, close), each with the same tile
+  its site's favourite has: the TV sends the letter, colour and ink of
+  `SiteMonogram`, the globe for an address, and nothing for a tab on the
+  start page, which gets the house the TV's sidebar draws (the phone's own
+  eight colours went on 2026-12-17). New Tab, Tab History and
   Library, a sheet with the profile's favourites, bookmarks, history and
   website settings ([The Library on the phone](#the-library-on-the-phone)).
 - **Media:** Now Playing: the seek bar, back and forward 10 s, and

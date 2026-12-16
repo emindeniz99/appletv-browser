@@ -64,11 +64,18 @@ export interface Page {
   url: string;
 }
 
+/** A tab, with the tile the TV draws for its site, as for a favourite (SiteMonogram.phoneTile). */
 export interface Tab {
   id: string;
   title: string;
   url: string;
   active: boolean;
+  /** The tile's letter; absent for the globe (an address, localhost) and the start page. */
+  letter?: string;
+  /** The tile's colour, `#RRGGBB`; absent for a tab on the start page, which the TV draws as a house. */
+  color?: string;
+  /** The letter is black on a light colour, as on the TV. */
+  darkInk: boolean;
 }
 
 /** A favourite as the TV's start page shows it, with the tile the TV draws (SiteMonogram.phoneTile). */
