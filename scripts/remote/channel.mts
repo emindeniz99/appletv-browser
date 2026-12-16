@@ -23,7 +23,7 @@ export type Message = { t: string; [field: string]: any };
 
 /** What the TV publishes (RemoteState and RemoteScreen in BrowserRemote); optionals are left out
  *  when empty. */
-export interface Tab { id: string; title: string; url: string; active: boolean }
+export interface Tab { id: string; title: string; url: string; active: boolean; letter?: string; color?: string; darkInk: boolean }
 export interface ScreenControl { l: string; v?: string; h?: string; k: string; f?: boolean; d?: boolean; s?: boolean; x?: boolean }
 export interface Screen { id: number; sections: { title?: string; controls: ScreenControl[] }[] }
 export interface SiteSetting { key: string; value?: string; fallback?: string; enabled: boolean; choices?: string[] }

@@ -92,7 +92,11 @@ import Testing
         var media = RemoteState.Media(title: "Film", playing: true, time: 10, duration: 100, rate: 1, native: true)
         media.subtitle = subtitle
         return RemoteState.make(
-            tabs: [.init(id: tab, title: "Film", url: URL(string: "https://film.example/watch"), isPrivate: isPrivate)],
+            tabs: [
+                .init(
+                    id: tab, title: "Film", url: URL(string: "https://film.example/watch"), isPrivate: isPrivate,
+                    letter: "F", color: "#33C773", darkInk: false)
+            ],
             selected: tab, favorites: [], prompt: nil, media: media)
     }
 

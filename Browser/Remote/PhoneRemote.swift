@@ -1357,8 +1357,12 @@ final class PhoneRemote {
         let manager = browser.tabManager
         let entry = browser.presentedViewController as? PageEntryViewController
         var state = RemoteState.make(
-            tabs: manager.tabs.map {
-                RemoteState.TabInput(id: $0.id, title: $0.displayTitle, url: $0.url, isPrivate: $0.isPrivate)
+            tabs: manager.tabs.map { tab in
+                // The tile the TV draws for the tab's site, as for a favourite; none on the start page.
+                let tile = tab.url.map { SiteMonogram.of(host: URLResolver.displayHost($0)).phoneTile }
+                return RemoteState.TabInput(
+                    id: tab.id, title: tab.displayTitle, url: tab.url, isPrivate: tab.isPrivate, letter: tile?.letter,
+                    color: tile?.color, darkInk: tile?.darkInk ?? false)
             },
             selected: manager.selectedTab?.id,
             favorites: StartPageShelf.shownFavorites(LibraryStore.shared.favorites).map {
