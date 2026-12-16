@@ -114,8 +114,22 @@ other update past the seven days: uv 0.13.13, React Aria 1.23.0,
 cryptography 51.0.1 and idna 3.21, lucide-react 1.88.0, autoconsent
 18.19.0, swift-psl 1.1.215, jdx/mise-action 5.5.0 and mise 2026.12.4 in CI
 ([note](research/2026-12-08-dependencies.md#2026-12-13-updates-taken)).
-Still waiting: ClearURLs `c10b137` (2026-12-14) and `@adguard/scriptlets`
-3.0.0 (2026-12-17). Released as
+On 2026-12-16 the next round
+([note](research/2026-12-08-dependencies.md#2026-12-16-updates-taken)):
+ClearURLs `c10b137`, autoconsent 18.22.0, lucide-react 1.89.0, swift-psl
+1.1.218, SafariConverterLib 4.3.3, zeroconf 0.154.1 and protobuf 7.37.0,
+jdx/mise-action 5.6.0, release-please-action 5.0.1 and mise 2026.12.6 in
+CI. Still waiting, with the time each passes (UTC): SafariConverterLib
+4.3.4 (2026-12-17 07:44, a hand merge of one local change), `@types/node`
+26.6.12 (2026-12-17 11:38), `@adguard/scriptlets` 3.0.0 (2026-12-17
+15:09; read ahead in its [audit](audits/2026-12-16-scriptlets-3.0.0.md):
+exclude the new `cxense`, which fetches by itself), uv 0.13.14
+(2026-12-17 15:16), `@google/design.md` 0.5.0 (2026-12-17 16:19), idna
+3.22 (2026-12-17 23:00), acorn 8.19.2 and
+autoconsent 18.23.0 (2026-12-18), ClearURLs `dd46755` and tinytag 2.3.3
+(2026-12-19), release-please-action 5.0.3 and Xcode 27.3 (2026-12-21),
+Python 3.14.11 (2026-12-22, when its standalone build is seven days old)
+and jdx/mise-action 5.6.2 (2026-12-23); the rest in the note. Released as
 [0.5.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.0)
 on 2026-12-06 (`8522640a`), everything below up to the 2026-12-03 round.
 
