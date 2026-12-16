@@ -1,6 +1,6 @@
 # Site icons outlived Clear History
 
-Status: open
+Status: fixed (a363b80e)
 
 Found by reading, in the tracked-sources check of 2026-12-17
 ([`research/2026-12-17-tracked-sources.md`](../research/2026-12-17-tracked-sources.md#2-site-icons-outlive-clear-history)),

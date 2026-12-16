@@ -1,6 +1,6 @@
 # The TV's own text sends you to Settings pages that are now rows of General
 
-Status: open
+Status: fixed (11a3f716)
 
 Found in the tracked-sources check of 2026-12-17
 ([`research/2026-12-17-tracked-sources.md`](../research/2026-12-17-tracked-sources.md)),
