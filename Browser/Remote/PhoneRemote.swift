@@ -865,6 +865,10 @@ final class PhoneRemote {
                 } else {
                     browser.currentTab?.load(input: text)
                 }
+                // The page the phone opened is what the viewer looks at now: the sidebar and the
+                // toolbar close over it, as for a page chosen on the TV. The sidebar stayed open
+                // over the new page (first-time walkthrough, 2026-12-16).
+                browser.pageChosen()
             }
         case .type(let text, let submit):
             guard let entry = browser.presentedViewController as? PageEntryViewController else {
@@ -888,7 +892,10 @@ final class PhoneRemote {
             guard let favorite = LibraryStore.shared.favorites.first(where: { $0.id == id }) else {
                 return notice("favorite-gone", to: client)
             }
-            whenFree(browser, client) { browser in browser.currentTab?.load(favorite.url) }
+            whenFree(browser, client) { browser in
+                browser.currentTab?.load(favorite.url)
+                browser.pageChosen()
+            }
         case .favorite(let edit):
             if let code = bookmarks.edit(edit, in: browser) { notice(code, to: client) }
         case .bookmarks(let transfer):
