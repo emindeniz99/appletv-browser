@@ -1199,10 +1199,12 @@ extension NativeVideoPlayer {
         controller.view.addGestureRecognizer(speedHold)
         guard let overlay = controller.contentOverlayView else { return }
         speedBadge.text = PlaybackSpeed.name(of: HeldDoubleSpeed.rate)
-        speedBadge.font = .systemFont(ofSize: 29, weight: .semibold)
-        speedBadge.textColor = .white
-        // DESIGN.md's badge-disc: black at 60 %, as on a picture in either appearance.
-        speedBadge.backgroundColor = UIColor(white: 0, alpha: 0.6)
+        speedBadge.font = .preferredFont(forTextStyle: .headline)
+        speedBadge.adjustsFontForContentSizeCategory = true
+        // On `badge-disc`, which sits on the picture in either appearance, the label keeps its Dark
+        // value (DESIGN.md, Colors).
+        speedBadge.textColor = UIColor(Theme.color(.primary, in: .dark))
+        speedBadge.backgroundColor = Theme.uiColor(.badgeDisc)
         speedBadge.layer.cornerCurve = .continuous
         speedBadge.clipsToBounds = true
         speedBadge.isHidden = true
