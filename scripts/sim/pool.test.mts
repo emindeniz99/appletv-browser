@@ -7,7 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pool, Pool, PoolError, portBases, resultOf, slimProfiles, type Result, type Tools } from './pool.mts';
@@ -32,8 +32,10 @@ type FakeSim = {
   name: string; udid: string; state: string; apps: string[]; slim: boolean;
   /** Takes no `axe key` presses until it is shut down (the bug), while the screen still reads. */
   deaf: boolean;
-  /** Which row of Settings has the focus, which the tree shows once Settings is in front. */
+  /** Which row of Settings has the focus, which the screen shows once Settings is in front. */
   focus: number;
+  /** `simctl io screenshot` fails for it. */
+  blind?: boolean;
 };
 
 /** simctl as far as the pool uses it: a device list, create, boot, the installed apps; and simslim:
@@ -71,8 +73,11 @@ function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true, axe
         const udid = args[args.indexOf('--udid') + 1];
         const target = sims.find((sim) => sim.udid === udid);
         if (args[0] === 'key' && target && !target.deaf) target.focus += args[1] === '81' ? 1 : -1; // Down, Up
-        // The tree is what describe-ui prints: the focus shows in it, an idle screen does not change.
-        return ok(`{"screen":"Settings","focus":${target?.focus ?? 0}}`);
+        // axe 2.2 reads no Apple TV screen (docs/bugs/2026-12-16-axe-refuses-tvos-screenshots.md).
+        if (args[0] === 'describe-ui' || args[0] === 'screenshot') {
+          return { status: 1, stdout: '', stderr: 'Error: This simulator has no built-in touch display, as on Apple TV.' };
+        }
+        return ok();
       }
       const [, verb, ...rest] = args;
       calls.push(`${verb} ${rest.join(' ')}`);
@@ -98,6 +103,13 @@ function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true, axe
         case 'listapps': {
           const apps = byUdid(rest[0]).apps.map((app) => [app, { ApplicationType: 'User' }]);
           return ok(JSON.stringify(Object.fromEntries([...apps, ['com.apple.TVSettings', { ApplicationType: 'System' }]])));
+        }
+        case 'io': {
+          // `simctl io <udid> screenshot <file>`: the focus shows on screen; an idle screen does not change.
+          const [udid, , file] = rest;
+          if (byUdid(udid).blind) return { status: 1, stdout: '', stderr: 'no screenshot' };
+          writeFileSync(file, `Settings, focus on row ${byUdid(udid).focus}`);
+          return ok();
         }
         case 'uninstall':
           byUdid(rest[0]).apps = byUdid(rest[0]).apps.filter((app) => app !== rest[1]);
@@ -297,12 +309,35 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.logs.filter((line) => /key presses/.test(line))).toEqual([`WB-Pool-tv1 takes key presses`]);
   });
 
+  // axe 2.2 refused to read an Apple TV's screen, and the check then handed out every simulator
+  // unchecked while saying it took key presses (docs/bugs/2026-12-16-axe-refuses-tvos-screenshots.md).
+  devlockTest('the check reads the screen through simctl, so it still finds a simulator that takes no key presses', async () => {
+    const mac = fakeMac(lockDir);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    expect(mac.calls.some((call) => call.startsWith(`io ${udid} screenshot`))).toBe(true);
+    expect(mac.calls.some((call) => call.includes('describe-ui'))).toBe(false);
+  });
+
+  devlockTest('a screen that cannot be read is said to be unchecked, never to take key presses', async () => {
+    const mac = fakeMac(lockDir);
+    const run = mac.tools.run;
+    mac.tools.run = (command, args, options) => {
+      const result = run(command, args, options);
+      if (args[1] === 'bootstatus') mac.sim('WB-Pool-tv1').blind = true;
+      return result;
+    };
+    await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    expect(mac.logs.filter((line) => /key presses/.test(line))).toEqual([
+      `WB-Pool-tv1's screen could not be read: key presses are not checked`]);
+    expect(mac.calls.some((call) => call.startsWith('shutdown'))).toBe(false);
+  });
+
   devlockTest('a holder who claims again keeps its app: no key check, no Settings in front of it', async () => {
     const mac = fakeMac(lockDir);
     await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     mac.calls.length = 0;
     await new Pool('first-agent-task', mac.tools).claim('tv', 'one, again');
-    expect(mac.calls.some((call) => call.startsWith('axe') || call.includes('com.apple.TVSettings'))).toBe(false);
+    expect(mac.calls.some((call) => call.startsWith('axe') || call.startsWith('io ') || call.includes('com.apple.TVSettings'))).toBe(false);
   });
 
   devlockTest('the iPhone simulator has no key check, and a Mac without axe still gets its simulator', async () => {

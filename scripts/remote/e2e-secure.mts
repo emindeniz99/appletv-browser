@@ -658,6 +658,21 @@ async function checkBookmarks(page: Page) {
   await watcher.until(() => true);
   const seen = (): State | null => watcher.state;
   const favorites = () => seen()?.favorites ?? [];
+  // The state carries the start page's favourites only (StartPageShelf.shownFavorites); a file's
+  // favourites go after the others, past the shelf on a profile with many, so these checks read the
+  // whole list from the Library.
+  type Favorite = { id: string; title: string; url: string };
+  let library: Favorite[] = [];
+  const allFavorites = async (test: (list: Favorite[]) => boolean = () => true): Promise<Favorite[] | null> => {
+    for (let i = 0; i < 40; i++) {
+      const answer = watcher.next((m) => m.t === 'lib' && m.op === 'bookmarks', 8000);
+      watcher.send({ t: 'lib', op: 'bookmarks' });
+      library = (((await answer)?.items ?? []) as (Favorite & { fav: boolean })[]).filter((b) => b.fav);
+      if (test(library)) return library;
+      await sleep(200);
+    }
+    return null;
+  };
   const stamp = Date.now();
   const onTV = `${loaderOrigin}/?favorite-${stamp}`;
   const a = `http://a.example/?e2e-${stamp}`;
@@ -684,10 +699,15 @@ async function checkBookmarks(page: Page) {
   const added = await watcher.until((s) => s.favorites.some((f) => f.url === onTV), 8000);
   check('Tabs > Library > Favorites adds the page on the TV as a favourite', sheet !== null && !!added,
     `${favorites().length} favorites`);
+  // The phone drew its own letters and colours (first-time walkthrough, 2026-12-16, finding 14).
+  const tile = favorites().find((f) => f.url === onTV);
+  check('the phone gets the start page\'s favourites with the TV\'s tiles: two rows at most, an address on the globe',
+    favorites().length <= 12 && favorites()[0]?.url === onTV && tile?.letter === undefined && tile?.color === '#48484A'
+      && favorites().every((f) => /^#[0-9A-F]{6}$/.test(f.color)), JSON.stringify(tile));
   await libraryPage('bookmarks');
   await page.until("document.getElementById('importButton')", 5000);
 
-  const before = favorites().map((f) => f.url);
+  const before = (await allFavorites())?.map((f) => f.url) ?? [];
   const file = ['<!DOCTYPE NETSCAPE-Bookmark-file-1>', `<!-- ${'x'.repeat(25000)} -->`, '<DL><p>',
     '<DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bookmarks bar</H3>', '<DL><p>',
     `<DT><A HREF="${a}" ICON="data:image/png;base64,${'A'.repeat(40000)}">Imported A</A>`,
@@ -708,21 +728,21 @@ async function checkBookmarks(page: Page) {
   check('a bookmark file goes in parts, icons left out, and the TV previews it: 2 new, 1 already there, 1 skipped',
     JSON.stringify(parts) === "[0,1,2]" && counts.favorites === 2 && counts.duplicates === 1 && counts.skipped === 1
       && Object.keys(counts).length === 3
-      && JSON.stringify(favorites().map((f) => f.url)) === JSON.stringify(before),
+      && JSON.stringify((await allFavorites())?.map((f) => f.url)) === JSON.stringify(before),
     `parts ${JSON.stringify(parts)}, preview ${JSON.stringify(counts)}`);
   await page.run("document.getElementById('importAdd')?.click(); return true;");
-  const merged = await watcher.until((s) => s.favorites.some((f) => f.url === a) && s.favorites.some((f) => f.url === b), 8000);
+  const merged = await allFavorites((list) => list.some((f) => f.url === a) && list.some((f) => f.url === b));
   const done = await page.until("document.querySelector('#importStatus[data-phase=done]')", 5000);
   check('Add merges it into the profile: the new favourites after the others, in the file\'s order',
-    !!merged && done !== null && JSON.stringify(favorites().map((f) => f.url)) === JSON.stringify([...before, a, b]),
-    JSON.stringify(favorites().map((f) => f.url).slice(-3)));
+    !!merged && done !== null && JSON.stringify(library.map((f) => f.url)) === JSON.stringify([...before, a, b]),
+    JSON.stringify(library.map((f) => f.url).slice(-3)));
   await page.run("document.getElementById('importClose')?.click(); return true;");
 
   // Each row's "…" menu holds its edits (Library > Favorites). A closed dialog stays in the page while
   // its exit animation waits, which never runs in a window nobody sees: $live skips it.
   await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
   await libraryPage('favorites');
-  const id = (url: string) => favorites().find((f) => f.url === url)?.id ?? '';
+  const id = (url: string) => library.find((f) => f.url === url)?.id ?? '';
   const press = async (url: string, item: string) => {
     await page.until(`$live('[data-bm="${id(url)}"] [data-action=menu]')`, 5000);
     await page.run(`$live('[data-bm="${id(url)}"] [data-action=menu]').click(); return true;`);
@@ -736,10 +756,10 @@ async function checkBookmarks(page: Page) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await new Promise((done) => setTimeout(done, 100));
     $live('#libEditSave').click(); return true;`);
-  const renamed = await watcher.until((s) => s.favorites.find((f) => f.url === a)?.title === 'Renamed A', 8000);
-  check('a rename from the phone reaches the TV, trimmed', !!renamed, favorites().find((f) => f.url === a)?.title);
+  const renamed = await allFavorites((list) => list.find((f) => f.url === a)?.title === 'Renamed A');
+  check('a rename from the phone reaches the TV, trimmed', !!renamed, library.find((f) => f.url === a)?.title);
   await press(b, 'up');
-  const moved = await watcher.until((s) => s.favorites.findIndex((f) => f.url === b) < s.favorites.findIndex((f) => f.url === a), 8000);
+  const moved = await allFavorites((list) => list.findIndex((f) => f.url === b) < list.findIndex((f) => f.url === a));
   check('Move Up puts the favourite one place earlier on the TV', !!moved);
   await libraryPage('bookmarks');
   await page.until("document.getElementById('exportButton')", 5000);
@@ -763,12 +783,12 @@ async function checkBookmarks(page: Page) {
     await press(url, 'delete');
     await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
     await page.run("$live('[role=alertdialog] .btn.danger').click(); return true;");
-    await watcher.until((s) => !s.favorites.some((f) => f.url === url), 8000);
+    await allFavorites((list) => !list.some((f) => f.url === url));
     await page.until("!$live('[role=alertdialog]')", 3000);
   }
   check('Delete, after its question, removes each favourite from the TV: nothing this check added is left',
-    JSON.stringify(favorites().map((f) => f.url)) === JSON.stringify(before.filter((url) => url !== onTV)),
-    `${favorites().length} favorites`);
+    JSON.stringify(library.map((f) => f.url)) === JSON.stringify(before.filter((url) => url !== onTV)),
+    `${library.length} favorites`);
   await page.run("$live('#librarySheet .sheet-head button[aria-label]:last-child')?.click(); return true;");
   if (tvTab) watcher.send({ t: 'tab', op: 'close', id: tvTab });
 }

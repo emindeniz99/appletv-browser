@@ -5,7 +5,7 @@ const de: Record<string, string> = {
   "offline": "Nicht mit dem Apple TV verbunden, neuer Versuch …",
   "unreachable": "Das Apple TV ist nicht erreichbar. Zeigt es einen neuen Code, scanne ihn erneut.",
   "unpairedTitle": "Nicht gekoppelt",
-  "unpairedText": "Öffne auf dem Apple TV das Menü, wähle „Telefon-Fernbedienung“ und scanne den Code mit der Kamera deines Telefons.",
+  "unpairedText": "Öffne auf dem Apple TV Einstellungen > Telefon-Fernbedienung > Telefon koppeln und scanne den Code mit der Kamera deines Telefons.",
   "forgotten": "Das Apple TV hat dieses Telefon vergessen. Scanne den Code auf dem Apple TV erneut.",
   "full": "Das Apple TV hat so viele Telefone gekoppelt, wie es kann. Entferne eines unter Einstellungen > Telefon-Fernbedienung und scanne dann den Code erneut.",
   "used": "Dieser Code wurde schon verwendet. Scanne den Code auf dem Apple TV erneut.",

@@ -73,7 +73,12 @@ import Testing
         let media = RemoteState.Media(title: "Film", playing: true, time: 3, duration: 10, rate: 1, native: false)
         let site = RemoteState.Site(name: "bank.example", isPrivate: false, zoom: 1, settings: [], actions: [:])
         let state = RemoteState.make(
-            tabs: tabs, selected: tab, favorites: [(UUID(), "Mail", URL(string: "https://mail.example")!)],
+            tabs: tabs, selected: tab,
+            favorites: [
+                .init(
+                    id: UUID(), title: "Mail", url: URL(string: "https://mail.example")!, letter: "M", color: "#33C773",
+                    darkInk: false)
+            ],
             prompt: (title: "Password", secure: true), media: media, site: site, profile: kids,
             profiles: [me, kids], pin: .init(profile: "Kids", digits: 1, step: .current), locked: true)
         #expect(state.page == nil && state.tabs.isEmpty && state.favorites.isEmpty)

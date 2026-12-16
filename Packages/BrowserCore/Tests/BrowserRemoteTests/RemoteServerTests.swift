@@ -435,6 +435,36 @@ private final class Received: Sendable {
         #expect(free.count == 3 && free.last == .newTab)
     }
 
+    /// One PIN (owner, 2026-12-17; first-time walkthrough, 2026-12-16, finding 9): the TV took the
+    /// profile's PIN, so a paired phone gets the profile with no prompt of its own, and asks again
+    /// as soon as the TV locks.
+    @Test("While the TV has the profile open with its PIN a paired phone works; once the TV locks it is locked")
+    func tvUnlockReachesPairedPhones() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        server.setSessionLocks(required: true, relock: true)
+        let (client, challenge) = try await pair(port: port)
+        client.send(frame(["t": "tab", "op": "new"], challenge: challenge, counter: 1))
+        let refused = try #require(await nextMessage(client, key: pairing.key))
+        #expect(refused["code"] as? String == "locked", "before the TV took the PIN")
+
+        // The PIN typed on the TV: no prompt on the phone, its command reaches the app.
+        server.setSessionLocks(required: true, relock: false, tvUnlocked: true)
+        client.send(frame(["t": "tab", "op": "new"], challenge: challenge, counter: 2))
+        let ran = await waitFor(received, count: 1)
+        #expect(ran == [.newTab], "the paired phone still had to type the PIN")
+        server.broadcast(["t": "state", "tabs": ["page"]], locked: ["t": "state", "phoneLocked": true])
+        let state = try #require(await nextState(client))
+        #expect(state["tabs"] != nil && state["phoneLocked"] == nil)
+
+        // Lock After: the TV locks, and so does the phone that never typed the PIN.
+        server.setSessionLocks(required: true, relock: true)
+        client.send(frame(["t": "tab", "op": "new"], challenge: challenge, counter: 3))
+        let relocked = try #require(await nextMessage(client, key: pairing.key))
+        #expect(relocked["code"] as? String == "locked", "the phone kept the profile after the TV locked")
+        #expect(received.commands.withLock { $0 }.count == 1)
+    }
+
     /// The app runs a command on the main thread some time after the server let it through: a
     /// profile switch or Lock After in between locked the session, and the command must not run
     /// against the profile that now needs the PIN

@@ -140,6 +140,15 @@ and English) and fails on:
 - a shipped language with no `PageWords/<lang>.json`, a file that lacks a
   list English's file has, a list with no source (or, when empty, no
   reason), or a file for a language not in knownRegions.
+- a place on the TV that the panel or the loader names and the app does not
+  have. A path such as "Settings > Phone Remote > Pair a Phone" starts at a
+  page of `SettingsPage` (`Browser/UI/SettingsView.swift`), every later name
+  is a label of the Localizable catalog, and each language's text holds that
+  language's labels from the catalog (the word Settings itself may be
+  inflected, as Russian does). "The menu", which went in design stage 6d,
+  fails outright. The phone's "Not paired" page sent people to it until
+  2026-12-17
+  ([`2026-12-16-unpaired-page-names-a-removed-menu.md`](bugs/2026-12-16-unpaired-page-names-a-removed-menu.md)).
 - a label wider than the place that draws it on one line, in English or
   any shipped language. `TIGHT` in `l10n.py` lists those places with the
   room each has; `measure.swift` measures every label in one run, in the

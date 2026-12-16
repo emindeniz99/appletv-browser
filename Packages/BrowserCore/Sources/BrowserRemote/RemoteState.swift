@@ -34,10 +34,25 @@ public struct RemoteState: Codable, Sendable, Equatable {
         public var active: Bool
     }
 
+    /// A favourite as the TV's start page shows it: the tile's title, and the tile the TV draws
+    /// without an icon (`SiteMonogram.phoneTile`): its letter (absent for the globe), its colour as
+    /// `#RRGGBB` and whether the letter is black.
     public struct Favorite: Codable, Sendable, Equatable {
         public var id: String
         public var title: String
         public var url: String
+        public var letter: String?
+        public var color: String
+        public var darkInk: Bool
+
+        public init(id: UUID, title: String, url: URL, letter: String?, color: String, darkInk: Bool) {
+            self.id = id.uuidString
+            self.title = title
+            self.url = url.absoluteString
+            self.letter = letter
+            self.color = color
+            self.darkInk = darkInk
+        }
     }
 
     /// The TV is asking for text. `title` is nil in a private tab.
@@ -254,7 +269,7 @@ public struct RemoteState: Codable, Sendable, Equatable {
     /// profile, `profiles` the ones to switch to, `pin` the PIN pad on screen. While `locked` (the
     /// active profile waits for its PIN) nothing of its pages, tabs or favourites goes out.
     public static func make(
-        tabs: [TabInput], selected: UUID?, favorites: [(id: UUID, title: String, url: URL)],
+        tabs: [TabInput], selected: UUID?, favorites: [Favorite],
         prompt: (title: String, secure: Bool)?, media: Media?, site: Site? = nil, screen: RemoteScreen? = nil,
         profile: Profile? = nil, profiles: [Profile] = [], pin: PinPad? = nil, locked: Bool = false
     ) -> RemoteState {
@@ -289,7 +304,7 @@ public struct RemoteState: Codable, Sendable, Equatable {
             tabs: tabs.filter { !$0.isPrivate }.map {
                 Tab(id: $0.id.uuidString, title: $0.title, url: $0.url?.absoluteString ?? "", active: $0.id == selected)
             },
-            favorites: favorites.map { Favorite(id: $0.id.uuidString, title: $0.title, url: $0.url.absoluteString) },
+            favorites: favorites,
             prompt: prompt.map { Prompt(title: shownIsPrivate ? nil : $0.title, secure: $0.secure) },
             media: media, site: site, screen: screen, profile: profile, profiles: profiles, pin: pin)
     }
