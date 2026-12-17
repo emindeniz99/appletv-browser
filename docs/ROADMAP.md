@@ -1546,10 +1546,10 @@ Not chosen yet; the owner picks. One file per candidate in
 candidates table in
 [`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md#candidates)
 (`c01-…` for C1), which gives where it came from, effort, risk and licence.
-`mise run roadmap -- candidates` lists them. The top ten there are C24, C10,
-C11 (done: [match frame rate](roadmap/done/2026-11-09-subtitle-delay-frame-rate.md)),
-C1, C2, C31 (done: [bookmarks on the phone](roadmap/done/2026-11-09-phone-bookmarks.md)),
-C36, C4, C13 (done, with C11) with C14, and C38 (done, the same as C31).
+`mise run roadmap -- candidates` lists them. The ranking of 2026-12-17
+([`research/2026-12-17-candidate-ranking.md`](research/2026-12-17-candidate-ranking.md#top-10))
+puts these ten first: C14, C23, C22, C20, C3, C24, C7, C35, C26 and C36. It
+also lists the candidates that are done or overtaken.
 
 ### From the blocker comparison (2026-11-21)
 

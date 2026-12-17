@@ -5,7 +5,7 @@ import Testing
 /// heard the old profile's sound after a switch: the leave closed the picker and then waited for
 /// the session storage and the cookie copy, the next frame lifted the picker's suspension, and the
 /// old page played on (docs/bugs/2026-12-01-profile-switch-old-audio.md).
-@Suite(.timeLimit(.minutes(1))) struct ProfileLeaveTests {
+@Suite(.timeLimit(.minutes(10))) struct ProfileLeaveTests {
 
     @Test("Silence comes first, before anything that waits")
     func silenceFirst() {
@@ -78,12 +78,14 @@ import Testing
 
     @Test("A step that answers in time ends its wait at once and is not reported")
     @MainActor func answeredInTime() async {
-        // A limit of a day, which the suite's time limit ends long before: only the steps
-        // answering can end this leave.
+        // A step that waits out its limit is reported, so an empty `timedOut` proves each answer
+        // ended its wait. Three steps wait, 2 minutes each at most: far above a starved runner's
+        // 33.8 s (2026-12-17) and 6 minutes in all, below the suite's 10, so a leave that missed
+        // the answers fails here; the time limit cannot end a wait inside Deadline.
         let world = Unanswered()
         world.answer()
         await ProfileLeave.run(
-            limit: { $0.waits ? .seconds(86_400) : nil }, perform: { await world.perform($0) },
+            limit: { $0.waits ? .seconds(120) : nil }, perform: { await world.perform($0) },
             timedOut: { world.timedOut.append($0) })
         #expect(world.finished == ProfileLeave.steps)
         #expect(world.timedOut.isEmpty)

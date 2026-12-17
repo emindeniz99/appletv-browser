@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:wall-time", "lint:observer-tokens", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:editable", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:wall-time", "lint:test-continuations", "lint:observer-tokens", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:editable", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -90,6 +90,10 @@ run = "python -I scripts/lint/test-launches.py"
 [tasks."lint:wall-time"]
 description = "No package test asserts elapsed wall time, which a starved parallel run stretches past any bound; judge by a signal, threadCPUTime or a budget only a hang reaches (scripts/lint/wall-time.py, docs/testing.md)"
 run = "python -I scripts/lint/wall-time.py"
+
+[tasks."lint:test-continuations"]
+description = "No package test waits in a continuation that cancellation cannot resume, or hands a wait a limit as long as its time limit; either holds the run past the limit (scripts/lint/test-continuations.py, docs/testing.md)"
+run = "python -I scripts/lint/test-continuations.py"
 
 [tasks."lint:observer-tokens"]
 description = "No block observer of a notification center whose token is dropped, outside the ones observer-tokens.allow lists as made once per launch; hold a NotificationObservation (scripts/lint/observer-tokens.py, docs/bugs/2026-12-01-profile-switch-old-audio.md)"

@@ -12,7 +12,9 @@ import Testing
 /// limit cannot pass. A wait that never ends is caught by the time limit, which only a hang reaches.
 @Suite(.timeLimit(.minutes(10))) struct DeadlineTests {
     /// A task suspended in a continuation that only the test resumes, as a WebKit callback that never
-    /// answers would be.
+    /// answers would be. Cancelling the task opens the gate too: Swift Testing ends a test at its time
+    /// limit by cancelling it and then waits for its tasks, so a gate that ignored cancellation would
+    /// hold a broken run past the limit (docs/testing.md, Timing in tests).
     private final class Gate: Sendable {
         private let continuation = Mutex<CheckedContinuation<Void, Never>?>(nil)
         private let isOpen = Mutex(false)
@@ -20,12 +22,16 @@ import Testing
 
         func task() -> Task<Void, Never> {
             Task {
-                await withCheckedContinuation { continuation in
-                    let resumeNow = isOpen.withLock { open in
-                        if !open { self.continuation.withLock { $0 = continuation } }
-                        return open
+                await withTaskCancellationHandler {
+                    await withCheckedContinuation { continuation in
+                        let resumeNow = isOpen.withLock { open in
+                            if !open { self.continuation.withLock { $0 = continuation } }
+                            return open
+                        }
+                        if resumeNow { continuation.resume() }
                     }
-                    if resumeNow { continuation.resume() }
+                } onCancel: {
+                    open()
                 }
                 finished.withLock { $0 = true }
             }
@@ -44,7 +50,13 @@ import Testing
     func timesOut() async {
         let gate = Gate()
         let task = gate.task()
-        let finished = await Deadline.wait(for: task, atMost: .milliseconds(200))
+        // The gated task is not the test's child, so the time limit's cancellation is passed on: a wait
+        // that never ends at the limit then fails on `finished` instead of hanging the run.
+        let finished = await withTaskCancellationHandler {
+            await Deadline.wait(for: task, atMost: .milliseconds(200))
+        } onCancel: {
+            task.cancel()
+        }
         #expect(!finished)
         // The task cannot finish until the test opens the gate, so returning at all proves the limit ended
         // the wait.
@@ -59,8 +71,9 @@ import Testing
     @Test("A task that finishes in time ends the wait at once, not at the limit")
     func finishesInTime() async {
         let task = Task<Void, Never> {}
-        // A limit of a day, which the suite's time limit ends long before: only the task finishing can end
-        // this wait, so returning at all proves it did not wait for the limit.
-        #expect(await Deadline.wait(for: task, atMost: .seconds(86_400)))
+        // Only the task finishing returns true; the limit returns false. The limit is far above a starved
+        // runner's 33.8 s (2026-12-17) and below the suite's 10 minutes, so a Deadline that missed the
+        // finish fails here instead of waiting past the time limit, which cannot end its wait.
+        #expect(await Deadline.wait(for: task, atMost: .seconds(300)))
     }
 }
