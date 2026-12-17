@@ -400,18 +400,12 @@ What keeps its web view however long it waits:
   opened from the link menu is theirs, not the page's. TV Bro spares such
   a tab for the same reason (`fac7dd5`, idea only).
 
-  The limit: the window has no `window.opener`. The UI delegate opens
-  the address as a new tab and gives WebKit no web view, so `window.open`
-  returns null in the opener and the window's `window.opener` is null
-  ([Page scripts](#page-scripts)). A sign-in script that answers its
-  opener by `postMessage` or by reading `window.opener` finds nothing, and many
-  pop-up sign-in libraries take the null from `window.open` for a blocked
-  pop-up. What keeping the opener gives is the rest: its page and state
-  stay, and a page that listens for the result through the shared
-  cookies, `localStorage` (`storage` events) or `BroadcastChannel` still
-  hears it. A flow that ends with a redirect back to the site finishes in
-  the window's tab, signed in, and the opener picks the sign-in up when
-  it next loads. A real web view for the window is a roadmap item.
+  Since 2026-12-17 the window is a real one, with `window.opener`
+  ([Page scripts](#page-scripts), New windows): a sign-in page in it
+  answers by `postMessage` and closes itself, and the opener, kept here,
+  is the page that hears it. Before, the window was a tab that loaded the
+  address itself, `window.open` returned null and many pop-up sign-in
+  libraries took that for a blocked pop-up.
 
 The four-engine cap keeps the last four too, within a ceiling
 (`IdleTabs.capKeep`, `LiveEngines.trim`, `TabManager.suspendSurplusEngines`).
@@ -491,9 +485,47 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
 
 - **New windows are WebKit's own.** `window.open`, `target=_blank` links
   and forms reach the UI delegate
-  (`webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:`),
-  which opens an http(s) address as a tab and gives WebKit no web view, so
-  `window.open` returns null. `javaScriptCanOpenWindowsAutomatically` is
+  (`webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:`)
+  at an http(s) address or a blank one, and the pop-up rules below decide.
+  What they let through opens as `PageWindow` (BrowserCore) says:
+  - A `window.open` after a click is a real window. The tab's web view is
+    made from the configuration WebKit passed, which links it to its opener
+    (`BrowserWebView.init(window:…)`), and goes to WebKit before the tab
+    loads anything: WebKit loads the window's page into it. `window.open`
+    returns the window and its page has `window.opener`, so a sign-in or
+    payment page answers its opener by `postMessage`
+    ([research](research/2026-12-17-popup-windows.md)). The tab opens
+    after its opener and shows at once, with opener kind `window`
+    ([Idle tabs](#idle-tabs)). A blank window (`window.open('')`) works
+    too: the opener writes into it or sends it on.
+  - WebKit requires that configuration as it is: the opener's process pool
+    and data store (a private tab's window is private, a profile's stays
+    in the profile) and its URL scheme handlers, which cannot be set
+    twice. It shares the opener's user content controller, so the window
+    gets a new one, with the base scripts, handlers, block lists and
+    add-ons any tab gets; the opener's scripts and handlers stay the
+    opener's. The preferences object stays shared; what the browser sets
+    on it is app-wide.
+  - `window.close()` in the window (`webViewDidClose:`) closes its tab on
+    the next turn: on screen, its opener shows again, as after Back on the
+    window's first page; behind another tab it just closes. Only a tab
+    whose web view WebKit asked for closes: WebKit also asks for a page
+    with one entry in its history, and a page in a tab the user opened
+    must not close it. A window's tab whose web view an idle tab or a
+    memory warning freed loads its page again in a view of its own,
+    without the opener.
+  - A `target=_blank` link or form still opens as a tab that loads the
+    address itself, without an opener, as other browsers open those
+    (`noopener`); a form's POST body becomes a GET there. A window This
+    Site > Pop-ups > Allow lets through without a click stays such a tab
+    in the background, which loads when shown, so a page that opens
+    itself again cannot fill the memory. With Settings > Open Pop-ups in
+    New Tabs off, the address loads in the tab itself, and a blank window
+    opens nothing. Before 2026-12-17 every window was such a tab, and
+    `window.open` returned null.
+  - The phone remote lists a window's tab as any other tab.
+
+  `javaScriptCanOpenWindowsAutomatically` is
   on (`WebKitPopupPreference`), so WebKit asks for every window, with a
   user gesture or without one, and the browser decides. A WebKit without
   it drops a window no gesture opened before the browser hears of it;
@@ -5511,17 +5543,15 @@ own AVPlayerViewController
   The begin event reaches the video before the player reads its tracks, so
   a track the page shows on begin starts on in the player
   (`PageVideo.startingSubtitles`). It ranks after a track the page already
-  showed and the page's own captions button, and before the viewer's
-  remembered choice and the system's caption language. Until 2026-12-17
-  it ranked after the remembered choice, as the site's default rather
-  than the viewer's (8686e6e4), so Off stayed off; but a film site shows
-  its track on begin only while its own subtitle switch is on, so the
-  track is the viewer's choice on that site, and an Off picked on some
-  other video left its Turkish lines off on the play-button path while
-  Play Video after the hand-back showed them (the remembered choice is
-  one for all sites). Now it wins over a remembered Off, as a track the
-  page already shows does. Tracks the page does not show still respect
-  Off. A text track WebKit built from the media itself (an HLS
+  showed and the page's own captions button, and after the viewer's
+  remembered choice (Off stays off), and before the system's caption
+  language. The owner chose this on 2026-12-17: when the viewer picked
+  Off, subtitles stay off until they turn them on. For one night before
+  that (`cf83ec94`, reverted) a track shown on begin won over a remembered
+  Off, because a film site shows its track on begin only while its own
+  subtitle switch is on, and an Off picked on some other video left that
+  site's Turkish lines off on the play-button path while Play Video after
+  the hand-back showed them. A text track WebKit built from the media itself (an HLS
   subtitle rendition: no `<track>` owns it, and it has WebKit's numeric
   `id`) is no page track and takes no part in this
   (`PageTextTrack.isFromMedia`): the player gets that rendition from
@@ -5650,9 +5680,8 @@ own AVPlayerViewController
   player's file in a frame from another site and the menu kept one
   Turkish entry. The Turkish lines showed after four long skips forward
   and two back. The first opening, by When You Start a Video 43 ms after
-  the play button, came before the player had fetched its file, as the
-  item above says of its track; the cause turned out to be a remembered
-  Off (the next item's Apple TV note). The local test pages were not tried on the
+  the play button, had none; the cause turned out to be a remembered Off
+  (the next item's Apple TV note). The local test pages were not tried on the
   TV: the Mac's test server got no request over the network that day.
 - **Subtitles that come after the player opened** (2026-12-17). When You
   Start a Video opens the player as the page's video starts, and a film
@@ -5665,10 +5694,10 @@ own AVPlayerViewController
   (`{via: 'subtitles', video: {...}}`, only for a video in the bridge's
   `native` set). The player adds what it lacks, named by address, else by
   kind, label and language (`LateSubtitles.plan`). A new track turns on
-  only while nothing shows and the viewer has picked nothing in this
-  player (Off included, in the menu or from the phone); which one: one the
-  page shows (over the remembered choice, Off included, since 2026-12-17),
-  else the remembered language, else none under a remembered Off, else the
+  only while nothing shows, the viewer has picked nothing in this player
+  (Off included, in the menu or from the phone) and the remembered choice
+  is not Off, not even for a track the page shows (owner, 2026-12-17);
+  which one: the remembered language, else one the page shows, else the
   newest fetched file, else the first. A choice the player made
   this way is not remembered as the viewer's. The page's own track after
   the player took the fetched copy of its file replaces that copy, so the
@@ -5688,14 +5717,15 @@ own AVPlayerViewController
   in the video as the player opened (hidden, shown on begin), and the
   player started on it and drew its cues. Seeded with a remembered Off,
   the same opening started without subtitles, as on the TV: a remembered
-  Off then beat a track shown on begin (8686e6e4). Play Video after the
+  Off beats a track shown on begin (8686e6e4; the owner kept it so on
+  2026-12-17, Full Screen Like an iPhone, above). Play Video after the
   hand-back showed them because the track was then already showing, which
-  ranks above the remembered choice. A track shown on begin now wins over
-  a remembered Off (Full Screen Like an iPhone, above). The log names the
-  rule that decided: `Native player: N page subtitle track(s), starts on
-  one: shown on begin, over a remembered Off`, or `starts off: remembered
-  Off` (`PageVideo.SubtitleStartRule`;
-  `PlaybackHardening.testBeginTrackWinsOverARememberedOff`,
+  ranks above the remembered choice. The log names the rule that decided:
+  `Native player: N page subtitle track(s), starts on one: shown on
+  begin`, or `starts off: remembered Off`, with `, over a remembered Off`
+  when a track the page already shows starts on despite one
+  (`PageVideo.SubtitleStartRule`;
+  `PlaybackHardening.testRememberedOffKeepsTheBeginTrackOff`,
   `testRememberedOffKeepsTracksThePageDoesNotShowOff`).
   Tests: `LateSubtitlesTests.swift`,
   `PlaybackHardening.testFetchedFileAfterTheStartReachesTheOpenPlayer`,
@@ -5857,9 +5887,9 @@ own AVPlayerViewController
   it has them: the subtitle track of that language (the same tag first,
   then the same language, so `en-US` finds `en`), the audio option of that
   language once the item is ready (`AVPlayerItem.select(_:in:)`), the speed
-  when the menu offers it. A track the page itself shows, or shows on
-  begin with Full Screen Like an iPhone (since 2026-12-17), wins over a
-  remembered subtitle choice; a track WebKit built from the stream's own
+  when the menu offers it. A track the page itself shows wins over a
+  remembered subtitle choice; one it shows on begin with Full Screen Like
+  an iPhone does not (owner, 2026-12-17: a remembered Off stays off); a track WebKit built from the stream's own
   rendition does not count as the page's, so the remembered choice picks
   the stream's option. Forced subtitle options are never chosen. A
   private tab applies what was kept and keeps nothing (owner: private tabs

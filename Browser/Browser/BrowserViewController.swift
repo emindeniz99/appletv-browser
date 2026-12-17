@@ -5041,9 +5041,10 @@ final class BrowserViewController: UIViewController {
         }
         let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
         // Remembered player choices (`PlayerChoices`): read in a private tab too, written only from
-        // a normal one. A track the page shows, captions its own button shows on, or a track it
-        // shows on begin win over a remembered subtitle choice: the viewer turned them on in the
-        // page (`PageVideo.startingSubtitles`).
+        // a normal one. A track the page shows, or captions its own button shows on, win over a
+        // remembered subtitle choice: the viewer turned them on in the page. A track the page shows
+        // on begin does not: a remembered Off keeps it off (owner, 2026-12-17;
+        // `PageVideo.startingSubtitles`).
         let profileSettings = settings
         let remembered = profileSettings.playerStart(for: pageURL)
         let rememberedSubtitles = PlayerChoices.subtitleStart(
@@ -5434,6 +5435,22 @@ extension BrowserViewController: BrowserTabDelegate {
             url: url, select: !inBackground, after: tab, isPrivate: tabManager.opensPrivate(.link, from: tab),
             openedBy: (tab, scripted ? .window : .link))
         toast.show(String(localized: "Opened in New Tab"))
+    }
+
+    /// A page's window with `window.opener` (`PageWindow`): its tab is shown at once, as the
+    /// window a sign-in waits on, and is the opener's window like the tab above.
+    func tab(_ tab: BrowserTab, opensWindowWith configuration: WebKitWebViewConfiguration, url: URL?)
+        -> BrowserWebView?
+    {
+        guard let window = tabManager.newWindow(opener: tab, url: url, configuration: configuration) else {
+            return nil
+        }
+        toast.show(String(localized: "Opened in New Tab"))
+        return window
+    }
+
+    func tabClosesWindow(_ tab: BrowserTab) {
+        tabManager.closeWindow(tab)
     }
 
     func tab(_ tab: BrowserTab, opensScriptTab url: URL, active: Bool, insert: Bool) -> BrowserTab? {

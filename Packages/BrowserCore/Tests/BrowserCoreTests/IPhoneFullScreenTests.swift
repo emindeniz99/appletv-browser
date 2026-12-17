@@ -183,8 +183,9 @@ import Testing
 
 /// Which subtitle track the native player starts with once the page was told its video went full
 /// screen. The page's track shown on `webkitbeginfullscreen` is the page's own default for its
-/// full-screen player: it starts on, as on an iPhone, over the viewer's remembered choice (since
-/// 2026-12-17); a track the viewer turned on in the page before still wins first.
+/// full-screen player: it starts on, as on an iPhone, unless the viewer's remembered choice says
+/// otherwise (a remembered Off stays off: owner, 2026-12-17); a track the viewer turned on in the
+/// page before still wins over both.
 @Suite struct ShownOnBeginTests {
     private let english = PageTextTrack(
         kind: "subtitles", label: "English", language: "en", src: "https://e.com/en.vtt")
@@ -212,23 +213,24 @@ import Testing
         #expect(start([chapters, english, turkish], shown: [false, false, true]) == 1)
     }
 
-    /// 2026-12-17: a film site adds its track on begin only while its own subtitle switch is on, so
-    /// the track is the viewer's choice on that site. A remembered Off, picked on some other video,
-    /// left it off on the play-button path while Play Video after the hand-back showed it.
-    @Test("The track the page shows on begin wins over the remembered choice, Off or a language")
-    func beginWinsOverRemembered() {
-        #expect(start([english, turkish], shown: [false, true], remembered: .off) == 1)
-        #expect(start([english, turkish], shown: [false, true], remembered: .track(0)) == 1)
+    /// The owner's decision (2026-12-17): when the viewer picked Off, subtitles stay off until they
+    /// turn them on, also for a track the page shows on begin. For one night that track won over a
+    /// remembered Off (cf83ec94), because a film site shows it there only while its own switch is
+    /// on; the owner chose the viewer's Off over the page's default.
+    @Test("A remembered Off keeps the track the page shows on begin off; a remembered language picks its track")
+    func rememberedWinsOverBegin() {
+        #expect(start([english, turkish], shown: [false, true], remembered: .off) == nil)
+        #expect(start([english, turkish], shown: [false, true], remembered: .track(0)) == 0)
     }
 
-    @Test("Without a track shown on begin the remembered choice still decides: Off stays off")
+    @Test("Without a track shown on begin the remembered choice decides too: Off stays off")
     func rememberedWithoutBegin() {
         #expect(start([english, turkish], shown: [false, false], remembered: .off) == nil)
         #expect(start([english, turkish], shown: [false, false], remembered: .track(1)) == 1)
         #expect(start([english, turkish], shown: nil, remembered: .off) == nil)
     }
 
-    @Test("The log names the rule that decided: begin over Off, Off without begin")
+    @Test("The log names the rule that decided: Off over begin, begin without a remembered choice")
     func rule() {
         let video = PageVideo(id: "1", src: "https://e.com/v.mp4", tracks: [english, turkish])
         func rule(shown: [Bool]?, remembered: PlayerChoices.SubtitleStart?) -> PageVideo.SubtitleStartRule {
@@ -236,7 +238,8 @@ import Testing
                 captionsAlwaysOn: false, preferredLanguages: ["en"], remembered: remembered, shownOnBegin: shown
             ).rule
         }
-        #expect(rule(shown: [false, true], remembered: .off) == .shownOnBegin)
+        #expect(rule(shown: [false, true], remembered: .off) == .rememberedOff)
+        #expect(rule(shown: [false, true], remembered: nil) == .shownOnBegin)
         #expect(rule(shown: [false, false], remembered: .off) == .rememberedOff)
         #expect(rule(shown: nil, remembered: .track(1)) == .rememberedLanguage)
         #expect(rule(shown: nil, remembered: nil) == .system)

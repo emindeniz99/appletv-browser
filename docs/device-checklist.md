@@ -1039,9 +1039,10 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     d. The same film site with When You Start a Video set to Open the
        Native Player: start the film from the site's play button. The
        player opens at once, and its subtitles show without the Subtitles
-       menu, even after Off was picked in the player for another video;
-       the log says `page subtitle track(s), starts on one: shown on
-       begin` (with `, over a remembered Off` after such an Off).
+       menu; the log says `page subtitle track(s), starts on one: shown
+       on begin`. After Off was picked in the player for another video,
+       it opens without them and the log says `starts off: remembered
+       Off`: a remembered Off stays off (owner, 2026-12-17).
 
 89. **Select held in the native player** (2026-12-17; about five
     minutes; [remote-controls.md](remote-controls.md#in-the-native-player)).
@@ -1061,7 +1062,28 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     d. Holding on the clickpad's left or right edge still scans as AVKit
        does; only the centre holds for 2×.
 
-90. **AdGuard Popup Blocker's own buttons** (2026-12-17; about ten
+90. **A sign-in pop-up answers the page that opened it** (2026-12-17;
+    about ten minutes; [engine.md](engine.md#page-scripts), New windows).
+    A person does this with their own account; agents enter no
+    credentials and create no accounts.
+    a. Test page 10d (`/popup-window?other=1`), then `?kind=blank&other=1`:
+       Select on Sign in. A new tab shows "Answered the opener", closes a
+       second later, and the page that opened it is back on screen. The
+       server's `/popup-window/state` lists `opened` with
+       `returned=object`, `message` with `data=signed-in` and
+       `fromWindow=true`, `closed`, and `visible` last.
+    b. On a site that offers "Sign in with Google" (or Apple, or another
+       provider) in a pop-up: choose it, sign in in the new tab, and
+       note whether the window closes by itself and the site shows you
+       signed in without a reload. Note the site (in private notes, not
+       here) and what happened if it stalls.
+    c. The same button again, then Back on the window's first page before
+       signing in: the window's tab closes, the site is on screen, and
+       the site says the sign-in was cancelled or offers it again.
+    d. In a private tab: the window is private too (the tab shows the
+       private look) and after it closes no history entry remains.
+
+92. **AdGuard Popup Blocker's own buttons** (2026-12-17; about ten
     minutes). Turn on Settings > General > Userscripts > AdGuard Popup
     Blocker. In a private tab, test page 21 (`/popups?hijack=1`): click
     the text in the middle, and the blocker's notice shows at the top
@@ -1345,7 +1367,7 @@ Things that got in the way:
 - `crashes.sh` found no new crash report. Afterwards the app was launched
   normally, with no flags, which dropped the private tabs.
 
-Item 90 on 2026-12-17, same TV, tvOS 27.2.1, build `69fdd60a` (main),
+Item 92 on 2026-12-17, same TV, tvOS 27.2.1, build `69fdd60a` (main),
 launched with `wb launch` and `-WBTestPrivate YES`, so the page was in a
 private tab. The notice was brought up with `wb click` on the text; every
 press on it came from `atv.py`. Popup Blocker and, for one round, Trusted
@@ -1355,11 +1377,11 @@ same results with `wb click` on each control.
 
 | # | Result | What was seen |
 | --- | --- | --- |
-| 90a | Pass | Held Select, Up, Right: the ring on the shield; Down: on Continue Blocking; Left: on Options. Reached within the notice's 10 s. |
-| 90b | Fail | Select on Continue Blocking: it turned green (Hover) and the notice was still there 8 s later. In the simulator close and the shield did nothing either. With Trusted Clicks on, the same Select removed the notice at once (and in the simulator close and the shield worked): [`popup-blocker-notice-ignores-remote`](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md). |
-| 90c | Fail | Show `http://<mac-lan-ip>:8620/popups?n=1&hijacked=1` chosen in the browser's list: the menu showed it, no tab opened, and the server never got the address. |
-| 90d | Fail | Allow popups chosen: no toast, the notice stayed, and after a reload the click was blocked again (`returned=object`). Nothing was stored, so the reload and relaunch parts could not be checked. Same in the simulator with Trusted Clicks on. |
-| 90e | Not run | Same `change` handler as c and d. |
+| 92a | Pass | Held Select, Up, Right: the ring on the shield; Down: on Continue Blocking; Left: on Options. Reached within the notice's 10 s. |
+| 92b | Fail | Select on Continue Blocking: it turned green (Hover) and the notice was still there 8 s later. In the simulator close and the shield did nothing either. With Trusted Clicks on, the same Select removed the notice at once (and in the simulator close and the shield worked). Trusted Clicks is on by default since that day: [`popup-blocker-notice-ignores-remote`](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md). |
+| 92c | Fail | Show `http://<mac-lan-ip>:8620/popups?n=1&hijacked=1` chosen in the browser's list: the menu showed it, no tab opened, and the server never got the address. |
+| 92d | Fail | Allow popups chosen: no toast, the notice stayed, and after a reload the click was blocked again (`returned=object`). Nothing was stored, so the reload and relaunch parts could not be checked. Same in the simulator with Trusted Clicks on: a menu choice is the script's `change`, and tvOS 27.2's WebKit has no trusted one (see the bug). |
+| 92e | Not run | Same `change` handler as c and d. |
 
 Things that got in the way:
 
@@ -1376,8 +1398,8 @@ restart, 67, the swipe-after-click rule in 68, and 69's five-minute
 default. From item 83: 83a's presses (clickpad, scrubbing, subtitle menu,
 Picture in Picture), 83b, and source B's stall. From item 84: the test
 launch on 47801, and the Shortcut. From items 88 and 89: the Subtitles
-menu in 88b and 88c, where 88c's `BR` comes from, and 89c. Item 90 after
-its bug is fixed.
+menu in 88b and 88c, where 88c's `BR` comes from, and 89c. Item 92b with
+the new default, and 92c to 92e once tvOS has a trusted menu choice.
 
 ## Not on this TV
 

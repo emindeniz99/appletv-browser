@@ -142,6 +142,7 @@ def index(handler, query):
             ("/fields?only=date", "One field where the pointer starts: date, time, month, week, contenteditable (?only=)"),
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
+            ("/popup-window", "Pop-up window: a sign-in button whose window posts back to window.opener and closes itself (?kind=blank: window.open('') then a move; ?other=1: the window on the server's other name; ?auto=1: opened at load, no click)"),
             ("/popup-guard?kind=ad", "Pop-up guard: a thumbnail link whose click opens an ad window (?kind=ad-cancel, blank, own, button, tabunder, tabunder-same)"),
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
             ("/heavy", "Heavy JavaScript"),
@@ -1548,6 +1549,69 @@ def popup_guard(handler, query):
         "browser opens the link); blank and own open the link in a new tab; button opens its window; tabunder opens "
         "the link in a new tab and this tab stays; tabunder-same opens the link and this tab moves to "
         "<code>as=moved</code>.</p>",
+    )
+
+
+@route("/popup-window")
+def popup_window(handler, query):
+    # A sign-in pop-up (docs/engine.md, New windows): a big button in the middle, where the
+    # pointer starts, opens a window with window.open, as "Sign in with ..." buttons do. The window
+    # (/popup-window/child) posts "signed-in" to window.opener and then calls window.close(). This
+    # page reports to /popup-window/report what window.open returned (`opened`), the message
+    # (`message`, with whether it came from that window), the window's `closed`, and each
+    # visibility change (`visible`/`hidden`), so a test sees the window close and this tab come
+    # back. GET /popup-window/state lists the reports, ?reset=1 empties it. ?kind=blank opens a
+    # blank window and sends it to the child afterwards, as some sign-in libraries do; ?other=1
+    # puts the child on the server's other name (another origin, as a sign-in provider is);
+    # ?auto=1 opens the window at load, without a click (the pop-up rules refuse it).
+    kind = query.get("kind", [""])[0]
+    other = query.get("other", [""])[0] == "1"
+    auto = query.get("auto", [""])[0] == "1"
+    port = handler.server.server_port
+    base = f"//{other_host(handler)}:{port}" if other else ""
+    child = f"{base}/popup-window/child?target=' + encodeURIComponent(location.origin) + '"
+    if kind == "blank":
+        opening = f"w = window.open('', 'signin'); if (w) {{ w.location.href = '{child}'; }}"
+    else:
+        opening = f"w = window.open('{child}', 'signin');"
+    center = "position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px; padding:40px"
+    script = (
+        "<script>var w = null;"
+        "function report(q) { fetch('/popup-window/report?' + q, {keepalive: true}); }"
+        "function openWindow() {"
+        f"{opening}"
+        "report('kind=opened&returned=' + (w ? 'object' : 'null'));"
+        "if (!w) { return; }"
+        "var timer = setInterval(function () { if (w.closed) { clearInterval(timer); report('kind=closed'); } }, 200); }"
+        "window.addEventListener('message', function (e) {"
+        "report('kind=message&data=' + encodeURIComponent(String(e.data)) + '&fromWindow=' + (e.source === w)); });"
+        "document.addEventListener('visibilitychange', function () { report('kind=' + document.visibilityState); });"
+        "document.getElementById('signin').addEventListener('click', openWindow);"
+        + ("openWindow();" if auto else "")
+        + "report('kind=page');</script>"
+    )
+    return page(
+        "Pop-up window",
+        f'<button id=signin style="{center}">Sign in</button>{script}'
+        "<p>Expect: Select on Sign in opens the window in a new tab; it reads \"Answered the opener\", closes "
+        "after a second, and this tab shows again. The reports read opened returned=object, message "
+        "data=signed-in fromWindow=true, closed, visible.</p>",
+    )
+
+
+@route("/popup-window/child")
+def popup_window_child(handler, query):
+    # The window of /popup-window: reports whether it has an opener, posts "signed-in" to it (to
+    # the opener's origin, ?target=), and closes itself a second later, as a sign-in pop-up does.
+    target = query.get("target", ["*"])[0]
+    return page(
+        "Pop-up window: sign-in",
+        "<p id=state>Signing in</p><script>"
+        "var opener = window.opener;"
+        "fetch('/popup-window/report?kind=child&opener=' + (opener ? 'object' : 'null'), {keepalive: true});"
+        f"if (opener) {{ opener.postMessage('signed-in', {json.dumps(target)});"
+        " document.getElementById('state').textContent = 'Answered the opener'; }"
+        "setTimeout(function () { window.close(); }, 1000);</script>",
     )
 
 
@@ -7081,6 +7145,14 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("fields", None)
             return self.send(200, json.dumps(STATE.get("fields", [])), "application/json")
+        if url.path == "/popup-window/report":
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
+            STATE.setdefault("popup-window", []).append(entry)
+            return self.send(204, "")
+        if url.path == "/popup-window/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("popup-window", None)
+            return self.send(200, json.dumps(STATE.get("popup-window", [])), "application/json")
         if url.path == "/popup-guard/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
             STATE.setdefault("popup-guard", []).append(entry)

@@ -487,10 +487,9 @@ public final class RemoteServer: @unchecked Sendable {
         }
     }
 
-    /// The active profile changed, its PIN did, or the TV locked or took its PIN
-    /// (`SessionLocks.set`).
-    public func setSessionLocks(required: Bool, relock: Bool, tvUnlocked: Bool = false) {
-        locks.withLock { $0.set(required: required, relock: relock, tvUnlocked: tvUnlocked) }
+    /// The active profile changed, or its PIN did (`SessionLocks.set`).
+    public func setSessionLocks(required: Bool, relock: Bool) {
+        locks.withLock { $0.set(required: required, relock: relock) }
     }
 
     /// Testing only (`-WBPhoneRemoteSessionUnlocked YES`): this phone's sessions skip the lock.

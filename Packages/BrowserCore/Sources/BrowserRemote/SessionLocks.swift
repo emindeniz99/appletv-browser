@@ -8,11 +8,8 @@
 //  or favourites) and its PIN pad; every command but a PIN key and the keepalive answers `locked`.
 //  The right PIN typed on that phone unlocks that session only. Switching to a profile with a
 //  PIN, Lock After and the TV's sleep lock every session again; a profile without a PIN needs no
-//  unlocking. One PIN (owner, 2026-12-17): while the TV has the active profile open with its PIN
-//  typed in this run, on the TV or on a phone that opened it, every paired phone's session rides
-//  on that and asks for nothing; when the TV locks, they are locked again (docs/remote.md,
-//  Profiles, and its threat model). A phone that is trusted for a profile ("this phone unlocks
-//  Emin", the design's option C) is a later step.
+//  unlocking. A phone that is trusted for a profile ("this phone unlocks Emin", the design's
+//  option C) is a later step.
 //
 
 import Foundation
@@ -20,9 +17,6 @@ import Foundation
 public struct SessionLocks: Sendable, Equatable {
     /// The active profile has a PIN.
     public private(set) var isRequired = false
-    /// The TV has the active profile open with its PIN typed in this run (the app's
-    /// `ProfileLockState.pinTyped`): every paired phone's session is open while it holds.
-    public private(set) var tvUnlocked = false
     private var unlocked: Set<Int> = []
     /// The test phone of a launch with `-WBPhoneRemoteSessionUnlocked YES` (testing only): its
     /// sessions skip the lock, so checks that do not test it can drive a profile with a PIN.
@@ -30,21 +24,15 @@ public struct SessionLocks: Sendable, Equatable {
 
     public init() {}
 
-    /// Whether session `client` of phone `phone` must enter the PIN before anything else. A
-    /// session whose phone is not known (not a paired phone's) never rides on the TV's unlock.
+    /// Whether session `client` of phone `phone` must enter the PIN before anything else.
     public func isLocked(_ client: Int, phone: String? = nil) -> Bool {
-        guard isRequired, !unlocked.contains(client) else { return false }
-        guard let phone else { return true }
-        return phone != exemptPhone && !tvUnlocked
+        isRequired && !unlocked.contains(client) && (phone == nil || phone != exemptPhone)
     }
 
-    /// The active profile changed, its PIN did, or the TV locked or took its PIN: `required` when
-    /// it has a PIN, `tvUnlocked` while the TV has it open with its PIN typed in this run, said
-    /// again at every call. `relock` locks every session again (a switch, Lock After, the TV's
-    /// sleep, a new PIN).
-    public mutating func set(required: Bool, relock: Bool, tvUnlocked: Bool = false) {
+    /// The active profile changed, or its PIN did: `required` when it has a PIN. `relock` locks
+    /// every session again (a switch, Lock After, the TV's sleep, a new PIN).
+    public mutating func set(required: Bool, relock: Bool) {
         isRequired = required
-        self.tvUnlocked = required && tvUnlocked
         if relock || !required { unlocked = [] }
     }
 
