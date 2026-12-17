@@ -46,9 +46,11 @@ Once per clone: the String Catalog merge driver
   ([Iterating](#iterating)).
 - `mise run fresh-clone-check`: a new clone, with devlock hidden, installs,
   lints, tests and builds ([`testing.md`](docs/testing.md#the-fresh-clone-check)).
-- `mise run gate -- <branch> [--install] [--e2e]`: the only way a branch
-  reaches main; merges, then lints, builds and tests before it pushes
-  (`--e2e`: also the phone remote's quick tier, for remote and profile work).
+- `mise run gate -- <branch> [--install] [--e2e] [--ui-smoke]`: the only
+  way a branch reaches main; merges, then lints, builds and tests before it
+  pushes (`--e2e`: also the phone remote's quick tier, for remote and
+  profile work; `--ui-smoke`: a few UI tests, for page-world scripts,
+  windows and the video shim).
 - `mise run wb -- …`: agent access (read the screen, press, move, click).
 - `mise run e2e:quick -- --sim <udid>` (about a minute) for everyday checks
   of the phone remote; `mise run e2e` and `mise run e2e-secure` in full
