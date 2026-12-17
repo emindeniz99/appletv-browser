@@ -32447,6 +32447,76 @@
         }
       }
     },
+    "Hide Pointer When Idle" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeiger bei Inaktivität ausblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar el puntero en reposo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer le pointeur inactif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi il puntatore inattivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "操作がないときにポインタを隠す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용하지 않을 때 포인터 가리기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verberg aanwijzer bij inactiviteit"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar Ponteiro Inativo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрывать указатель в покое"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boştayken İmleci Gizle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "闲置时隐藏指针"
+          }
+        }
+      }
+    },
     "Hide Reader" : {
       "localizations" : {
         "de" : {
@@ -70242,6 +70312,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "页面自身的网站"
+          }
+        }
+      }
+    },
+    "The pointer fades after 5 seconds without a move. A move brings it back; so does the next press of Select, which then clicks nothing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Zeiger blendet sich nach 5 Sekunden ohne Bewegung aus. Eine Bewegung holt ihn zurück, ebenso der nächste Druck auf „Auswählen“, der dann nichts anklickt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El puntero se desvanece tras 5 segundos sin moverse. Un movimiento lo trae de vuelta, y también la siguiente pulsación de “Seleccionar”, que entonces no hace clic en nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pointeur s’estompe après 5 secondes sans mouvement. Un mouvement le fait revenir, tout comme le prochain appui sur le clickpad, qui ne clique alors sur rien."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il puntatore svanisce dopo 5 secondi senza movimenti. Un movimento lo fa tornare, così come la pressione successiva del clickpad, che allora non fa clic su nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5秒間動かさないとポインタが消えます。動かすか、次に“選択”を押すと再び表示されます。そのときの“選択”では何もクリックされません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5초 동안 움직이지 않으면 포인터가 사라집니다. 움직이면 다시 나타나며, 다음에 ‘선택’을 눌러도 나타나지만 그때는 아무것도 클릭되지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De aanwijzer vervaagt na 5 seconden zonder beweging. Een beweging brengt hem terug, net als de volgende druk op het clickpad, die dan niets aanklikt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ponteiro some após 5 segundos sem movimento. Um movimento o traz de volta, assim como o próximo toque em Selecionar, que então não clica em nada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Указатель исчезает через 5 секунд без движения. Движение возвращает его, как и следующее нажатие, которое тогда ничего не нажимает."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleç 5 saniye hareket etmeyince solar. Bir hareket onu geri getirir; Seç düğmesine bir sonraki basış da getirir ama o basış hiçbir şeye tıklamaz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指针5秒内未移动就会淡出。移动指针会让它重新出现；下一次按点按板也会，但这一次不会点按任何内容。"
           }
         }
       }

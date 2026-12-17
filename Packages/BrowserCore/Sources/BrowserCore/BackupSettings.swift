@@ -89,6 +89,7 @@ public enum BackupSettings {
         "settings.arrowButtons": .choice(appChoices["settings.arrowButtons"] ?? []),
         "settings.pointerMode": .choice(PointerMode.profileChoices.map(\.rawValue)),
         "settings.snapToLinks": .flag,
+        "settings.hideIdlePointer": .flag,
         "settings.tapToClick": .flag,
         "settings.defaultZoom": .number(ZoomSteps.levels),
         "settings.fitNarrowPages": .flag,

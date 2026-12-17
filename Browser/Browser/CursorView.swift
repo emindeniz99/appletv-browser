@@ -13,6 +13,9 @@ final class CursorView: UIView {
 
     static let size = CGFloat(PointerToken.discSize.value)
 
+    /// Holds the disc and the ring, so the idle fade (`isResting`) and smart focus, which fades
+    /// the whole view, never undo each other.
+    private let body = UIView()
     private let disc = UIView()
     private let ring = UIView()
     /// Four arrows on the disc while something is grabbed (Drag mode).
@@ -44,6 +47,20 @@ final class CursorView: UIView {
         }
     }
 
+    /// Hide Pointer When Idle (C3): faded after a few still seconds; a move or Select brings it
+    /// back at once.
+    var isResting = false {
+        didSet {
+            guard oldValue != isResting else { return }
+            let resting = isResting
+            UIView.animate(
+                withDuration: resting ? 0.6 : 0.12, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]
+            ) {
+                self.body.alpha = resting ? 0 : 1
+            }
+        }
+    }
+
     var isHoveringInteractive = false {
         didSet {
             guard oldValue != isHoveringInteractive else { return }
@@ -57,12 +74,15 @@ final class CursorView: UIView {
         let ringSize = CGFloat(PointerToken.ringSize.value)
         super.init(frame: CGRect(x: 0, y: 0, width: ringSize, height: ringSize))
         isUserInteractionEnabled = false
+        body.frame = bounds
+        body.isUserInteractionEnabled = false
+        addSubview(body)
 
         ring.frame = bounds
         ring.layer.cornerRadius = bounds.width / 2
         ring.layer.borderWidth = CGFloat(PointerToken.borderWidth.value)
         ring.alpha = 0
-        addSubview(ring)
+        body.addSubview(ring)
 
         disc.bounds = CGRect(x: 0, y: 0, width: Self.size, height: Self.size)
         disc.center = CGPoint(x: bounds.midX, y: bounds.midY)
@@ -73,7 +93,7 @@ final class CursorView: UIView {
         disc.layer.shadowOpacity = 0.45
         disc.layer.shadowRadius = 8
         disc.layer.shadowOffset = CGSize(width: 0, height: 3)
-        addSubview(disc)
+        body.addSubview(disc)
         grabIcon.center = CGPoint(x: disc.bounds.midX, y: disc.bounds.midY)
         grabIcon.alpha = 0
         disc.addSubview(grabIcon)

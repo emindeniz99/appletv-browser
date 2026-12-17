@@ -285,6 +285,9 @@ final class BrowserViewController: UIViewController {
     private var pointerFreeze = PointerFreeze()
     /// Keyboard mode (C7): the arrow held down while it sends its key, and its repeat.
     private var heldKey: (press: UIPress, rule: KeyRepeat)?
+    /// Hide Pointer When Idle (C3): when the pointer fades, and whether it has.
+    private var pointerIdle = PointerIdle(
+        now: CACurrentMediaTime(), wait: TestMode.pointerIdleSeconds ?? PointerIdle.delay)
     private var isClickInFlight = false
     /// Arrow buttons held down while they move the pointer, when the hold began, and how far
     /// the pointer has gone since (`PointerKeys`).
@@ -1510,7 +1513,18 @@ final class BrowserViewController: UIViewController {
             activateLink()
             return
         }
+        if revealRestingPointer() { return }
         performClick()
+    }
+
+    /// Hide Pointer When Idle (C3): a Select while the pointer has faded only brings it back, since
+    /// nobody can see where its click would land. True when it did.
+    private func revealRestingPointer() -> Bool {
+        guard pointerIdle.select(at: CACurrentMediaTime()) else { return false }
+        cursor.isResting = false
+        pointerFreeze.release()
+        Diagnostics.log(.input, "Select brought the faded pointer back, no click")
+        return true
     }
 
     /// Held Select on a page: over an http or https link, the link menu (`LinkActions`, C5), with
@@ -1536,6 +1550,8 @@ final class BrowserViewController: UIViewController {
         default: return
         }
         guard !isPageCovered, let tab = currentTab else { return }
+        // A held Select on a faded pointer only brings it back too: no link menu, no grab.
+        if mode == .normal, !isSmartFocus, revealRestingPointer() { return }
         pointerFreeze.release()
         let hold = HeldSelect.action(
             mode: pageMode, isDragging: mode == .drag, site: sitePointer,
@@ -1891,6 +1907,9 @@ final class BrowserViewController: UIViewController {
             // A thumb that slides while it presses the clickpad must not move the click off target.
             if press.type == .select, !isPageCovered, !isToolbarRaisedOverPage {
                 pointerFreeze.freeze(at: CACurrentMediaTime())
+                // A press on a shown pointer keeps it shown until its click; on a faded one the
+                // press only brings it back (`revealRestingPointer`).
+                if !pointerIdle.isHidden { pointerIdle.moved(at: CACurrentMediaTime()) }
             }
             if handlePress(press) {
                 consumedPresses.insert(press.type)
@@ -3029,6 +3048,7 @@ final class BrowserViewController: UIViewController {
         cursor.hotspot = point
         hoverNeedsCheck = true
         lastPointerMove = CACurrentMediaTime()
+        if pointerIdle.moved(at: lastPointerMove) { cursor.isResting = false }
         if mode == .drag { stepGrab() }
         grabIfHeldLinkMoved()
         if delta != .zero { lastPointerHeading = CGVector(dx: delta.x, dy: delta.y) }
@@ -3251,6 +3271,7 @@ final class BrowserViewController: UIViewController {
         repeatHeldLinkArrow(at: link.timestamp)
         repeatHeldKey(at: link.timestamp)
         repeatHeldVideoSkip(at: link.timestamp)
+        restPointerIfIdle(at: link.timestamp)
         guard presentedViewController == nil, !isPageCovered else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
@@ -3274,6 +3295,8 @@ final class BrowserViewController: UIViewController {
             if p.x > bounds.maxX - margin { delta.x = maxSpeed * (1 - (bounds.maxX - p.x) / margin) * dt }
             if delta != .zero {
                 scrollPageView(by: delta, animated: false)
+                // Pushing at an edge is using the pointer: it stays.
+                pointerIdle.moved(at: link.timestamp)
                 // The page moved under a held grab.
                 if mode == .drag { stepGrab() }
             }
@@ -3308,6 +3331,20 @@ final class BrowserViewController: UIViewController {
         }
 
         reportHover(at: now)
+    }
+
+    /// Hide Pointer When Idle (C3): fades the pointer after a few still seconds where it is the way
+    /// to use the page (Pointer and Click Only), never in Drag mode or with anything over the page
+    /// (`PointerIdle`). Held Select keeps it, so a hold never begins on a pointer about to fade.
+    private func restPointerIfIdle(at now: CFTimeInterval) {
+        let canHide =
+            settings.hideIdlePointer && mode == .normal && (pageMode == .pointer || pageMode == .clicksOnly)
+            && presentedViewController == nil && !isPageCovered && !isToolbarRaisedOverPage && !isSelectHeldDown
+            && heldArrows.isEmpty
+        if pointerIdle.tick(at: now, canHide: canHide) {
+            Diagnostics.log(.input, "The pointer faded after \(pointerIdle.wait.formatted()) s without a move")
+        }
+        cursor.isResting = pointerIdle.isHidden
     }
 
     // MARK: Page interaction
@@ -3455,6 +3492,8 @@ final class BrowserViewController: UIViewController {
             return
         }
         cursor.pulse()
+        // A click from the phone on a faded pointer shows where it landed.
+        if pointerIdle.moved(at: CACurrentMediaTime()) { cursor.isResting = false }
         tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
         let detail = override ?? clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot)

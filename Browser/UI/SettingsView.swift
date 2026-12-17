@@ -694,6 +694,12 @@ struct SettingsView: View {
             )
             .accessibilityIdentifier("settings.snapToLinks")
             SettingToggle(
+                "Hide Pointer When Idle", isOn: $settings.hideIdlePointer,
+                about:
+                    "The pointer fades after 5 seconds without a move. A move brings it back; so does the next press of Select, which then clicks nothing."
+            )
+            .accessibilityIdentifier("settings.hideIdlePointer")
+            SettingToggle(
                 "Tap to Click", isOn: $settings.tapToClick,
                 about:
                     "A light tap on the clickpad does what a press does: on a page, in the toolbar, menus and panels, and on the PIN pad. While a page's video or audio plays, only a press clicks the page. A tap right after a swipe, a press or another tap does nothing."

@@ -1317,6 +1317,16 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      d. On the TV layout site: move around its grid with the arrows and
         open an item with Select. Note the site's kind (no name) and
         whether it needed trusted keys (Trusted Clicks on) to react.
+102. **Hide Pointer When Idle** (2026-12-18, simulator only; about five
+     minutes; [remote-controls.md](remote-controls.md#pointer-auto-hide)).
+     Test page 52 (`/keys`), Pointer Mode Pointer, the setting on.
+     a. Leave the remote for 5 s: the pointer fades out over about half a
+        second. Note whether 5 s feels too short while reading a page.
+     b. Press Select: the pointer comes back and the button's count stays
+        the same; the next Select clicks it. The log says `Select brought
+        the faded pointer back, no click`.
+     c. Fade it again, then touch the clickpad: it comes back as the
+        thumb moves. Open the page menu and wait 10 s: no fade under it.
 
 ## Results
 

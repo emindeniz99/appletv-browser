@@ -118,7 +118,7 @@ def index(handler, query):
             ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; drop: closes halfway through each range; nobytes: closes the first answer to each range after its headers; star: no total in Content-Range; gzip: the whole file gzipped when offered; swap: the second half from another file; slow: 64 KB a second; token&gone=1: 410; start=N starts the page at N s)"),
             ("/faults", "Streams that fail as the player's recovery ladder must handle (?mode=hang, outage&for=N, expire, expire-all, playlist-503-once, key-503-once, live&window=N, drm, eme, codec)"),
             ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
-            ("/keys", "Logs every key it gets, with isTrusted, and counts clicks on a big button in the middle (Pointer Mode Keyboard; ?focus=button|field, ?prevent=1, ?frame=1)"),
+            ("/keys", "Logs every key it gets, with isTrusted, and counts clicks on a big button in the middle (Hide Pointer When Idle, Pointer Mode Keyboard; ?focus=button|field, ?prevent=1, ?frame=1)"),
             ("/video-end", "A 6-second video for the native player's end of playback (the player closes, the page sees ended)"),
             ("/iframe-seek", "An hour-long stream with an AUDIO playlist, two renditions and an I-frame playlist of byte ranges (long seeks in the native player)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
@@ -535,7 +535,8 @@ def video(handler, query):
 # goes to /keys/report and is kept in order as /test-state "keys-events", with its key, code,
 # keyCode, repeat, isTrusted, where it landed and its place in its document's order (seq). The latest state (clicks on the big button, the
 # page's scrollY, what has focus) is /test-state "keys". The button fills the middle of the screen,
-# where the pointer starts, so its clicks show whether a Select clicked. ?focus=button or field focuses one at load; ?prevent=1 cancels every keydown, as a site with
+# where the pointer starts, so its clicks show whether a Select clicked (Hide Pointer When Idle,
+# C3). ?focus=button or field focuses one at load; ?prevent=1 cancels every keydown, as a site with
 # its own TV layout does; ?frame=1 adds a same-origin frame with a focusable button of its own.
 KEYS_LOG = (
     "var seq = 0; function log(ev, where) {"

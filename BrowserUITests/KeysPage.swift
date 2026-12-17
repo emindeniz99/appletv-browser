@@ -4,7 +4,7 @@
 //
 //  The test server's `/keys` page (docs/test-pages.md): it lists every key it gets, with
 //  isTrusted, and counts clicks on a big button in the middle of the screen, where the pointer
-//  starts. `KeyboardModeTests` reads it through `/test-state`. Needs the test
+//  starts. `PointerFadeTests` and `KeyModeTests` read it through `/test-state`. Needs the test
 //  server (`mise run ui:only` starts one).
 //
 

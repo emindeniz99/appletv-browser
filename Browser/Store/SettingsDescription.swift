@@ -351,6 +351,13 @@ enum SettingsDescription {
             return toggle(
                 id, String(localized: "Snap to Links"), s, \.snapToLinks,
                 about: String(localized: "When the pointer stops near a link or button, it moves onto it."))
+        case .hideIdlePointer:
+            return toggle(
+                id, String(localized: "Hide Pointer When Idle"), s, \.hideIdlePointer,
+                about: String(
+                    localized:
+                        "The pointer fades after 5 seconds without a move. A move brings it back; so does the next press of Select, which then clicks nothing."
+                ))
         case .tapToClick:
             return toggle(
                 id, String(localized: "Tap to Click"), s, \.tapToClick,
