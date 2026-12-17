@@ -5615,12 +5615,19 @@ own AVPlayerViewController
   and what the player already has changes nothing. The log
   says `Native player: N subtitle track(s) arrived after it opened (K
   fetched)`, with `the fetched copies gone` and `turned on` or `left off`.
-  On the Apple TV the film site still gave none this way (2026-12-17, two
-  runs, the second with the post at the pause): nothing reached its video
-  while the player showed it, and no file or track was there as it opened,
-  yet Play Video after the hand-back found the site's own track. That
-  player may set up its subtitles only while its video plays in the page,
-  which the native player stops (paused, media suspended); not confirmed.
+  On the Apple TV the film site's play button opened the player with no
+  subtitles (2026-12-17), and nothing arrived late. Nothing had to: in the
+  simulator the same film and an episode of a series, in a normal and a
+  private tab, on main with and without this item, had the site's track
+  in the video as the player opened (hidden, shown on begin), and the
+  player started on it and drew its cues. Seeded with a remembered Off,
+  the same opening started without subtitles, as on the TV: a remembered
+  Off beats a track shown on begin, by design (8686e6e4). Play Video after
+  the hand-back showed them because the track was then already showing,
+  which ranks above the remembered choice. The log now says which:
+  `Native player: N page subtitle track(s)`, with `one shown on begin`
+  and `remembered Off`, then `starts on one` or `starts off`
+  (`PlaybackHardening.testRememberedOffOverTheBeginTrackIsLogged`).
   Tests: `LateSubtitlesTests.swift`,
   `PlaybackHardening.testFetchedFileAfterTheStartReachesTheOpenPlayer`,
   `testTrackAddedAfterTheStartReachesTheOpenPlayer`,
