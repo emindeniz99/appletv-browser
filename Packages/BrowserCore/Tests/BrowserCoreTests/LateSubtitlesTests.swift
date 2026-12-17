@@ -6,7 +6,7 @@
 //  the site's player fetched its subtitle file, so that opening had no subtitles (Apple TV,
 //  2026-12-17). Subtitles the page fetches, or a track it adds, while the player shows the video
 //  now reach the open player: added to its menu, and turned on while nothing shows and the
-//  viewer has not picked Off (a track the page shows wins over a remembered Off, 2026-12-17).
+//  viewer has not picked Off, in this player or remembered (owner, 2026-12-17).
 //
 
 import Foundation
@@ -98,18 +98,19 @@ import Testing
         #expect(plan.turnsOn == 1)
     }
 
-    /// 2026-12-17: the page shows a track only while its own subtitle switch is on, so a remembered
-    /// Off from some other video does not silence it; a fetched file or a track the page does not
-    /// show still respects Off (`offStays`).
+    /// The owner's decision (2026-12-17): when the viewer picked Off, subtitles stay off until they
+    /// turn them on, also for a late track the page shows. For one night such a track won over a
+    /// remembered Off (cf83ec94); the remembered language still picks its own track over it.
     @Test(
-        "A late track the page shows wins over the remembered choice, Off or a language",
-        arguments: [PlayerChoices.Subtitles.off, .language("en")] as [PlayerChoices.Subtitles])
-    func pageShowsOverRemembered(remembered: PlayerChoices.Subtitles) throws {
+        "A remembered choice beats a late track the page shows: Off keeps it off, a language picks its track",
+        arguments: [(PlayerChoices.Subtitles.off, nil), (.language("en"), 0)] as [(PlayerChoices.Subtitles, Int?)])
+    func rememberedOverPageShows(remembered: PlayerChoices.Subtitles, turnsOn: Int?) throws {
         let plan = LateSubtitles.plan(
             update: try video(
                 #"{"id":"1","tracks":[{"kind":"subtitles","label":"English","language":"en","src":"https://a.example/en.vtt"},{"kind":"subtitles","label":"Türkçe","language":"tr","src":"https://a.example/tr.vtt","showing":true}]}"#
             ), offered: [], shown: nil, viewerChose: false, remembered: remembered)
-        #expect(plan.turnsOn == 1)
+        #expect(plan.added.count == 2, "the tracks still reach the menu")
+        #expect(plan.turnsOn == turnsOn)
     }
 
     @Test("A late track the page does not show stays off under a remembered Off")

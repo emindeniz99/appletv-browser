@@ -45,7 +45,7 @@ expected. Nothing in the app was changed; the owner picks what to fix.
 | 6 | After a click changes the page, the highlight is gone and the next Select only shows it again | candidate, fixed in `b66ed3dc` | Put the highlight on the nearest element after a click that changed the page | M |
 | 7 | Opening a page from the phone leaves the TV's sidebar open over it | candidate, fixed in `a40f797f` | Close the sidebar and the toolbar when the phone opens an address | S |
 | 8 | All Tabs' held menu starts with red Close This Tab focused | candidate, fixed in `43ae8472` | Focus New Private Tab first, or put the destructive rows last | S |
-| 9 | After switching to a profile with a PIN on the TV, the paired phone asks for the same PIN again | candidate; fixed in `c6b49d8d` | Let the TV's pad unlock the phones watching it, as the phone's pad unlocks the TV | M |
+| 9 | After switching to a profile with a PIN on the TV, the paired phone asks for the same PIN again | candidate; done in `c6b49d8d`, reverted on 2026-12-17: the owner keeps two PINs, the safest | Let the TV's pad unlock the phones watching it, as the phone's pad unlocks the TV | M |
 | 10 | Settings shows "iCloud, On" with no iCloud account signed in | candidate, fixed in `3fbe2551` | Show "Not Signed In" as the row's value | XS |
 | 11 | After Set PIN, focus jumps to the Name field at the top | candidate, fixed in `3e9331bd` | Keep focus on the PIN row (now Change PIN) | XS |
 | 12 | Ad Blocking is row 17 of General's 21, 16 Downs past the video options | candidate, fixed in `87819137` | A top-level Settings page for blocking, userscripts and extensions | S |

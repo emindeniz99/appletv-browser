@@ -45,9 +45,9 @@ explicit App ID and has no lock.
   profile is active, but each phone session to a profile with a PIN
   starts locked and must type the PIN on the phone (owner, 2026-11-08,
   after a family member's phone could drive an unlocked profile;
-  [`remote.md`](../remote.md#profiles)), unless the TV has that profile open
-  with its PIN typed in this run (owner, 2026-12-17: the PIN is typed
-  once). Option C, a phone trusted for one profile, stays a later step.
+  [`remote.md`](../remote.md#profiles)), also while the TV has that
+  profile open with its PIN (owner, 2026-12-17: two PINs, the safest).
+  Option C, a phone trusted for one profile, stays a later step.
 - **Hide What's Playing from Other Devices** (owner, 2026-11-08): per
   profile, on by default for a profile with a PIN; Now Playing then gets
   the app's name and nothing of the page, from page media and the native
@@ -379,22 +379,26 @@ PIN on a phone's own lock screen then unlocks that session and the TV with
 it, and finishes the TV's pad if someone opened it for that profile. Before,
 it unlocked only the phone session, and the phone had to type the PIN again
 on the TV's pad. A TV pad for another profile stays, and so does the lock.
-The other phones' sessions open with the TV.
+Other phone sessions stay locked until they type the PIN.
 
-It works the other way too since 2026-12-17 (owner; the first-time
-walkthrough's finding 9: Kids' PIN typed on the TV, then again on the
-phone a second later). While the TV has the active profile open with its
-PIN typed in this run, on its own pad or on a phone that unlocked it,
-every paired phone's session is open without a prompt
-(`ProfileLockState.pinTyped`, `SessionLocks`). Lock After, the TV's sleep,
-a new PIN, opening another profile and a relaunch end it, and the phones
-ask again: a relaunch within Lock After opens the profile without its PIN,
-so it does not count. The trade-off is in
-[`remote.md`](../remote.md#threat-model). Until then a phone stayed locked
-after a PIN typed at the TV, and kept its session unlocked after a switch
-only when it typed every digit of the right PIN on the TV's pad itself
-([bug](../bugs/2026-11-15-tv-pin-unlocks-asking-phone.md)); that rule still
-decides whether its own unlock outlives the TV's.
+It does not work the other way
+([bug](../bugs/2026-11-15-tv-pin-unlocks-asking-phone.md)). A phone that
+asks the TV to switch to a profile with a PIN keeps its session unlocked
+after the switch only when it typed every digit of the right PIN on the
+TV's pad itself. When the TV's remote or another phone typed any of it,
+the switch happens and that phone's session is locked in the new profile
+until it types the PIN. Before, the TV counted the phone's digits since its
+request, so four wrong digits from the phone followed by the right PIN at
+the TV unlocked the phone too.
+
+A PIN typed at the TV opens no phone, so a switch made on the TV is typed
+again on each paired phone. For one night it did: while the TV had the
+profile open with its PIN, every paired phone's session was open
+(`c6b49d8d`, after the first-time walkthrough's finding 9 asked for the
+PIN typed once). The owner reverted it on 2026-12-17 and chose two PINs as
+the safest: in that window another person's paired phone, out of sight,
+could read the profile's tabs, history and bookmarks and save an
+unencrypted backup of them.
 
 Agent access (`-WBAgentAccess`) can read the picker and press its cards,
 but the pad's dots carry no digit, and the probe flags never set a PIN.

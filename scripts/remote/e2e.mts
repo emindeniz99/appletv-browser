@@ -1214,11 +1214,11 @@ if (sim && !quick) {
   s = await p.until((x) => x.profile?.id === testProfile && !x.pin, 15000);
   check('the right PIN from the phone switches to the profile, and that phone, which typed it, stays unlocked',
     !!s && p.closed === null && !p.state?.phoneLocked, JSON.stringify(p.state?.profile));
-  // One PIN (owner, 2026-12-17; first-time walkthrough, 2026-12-16, finding 9): the PIN typed at
-  // the TV opens the profile for every paired phone, with no prompt of their own. This phone asks for
-  // the switch and sends four wrong digits, then the right PIN comes from the TV's own pad (agent
-  // access presses its keys, as the Siri Remote does). Before 2026-12-17 the phone was locked in the
-  // new profile until it typed the PIN itself.
+  // The PIN typed at the TV unlocks no phone (a count of the phone's digits was enough before
+  // docs/bugs/2026-11-15-tv-pin-unlocks-asking-phone.md): this phone asks for the switch and sends four
+  // wrong digits, then the right PIN comes from the TV's own pad (agent access presses its keys, as
+  // the Siri Remote does). The switch happens, and this phone's session is locked in the new
+  // profile until it types the PIN: two PINs, not one (owner, 2026-12-17, reverting c6b49d8d).
   p.send({ t: 'profile', id: 'default' });
   await p.until((x) => x.profile?.id === 'default' && !x.pin, 15000);
   p.send({ t: 'profile', id: testProfile });
@@ -1226,15 +1226,12 @@ if (sim && !quick) {
   typePIN('0000');
   await p.until((x) => x.pin?.msg === 'wrong' && x.pin.digits === 0);
   for (const digit of '1234') await askOn({ t: 'press', id: `pin.key.${digit}` });
-  s = await p.until((x) => x.profile?.id === testProfile && !x.pin && !x.phoneLocked && x.tabs.length > 0, 15000);
-  check('after four wrong digits from the phone, the right PIN typed at the TV switches, and the phone asks for no PIN of its own',
-    !!s && p.closed === null, JSON.stringify(p.state).slice(0, 200));
-  const rider = new Phone();
-  await rider.open();
-  const riding = await rider.until((x) => x.profile?.id === testProfile && !x.phoneLocked && x.tabs.length > 0, 10000);
-  check('a paired phone\'s new session asks for nothing either while the TV has the profile open with its PIN',
-    !!riding, JSON.stringify(rider.state).slice(0, 200));
-  rider.close();
+  s = await p.until((x) => x.profile?.id === testProfile && !x.pin?.msg && x.phoneLocked === true, 15000);
+  check('after four wrong digits from the phone, the right PIN typed at the TV switches, and that phone stays locked',
+    !!s && p.closed === null && p.state?.tabs.length === 0, JSON.stringify(p.state).slice(0, 200));
+  typePIN('1234');
+  s = await p.until((x) => x.profile?.id === testProfile && !x.phoneLocked, 10000);
+  check('that phone unlocks with the PIN typed on it', !!s, JSON.stringify(p.state?.pin));
   before = notices();
   p.send({ t: 'profile', id: 'guest' });
   s = await p.until((x) => x.profile?.guest === true, 15000);
@@ -1245,8 +1242,7 @@ if (sim && !quick) {
   check('a profile the TV does not have is answered as gone', !!gone);
 
   // A profile locked after the app was away (-WBProfileLockSeconds 2) sends nothing of its pages;
-  // a phone's new session is locked too, though the TV had the profile open with its PIN before:
-  // the phones ride on the TV's unlock only until the TV locks. The PIN typed on the phone's lock screen unlocks that
+  // a phone's new session is locked too. The PIN typed on the phone's lock screen unlocks that
   // session and the TV with it, whether the TV shows its locked picker or its pad: one PIN, not a
   // second one on the TV's pad (docs/design/profiles.md, From the phone).
   p.send({ t: 'profile', id: testProfile });
@@ -1286,7 +1282,7 @@ if (sim && !quick) {
   // The phone's new session is locked first: nothing of the profile, every command `locked`.
   s = await p.until((x) => x.phoneLocked === true && x.profile?.id === testProfile);
   const lockedState = JSON.stringify(p.state);
-  check('after Lock After a phone\'s new session is locked, though the TV took the PIN before: no pages, tabs or screen', !!s && p.state?.tabs.length === 0
+  check('after Lock After a phone\'s new session is locked: no pages, tabs or screen', !!s && p.state?.tabs.length === 0
     && !p.state?.page && !p.state?.screen && !lockedState.includes('?locked'), lockedState.slice(0, 200));
   let refused = p.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
   p.send({ t: 'btn', b: 'back' });

@@ -30,11 +30,7 @@ Tests: `PinEntryTypistsTests` (4); e2e.mts "after four wrong digits from
 the phone, the right PIN typed at the TV switches, and that phone stays
 locked".
 
-**Changed on 2026-12-17.** The owner wants the PIN typed once: while the
-TV has the profile open with its PIN typed in this run, every paired
-phone's session is open, the one that asked for the switch too, and they
-lock again with the TV ([`remote.md`](../remote.md#profiles)). The digit
-count this bug was about stays fixed: `rightEntryPhone` still decides
-whether a phone's own unlock outlives the TV's. The e2e check now expects
-the phone open after the switch, and a new session of a paired phone
-open too.
+On 2026-12-17 `c6b49d8d` let every paired phone ride on a PIN typed at
+the TV, and that check expected the phone open. The owner reverted it the
+same day (two PINs, the safest: a paired phone is not the profile's
+owner), and the check expects the phone locked again.
