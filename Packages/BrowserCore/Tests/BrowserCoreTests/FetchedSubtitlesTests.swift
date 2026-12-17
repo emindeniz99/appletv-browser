@@ -123,7 +123,7 @@ import Testing
         #expect(try value(context, "x.reads").toInt32() == 2, "the page's own getter must still run for each read")
     }
 
-    @Test("The replacements look like WebKit's but for their source")
+    @Test("The replacements look like WebKit's and show no source")
     func shapes() throws {
         let context = try context()
         #expect(
@@ -131,6 +131,11 @@ import Testing
         #expect(try !value(context, "'prototype' in Response.prototype.text").toBool())
         let descriptor = "Object.getOwnPropertyDescriptor(XHR.prototype, 'responseText')"
         #expect(try value(context, "\(descriptor).get.name").toString() == "get responseText")
+        for reader in ["Response.prototype.text", "\(descriptor).get"] {
+            #expect(
+                try value(context, "Function.prototype.toString.call(\(reader)).indexOf('[native code]') > 0").toBool(),
+                "\(reader)")
+        }
         #expect(
             try value(context, "\(descriptor).enumerable && \(descriptor).configurable && !\(descriptor).set").toBool())
     }

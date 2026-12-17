@@ -58,15 +58,20 @@ public enum FetchedSubtitles {
     /// cannot read as subtitles is no use whatever it is served as. `decode(buffer)` reads the
     /// first bytes of an `ArrayBuffer` as text (null for anything else). Nothing is read that the
     /// page did not read; a response the page never reads as text is not seen, nor one it read
-    /// before `install()`. Each replacement is a method or getter of an object literal with
-    /// WebKit's own attributes, as in `fullscreenRequests`; its source still differs
-    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md).
+    /// before `install()`. Each replacement goes in through `PageFunctions.replaceBuiltIn`, as in
+    /// `fullscreenRequests`, so a page reads no source of it
+    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md); a receiver that is no
+    /// response (no `url`) or no request (no `readyState`) goes to WebKit's own, and a getter that
+    /// throws (`responseText` of a request whose `responseType` is not text) throws from WebKit's
+    /// own, in tail position. A page's own replacement installed before the hook runs under it,
+    /// and an error it makes there shows one unnamed `user-script:` frame.
     public static let hook = """
         function(rp, xp, decode, note) {
+          'use strict';
           var apply = Reflect.apply, define = Object.defineProperty, describe = Object.getOwnPropertyDescriptor;
           var slice = String.prototype.slice, indexOf = String.prototype.indexOf, then = Promise.prototype.then;
           var exec = RegExp.prototype.exec, test = RegExp.prototype.test;
-          var WM = WeakMap, get = WM.prototype.get, set = WM.prototype.set;
+          var WM = WeakMap, get = WM.prototype.get, set = WM.prototype.set, replace = \(PageFunctions.replaceBuiltIn);
           function pattern(re) { define(re, 'exec', {value: exec}); return re; }
           var vtt = pattern(/^\\uFEFF?WEBVTT(?:[ \\t\\r\\n]|$)/);
           var srt = pattern(/^\\uFEFF?\\s*\\d+[ \\t]*\\r?\\n[ \\t]*\\d{1,2}:\\d{2}:\\d{2}[,.]\\d{1,3}[ \\t]*-->/);
@@ -91,49 +96,45 @@ public enum FetchedSubtitles {
               if (kind) { note(kind + ' ' + url); }
             } catch (err) {}
           }
-          function method(o, name, from) {
-            var d = o && describe(o, name);
-            if (d && typeof d.value === 'function') { try { define(o, name, describe(from, name)); } catch (err) {} }
-          }
-          function getter(o, name, from) {
-            var d = o && describe(o, name);
-            if (d && d.get) { try { define(o, name, describe(from, name)); } catch (err) {} }
-          }
           function current(o, name, part) { var d = describe(o, name); return d ? d[part] : undefined; }
           return function() {
             if (rp && urlOf && urlOf.get) {
-              var text = current(rp, 'text', 'value'), buffer = current(rp, 'arrayBuffer', 'value');
               var address = function(r) { try { return apply(urlOf.get, r, []); } catch (err) { return ''; } };
-              var reads = {
-                text() {
-                  var done = apply(text, this, arguments), url = address(this);
+              var reads = {text() {}, arrayBuffer() {}};
+              var reader = function(read) {
+                return function(self, args) {
+                  var done = apply(read, self, args), url = address(self);
                   try { apply(then, done, [function(body) { look(body, url); }, function() {}]); } catch (err) {}
                   return done;
-                },
-                arrayBuffer() {
-                  var done = apply(buffer, this, arguments), url = address(this);
-                  try { apply(then, done, [function(body) { look(body, url); }, function() {}]); } catch (err) {}
-                  return done;
-                }
+                };
               };
-              method(rp, 'text', reads);
-              method(rp, 'arrayBuffer', reads);
+              var text = current(rp, 'text', 'value'), buffer = current(rp, 'arrayBuffer', 'value');
+              if (typeof text === 'function') { replace(rp, 'text', 'value', reads, reader(text), urlOf.get); }
+              if (typeof buffer === 'function') { replace(rp, 'arrayBuffer', 'value', reads, reader(buffer), urlOf.get); }
             }
             if (xp && ready && ready.get && responseURL && responseURL.get) {
-              var responseText = current(xp, 'responseText', 'get'), response = current(xp, 'response', 'get');
-              function check(x, body) {
+              var check = function(x, body) {
                 try {
                   if (apply(ready.get, x, []) !== 4 || apply(get, checked, [x]) === body) { return; }
                   apply(set, checked, [x, body]);
                   look(body, apply(responseURL.get, x, []));
                 } catch (err) {}
-              }
-              var getters = {
-                get responseText() { var body = apply(responseText, this, []); check(this, body); return body; },
-                get response() { var body = apply(response, this, []); check(this, body); return body; }
               };
-              getter(xp, 'responseText', getters);
-              getter(xp, 'response', getters);
+              var getters = {get responseText() { return ''; }, get response() { return null; }};
+              var body = function(read) {
+                return function(self) {
+                  var got, ok = true;
+                  try { got = apply(read, self, []); } catch (err) { ok = false; }
+                  if (!ok) { return apply(read, self, []); }
+                  check(self, got);
+                  return got;
+                };
+              };
+              var responseText = current(xp, 'responseText', 'get'), response = current(xp, 'response', 'get');
+              if (typeof responseText === 'function') {
+                replace(xp, 'responseText', 'get', getters, body(responseText), ready.get);
+              }
+              if (typeof response === 'function') { replace(xp, 'response', 'get', getters, body(response), ready.get); }
             }
           };
         }

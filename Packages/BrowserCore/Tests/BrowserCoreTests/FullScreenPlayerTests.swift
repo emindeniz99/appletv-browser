@@ -207,12 +207,14 @@ import Testing
         #expect(try value(context, "heard.length").toInt32() == 0)
     }
 
-    @Test("Every replacement answers as a method or attribute of WebKit's does, but for its source")
+    @Test("Every replacement answers as a method or attribute of WebKit's does, and shows no source")
     func shapes() throws {
         // WebKit's methods have only `length` and `name`, no prototype, cannot be called with
         // `new`, and its attributes are enumerable getters (measured in tvOS 27.2's WebKit,
         // docs/research/2026-12-01-video-bridge-names-probe). A plain `function` differed on all four.
+        // Until 2026-12-18 `toString` gave each one's source; a proxy reads as native code.
         let context = try context(elementFullScreen: true)
+        let native = "/^function [^(]*\\(\\) \\{\\s+\\[native code\\]\\s+\\}$/"
         for (name, length) in [
             ("vp.webkitEnterFullscreen", 0), ("vp.webkitEnterFullScreen", 0), ("ep.requestFullscreen", 0),
             ("ep.webkitRequestFullscreen", 0), ("ep.webkitRequestFullScreen", 0),
@@ -220,6 +222,7 @@ import Testing
             #expect(try value(context, "Object.getOwnPropertyNames(\(name)).sort().join()").toString() == "length,name")
             #expect(try value(context, "\(name).name").toString() == name.split(separator: ".").last.map(String.init))
             #expect(try value(context, "\(name).length").toInt32() == Int32(length))
+            #expect(try value(context, "\(native).test(Function.prototype.toString.call(\(name)))").toBool(), "\(name)")
             #expect(
                 try value(
                     context, "(function() { try { new \(name)(); return 'made'; } catch (e) { return 'refused'; } })()"
@@ -237,6 +240,7 @@ import Testing
                     .toBool())
             #expect(try value(context, "\(descriptor).get.name").toString() == "get \(getter)")
             #expect(try !value(context, "'prototype' in \(descriptor).get").toBool())
+            #expect(try value(context, "\(native).test(Function.prototype.toString.call(\(descriptor).get))").toBool())
         }
     }
 
@@ -401,9 +405,12 @@ import Testing
         #expect(try value(context, "set.play === theirs && told.length === 0").toBool())
     }
 
-    @Test("The wrapper answers as WebKit's setActionHandler does, but for its source")
+    @Test("The wrapper answers as WebKit's setActionHandler does, and shows no source")
     func shape() throws {
         let context = try context()
+        #expect(
+            try value(context, "Function.prototype.toString.call(proto.setActionHandler).indexOf('[native code]') > 0")
+                .toBool())
         #expect(
             try value(context, "proto.setActionHandler.name + ' ' + proto.setActionHandler.length").toString()
                 == "setActionHandler 2")

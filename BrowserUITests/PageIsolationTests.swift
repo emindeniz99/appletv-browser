@@ -550,6 +550,10 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertEqual(
             Set(replaced).intersection(Self.fetchedSubtitleReaders), [],
             "a page with no video found the fetched-subtitle hook's readers replaced")
+        XCTAssertNotNil(found["source"], "the page did not report what source it read: \(found)")
+        XCTAssertEqual(
+            Set(try Self.strings(found["source"])).subtracting(Self.listScriptlets), [],
+            "the page read the source of a script of the browser's: \(found)")
         return replaced
     }
 
@@ -563,7 +567,8 @@ nonisolated final class PageIsolationTests: XCTestCase {
     /// The functions of WebKit's the video shim replaces in the page's world, and must: a page's own
     /// full-screen calls only reach the browser there, and a Play/Pause press only reaches the app
     /// through the page's own media session handler. Their names, lengths and `new` answer as
-    /// WebKit's do; their source and a stack through them do not
+    /// WebKit's do, and `toString` gives native code, but JavaScriptCore's text for a proxy, so a
+    /// page can still tell them from WebKit's; it reads no source of the browser's (`source`)
     /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md, What is left). The two
     /// `…FullscreenEnabled` getters are Full Screen Like an iPhone's, on by default: they answer
     /// false, as an iPhone does, so a player adds its subtitles as a track.
@@ -604,6 +609,9 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertEqual(
             replaced, Self.videoShim.union(Self.fetchedSubtitleReaders),
             "a page with a video found other functions than the shim's and the subtitle hook's")
+        XCTAssertEqual(
+            Set(try Self.strings(names["source"])).subtracting(Self.listScriptlets), [],
+            "the page read the source of the shim or the subtitle hook: \(names)")
         XCTAssertNotNil(
             waitForReport("browser-names") { $0["kind"] == "video" },
             "the page does not report its video: \(reports("browser-names") ?? [])")

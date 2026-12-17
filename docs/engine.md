@@ -5707,8 +5707,9 @@ own AVPlayerViewController
   noted with the response's address; seek-preview sprites (`#xywh=`) and
   HLS subtitle segments (`X-TIMESTAMP-MAP`) are not. The hook wraps the
   readers, not `fetch` or `open`, so it reads no body the page did not
-  read and returns the page's own promise; its replacements look like
-  WebKit's functions but for their source. It goes in only once the
+  read and returns the page's own promise; its replacements are proxies
+  that read as native code, like the shim's (`PageFunctions.replaceBuiltIn`).
+  It goes in only once the
   frame has a video: the bridge sees a video's `loadstart`, or finds a
   video at `DOMContentLoaded`, at `load` or after a click
   (`FetchedSubtitles.whenVideo`), and tells the shim with an event of the

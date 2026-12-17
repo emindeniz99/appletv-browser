@@ -118,21 +118,71 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(o, name, part, shape, act, brand) -> bool`, made where it is written (it takes
+    /// `Object.defineProperty`, `Reflect.apply` and `Proxy` then, so a script that holds it from
+    /// document start calls none a page replaced later): how every script of the browser's in
+    /// the page's world replaces a built-in, the method (`part` 'value') or getter ('get') `name` of
+    /// prototype `o`. Every other way left a page a fixed text that names this browser
+    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md, "The source"):
+    ///
+    /// - What goes in is a `Proxy` of a method or getter of the object literal `shape`, which has
+    ///   WebKit's name, `length`, no `prototype`, refuses `new`, and whose descriptor (enumerable,
+    ///   configurable, writable for a method, no setter for a getter) is what WebKit gives. Through
+    ///   any frame's `Function.prototype.toString` a page reads JavaScriptCore's text for every
+    ///   proxy, `function ProxyObject() { [native code] }`, never the browser's source. It can
+    ///   still tell the function is not WebKit's own.
+    /// - A call runs `act(this, args)`, from the trap in tail position. All of it is strict, so a
+    ///   page function `act` calls in tail position finds no frame of the browser's in a stack and
+    ///   `caller` null; a call that forwards to WebKit's own does so in tail position, so an error it
+    ///   throws has WebKit's frame, the proxy's unnamed native one, then the page's.
+    /// - `brand`, a getter of WebKit's own that throws for a receiver of the wrong kind (a video's
+    ///   `videoWidth`, an element's `tagName`): for such a receiver the call goes to WebKit's
+    ///   own `name`, which throws its own error, as before the replacement. Without one, `act` gets
+    ///   any receiver.
+    ///
+    /// Answers whether it replaced `name`. Shared by `fullscreenRequests`, `mediaSessionChain`,
+    /// `iPhoneFullScreen` and `FetchedSubtitles.hook`; `PageWorldScriptsTests` fails on a page-world
+    /// replacement whose source shows.
+    public static let replaceBuiltIn = """
+        (function() {
+          'use strict';
+          var describe = Object.getOwnPropertyDescriptor, define = Object.defineProperty, apply = Reflect.apply;
+          var P = Proxy;
+          return function(o, name, part, shape, act, brand) {
+            var model = describe(shape, name), fn = model && model[part];
+            if (!o || typeof fn !== 'function') { return false; }
+            var had = describe(o, name), own = had && typeof had[part] === 'function' ? had[part] : fn;
+            function branded(self) {
+              if (typeof brand !== 'function') { return true; }
+              try { apply(brand, self, []); return true; } catch (err) { return false; }
+            }
+            model[part] = new P(fn, {apply: function(target, self, args) {
+              if (!branded(self)) { return apply(own, self, args); }
+              return act(self, args);
+            }});
+            try { define(o, name, model); return true; } catch (err) { return false; }
+          };
+        })()
+        """
+
     /// `function(documentProto)`: Full Screen Like an iPhone (docs/engine.md, Video), in the page's own
     /// world before the page's scripts. `document.fullscreenEnabled` and `webkitFullscreenEnabled`
     /// answer false, as on an iPhone, where only a video goes full screen
     /// (`webkitEnterFullscreen`). A player that adds its subtitles as a `<track>` only there then
     /// adds it, and the native player gets the track
     /// (docs/bugs/2026-12-13-script-drawn-subtitles-not-in-native-player.md). `requestFullscreen`
-    /// stays WebKit's: a page that calls it without asking still goes full screen. The getters are
-    /// an object literal's, with its attributes, like the video shim's replacements.
+    /// stays WebKit's: a page that calls it without asking still goes full screen. The getters go
+    /// in through `replaceBuiltIn`, with WebKit's own getter as the brand check.
     public static let iPhoneFullScreen = """
         function(dp) {
+          'use strict';
           if (!dp) { return; }
-          var answer = {get fullscreenEnabled() { return false; }, get webkitFullscreenEnabled() { return false; }};
+          var replace = \(replaceBuiltIn), describe = Object.getOwnPropertyDescriptor;
+          var shape = {get fullscreenEnabled() { return false; }, get webkitFullscreenEnabled() { return false; }};
           ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach(function(name) {
             if (!(name in dp)) { return; }
-            try { Object.defineProperty(dp, name, Object.getOwnPropertyDescriptor(answer, name)); } catch (err) {}
+            var own = describe(dp, name);
+            replace(dp, name, 'get', shape, function() { return false; }, own && own.get);
           });
         }
         """
@@ -321,86 +371,89 @@ public enum PageFunctions {
     /// the bridge found a video. `webkitSupportsFullscreen` is true even before a video has data,
     /// where WebKit says false (measured 2026-12-01), so players show their full-screen button.
     ///
-    /// Each replacement is a method or getter of an object literal, defined with WebKit's own
-    /// attributes, so its name, length, missing `prototype`, `new` and enumerability answer as
-    /// WebKit's do; its source and a stack through it still differ
-    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md). WebKit's own Picture in Picture
-    /// is off in the web view's configuration (`allowsPictureInPictureMediaPlayback`); where a WebKit
-    /// has the standard API, `requestPictureInPicture` rejects and `pictureInPictureEnabled` is false.
+    /// Each replacement goes in through `replaceBuiltIn`: a proxy of an object literal's method or
+    /// getter, whose name, length, missing `prototype`, `new` and attributes answer as WebKit's do,
+    /// and whose text through `Function.prototype.toString` is JavaScriptCore's for any proxy, not
+    /// the browser's source (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md). A video's
+    /// methods and getters take only a video (the brand check is `videoWidth`), an element's
+    /// requests only an element (`tagName`); anything else goes to WebKit's own, which throws as
+    /// before. WebKit's own Picture in Picture is off in the web view's configuration
+    /// (`allowsPictureInPictureMediaPlayback`); where a WebKit has the standard API,
+    /// `requestPictureInPicture` rejects and `pictureInPictureEnabled` is false.
     public static let fullscreenRequests = """
         function(vp, ep, dp, tell) {
-          var apply = Reflect.apply, P = Promise, TE = TypeError;
-          function define(o, name, from) {
-            try { Object.defineProperty(o, name, Object.getOwnPropertyDescriptor(from, name)); } catch (err) {}
-          }
-          var mode = vp && Object.getOwnPropertyDescriptor(vp, 'webkitPresentationMode');
+          'use strict';
+          var apply = Reflect.apply, P = Promise, resolve = P.resolve, reject = P.reject, TE = TypeError;
+          var DE = typeof DOMException === 'function' ? DOMException : TE;
+          var replace = \(replaceBuiltIn), describe = Object.getOwnPropertyDescriptor;
+          function getter(o, name) { var d = o && describe(o, name); return d && d.get; }
+          var mode = getter(vp, 'webkitPresentationMode'), isVideo = getter(vp, 'videoWidth'), isElement = getter(ep, 'tagName');
           var video = {
-            webkitEnterFullscreen() { tell(this, 'video'); },
-            webkitEnterFullScreen() { tell(this, 'video'); },
-            get webkitSupportsFullscreen() { return true; },
-            get webkitDisplayingFullscreen() { return tell(this, 'native'); },
-            get webkitPresentationMode() { return tell(this, 'native') ? 'fullscreen' : apply(mode.get, this, []); },
-            requestPictureInPicture() {
-              return P.reject(new DOMException('Picture in Picture is not available', 'NotSupportedError'));
-            }
+            webkitEnterFullscreen() {}, webkitEnterFullScreen() {}, requestPictureInPicture() {},
+            get webkitSupportsFullscreen() { return true; }, get webkitDisplayingFullscreen() { return false; },
+            get webkitPresentationMode() { return ''; }
           };
+          function enter(self) { tell(self, 'video'); }
           if (vp) {
-            ['webkitEnterFullscreen', 'webkitEnterFullScreen', 'requestPictureInPicture'].forEach(function(name) {
-              if (name in vp) { define(vp, name, video); }
+            ['webkitEnterFullscreen', 'webkitEnterFullScreen'].forEach(function(name) {
+              if (name in vp) { replace(vp, name, 'value', video, enter, isVideo); }
             });
-            define(vp, 'webkitSupportsFullscreen', video);
-            define(vp, 'webkitDisplayingFullscreen', video);
-            if (mode && mode.get) { define(vp, 'webkitPresentationMode', video); }
+            if ('requestPictureInPicture' in vp) {
+              replace(vp, 'requestPictureInPicture', 'value', video, function() {
+                return apply(reject, P, [new DE('Picture in Picture is not available', 'NotSupportedError')]);
+              }, isVideo);
+            }
+            replace(vp, 'webkitSupportsFullscreen', 'get', video, function() { return true; }, isVideo);
+            replace(vp, 'webkitDisplayingFullscreen', 'get', video, function(self) { return tell(self, 'native'); }, isVideo);
+            if (mode) {
+              replace(vp, 'webkitPresentationMode', 'get', video, function(self) {
+                return tell(self, 'native') ? 'fullscreen' : apply(mode, self, []);
+              }, isVideo);
+            }
           }
           if (dp && 'pictureInPictureEnabled' in dp) {
-            define(dp, 'pictureInPictureEnabled', {get pictureInPictureEnabled() { return false; }});
+            replace(dp, 'pictureInPictureEnabled', 'get', {get pictureInPictureEnabled() { return false; }},
+              function() { return false; }, getter(dp, 'pictureInPictureEnabled'));
           }
           if (!ep) { return; }
+          var names = ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen'];
           var real = {requestFullscreen: ep.requestFullscreen, webkitRequestFullscreen: ep.webkitRequestFullscreen,
                       webkitRequestFullScreen: ep.webkitRequestFullScreen};
+          var requests = {requestFullscreen() {}, webkitRequestFullscreen() {}, webkitRequestFullScreen() {}};
           if (real.requestFullscreen) {
-            var wrapped = {
-              requestFullscreen() {
-                var done = apply(real.requestFullscreen, this, arguments);
-                tell(this, 'element');
+            names.forEach(function(name) {
+              if (!real[name]) { return; }
+              replace(ep, name, 'value', requests, function(self, args) {
+                var done = apply(real[name], self, args);
+                tell(self, 'element');
                 return done;
-              },
-              webkitRequestFullscreen() {
-                var done = apply(real.webkitRequestFullscreen, this, arguments);
-                tell(this, 'element');
-                return done;
-              },
-              webkitRequestFullScreen() {
-                var done = apply(real.webkitRequestFullScreen, this, arguments);
-                tell(this, 'element');
-                return done;
-              }
-            };
-            Object.keys(wrapped).forEach(function(name) { if (real[name]) { define(ep, name, wrapped); } });
+              }, isElement);
+            });
             return;
           }
           var stand = {
-            requestFullscreen() {
-              return tell(this, 'element') ? P.resolve() : P.reject(new TE('No video to show full screen'));
-            },
-            webkitRequestFullscreen() { tell(this, 'element'); },
-            webkitRequestFullScreen() { tell(this, 'element'); },
-            get fullscreenEnabled() { return true; },
-            get webkitFullscreenEnabled() { return true; },
-            get fullscreenElement() { return null; },
-            get webkitFullscreenElement() { return null; },
+            get fullscreenEnabled() { return true; }, get webkitFullscreenEnabled() { return true; },
+            get fullscreenElement() { return null; }, get webkitFullscreenElement() { return null; },
             get webkitCurrentFullScreenElement() { return null; },
-            exitFullscreen() { return P.resolve(); },
-            webkitExitFullscreen() {},
-            webkitCancelFullScreen() {}
+            exitFullscreen() {}, webkitExitFullscreen() {}, webkitCancelFullScreen() {}
           };
-          ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen'].forEach(function(name) {
-            define(ep, name, stand);
+          replace(ep, 'requestFullscreen', 'value', requests, function(self) {
+            return tell(self, 'element') ? apply(resolve, P, []) : apply(reject, P, [new TE('No video to show full screen')]);
+          }, isElement);
+          ['webkitRequestFullscreen', 'webkitRequestFullScreen'].forEach(function(name) {
+            replace(ep, name, 'value', requests, function(self) { tell(self, 'element'); }, isElement);
           });
           if (dp) {
-            ['fullscreenEnabled', 'webkitFullscreenEnabled', 'fullscreenElement', 'webkitFullscreenElement',
-             'webkitCurrentFullScreenElement', 'exitFullscreen', 'webkitExitFullscreen', 'webkitCancelFullScreen']
-              .forEach(function(name) { define(dp, name, stand); });
+            ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach(function(name) {
+              replace(dp, name, 'get', stand, function() { return true; });
+            });
+            ['fullscreenElement', 'webkitFullscreenElement', 'webkitCurrentFullScreenElement'].forEach(function(name) {
+              replace(dp, name, 'get', stand, function() { return null; });
+            });
+            replace(dp, 'exitFullscreen', 'value', stand, function() { return apply(resolve, P, []); });
+            ['webkitExitFullscreen', 'webkitCancelFullScreen'].forEach(function(name) {
+              replace(dp, name, 'value', stand, function() {});
+            });
           }
         }
         """
@@ -471,43 +524,42 @@ public enum PageFunctions {
     /// neither a function nor null, goes to WebKit's own `setActionHandler` as it is. A page's own
     /// `seekforward`, `seekbackward` or `seekto` handler is set as it is (it replaces the browser's,
     /// C18); one the page removes brings the browser's back ('session.reset.<action>').
-    /// `tell(window, kind)` dispatches as `fullscreenRequests` says. The replacement is a method of
-    /// an object literal with WebKit's own attributes, so its name, length and `new` answer as
-    /// WebKit's do. Does nothing where the Media Session API is off (Hide What's Playing).
+    /// `tell(window, kind)` dispatches as `fullscreenRequests` says. The replacement goes in through
+    /// `replaceBuiltIn`, so its name, length, `new` and `toString` answer as for any proxy of a
+    /// WebKit method, and the page's handler runs in tail position from strict code: it finds no
+    /// frame of the browser's in its stack and `caller` null (before 2026-12-18 its `caller` was
+    /// the chain's own function, whose source a page could read). Anything WebKit would refuse, and
+    /// a call on another session than this frame's, goes to WebKit's own first, in tail position.
+    /// Does nothing where the Media Session API is off (Hide What's Playing).
     public static let mediaSessionChain = """
         function(proto, win, tell, listen, later) {
+          'use strict';
           var original = proto && proto.setActionHandler;
           if (typeof original !== 'function') { return; }
           var apply = Reflect.apply, session = win.navigator && win.navigator.mediaSession;
-          var pages = {play: null, pause: null};
+          var pages = {play: null, pause: null}, replace = \(replaceBuiltIn);
           function seek(action) { return action === 'seekforward' || action === 'seekbackward' || action === 'seekto'; }
           ['play', 'pause'].forEach(function(action) {
             listen('session.run.' + action, function() {
               var page = pages[action];
-              if (page) { later(function() { apply(page, undefined, [{action: action}]); }); }
+              if (page) { later(function() { return apply(page, undefined, [{action: action}]); }); }
             });
           });
-          var own = {
-            setActionHandler(action, handler) {
-              if (seek(action) && typeof handler !== 'function') {
-                var removed = apply(original, this, arguments);
-                tell(win, 'session.reset.' + action);
-                return removed;
-              }
-              if ((action !== 'play' && action !== 'pause') || this !== session || arguments.length < 2) {
-                return apply(original, this, arguments);
-              }
-              if (typeof handler === 'function') {
-                pages[action] = handler;
-                tell(win, 'session.set.' + action);
-                return;
-              }
-              if (handler !== null && handler !== undefined) { return apply(original, this, arguments); }
-              pages[action] = null;
-              tell(win, 'session.unset.' + action);
+          replace(proto, 'setActionHandler', 'value', {setActionHandler(action, handler) {}}, function(self, args) {
+            var action = args[0], handler = args[1];
+            var none = handler === null || handler === undefined;
+            if (self !== session || args.length < 2 || (!none && typeof handler !== 'function')) {
+              return apply(original, self, args);
             }
-          };
-          Object.defineProperty(proto, 'setActionHandler', Object.getOwnPropertyDescriptor(own, 'setActionHandler'));
+            if (seek(action) && none) {
+              var removed = apply(original, self, args);
+              tell(win, 'session.reset.' + action);
+              return removed;
+            }
+            if (action !== 'play' && action !== 'pause') { return apply(original, self, args); }
+            pages[action] = none ? null : handler;
+            tell(win, (none ? 'session.unset.' : 'session.set.') + action);
+          });
         }
         """
 
