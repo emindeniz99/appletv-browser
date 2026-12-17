@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import Synchronization
 import Testing
 
 // What an extension may reach beyond its own files: holes the 2026-11-15 publishing
@@ -108,40 +109,42 @@ import Testing
 /// redirected to any other host used to be followed and read.
 @Suite struct FetchRedirectGuardTests {
     @Test("A hop to a refused address is not followed, and the guard says which it was")
-    func hops() async {
+    func hops() {
         let guardian = FetchRedirectGuard { $0.host() == "allowed.test" }
         let session = URLSession(configuration: .ephemeral)
         let task = session.dataTask(with: URL(string: "https://allowed.test/a")!)
         let response = HTTPURLResponse(
             url: URL(string: "https://allowed.test/a")!, statusCode: 302, httpVersion: nil, headerFields: nil)!
-        let refused = await withCheckedContinuation { continuation in
-            guardian.urlSession(
-                session, task: task, willPerformHTTPRedirection: response,
-                newRequest: URLRequest(url: URL(string: "https://other.test/secret")!)
-            ) { continuation.resume(returning: $0 == nil) }
-        }
-        #expect(refused)
+        let refused = answer(guardian, session, task, response, to: "https://other.test/secret")
+        #expect(refused == .some(nil), "followed, or never answered")
         #expect(guardian.refused?.host() == "other.test")
-        let followed = await withCheckedContinuation { continuation in
-            guardian.urlSession(
-                session, task: task, willPerformHTTPRedirection: response,
-                newRequest: URLRequest(url: URL(string: "https://allowed.test/b")!)
-            ) { continuation.resume(returning: $0 != nil) }
-        }
-        #expect(followed)
+        let followed = answer(guardian, session, task, response, to: "https://allowed.test/b")
+        #expect(followed??.url == URL(string: "https://allowed.test/b"), "refused, or never answered")
         // From https to plain http is refused even to an allowed host: hand-set headers would go
         // in clear (`RedirectRule`).
         let secure = HTTPURLResponse(
             url: URL(string: "https://allowed.test/a")!, statusCode: 302, httpVersion: nil, headerFields: nil)!
-        let downgraded = await withCheckedContinuation { continuation in
-            guardian.urlSession(
-                session, task: task, willPerformHTTPRedirection: secure,
-                newRequest: URLRequest(url: URL(string: "http://allowed.test/b")!)
-            ) { continuation.resume(returning: $0 == nil) }
-        }
-        #expect(downgraded)
+        let downgraded = answer(guardian, session, task, secure, to: "http://allowed.test/b")
+        #expect(downgraded == .some(nil), "followed, or never answered")
         task.cancel()
         session.invalidateAndCancel()
+    }
+
+    /// The guard's answer to one hop: `.some(nil)` refuses it, `.some(request)` follows it, `nil` is
+    /// no answer. The guard answers before it returns, so the answer is read at once. Awaited in a
+    /// continuation, a guard that never answered would hang the run: this suite has no time limit,
+    /// and a time limit cannot end a continuation that nothing resumes (docs/testing.md, Timing in
+    /// tests).
+    private func answer(
+        _ guardian: FetchRedirectGuard, _ session: URLSession, _ task: URLSessionTask,
+        _ response: HTTPURLResponse, to address: String
+    ) -> URLRequest?? {
+        let answer = Mutex<URLRequest??>(nil)
+        guardian.urlSession(
+            session, task: task, willPerformHTTPRedirection: response,
+            newRequest: URLRequest(url: URL(string: address)!)
+        ) { request in answer.withLock { $0 = .some(request) } }
+        return answer.withLock { $0 }
     }
 }
 

@@ -324,7 +324,14 @@ Testing records the limit and cancels the test, then waits for its tasks,
 and a task suspended in a continuation that nothing resumes never ends
 (measured 2026-12-17, a run that hung 7 minutes past its 1-minute limit).
 A stand-in for a callback that never comes resumes on cancellation
-(`withTaskCancellationHandler`), as `ProfileLeaveTests` does.
+(`withTaskCancellationHandler`), as `ProfileLeaveTests` does. A stand-in
+in a task of its own, as in `DeadlineTests`, gets no cancellation from the
+test, so the test passes its own on (`task.cancel()` in its `onCancel`). A
+callback the code answers before it returns is read at once, with no
+continuation (`FetchRedirectGuardTests`). `mise run lint:test-continuations`
+(in `mise run lint`) fails on a continuation in a package test outside a
+cancellation handler's operation; a deliberate one carries
+`// continuation-ok: <why>` on its line or the line above.
 `mise run lint:wall-time` (in `mise run lint`) fails on an `#expect` or
 `#require` that compares elapsed wall time with a bound; a deliberate one
 carries `// wall-time-ok: <why>` on its line or the line above.
