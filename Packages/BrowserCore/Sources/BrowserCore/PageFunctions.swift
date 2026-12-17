@@ -602,6 +602,35 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(doc, types, report) -> watch(root)`: hears the media events `types` of every
+    /// `<video>` and `<audio>` in `doc`, and `report(element, type)` gets each, for Now Playing's
+    /// media report (`PageScripts.mediaState`). Listens on `doc`, capturing, since media events do
+    /// not bubble; they are not composed either, so one at a video in a shadow root never reaches
+    /// the document. `watch(root)` listens on a shadow root the same way, once per root: the video
+    /// bridge hands it each root its sweeps find (`shadowRoots`, the native player's finder), so
+    /// Now Playing hears the videos the native player finds. A video slotted into a shadow root
+    /// from the light tree passes through that root on its way to the document and is reported
+    /// only there, as `startedVideos` does.
+    public static let mediaEvents = """
+        function(doc, types, report) {
+          var watched = new WeakSet();
+          function watch(root) {
+            if (!root || !root.addEventListener || watched.has(root)) { return; }
+            watched.add(root);
+            types.forEach(function(type) {
+              root.addEventListener(type, function(e) {
+                var m = e.target;
+                if (!m || (m.tagName !== 'VIDEO' && m.tagName !== 'AUDIO')) { return; }
+                if (root !== doc && m.getRootNode && m.getRootNode() !== root) { return; }
+                report(m, type);
+              }, true);
+            });
+          }
+          watch(doc);
+          return watch;
+        }
+        """
+
     /// `function(element, looksLikePlay) -> {v, how} | null`: the video a Select on `element`
     /// means, for opening it at once (`SelectedVideo`, `NativeOnPlay.opensAtSelect`). The
     /// element or one of its three nearest ancestors is the video (`how` 'video'), or is a play

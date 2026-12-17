@@ -1166,6 +1166,19 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     c. Turn Check Video Streams off and repeat b. A freeze here leaves no
        guard line: note it as AVFoundation's own.
 
+96. **The page-world proxies and a web component's film in Now Playing**
+    (2026-12-18, simulator only; about ten minutes;
+    docs/bugs/2026-11-21-video-bridge-names-identify-browser.md,
+    docs/bugs/2026-12-18-now-playing-misses-shadow-root-videos.md).
+    a. Test page 12h (`/browser-names?video=1`): `source=[]`, and
+       `replaced` lists the shim's eight functions as before. Select on its
+       video opens the native player; Menu brings the page back.
+    b. Test page `/shadow-video?kind=closed`: Select plays the film in the
+       native player; Menu, then Play/Pause on the remote pauses and plays
+       the film in the page, and Control Center's Now Playing shows the
+       page while it plays. The phone remote's Now Playing shows the film
+       and its Play/Pause works. The TV stays awake through a minute of it.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2

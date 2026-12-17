@@ -40,9 +40,9 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// The compiled list `list` stopped the load of `url` for this page. A load two lists block
     /// is reported once per list.
     func webViewDidBlockLoad(_ webView: BrowserWebView, url: URL, list: String)
-    /// A script in WebKit's client world (`ClientScript`) posted `body` to its handler `name`,
-    /// from the main frame or a subframe. Only that world has these handlers, so the page's own
-    /// scripts cannot post to them.
+    /// A script in WebKit's client world, or beside the video bridge in its world (`ClientScript`),
+    /// posted `body` to its handler `name`, from the main frame or a subframe. Only that world has
+    /// these handlers, so the page's own scripts cannot post to them.
     func webView(
         _ webView: BrowserWebView, didReceiveClientMessage body: Any, named name: String, from frame: WebKitFrameInfo)
     /// The main frame committed a navigation: a new document replaced the old one.
@@ -105,6 +105,9 @@ final class BrowserWebView: UIView {
     /// The client-world scripts' handlers and the world they listen in, nil when this WebKit
     /// cannot run a script in the client world.
     private let clientMessageNames: [String]
+    /// The handlers of the scripts beside the bridge (`BaseScripts.videoClient`), in `videoWorld`;
+    /// none without content worlds.
+    private let videoClientMessageNames: [String]
     private let clientWorld: WebKitContentWorld?
     private let coordinator = Coordinator()
     /// The content rule lists attached to this view.
@@ -168,12 +171,15 @@ final class BrowserWebView: UIView {
     /// document start in every frame, in the page's own world, and has no handler there. `video`
     /// runs in every frame in the video bridge's world (`videoWorld`) and posts to its handler,
     /// which only that world has; without content worlds it runs in the page's world with its
-    /// handler there, as before 2026-12-01. `client` run in every frame in the default client
-    /// world; without content worlds they do not run. Each script's handler name stays the same
-    /// from one navigation to the next.
+    /// handler there, as before 2026-12-01. `videoClient` run after it in the same world, each with
+    /// its handler there, and share that world's `window` with the bridge (its `__wbVideo`); without
+    /// content worlds they do not run. `client` run in every frame in the default client world;
+    /// without content worlds they do not run. Each script's handler name stays the same from one
+    /// navigation to the next.
     struct BaseScripts {
         var page: String
         var video: ClientScript
+        var videoClient: [ClientScript]
         var client: [ClientScript]
     }
 
@@ -249,6 +255,13 @@ final class BrowserWebView: UIView {
             videoWorld = world
         }
         if videoWorld == nil { userContentController.add(coordinator, name: base.video.messageName) }
+        var videoClientMessageNames: [String] = []
+        if let videoWorld, let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
+            for script in base.videoClient {
+                worlds.add(coordinator, contentWorld: videoWorld, name: script.messageName)
+                videoClientMessageNames.append(script.messageName)
+            }
+        }
         var clientWorld: WebKitContentWorld?
         var clientMessageNames: [String] = []
         if let (world, _) = WebKitRuntime.clientWorldScripts,
@@ -327,6 +340,7 @@ final class BrowserWebView: UIView {
         self.videoMessageName = base.video.messageName
         self.videoWorld = videoWorld
         self.clientMessageNames = clientMessageNames
+        self.videoClientMessageNames = videoClientMessageNames
         self.clientWorld = clientWorld
         self.baseUserScripts = baseUserScripts
         pageWorldNames = names
@@ -389,6 +403,9 @@ final class BrowserWebView: UIView {
         // The controller keeps its handler alive; remove it so the coordinator can go.
         if let videoWorld, let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
             worlds.removeScriptMessageHandler(forName: videoMessageName, contentWorld: videoWorld)
+            for name in videoClientMessageNames {
+                worlds.removeScriptMessageHandler(forName: name, contentWorld: videoWorld)
+            }
         } else {
             userContentController.removeScriptMessageHandler(forName: videoMessageName)
         }
@@ -930,8 +947,9 @@ final class BrowserWebView: UIView {
     }
 
     /// WebKit's user scripts for `base`, each at document start in every frame: the page script
-    /// in the page's world, the video script in `videoWorld` (the page's world without one), the
-    /// client scripts in `clientWorld` (none without one). Their handlers are the view's already.
+    /// in the page's world, the video script in `videoWorld` (the page's world without one) and the
+    /// scripts beside it there (none without one), the client scripts in `clientWorld` (none
+    /// without one). Their handlers are the view's already.
     private static func userScripts(
         _ base: BaseScripts, page: WebKitUserScript.Type, videoWorld: WebKitContentWorld?,
         clientWorld: WebKitContentWorld?
@@ -940,11 +958,13 @@ final class BrowserWebView: UIView {
         var scripts = [page.init(source: base.page, injectionTime: 0, forMainFrameOnly: false)]
         let inWorld = WebKitRuntime.clientWorldScripts?.script
         if let videoWorld {
-            if let script = inWorld?.init(
-                source: base.video.source, injectionTime: 0, forMainFrameOnly: false, in: videoWorld)
-                as? WebKitUserScript
-            {
-                scripts.append(script)
+            for source in [base.video.source] + base.videoClient.map(\.source) {
+                if let script = inWorld?.init(
+                    source: source, injectionTime: 0, forMainFrameOnly: false, in: videoWorld)
+                    as? WebKitUserScript
+                {
+                    scripts.append(script)
+                }
             }
         } else {
             scripts.append(page.init(source: base.video.source, injectionTime: 0, forMainFrameOnly: false))
@@ -1593,7 +1613,7 @@ final class BrowserWebView: UIView {
                 ExtensionHost.handle(message.body, handler: message.name, from: message.frameInfo, in: owner)
                 return
             }
-            if owner.clientMessageNames.contains(message.name) {
+            if owner.clientMessageNames.contains(message.name) || owner.videoClientMessageNames.contains(message.name) {
                 owner.delegate?.webView(
                     owner, didReceiveClientMessage: message.body, named: message.name, from: message.frameInfo)
             } else if message.name == owner.videoMessageName {

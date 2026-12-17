@@ -550,19 +550,22 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ]
 
     /// What every page of a web view gets, for the channel of one main-frame navigation
-    /// (`PageWorldNames`): the video shim in the page's world, the video bridge, the media state and
-    /// the client scripts above, and the frame probe when testing asked for it (`-WBFrameProbe`,
-    /// never in a private tab unless `-WBTestPrivate` says so). The media session chain goes into
-    /// the shim only where the client world runs the media state, which keeps WebKit's handlers.
+    /// (`PageWorldNames`): the video shim in the page's world, the video bridge and the media state
+    /// beside it in the bridge's world (where it hears the videos in the shadow roots the bridge
+    /// finds), the client scripts above, and the frame probe when testing asked for it
+    /// (`-WBFrameProbe`, never in a private tab unless `-WBTestPrivate` says so). The media session
+    /// chain goes into the shim only where a content world runs the media state, which keeps
+    /// WebKit's handlers.
     private static func baseScripts(channel: String, frameProbe: Bool) -> BrowserWebView.BaseScripts {
         BrowserWebView.BaseScripts(
             page: PageScripts.videoShim(channel: channel, sessionChain: WebKitRuntime.clientWorldScripts != nil),
             video: BrowserWebView.ClientScript(
                 source: PageScripts.videoBridge(channel: channel), messageName: PageScripts.videoBridgeName),
-            client: [
+            videoClient: [
                 BrowserWebView.ClientScript(
                     source: PageScripts.mediaState(channel: channel), messageName: PageScripts.mediaBridgeName)
-            ] + clientScripts
+            ],
+            client: clientScripts
                 + (frameProbe
                     ? [BrowserWebView.ClientScript(source: FrameProbe.script, messageName: FrameProbe.messageName)]
                     : []))
@@ -1762,7 +1765,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func send(_ command: PageMediaCommand, to item: PageMediaSession.Item) {
         guard let webView, let frame = mediaFrames[item.report.frame] else { return }
         lastMediaGesture = Date()
-        Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
+        Task { _ = await webView.evaluateVideo(command.script(id: item.report.id), in: frame) }
     }
 
     /// The video on screen for Left and Right to skip (C19): in page full screen (`fullScreen`) the
@@ -1794,7 +1797,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         lastMediaGesture = Date()
         let script =
             "(function(){ return window.__wbMediaUndo ? window.__wbMediaUndo('\(command.undo.rawValue)') : '0'; })();"
-        Task { _ = await webView.evaluateIsolated(script, in: frame) }
+        Task { _ = await webView.evaluateVideo(script, in: frame) }
     }
 
     /// Siri or Control Center skipped or sought the page's media (C18): the media session handler
@@ -1813,7 +1816,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             return
         }
         Task { [weak self] in
-            guard await webView.evaluateIsolated(PageMediaCommand.seek(target).script(id: id), in: frame) == "1",
+            guard await webView.evaluateVideo(PageMediaCommand.seek(target).script(id: id), in: frame) == "1",
                 let self
             else { return }
             Diagnostics.log(.video, "Media command \(action): now at \(MediaSeek.clock(target))")
@@ -2573,7 +2576,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 },
                 lastGesture: lastMediaGesture, now: Date())
             {
-                Task { _ = await webView.evaluateIsolated(PageMediaCommand.pause.script(id: report.id), in: frame) }
+                Task { _ = await webView.evaluateVideo(PageMediaCommand.pause.script(id: report.id), in: frame) }
                 Diagnostics.log(
                     .video,
                     "Paused media that started by itself on \(DiagnosticsLog.page(webView.url, isPrivate: isPrivate))")

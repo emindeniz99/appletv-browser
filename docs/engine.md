@@ -462,7 +462,8 @@ which reads closed shadow roots, where WebKit can make it, else the
 default client world), from document start, so before any listener of the
 page's, and stops it there; it posts to its `__wbVideo` handler, which only
 that world has and which takes messages from subframes too. The media
-session events go to `mediaState` in the client world the same way. The
+session events go to `mediaState`, which runs beside the bridge in its
+world (`BrowserWebView.BaseScripts.videoClient`), the same way. The
 other scripts every page gets run in WebKit's default client world, which
 shares the page's DOM but none of its JavaScript (`BrowserTab.baseScripts`).
 Until 2026-12-01 the whole video bridge ran in the page's world
@@ -5522,9 +5523,11 @@ own AVPlayerViewController
   the document tree's frames), a component whose root appears after the
   click's 3 s look and starts with no click in between, a page that stops
   `pointerdown` at the window before the bridge sees it (the load sweeps
-  still ran), and Now Playing's media report and the phone remote's video
-  (`mediaState`, `PhoneMediaScript`), which still listen on and ask the
-  document only. In the simulator (tvOS 27.2, `/shadow-video`):
+  still ran). Now Playing's media report and the phone remote's video
+  (`mediaState`, `PhoneMediaScript`) asked the document only until
+  2026-12-18; they now take the bridge's roots and finder
+  ([bug](bugs/2026-12-18-now-playing-misses-shadow-root-videos.md)). In
+  the simulator (tvOS 27.2, `/shadow-video`):
   `PlaybackHardening` `testPlayVideoReachesAVideoInAnOpenShadowRoot`,
   `…InAClosedShadowRoot`, `…InANestedWebComponent`,
   `testPlayVideoReachesAShadowRootVideoInASameOriginFrame`, and
@@ -7207,11 +7210,14 @@ bottom at once, and the sides only from the next page a web view loads.
 ## Page media
 
 `PageScripts.mediaState` runs at document start in every frame, in the
-client world, and posts each `<audio>` and `<video>` element's `play`,
-`playing`, `pause`, `ended`, `seeked`, `ratechange`, `volumechange`,
-`durationchange` and `emptied` events (caught on the document, since media
-events do not bubble), and `unload` when the document goes, to the
-`__wbMedia` handler. The tab keeps the latest report per element in memory
+video bridge's world after the bridge, and posts each `<audio>` and
+`<video>` element's `play`, `playing`, `pause`, `ended`, `seeked`,
+`ratechange`, `volumechange`, `durationchange` and `emptied` events, and
+`unload` when the document goes, to the `__wbMedia` handler. Media events
+neither bubble nor leave a shadow root, so it listens on the document and
+on each shadow root the bridge's sweeps find (`PageFunctions.mediaEvents`,
+`__wbVideo.watchRoots`): a film in a web component reports like any other
+([bug](bugs/2026-12-18-now-playing-misses-shadow-root-videos.md)). The tab keeps the latest report per element in memory
 (`PageMediaSession` in BrowserCore) and forgets them with each new
 document. `PageMediaCenter` turns that into:
 
