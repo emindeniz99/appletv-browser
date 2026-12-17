@@ -253,6 +253,12 @@ const en = {
   subPageNote: "Subtitles from the phone show in the TV's player. Start the video there with Play Video in the TV's toolbar.",
   subSending: 'Sending {0}…',
   subAdded: 'Added {0}',
+  // Play Stream Address (Media)
+  streamTitle: 'Play Stream Address',
+  streamField: 'Stream address',
+  streamPlay: "Play in the TV's Player",
+  streamHint: "Paste the address of a video or an HLS stream (.m3u8). The TV's player opens it as the page on the TV would load it.",
+  streamSent: "Sent to the TV's player",
   // This Site
   noPage: 'No page on the TV.',
   sitePrivate: 'In a private tab, changes here last until the private tabs are closed.',
@@ -341,6 +347,7 @@ const en = {
   'subtitles-unreadable': 'Not a subtitle file the TV reads: SRT, WebVTT or ASS',
   'subtitles-no-player': "Open the video in the TV's player first: Play Video in the TV's toolbar",
   'subtitles-gone': "The TV's player has no subtitles from the phone now",
+  'stream-invalid': 'Not a web address the TV\'s player can open',
   'favorite-gone': 'That favorite is gone',
   busy: 'The TV is busy, try again',
   'no-page': 'No page on the TV',

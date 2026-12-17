@@ -1183,6 +1183,20 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        for a source`, then `Native player request`.
     b. Test page 2c with `?kind=nested`: Play Video opens the clip in the
        native player.
+97. **Why a video stays with the site, and Play Stream Address**
+    (2026-12-18, simulator only; about ten minutes; C22).
+    a. On a page whose video is protected (a streaming service's free
+       trailer page, signed out), make the page's player full screen
+       with its own button. A toast says `This video is protected, so
+       only the site's player can play it.`, readable from the couch,
+       and the site's player keeps playing.
+    b. On the test server's index page, from the phone's Media tab,
+       paste the server's `/test.mp4` address into Play Stream Address and
+       Play in the TV's Player. The TV's player opens it within a few
+       seconds; Back closes it and the page is as it was.
+    c. The same with an address that is not one (`hello`): the button
+       stays off. Note how long the paste takes with the phone's
+       keyboard on the TV's network.
 
 96. **The page-world proxies and a web component's film in Now Playing**
     (2026-12-18, simulator only; about ten minutes;

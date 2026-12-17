@@ -171,3 +171,10 @@ public struct ShareQueue: Sendable {
         return gone
     }
 }
+
+/// What the phone hears about a stream address it sent for the TV's player (Play Stream
+/// Address, C22; `notice` codes).
+public enum StreamNotice {
+    /// Not an http or https address with a host (`SharedLink.url`).
+    public static let invalid = "stream-invalid"
+}

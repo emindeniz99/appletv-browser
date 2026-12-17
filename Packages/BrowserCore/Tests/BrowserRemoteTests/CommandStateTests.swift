@@ -24,6 +24,19 @@ import Testing
         #expect(RemoteCommand(["t": "media", "op": "seek", "to": 61.5]) == .media(.seek(61.5)))
     }
 
+    @Test("Play Stream Address takes only a web address, so a pasted script or file never reaches the player")
+    func parsesStreamAddress() {
+        let address = "https://cdn.example/hls/master.m3u8?token=abc"
+        #expect(RemoteCommand(["t": "media", "op": "play", "url": address]) == .media(.play(URL(string: address)!)))
+        for url: Any in [
+            "javascript:alert(1)", "file:///etc/hosts", "https://", "cdn.example/v.m3u8", "https://a.example/a b.mp4",
+            "https://a.example/" + String(repeating: "a", count: 2_048), 7,
+        ] {
+            #expect(RemoteCommand(["t": "media", "op": "play", "url": url]) == nil, "\(url)")
+        }
+        #expect(RemoteCommand(["t": "media", "op": "play"]) == nil)
+    }
+
     @Test("Huge numbers are clamped, so one message cannot fling the pointer or the playhead")
     func clamps() {
         #expect(RemoteCommand(["t": "m", "dx": 1e9, "dy": -1e9]) == .move(dx: 500, dy: -500))

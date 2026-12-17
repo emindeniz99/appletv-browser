@@ -383,9 +383,12 @@ this.attachShadow({mode: '${mode}'}).innerHTML = '<video src="/clip.mp4" muted p
 // A page for a private tab: its title must never reach a paired phone.
 const secretTitle = 'Secret ' + randomBytes(4).toString('hex');
 const secretPage = `<!doctype html><html><head><meta charset="utf-8"><title>${secretTitle}</title></head><body></body></html>`;
+// The Referer of each request for the clip that Play Stream Address sent (`?from=phone`).
+const phoneStreamReferers: string[] = [];
 const pageServer = createServer((req, res) => {
   const url = req.url ?? '/';
-  if (url === '/clip.mp4' && video) {
+  if (url === '/clip.mp4?from=phone') phoneStreamReferers.push(String(req.headers.referer ?? ''));
+  if (url.split('?')[0] === '/clip.mp4' && video) {
     const match = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
     const start = match ? Number(match[1]) : 0;
     const end = match && match[2] ? Number(match[2]) : video.length - 1;
@@ -584,6 +587,22 @@ if (video) {
   phone.send({ t: 'media', op: 'toggle' });
   state = await phone.until((s) => s.media?.playing === false);
   check('pause from the phone pauses it', !!state, JSON.stringify(phone.state?.media));
+  // Play Stream Address (C22): an address that is no web address is refused before the app; a
+  // video's address opens in the TV's player, asked for as the page on screen (`/video`) would ask: with its
+  // address as the Referer (the same origin), through the loader of Check Video Streams.
+  const refused = phone.next((m) => m.t === 'notice' && m.code === 'stream-invalid' && m.warn === true);
+  phone.send({ t: 'media', op: 'play', url: 'javascript:alert(1)' });
+  check('Play Stream Address refuses what is not a web address with stream-invalid', !!(await refused));
+  const videoPageURL = pageURL.replace('/test', '/video');
+  phone.send({ t: 'media', op: 'play', url: new URL('/clip.mp4?from=phone', pageURL).href });
+  state = await phone.until((s) => s.media?.native === true, 15000);
+  check('Play Stream Address opens the address in the TV\'s player', !!state, JSON.stringify(phone.state?.media));
+  check('the TV\'s player asks for it with the page on screen as the Referer',
+    phoneStreamReferers.length > 0 && phoneStreamReferers.every((referer) => referer === videoPageURL),
+    JSON.stringify(phoneStreamReferers.slice(0, 3)));
+  phone.send({ t: 'btn', b: 'back' });
+  state = await phone.until((s) => !s.media?.native, 8000);
+  check('Back closes the player Play Stream Address opened', !!state, JSON.stringify(phone.state?.media));
   // A video in a web component's shadow root: the phone finds it as the native player does
   // (PageFunctions.deepVideos, closed roots where the bridge's world reads them). Until
   // 2026-12-18 the phone asked the document only and had no video here.

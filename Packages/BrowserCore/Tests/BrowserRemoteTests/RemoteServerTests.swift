@@ -618,6 +618,25 @@ private final class Received: Sendable {
         #expect(commands == [.share(link)], "the refused one never reached the app; the phone is the paired one")
     }
 
+    @Test("A stream address the TV's player would not take gets stream-invalid and never reaches the app")
+    func streamAddress() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        client.send(
+            frame(["t": "media", "op": "play", "url": "javascript:alert(1)"], challenge: challenge, counter: 1))
+        var notice: [String: Any]?
+        for _ in 0..<5 where notice == nil {
+            guard let next = await client.nextFrame(), let message = open(next.payload) else { break }
+            if message["t"] as? String == "notice" { notice = message }
+        }
+        #expect(notice?["code"] as? String == "stream-invalid" && notice?["warn"] as? Bool == true)
+        let address = "https://cdn.example/v.m3u8"
+        client.send(frame(["t": "media", "op": "play", "url": address], challenge: challenge, counter: 2))
+        let commands = await waitFor(received, count: 1)
+        #expect(commands == [.media(.play(URL(string: address)!))])
+    }
+
     @Test(
         "The loader asks for the panel in its language over the paired socket and gets the panel's three files and that one table, sealed"
     )

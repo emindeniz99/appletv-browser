@@ -152,6 +152,9 @@ public enum RemoteCommand: Sendable, Equatable {
         case skip(Double)
         /// Seconds from the start.
         case seek(Double)
+        /// Play Stream Address (C22): a stream address pasted on the phone, for the TV's player,
+        /// checked as a shared link is (`SharedLink.url`: http or https, a host, no spaces).
+        case play(URL)
     }
 
     public static let maxDelta = 500.0
@@ -296,6 +299,9 @@ public enum RemoteCommand: Sendable, Equatable {
             case "seek":
                 guard let seconds = Self.number(message["to"]), seconds >= 0 else { return nil }
                 self = .media(.seek(seconds))
+            case "play":
+                guard let text = message["url"] as? String, let url = SharedLink.url(text) else { return nil }
+                self = .media(.play(url))
             default: return nil
             }
         default:

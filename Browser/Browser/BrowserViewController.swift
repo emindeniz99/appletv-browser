@@ -4944,14 +4944,28 @@ final class BrowserViewController: UIViewController {
         return NativeVideoPlayer.FreshSource(url: found.url, headers: headers, cookies: cookies, loader: loader)
     }
 
+    /// Play Stream Address from the phone (C22): `url` plays in the native player as if the page on
+    /// screen had `<video src>` with it, so the same Referer and cookie rules and Check Video
+    /// Streams' loader apply (`startNativePlayback`). A `notice` code for the phone when it cannot
+    /// open now: something covers the browser, or the player is already open.
+    func playStreamAddress(_ url: URL) -> String? {
+        guard let tab = currentTab, presentedViewController == nil, nativePlayer == nil else { return "busy" }
+        let stream = CapturedStream(url: url, kind: StreamCapture.requestKind(url) ?? .element, date: Date())
+        Task { await startNativePlayback(of: nil, in: tab, frame: nil, trigger: .userRequest, stream: stream) }
+        return nil
+    }
+
     /// Pauses the page's video, plays its source in AVPlayerViewController from the page's
     /// position, and writes the position back when the player closes. A video whose source
     /// AVPlayer cannot open (`blob:`, or none yet), or no video at all, plays the stream the page
     /// loaded instead, when one was captured (`StreamCapture.source`). Only the user's own
     /// request, a page's request right after a click (`NativePlayback`), or a video the viewer
-    /// started on a site whose videos open here (`NativeOnPlay`) gets here.
+    /// started on a site whose videos open here (`NativeOnPlay`) gets here. `stream`, when given,
+    /// is played instead of what the page has: a stream address from the phone, or one the viewer
+    /// chose of those the page loaded.
     private func startNativePlayback(
-        of video: PageVideo?, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
+        of video: PageVideo?, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger,
+        stream chosen: CapturedStream? = nil
     ) async {
         let requestedAt = ContinuousClock.now
         // A session whose player left the screen without ending it would block every later one.
@@ -4978,7 +4992,7 @@ final class BrowserViewController: UIViewController {
         let videoFrameURL = frame.flatMap { $0.isMainFrame ? nil : $0.documentURL }
         let url: URL
         let mediaFrameURL: URL?
-        switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
+        switch chosen.map(PlaybackSource.stream) ?? StreamCapture.source(for: video, captured: tab.streams.preferred) {
         case .video(let playable):
             url = playable
             mediaFrameURL = videoFrameURL
@@ -4987,7 +5001,11 @@ final class BrowserViewController: UIViewController {
             // and cookies below.
             url = stream.url
             mediaFrameURL = stream.frameURL
-            Diagnostics.log(.video, "Playing the \(stream.kind.rawValue) the page loaded; its video has no address")
+            Diagnostics.log(
+                .video,
+                chosen == nil
+                    ? "Playing the \(stream.kind.rawValue) the page loaded; its video has no address"
+                    : "Playing a \(stream.kind.rawValue) address chosen for the player")
         case .inPage:
             // A video that opens because it started stays in the page as it is, playing. In the
             // page's own full screen the viewer sees the site's player where they asked for a

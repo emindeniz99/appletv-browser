@@ -6591,6 +6591,12 @@ own AVPlayerViewController
   player, and in the toast of Play Video's enlarged video; a video that
   plays in the page with the page around it gets none, as before. The
   words live once in the app (`VideoReason+Text.swift`).
+- **Play Stream Address** (C22) from the phone's Media tab: the address
+  plays as if the page on screen had `<video src>` with it
+  (`startNativePlayback` with a chosen stream), so the Referer, the cookies
+  and Check Video Streams' loader follow the same rules as a captured
+  stream from the main frame. It opens only with nothing covering the
+  browser and no player open ([remote.md](remote.md#play-stream-address)).
 - While a page's video plays, the Apple TV sends the Siri Remote's
   Play/Pause to that video, not to the browser: no press reaches the app
   (`pressesBegan` sees nothing, the hold gesture never begins), and the

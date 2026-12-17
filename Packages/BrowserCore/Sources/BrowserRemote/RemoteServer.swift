@@ -882,6 +882,11 @@ public final class RemoteServer: @unchecked Sendable {
                     onEvent(.refused("shared link that is not an address"))
                     return reply(["t": "notice", "code": ShareNotice.invalid, "warn": true], to: link)
                 }
+                // A stream address the TV's player would not take, the same way.
+                if kind == "media", object["op"] as? String == "play" {
+                    onEvent(.refused("stream address that is not one"))
+                    return reply(["t": "notice", "code": StreamNotice.invalid, "warn": true], to: link)
+                }
                 #if DISTRIBUTION
                     return onEvent(.refused("unknown command"))
                 #else
