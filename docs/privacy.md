@@ -215,8 +215,8 @@ never carries one that waits
 ([`remote.md`](remote.md#my-filters-on-the-phone)).
 Some scriptlets wrap the page's own `fetch` or `XMLHttpRequest` to cut ads
 out of the responses, or set the page's own cookies and storage as the rule
-says; none sends anything elsewhere (`google-ima3-dai`, which would, is left
-out). Raw JavaScript rules from the lists are never run. Private tabs get
+says; none sends anything elsewhere (`google-ima3-dai` and `cxense`, which
+would, are left out, and a test fails on the next one). Raw JavaScript rules from the lists are never run. Private tabs get
 the same scripts: they record nothing. The guard that finds an advanced
 rule which breaks a page judges it by measuring the page, and the page
 controls that measure, so it never turns a rule off by itself: the TV asks,

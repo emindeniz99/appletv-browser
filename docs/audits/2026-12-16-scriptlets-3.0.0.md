@@ -1,7 +1,8 @@
 # Audit: AdGuard Scriptlets 2.6.0 to 3.0.0, a read ahead, 2026-12-16
 
 Read on 2026-12-16, before 3.0.0 passes the seven-day rule, so that the
-move can be made when it does. **Not taken yet.** 3.0.0 was published on
+move can be made when it does. **Taken on 2026-12-17**, with the source
+read and the test [below](#taken-2026-12-17). 3.0.0 was published on
 2026-12-10 15:09:07 UTC and can come in from 2026-12-17 15:09:07 UTC;
 3.0.1 (2026-12-11 11:39:50 UTC) from 2026-12-18 11:39:50 UTC.
 
@@ -17,7 +18,7 @@ load or evaluate something; and what has to change in the app.
 | --- | --- | --- | --- |
 | `dist/scriptlets.corelibs.json` | 2.6.0 to 3.0.0 | the structure, whole; the 13 new and 6 changed scriptlets searched for network calls, `eval`, element and storage writes, and every hit read in context | Pass, with `cxense` left out |
 | Release notes | `v3.0.0` (`5210ad9`), `v3.0.1` (`c2a53d4`) | all | The major version is for `engines.node >=22.23.5`, which the app does not use |
-| Source, `src/` | `v2.6.0` to `v3.0.0` | not read | Still to read before the move, as the 2.6.0 audit did |
+| Source, `src/` | `v2.6.0` (`9e2bdc7`) to `v3.0.0` (`5210ad9`), 55 files, +10,030 −343 | the six changed scriptlets, `trusted-set-cookie`, `trusted-set-cookie-reload` and the cookie, storage and value helpers in full; the 13 new scriptlets and their 13 helper files by question (2026-12-17, [below](#taken-2026-12-17)) | Pass; agrees with the read of the shipped file |
 
 Verdict: **safe to take with one change in the app**: add `cxense` to
 `ScriptletLibrary.excluded`. Without it, a list rule calling `cxense`
@@ -95,3 +96,51 @@ that call them keep working when the real script is blocked:
 3. Read the source diff `v2.6.0..v3.0.0` behind the 19 functions, as the
    2.6.0 audit did, and add it here.
 4. Run the converter and blocking test sets and the blocklist build.
+
+## Taken, 2026-12-17
+
+3.0.0 passed the seven-day rule at 15:09 UTC. The tarball fetched again
+matched `dist.integrity`, and its `scriptlets.corelibs.json` has the
+SHA-256 above; it is now the shipped file, and `LICENSE` is byte for byte
+the same.
+
+**The source, `v2.6.0` to `v3.0.0`.** Step 3 of the list above, done:
+
+- Read in full: `set-cookie`, `set-cookie-reload`, `set-local-storage-item`
+  and `set-session-storage-item`, which now share one value check
+  (`helpers/limited-value-utils.ts`, replacing two older ones), and
+  `trusted-set-cookie` and `trusted-set-cookie-reload`, which only drop
+  helpers they no longer call and change their comments. The allowed values
+  grow (`agree`, `dismissed`, `set`, `-1`, values in double quotes); the
+  writes stay the cookie or storage item the rule names.
+- `prebid` keeps the page's `pbjs` object and queues and runs the commands
+  queued before it, each in its own `try`; `rp.requestVideoBids` calls the
+  page's callback. `googlesyndication-adsbygoogle` fills placeholders with
+  frames that have no address, as before, and answers the H5 games API
+  without an ad. Neither gains a request.
+- The 13 new scriptlets and the helpers behind them, searched for `fetch`,
+  `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `EventSource`, `src`,
+  `srcdoc`, `href`, `location`, `innerHTML`, `insertAdjacentHTML`,
+  `postMessage`, `window.open`, `import(`, `eval`, `Function`, cookies and
+  storage, with every hit read in context. Only `cxense` makes requests
+  (`api.cxense.com`, the page's search requests to its API, recommendation
+  images through object URLs). One thing the read of the shipped file did
+  not name: `optimizely`'s `utils.persistHtml()` inserts the markup the page
+  passes it with `insertAdjacentHTML`, once; that is the page's own HTML,
+  which it could insert itself. `adobe-visitor` writes a short-lived test
+  cookie on each candidate domain to find the one it can set, as Adobe's
+  library does, and deletes it.
+
+**In the app.** `ScriptletLibrary.excluded` is `google-ima3-dai` and
+`cxense`. A new test, `ScriptletNetworkTests`, reads every scriptlet the
+app keeps from the shipped file for `fetch`, `XMLHttpRequest`,
+`sendBeacon`, `WebSocket` and `EventSource`, and fails on any that is not
+on its reviewed list at the same count. The list has twelve, each with its
+reason: they wrap the page's own requests, pass them on, change their
+address or response, answer them without the network, or repeat the
+page's request to the same address in place of it (`prevent-xhr` opens
+its own request and never sends it). Run with the 3.0.0 file before
+`cxense` was excluded, it failed with `cxense names [(key: "fetch",
+value: 5)] and is not on the reviewed list`; with the exclusion it passes. A changed count
+fails too, so the next release that changes the code around those calls
+gets read there first.

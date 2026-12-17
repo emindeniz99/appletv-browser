@@ -678,6 +678,113 @@ the start and 25.4 at its highest
 | zod, citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.4.0's ranges |
 | @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed |
 
+## 2026-12-17: updates taken
+
+Branch `chore/deps-2026-12-17`, cut from main at `bdf04055`. `deps.py
+check` ran at 16:29 UTC; its output is
+[`check-output-2026-12-17.md`](2026-12-08-dependencies/check-output-2026-12-17.md).
+A release counts when it was published before 2026-12-10 16:29 UTC;
+`@google/design.md` 0.5.0 (16:19:59) passed ten minutes before the
+check. Each release time was read again from the npm registry or the
+GitHub release. Nothing was built or run from a package before its read.
+Downloads and clones sit in a downloads folder outside the repository;
+every npm tarball matched the registry's `dist.integrity`.
+
+| Dependency | From | To (released) | Commit | Read |
+| --- | --- | --- | --- | --- |
+| swift-psl | 1.1.218 | 1.1.219 (2026-12-10 04:50 UTC) | `2256704d` | One commit, `common.bin` and `version.txt` only; the manifest |
+| SafariConverterLib | 4.3.3 | 4.3.4 (2026-12-10 07:44 UTC) | `236f03ae` | The whole diff, 7 files ([audit](../audits/2026-11-07-safariconverterlib.md#v434-2026-12-17)); merged by hand |
+| uv | 0.13.13 | 0.13.14 (2026-12-10 15:16 UTC) | `87def630` | Release notes; the non-test diffs of #23585, #23673 and #23591 |
+| @types/node | 26.6.11 | 26.6.12 (2026-12-10 11:38 UTC) | `9f0b9095` | The whole diff (one declaration) |
+| @adguard/scriptlets | 2.6.0 | 3.0.0 (2026-12-10 15:09 UTC) | `e5443486` | The read-ahead, and the source diff it left open ([audit](../audits/2026-12-16-scriptlets-3.0.0.md#taken-2026-12-17)) |
+| @google/design.md, zod (scripts lock) | 0.4.0, 3.25.76 | 0.5.0 (2026-12-10 16:19 UTC), 4.6.7 (2026-10-12) | `7f96cbb4` | The source diff of `packages/cli/src` without tests; the bundle searched |
+
+### What the reads found
+
+- **swift-psl 1.1.219.** The Public Suffix List of 2026-12-08 in place of
+  2026-12-07. The manifest still asks for PunycodeSwift exactly 3.0.0.
+- **SafariConverterLib 4.3.4.** Upstream fixed scriptlet arguments that
+  hold quotes or backslashes by escaping both in `wrapInDoubleQuotes`,
+  for its own parser, which turns `\\` back into `\`. Ours keeps
+  backslashes (audit finding 16), so taken as it is, an Adblock Plus
+  snippet's `/\d+/` would have reached the page as `/\\d+/`. A third
+  local change quotes those arguments as our uBO path already does; a new
+  `ScriptletArgumentTests` case failed on upstream's code and passes with
+  it. The uBO path is our own code and needed nothing. No bundled list
+  has an Adblock Plus snippet rule. `WebExtension.swift` now logs a
+  scriptlet rule its parser refuses, in Debug builds only.
+- **uv 0.13.14.** Ruff and ty downloads go through Astral's mirror (uv's
+  own does not, and we fetch neither); tar entries that are hard links
+  shaped like files or directories are refused; a missing script lock
+  under `--locked` exits 1 instead of 2, which nothing here reads;
+  unknown config keys warn instead of failing.
+- **@types/node 26.6.12.** A source map's `sources` and `sourcesContent`
+  may hold `null`. It still asks for undici-types `~8.9.0`.
+- **Scriptlets 3.0.0.** The read-ahead held: same format and call; only
+  `cxense` makes requests of its own, and it is now in
+  `ScriptletLibrary.excluded` beside `google-ima3-dai`. The source diff
+  added one thing the shipped file's read did not name: `optimizely`'s
+  `persistHtml` inserts the page's own markup once. New:
+  `ScriptletNetworkTests` reads every kept scriptlet for `fetch`,
+  `XMLHttpRequest`, `sendBeacon`, `WebSocket` and `EventSource` and fails
+  on one that is not on its reviewed list of twelve, at the same count.
+  With the 3.0.0 file and no exclusion it failed on `cxense` (`fetch`,
+  5 times). No bundled list calls `cxense` or another new scriptlet yet.
+- **@google/design.md 0.5.0.** External `@path#fragment` references in a
+  DESIGN.md are now resolved next to the file, refused outside its folder
+  and read for component markers; nothing in ours matches the form. The
+  bundle (812 KB to 1.4 MB) has no `fetch`, `http` or `child_process`;
+  zod 4's JIT compiles zod's own schemas with `new Function`. Its range
+  moves zod to 4.6.7, past the fix of GHSA-mrhx-c7xc-m3w5 (4.6.6), in the
+  lock and in the bundle, so that advisory leaves the scripts lock. Not
+  rebuilt from source. `lint:design` gives 0 errors, 91 warnings and 1
+  info under both versions.
+
+### What ran
+
+`deps.py check` (2026-12-17 16:29 UTC, output beside the note);
+`mise run lint` (`lint:design` 91 warnings as before, `lint:strings` 179
+warnings, no errors); `test:only` for the swift-psl set (MediaRequest,
+SitePreferences, SearchSuggestions, the CookieBanner suites and
+BrowserBlockingTests: 81 and 47), the converter set (the Blocklist suites,
+SafariListConverter and BrowserBlockingTests: 63 and 48) and the
+scriptlet set (ScriptletNetworkTests, AdvancedRules, the other scriptlet
+suites and the same converter set: 66 and 49), each after its change;
+the update script's 19 tests; `uv lock --script --check` for the three
+locked scripts, `atv:deps-check` (7 tests) and the unittests of
+`scripts/device` (16) and `scripts/touch` (13) under uv 0.13.14;
+`lint:ts` and `mise run test:scripts` (157 bun tests, 302 unittests)
+after each npm move; the block list build with the new converter and
+scriptlet file (six groups, 433,800 rules); a Debug build for a tvOS
+simulator. No UI test, no e2e and no Apple TV step: the merge gate runs
+every package test and the phone e2e.
+
+### Not taken, and when each can come in
+
+| Dependency | Pinned | Next release past seven days | Why not today |
+| --- | --- | --- | --- |
+| idna | 3.21 | 3.22, 2026-12-17 23:00 UTC | Too new by hours; the next batch |
+| @adguard/scriptlets | 3.0.0 | 3.0.1, 2026-12-18 11:39 UTC | Too new. The same 114 functions as 3.0.0; only `version` differs ([audit](../audits/2026-12-16-scriptlets-3.0.0.md)) |
+| lucide-react | 1.89.0 | 1.90.0, 2026-12-18 06:13 UTC (1.94.0 on 2026-12-24) | Too new |
+| acorn (scripts lock) | 8.19.0 | 8.19.2, 2026-12-18 09:56 UTC | Too new |
+| @duckduckgo/autoconsent | 18.22.0 | 18.23.0, 2026-12-18 13:41 UTC; 19.2.0 2026-12-23 18:20 UTC | Too new; 19 is a major version |
+| swift-psl | 1.1.219 | 1.1.220, 2026-12-19 06:52 UTC (1.1.222 on 2026-12-22 11:06) | Too new; data only |
+| uv | 0.13.14 | 0.13.15, 2026-12-19 10:36 UTC (0.13.17 on 2026-12-23 21:39) | Too new |
+| mise in CI | 2026.12.6 | 2026.12.7, 2026-12-19 11:45 UTC (2026.12.10 on 2026-12-23 12:24) | Too new |
+| ClearURLs rules | `c10b137` | `dd46755`, 2026-12-19 15:46 UTC | Too new; adds a YouTube parameter |
+| tinytag (TV scripts) | 2.3.2 | 2.3.3, 2026-12-19 23:23 UTC | Too new |
+| release-please-action | 5.0.1 | 5.0.3, 2026-12-21 17:40 UTC | 5.0.2 passes but runs 5.0.1's code; take 5.0.3 and read its 17.12.0 bundle |
+| Xcode | 27.2 | 27.3, 2026-12-21 | Too new |
+| @types/react | 19.3.3 | 19.3.4, 2026-12-21 16:42 UTC | Too new |
+| jdx/mise-action | 5.6.0 | 5.6.1 2026-12-21 01:29 UTC; 5.6.2 2026-12-23 04:37 UTC | Too new. 5.6.1 is for GitHub Enterprise only; 5.6.2 hardens the cached-bin and download paths |
+| multidict, urllib3 (TV scripts) | 7.2.1, 2.8.0 | 7.3.0 2026-12-22 17:13 UTC; 2.8.1 2026-12-22 06:58 UTC | Too new |
+| Python | 3.14.10 | 3.14.11, 2026-12-22 21:46 UTC | Held: its standalone build was one day old on 2026-12-16 |
+| undici-types | 8.9.0 | 8.14.1 | Held: @types/node 26.6.12 still asks for `~8.9.0` |
+| PunycodeSwift | 3.0.0 | 5.0.0 | Held: swift-psl 1.1.219 still asks for exactly 3.0.0 |
+| srptools | 1.0.1 | 2.0.0 | Held: breaks pyatv 0.18.0's pairing ([audit](../audits/2026-12-05-tv-script-deps.md)) |
+| citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.5.0's ranges and its remark packages |
+| @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed |
+
 ## How the list was found
 
 Run [`2026-12-08-dependencies/deps.py`](2026-12-08-dependencies/deps.py),

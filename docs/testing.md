@@ -97,7 +97,7 @@ or Node types built in: `scripts/package.json` lists `@types/bun`,
 `bun-types`, `@types/node` and `undici-types` at exact versions, and
 `scripts/bun.lock` holds them. They are `.d.ts` files only, with no install
 scripts. The one other package is Google's `@google/design.md` linter
-(0.4.0, for `mise run lint:design`); its bundled `dist/index.js` imports
+(0.5.0, for `mise run lint:design`); its bundled `dist/index.js` imports
 only Node's built-in modules, so the nine packages installed with it are
 never loaded. `mise run deps:scripts` (a step of `mise run lint`) installs
 them all with `--frozen-lockfile` into `scripts/node_modules` (ignored by
@@ -638,7 +638,7 @@ scripts/blocklists/build.sh
 1. It builds `blocklist-builder` (`scripts/blocklists`), which uses the same
    BrowserCore and BrowserBlocking code as the app to read, group and convert
    the lists. The converter is AdGuard's SafariConverterLib, linked at the
-   revision `Packages/BrowserCore/Package.swift` pins (v4.3.3, `a62146d`), with
+   revision `Packages/BrowserCore/Package.swift` pins (v4.3.4, `44a3ba4`), with
    its dependencies at the revisions in the committed `Package.resolved`
    (`--force-resolved-versions` refuses anything else).
 2. The builder fetches the default lists with their `!#include` files,

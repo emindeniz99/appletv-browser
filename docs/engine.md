@@ -3650,7 +3650,7 @@ back first):
 - scriptlets in the page world at document start, since they patch the
   page's own `JSON.parse`, `fetch` and globals. Each call is composed from
   AdGuard's scriptlet library (`ScriptletLibrary`, from
-  `scriptlets.corelibs.json`, 2.6.0) as its own `invoke` writes it, each in
+  `scriptlets.corelibs.json`, 3.0.0) as its own `invoke` writes it, each in
   its own `try`;
 - Extended CSS 2.3.0 in WebKit's client world, only for a page with an
   extended rule. The page shares the DOM, so it sees the inline styles the
@@ -3721,8 +3721,8 @@ pages that need a rule no list has for the test server
 ([`test-pages.md`](test-pages.md), `/scriptlet-escapes`).
 
 Raw JavaScript rules (`#%#` followed by code) are never run, only counted;
-`google-ima3-dai` is left out, being the one scriptlet that contacts hosts
-of its own. About 900 of the 11,348 scriptlet calls name a uBlock Origin
+`google-ima3-dai` and `cxense` are left out, the scriptlets that contact
+hosts of their own (`ScriptletNetworkTests` catches the next one). About 900 of the 11,348 scriptlet calls name a uBlock Origin
 scriptlet AdGuard's library has no alias for (`ubo-rpnt`,
 `ubo-trusted-replace-argument`, `ubo-trusted-set-cookie` and others), and
 are skipped. The global switch and Blocking on This Site remove the scripts

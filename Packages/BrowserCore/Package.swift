@@ -24,11 +24,11 @@ let package = Package(
         .library(name: "BrowserRemote", targets: ["BrowserRemote"]),
     ],
     dependencies: [
-        // AdGuard's SafariConverterLib v4.3.3 (a62146d), vendored without its build plugin.
+        // AdGuard's SafariConverterLib v4.3.4 (44a3ba4), vendored without its build plugin.
         .package(path: "../../Vendor/SafariConverterLib"),
         // BrowserCore's, and the vendored converter's: a new release comes out daily with new list
         // data, so both pin it exactly.
-        .package(url: "https://github.com/ameshkov/swift-psl.git", exact: "1.1.218"),
+        .package(url: "https://github.com/ameshkov/swift-psl.git", exact: "1.1.219"),
     ],
     targets: [
         // The words matched on pages, one JSON file per language (PageWords.swift).
