@@ -619,18 +619,19 @@ private let every = Set(BackupSection.allCases)
                 url: url("https://site\($0 % 300).example/articles/\($0)/a-page-title-of-some-length"),
                 title: "A page title of some length \($0)", lastVisited: date - Double($0), visitCount: 1 + $0 % 7)
         }
-        let clock = ContinuousClock()
+        // CPU time, not wall time: the parallel suites around this test can starve it of the CPU for
+        // longer than the bound, while the work itself takes a fraction of it.
         var data = Data()
-        let made = clock.measure {
+        let made = threadCPUTime {
             let contents = ProfileBackup.contents(of: profile, sections: every)
             data = ProfileBackup.encode(
                 BackupFile(build: "t", created: date, profile: .init(name: "Me"), sections: contents))
         }
         var file: BackupFile?
-        let read = clock.measure { file = try? ProfileBackup.decode(data).get() }
+        let read = threadCPUTime { file = try? ProfileBackup.decode(data).get() }
         let target = MemoryProfile()
         var plan: RestorePlan?
-        let planned = clock.measure {
+        let planned = threadCPUTime {
             if let file {
                 plan = ProfileBackup.plan(
                     file.sections, current: ProfileBackup.contents(of: target, sections: every), sections: every,

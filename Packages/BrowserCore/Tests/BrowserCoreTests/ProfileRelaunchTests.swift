@@ -142,8 +142,12 @@ import Testing
 
     @Test("The device's clocks: the continuous one is never behind the uptime")
     func clocks() {
+        // The uptime read on both sides, not a bound on the gap: a starved test can sit for seconds
+        // between two reads, and the stamp must still fall between them.
+        let before = ProcessInfo.processInfo.systemUptime
         let now = UnlockStamp.now()
+        let after = ProcessInfo.processInfo.systemUptime
         #expect(now.running >= now.awake - 0.001)
-        #expect(now.awake > 0 && abs(now.awake - ProcessInfo.processInfo.systemUptime) < 1)
+        #expect(now.awake > 0 && now.awake >= before - 0.001 && now.awake <= after + 0.001)
     }
 }

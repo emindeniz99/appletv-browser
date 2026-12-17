@@ -64,13 +64,14 @@ import Testing
     @Test("A server that trickles its body is cut off by the resource timeout, not only by silence")
     func resourceTimeout() async throws {
         // One small chunk every 0.2 s never trips the request's own 60 s timeout for silence.
+        // The whole body takes 200 s and fits the cap, so only a timeout fails it, and only one that cuts
+        // in before the end. Counted by the server, not timed: a starved run stretches the time either way.
         StubServer.serve("/trickle", .init(chunks: 1000, chunkSize: 10, delay: 0.2))
-        let started = Date()
         await #expect(throws: URLError.self) {
             _ = try await CappedFetch.data(
                 for: request("/trickle"), session: session(resourceTimeout: 1), maxBytes: 1024 * 1024)
         }
-        #expect(Date().timeIntervalSince(started) < 10)
+        #expect(StubServer.sent("/trickle") < 1000)
     }
 
     @Test("The redirect rule the caller gives decides each hop")

@@ -4,6 +4,20 @@ import Foundation
 import Synchronization
 import Testing
 
+/// Polls `ready` every 10 ms until it holds, for at most a minute; true when it held. For something
+/// that should happen: it returns as soon as it does, and only a hang reaches the minute. The
+/// package tests run in parallel, and a starved CI runner held tests for 30 s (2026-12-17), so a
+/// budget of a few seconds could fail a test whose code was right. A check that nothing arrives
+/// does not use it: `RawClient.arrived(within:)` waits out a short window instead.
+private func poll(until ready: () -> Bool) async -> Bool {
+    let giveUp = ContinuousClock.now + .seconds(60)
+    while !ready() {
+        guard ContinuousClock.now < giveUp else { return false }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return true
+}
+
 /// A raw TCP client, so a test can send exactly the bytes an attacker would.
 ///
 /// A BSD socket, not an `NWConnection`: Network.framework picks the local port itself, and on a
@@ -75,13 +89,16 @@ private final class RawClient: @unchecked Sendable {
     }
     func send(_ text: String) { send(Array(text.utf8)) }
 
-    /// Waits until `predicate` holds for what has arrived, or 3 s.
+    /// Waits until `predicate` holds for what has arrived (`poll`: a minute only a hang reaches).
     func wait(_ predicate: ([UInt8], Bool) -> Bool) async -> [UInt8] {
-        for _ in 0..<300 {
-            let (buffer, closed) = state.withLock { ($0.buffer, $0.closed) }
-            if predicate(buffer, closed) { return buffer }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        _ = await poll { state.withLock { predicate($0.buffer, $0.closed) } }
+        return state.withLock { $0.buffer }
+    }
+
+    /// What arrived within `window`, for a check that nothing does: it waits out the whole window,
+    /// so it stays short. A starved run only lengthens the window, which cannot fail the check.
+    func arrived(within window: Duration) async -> [UInt8] {
+        try? await Task.sleep(for: window)
         return state.withLock { $0.buffer }
     }
 
@@ -163,14 +180,16 @@ private final class Received: Sendable {
             onEvent: { event in received.events.withLock { $0.append(event) } }, transferLifetime: transferLifetime,
             approvalTimeout: approvalTimeout, typedGuessBudget: typedGuessBudget)
         server.start()
-        for _ in 0..<300 {
-            let port = received.events.withLock { events in
+        var port: UInt16?
+        // The server should become ready: `poll`'s minute.
+        _ = await poll {
+            port = received.events.withLock { events in
                 events.compactMap { if case .ready(let port) = $0 { port } else { nil } }.first
             }
-            if let port { return (server, port, received) }
-            try await Task.sleep(for: .milliseconds(10))
+            return port != nil
         }
-        throw CancellationError()
+        guard let port else { throw CancellationError() }
+        return (server, port, received)
     }
 
     private func upgradeRequest(port: UInt16, token: String?, origin: String? = nil, host: String? = nil) -> String {
@@ -274,27 +293,20 @@ private final class Received: Sendable {
         } ?? code
     }
 
-    /// Waits until an event satisfies `predicate`, or 3 s.
+    /// Waits until an event satisfies `predicate` (`poll`: a minute only a hang reaches).
     private func waitForEvent(_ received: Received, _ predicate: (RemoteServer.Event) -> Bool) async -> Bool {
-        for _ in 0..<300 {
-            if received.events.withLock({ $0.contains(where: predicate) }) { return true }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return false
+        await poll { received.events.withLock { $0.contains(where: predicate) } }
     }
 
     private func waitFor(_ received: Received, count: Int) async -> [RemoteCommand] {
         await waitFor(received) { $0.count >= count }
     }
 
-    /// Waits until the commands received so far satisfy `done`, or 3 s. The bytes can arrive in
-    /// any number of TCP reads, so how many hops (and so how many summed moves) is not fixed.
+    /// Waits until the commands received so far satisfy `done` (`poll`: a minute only a hang
+    /// reaches). The bytes can arrive in any number of TCP reads, so how many hops (and so how many
+    /// summed moves) is not fixed.
     private func waitFor(_ received: Received, until done: ([RemoteCommand]) -> Bool) async -> [RemoteCommand] {
-        for _ in 0..<300 {
-            let commands = received.commands.withLock { $0 }
-            if done(commands) { return commands }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
+        _ = await poll { done(received.commands.withLock { $0 }) }
         return received.commands.withLock { $0 }
     }
 
@@ -413,7 +425,7 @@ private final class Received: Sendable {
         server.sendToPhones(["t": "sent", "url": "https://a.example/"]) { phones in reached.withLock { $0 = phones } }
         let sent = try #require(await nextMessage(first, key: pairing.key))
         #expect(sent["t"] as? String == "sent")
-        for _ in 0..<100 where reached.withLock({ $0 }) == nil { try await Task.sleep(for: .milliseconds(10)) }
+        _ = await poll { reached.withLock { $0 } != nil }  // should be reported: `poll`'s minute
         #expect(reached.withLock { $0 } == ["p"])
         // The locked session's next frame is the locked state that follows, not the page.
         server.broadcast(["t": "state", "tabs": [String]()], locked: ["t": "state", "phoneLocked": true])
@@ -476,7 +488,7 @@ private final class Received: Sendable {
         defer { server.stop() }
         let (client, challenge) = try await pair(port: port)
         client.send(frame(["t": "tab", "op": "new"], challenge: challenge, counter: 1))
-        for _ in 0..<300 where held.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
+        _ = await poll { !held.withLock { $0.isEmpty } }  // should wait for the main thread: `poll`'s minute
         try #require(!held.withLock { $0.isEmpty }, "the command never waited for the main thread")
         // The main thread locks every session (a switch to a profile with a PIN) before it gets to
         // the command.
@@ -491,7 +503,7 @@ private final class Received: Sendable {
 
         // Its own PIN key still reaches the app, as the session's pad.
         client.send(frame(["t": "pin", "digit": 3], challenge: challenge, counter: 2))
-        for _ in 0..<300 where held.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
+        _ = await poll { !held.withLock { $0.isEmpty } }  // should wait for the main thread: `poll`'s minute
         for block in held.withLock({ blocks in
             defer { blocks = [] }
             return blocks
@@ -716,7 +728,8 @@ private final class Received: Sendable {
         let state = try #require(await client.nextFrame())
         #expect(open(state.payload)?["t"] as? String == "state")
         try await Task.sleep(for: .milliseconds(200))
-        #expect(await enrolling.wait { buffer, _ in !buffer.isEmpty }.isEmpty, "the code's session got the state")
+        // Nothing should arrive: a short window, waited out.
+        #expect(await enrolling.arrived(within: .seconds(3)).isEmpty, "the code's session got the state")
     }
 
     @Test(
@@ -842,13 +855,14 @@ private final class Received: Sendable {
         let match = answer["match"] as? String ?? ""
         #expect(match.count == 2 && match.allSatisfy(\.isNumber), "a two-digit number for the TV and the phone")
         var request: String?
-        for _ in 0..<300 where request == nil {
+        // The TV should be asked to approve: `poll`'s minute.
+        _ = await poll {
             request = received.events.withLock { events in
                 events.compactMap {
                     if case .approvalRequested(let id, "Phone · Typed", match) = $0 { id } else { nil }
                 }.last
             }
-            if request == nil { try await Task.sleep(for: .milliseconds(10)) }
+            return request != nil
         }
         return (client, short, answer, try #require(request))
     }
@@ -992,7 +1006,8 @@ private final class Received: Sendable {
         let (client, challenge, _) = try await connect(port: port, with: code)
         client.send(frame(["t": "transfer"], challenge: challenge, counter: 1, key: code.key))
         try await Task.sleep(for: .milliseconds(300))
-        #expect(await client.wait { buffer, _ in !buffer.isEmpty }.isEmpty)
+        // Nothing should arrive: a short window, waited out.
+        #expect(await client.arrived(within: .seconds(3)).isEmpty)
     }
 
     @Test("An unused code that expires is replaced: it then opens nothing, and phones stay paired")
