@@ -1,6 +1,6 @@
 # After Select on YouTube's search box the ring is gone, and two more Selects reach the prompt
 
-Status: open
+Status: fixed (0fc75468)
 
 Found in the new-user walkthrough
 ([`2026-12-17-new-user-walkthrough.md`](../research/2026-12-17-new-user-walkthrough.md)),
