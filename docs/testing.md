@@ -48,7 +48,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run atv:deps-check` | after a change to `atv.py.lock`: loads the pyatv stack, round-trips every MRP message pyatv builds and runs pair-setup's SRP between pyatv's client and its fake device; no TV, no network |
 | `mise run menu-flash -- <sim-udid>` | records the toolbar while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
-| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep and wake steps, the String Catalog merge driver, the translations tool, the docs lint and the converter update against hostile tags (unittest, pinned Python), and the reference rule reader, the remote's language match, the panel's count forms, the Bun pin guard and the PDF reader's sums and Find on Page (`bun test`) |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep, wake and key-hold steps, the String Catalog merge driver, the translations tool, the docs lint and the converter update against hostile tags (unittest, pinned Python), and the reference rule reader, the remote's language match, the panel's count forms, the Bun pin guard and the PDF reader's sums and Find on Page (`bun test`) |
 | `mise run bugs [-- --open]`, `mise run roadmap [-- done\|candidates]` | the bugs in `docs/bugs/`, newest first, and the finished roadmap items and candidates ([`BUGS.md`](BUGS.md), [`ROADMAP.md`](ROADMAP.md)) |
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
@@ -2265,12 +2265,28 @@ hand.
 `right`, `select`, `menu`, `home`, `play_pause`; add `:hold` to hold for a
 second). pyatv's public API has no hold for Play/Pause, so
 `key:play_pause:hold` calls the Companion remote's own press; it plays the
-page's video in the browser like a held button on the Siri Remote. Unlike `XCUIRemote`, it does not put the TV in Automation Mode,
+page's video in the browser like a held button on the Siri Remote.
+`:hold:<seconds>` holds for that long, from 0.1 to 10 s: `key:select:hold:3`
+is device checklist item 89's 3-second hold. pyatv has no timed hold, so
+`atv_keys.py` sends the button down and, after the wait, up itself, the
+same Companion commands pyatv's own hold sends; `mise run atv:deps-check`
+fails if a pyatv upgrade renames them. A hold out of range, or anything
+after `:hold` but a number, is refused before the button goes down.
+Unlike `XCUIRemote`, it does not put the TV in Automation Mode,
 so focus behaves as it does for a person. `text:<value>` sets the text of the
 field the system keyboard is showing, so the browser's text prompt can be
 filled: `key:select` on the prompt's field opens the keyboard, then
 `text:abc`, then `key:down` three times and `key:select` reach the keyboard's
 done.
+
+`key:home` is the remote's TV button (Companion has no separate Home
+command), so it does what Settings > Remotes and Devices > TV Button says:
+set to the Apple TV app, it opens that app, and pressing it again there
+leaves it in place (seen on 2026-12-17). A double press opens the app
+switcher; whether two `key:home` steps, 0.2 s apart plus the network's
+time, count as one has not been tried. To reach the Home Screen,
+hold Back instead: `key:menu:hold` (Apple's remote guide; not yet tried
+with `atv.py`).
 
 `tap` touches the surface and lifts without a click, the way a thumb taps
 it: Settings > Siri Remote > Tap to Click checks it (`TapToClick` in

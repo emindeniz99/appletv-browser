@@ -24,6 +24,7 @@ pointer moves and swipe scrubbing go through this. See docs/testing.md for the s
     atv.py steps "swipe:450:500:540:500:300,wait:0.5,click"
     atv.py steps "key:play_pause,wait:1,key:down,key:select:hold"
     atv.py steps "key:play_pause:hold"            hold Play/Pause for a second (plays a page's video)
+    atv.py steps "key:select:hold:3"              hold Select for 3 seconds (0.1 to 10)
     atv.py steps "click,wait:1,text:hello"        type into the text field the keyboard shows
     atv.py steps "sleep"                          put the TV to sleep; exit 1 unless it says Asleep
     atv.py steps "wake"                           wake it; exit 1 unless it says Awake
@@ -57,12 +58,12 @@ from pyatv.protocols.companion.api import HidCommand
 from pyatv.protocols.companion.plist_payloads import get_rti_input_text_payload
 from pyatv.storage.file_storage import FileStorage
 
+from atv_keys import KEYS, PYATV_HOLD, hold_key, parse_key
 from atv_power import STEPS as POWER_STEPS, power_step
 
 IP = os.environ.get("WB_ATV_IP") or sys.exit("Set WB_ATV_IP to the Apple TV's address")
 CREDS = os.environ.get("WB_ATV_CREDS", os.path.expanduser("~/.config/wb-browser/pyatv.conf"))
 PIN_FILE = os.environ.get("WB_ATV_PIN_FILE")
-KEYS = {"up", "down", "left", "right", "select", "menu", "home", "play_pause"}
 TYPE_MS = int(os.environ.get("WB_TYPE_MS", "90"))
 
 
@@ -237,13 +238,17 @@ async def run(loop, storage, steps):
                 await atv.touch.action(x, y, TouchAction.Release)
             elif name == "key":
                 # A button press like the physical remote's, with no Automation Mode:
-                # up, down, left, right, select, menu (Back), home, play_pause.
-                key = args[0]
-                if key not in KEYS:
-                    sys.exit(f"Unknown key: {key}")
+                # up, down, left, right, select, menu (Back), home (the TV button), play_pause.
+                try:
+                    key, hold = parse_key(args)
+                except ValueError as error:
+                    sys.exit(str(error))
                 press = getattr(atv.remote_control, key)
-                hold = len(args) > 1 and args[1] == "hold"
-                if key == "play_pause" and hold:
+                if isinstance(hold, float):
+                    # A timed hold: no public pyatv API has one (atv_keys.py, pyatv 0.18.0).
+                    companion = atv.remote_control.main_instance
+                    await hold_key(companion.api, HidCommand[KEYS[key]], hold)
+                elif key == "play_pause" and hold:
                     # pyatv's public API has no hold for Play/Pause; the Companion remote's own
                     # button press holds it down for a second, as for the other buttons.
                     companion = atv.remote_control.main_instance
@@ -251,7 +256,7 @@ async def run(loop, storage, steps):
                 elif key == "play_pause":
                     await press()
                 else:
-                    await press(action=InputAction.Hold if hold else InputAction.SingleTap)
+                    await press(action=InputAction.Hold if hold == PYATV_HOLD else InputAction.SingleTap)
             elif name == "text":
                 # Replaces the text of the focused text field (the system keyboard must show).
                 await atv.keyboard.text_set(step.split(":", 1)[1])

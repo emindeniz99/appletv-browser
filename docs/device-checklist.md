@@ -1047,7 +1047,8 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     minutes; [remote-controls.md](remote-controls.md#in-the-native-player)).
     In a private tab, test page 1 (`/video`): Play Video, and wait until
     the transport bar has gone.
-    a. Hold the clickpad's centre for about 3 s. The video plays at
+    a. Hold the clickpad's centre for about 3 s (from `atv.py`:
+       `key:select:hold:3`). The video plays at
        double speed with a "2×" badge in the top corner; let go and it
        plays on at normal speed with the badge gone. The log says
        `Native player: 2× while Select is held` and `Select let go, back
