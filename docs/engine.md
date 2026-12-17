@@ -5546,7 +5546,11 @@ own AVPlayerViewController
   play, watch or resume in its id, class, label or title, or a player's
   whole label for Play in another language, "Wiedergabe" or "再生"; not
   close or pause, in any language), else what is under the pointer, gets the browser's click, with up
-  to 1.5 s for a source. These clicks do not count as the user's for
+  to 1.5 s for a source. Of two controls one inside the other, the inner
+  one gets it: a click bubbles out to the container, never in to a
+  listener on the icon, and JW Player listens on the icon
+  ([bug](bugs/2026-12-18-play-video-clicks-the-icon-container.md),
+  `/lazy-video?kind=nested`). These clicks do not count as the user's for
   pop-ups or full-screen requests. On the TV, `/lazy-video?kind=overlay`
   played after the overlay click and `?kind=preload` after the priming.
 - The browser pauses the page video, suspends the page's media so the page

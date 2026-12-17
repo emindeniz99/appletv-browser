@@ -1168,6 +1168,21 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the address log's segments around them (by name, no host).
     c. Turn Check Video Streams off and repeat b. A freeze here leaves no
        guard line: note it as AVFoundation's own.
+    Since 2026-12-18 source B's stream is a `.txt` master on one of
+    source A's numbered media hosts, with `.jpg` segments over five hosts
+    ([bug](bugs/2026-12-18-play-video-clicks-the-icon-container.md)): page
+    1i still copies the old shape, so b says more about the site than a.
+96. **Play Video on the film site's source B, film not started**
+    (2026-12-18, simulator only; about five minutes;
+    [bug](bugs/2026-12-18-play-video-clicks-the-icon-container.md)). A
+    private tab.
+    a. Open the film page, choose source B and Select on the cover, so
+       the player shows its big play icon. Without starting the film,
+       Play Video in the toolbar. The native player opens on the film
+       within ten seconds; the log has `Clicked the video's play control
+       for a source`, then `Native player request`.
+    b. Test page 2c with `?kind=nested`: Play Video opens the clip in the
+       native player.
 
 96. **The page-world proxies and a web component's film in Now Playing**
     (2026-12-18, simulator only; about ten minutes;
