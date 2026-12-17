@@ -1857,7 +1857,13 @@ not be made, a web content process that ended, a page load that failed, a
 block list that did not compile, a native player or subtitle failure, a
 video with no playable source, a memory warning and Keychain backup
 problems, and what the store and the size warning report. A page is written as scheme, host and path only; a private tab's
-page is written as "(private tab)". Past 128 KB the file becomes `wb.1.log`
+page is written as "(private tab)". Each time the native player is asked
+for, a line gives the app's memory footprint in MB and the tab's newest
+three captured streams (C48, `DiagnosticsLog.streams`): their kind and
+scheme, host and path, with every path segment that could be a token
+(a name over 16 characters, or `=`, `;`, `%` and the like in it) written
+as "…" and its extension kept; a private tab's are "(private tab)". A
+memory warning names the footprint too. Past 128 KB the file becomes `wb.1.log`
 and a new one starts, so the log never takes more than 256 KB. Settings >
 About shows its size and has Clear Log, and so does the phone's Library >
 Diagnostics ([`remote.md`](remote.md#diagnostics-on-the-phone)).

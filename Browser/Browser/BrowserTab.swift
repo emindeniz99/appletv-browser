@@ -2753,7 +2753,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             // Another start (`play`, then `playing`) or a request opened the player meanwhile.
             guard serial == nativeOpenSerial, held || (click != nil && lastPageClick == click) else { return }
             guard NativeOnPlay.opens(StreamCapture.source(for: video, captured: streams.preferred)) else {
-                Diagnostics.log(.video, "A video that started stays in the page: no source the player can open")
+                Diagnostics.log(
+                    .video,
+                    "A video that started stays in the page: no source the player can open. "
+                        + DiagnosticsLog.streams(streams, isPrivate: isPrivate))
                 return
             }
             forgetPageClick()

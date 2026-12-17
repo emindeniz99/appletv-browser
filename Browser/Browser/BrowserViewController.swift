@@ -698,7 +698,9 @@ final class BrowserViewController: UIViewController {
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         Diagnostics.log(
-            .memory, "Memory warning with \(tabManager.tabs.count) tabs; background tabs suspended, thumbnails dropped")
+            .memory,
+            "Memory warning with \(tabManager.tabs.count) tabs at \(ContentBlocker.memoryFootprint()) MB; "
+                + "background tabs suspended, thumbnails dropped")
         // Tabs have no limit, and each thumbnail is a bitmap of 1 to 4 MB (640 points wide), so
         // with many tabs they add up. The tab overview shows the site icon until the tab is left again.
         for tab in tabManager.tabs where tab !== currentTab {
@@ -4957,6 +4959,12 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(.video, "Play Video skipped: the tab changed or something is on screen")
             return
         }
+        // What the page loaded and how much memory the app holds, for a report of a video that
+        // would not open (C48): addresses cut by `DiagnosticsLog.stream`, none for a private tab.
+        Diagnostics.log(
+            .video,
+            "Native player asked (\(trigger)); app memory \(ContentBlocker.memoryFootprint()) MB. "
+                + DiagnosticsLog.streams(tab.streams, isPrivate: tab.isPrivate))
         // With element full screen the page's own request also made the page full screen; the
         // player opens over it and ends it on closing. What the player cannot open stays there.
         let pageGoesFullscreen = trigger == .pageFullScreen && tab.webView?.hasElementFullscreen == true

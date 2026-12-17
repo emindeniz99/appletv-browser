@@ -53,4 +53,4 @@ body:
     attributes:
       label: Diagnostics log (optional)
       description: |
-        On a paired phone: Tabs > Library > Diagnostics > Save as File. Read the file first: it names the hosts and paths of pages you opened in normal tabs. Then drag it here, or paste only the lines around the problem.
+        On a paired phone: Tabs > Library > Diagnostics > Save as File. Read the file first: it names the hosts and paths of pages you opened in normal tabs, and of the videos they loaded. Then drag it here, or paste only the lines around the problem.

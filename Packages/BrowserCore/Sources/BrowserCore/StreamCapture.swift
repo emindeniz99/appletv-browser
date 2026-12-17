@@ -172,3 +172,11 @@ public enum PlaybackSource: Equatable, Sendable {
     /// Nothing at all.
     case unavailable
 }
+
+extension StreamCapture {
+    /// The newest `limit` captured addresses, newest first: what the diagnostics log names
+    /// (`DiagnosticsLog.streams`), and the list a chooser of captured streams would offer.
+    public func recent(_ limit: Int) -> [CapturedStream] {
+        Array(entries.suffix(max(0, limit)).reversed())
+    }
+}

@@ -99,7 +99,8 @@ the form on GitHub and sends it with their own account, or does not.
 - The diagnostics log gets "Send Feedback opened", never an address or a
   choice. The forms say how to attach the log (the phone's Library >
   Diagnostics > Save as File) and to read it first: it names the hosts and
-  paths of pages opened in normal tabs.
+  paths of pages opened in normal tabs, and of the video streams they
+  loaded, cut further (`DiagnosticsLog.stream`).
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
 it to your signed-in session. The start page's Suggested Sites and a new
@@ -521,7 +522,7 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | The PDF reader's compiled rule list (it blocks the network for the reader's page; it names no site) | `Caches/PDFViewerRules` | tvOS may empty Caches; the next reader compiles it again |
 | A copy of the persistent cookies of normal tabs, one per profile | the Keychain, this device only, at most 256 KB for the default profile and 128 KB for each other one ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data and Clear History & Website Data (the active profile's copy); deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch deletes every profile's copy before anything is restored) |
 | A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch) |
-| A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > Advanced; tvOS may empty Caches |
+| A log of engine, page and video failures and launches; pages and captured streams as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > Advanced; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200; one folder for every profile | Clear Cookies & Website Data and Clear History & Website Data take them all. Clear History and Clear History On Exit keep only the icons of sites a favourite or bookmark of any profile names: a file name is the SHA-256 of a site, which anyone can compute from a list of sites ([`bugs/2026-12-17-site-icons-outlive-clear-history.md`](bugs/2026-12-17-site-icons-outlive-clear-history.md)) |
 | A PDF link's file, while its reader is up | a normal tab's in `tmp/PDFs/`, under a random name; a private tab's in memory only, its file removed once the download is checked ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing (a switch closes every tab: measured gone within a second, a download on its way included); every launch empties `tmp/PDFs/` |
 | What pages and WebKit's own drawing compiled for the GPU (WebGL programs, with their source) | WebKit's GPU process, in its memory and in `Library/Caches/com.apple.WebKit.GPU`, one for every profile, Guest and private tab | each profile switch, once the old profile's pages have closed and the process has ended (at most 5 s later); each launch; tvOS may empty Caches. Within a profile, normal and private tabs share it while the process lives |
