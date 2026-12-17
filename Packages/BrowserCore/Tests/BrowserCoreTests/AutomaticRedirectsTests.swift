@@ -169,6 +169,82 @@ import Testing
                 == .block(target: ad))
     }
 
+    /// The user clicks a result on `results`; the engine's bounce page `bounce` commits 7 s later,
+    /// past the click's window (a slow network), and its script then sends the tab on.
+    private func clickedThrough(_ bounce: URL, from results: URL) -> RedirectGuard {
+        var guardian = RedirectGuard()
+        guardian.userActed(at: start, on: nil)
+        _ = guardian.decide(to: results, from: nil, kind: .other, method: "GET", blocking: true, now: start)
+        guardian.committed(results)
+        guardian.userActed(at: at(10), on: results)
+        _ = guardian.decide(
+            to: bounce, from: results, kind: .linkActivated, method: "GET", blocking: true, now: at(10.1))
+        guardian.committed(bounce)
+        return guardian
+    }
+
+    @Test(
+        "A search result the user clicked reaches its site through the engine's bounce page: Bing's /ck/a, Brave Search's /go/, DuckDuckGo's /l/",
+        arguments: [
+            ("https://www.bing.com/search?q=films", "https://www.bing.com/ck/a?!&&p=abc&u=a1aHR0cHM"),
+            ("https://search.brave.com/search?q=films", "https://search.brave.com/go/v1#token"),
+            ("https://duckduckgo.com/?q=films", "https://duckduckgo.com/l/?uddg=https%3A%2F%2Ffilms.example"),
+            ("https://html.duckduckgo.com/html/?q=films", "https://html.duckduckgo.com/l/?uddg=x"),
+        ])
+    func searchBounce(results: String, bounce: String) {
+        let results = URL(string: results)!
+        let bounce = URL(string: bounce)!
+        var guardian = clickedThrough(bounce, from: results)
+        // The bounce page's script runs once the page is up, after the click's activation ended.
+        #expect(
+            guardian.decide(to: film, from: bounce, kind: .other, method: "GET", blocking: true, now: at(17))
+                == .allow(.searchBounce))
+        // The result's own server redirects go on, as for any load the user started.
+        let filmHome = URL(string: "https://www.films.example/watch/1")!
+        #expect(
+            guardian.decide(to: filmHome, from: bounce, kind: .other, method: "GET", blocking: true, now: at(18))
+                == .allow(.continuesLoad))
+        // The site the result led to gets no pass: its own timer is judged as any page's.
+        guardian.committed(filmHome)
+        #expect(
+            guardian.decide(to: ad, from: filmHome, kind: .other, method: "GET", blocking: true, now: at(20))
+                == .block(target: ad))
+    }
+
+    @Test("A bounce page the user never clicked into is no way round the guard")
+    func searchBounceWithoutAClick() {
+        // The results page's own timer steps onto its bounce page (same site, allowed) …
+        var guardian = RedirectGuard()
+        let results = URL(string: "https://www.bing.com/search?q=films")!
+        let bounce = URL(string: "https://www.bing.com/ck/a?u=ads")!
+        guardian.userActed(at: start, on: nil)
+        _ = guardian.decide(to: results, from: nil, kind: .other, method: "GET", blocking: true, now: start)
+        guardian.committed(results)
+        #expect(
+            guardian.decide(to: bounce, from: results, kind: .other, method: "GET", blocking: true, now: at(10))
+                == .allow(.sameSite))
+        guardian.committed(bounce)
+        // … and the bounce page sending the tab on is stopped: nobody chose that result.
+        #expect(
+            guardian.decide(to: ad, from: bounce, kind: .other, method: "GET", blocking: true, now: at(11))
+                == .block(target: ad))
+    }
+
+    @Test(
+        "Only the engines' own bounce paths count: a look-alike path or host is a page like any other",
+        arguments: [
+            "https://www.bing.com/search?q=films", "https://www.bing.com/ck/ab", "https://search.brave.com/goal/x",
+            "https://duckduckgo.com/lite/", "https://bounce.example/ck/a", "https://brave.com/go/x",
+            "http://evil-duckduckgo.example/l/",
+        ])
+    func notABounce(page: String) {
+        let page = URL(string: page)!
+        var guardian = clickedThrough(page, from: URL(string: "https://www.bing.com/search?q=films")!)
+        #expect(
+            guardian.decide(to: ad, from: page, kind: .other, method: "GET", blocking: true, now: at(17))
+                == .block(target: ad))
+    }
+
     @Test("A site's own choice beats Settings, both ways")
     func siteChoice() {
         #expect(SiteRedirects.blocks(site: nil, settings: false) == false)

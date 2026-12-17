@@ -153,6 +153,17 @@ final class NativeVideoPlayer: NSObject {
     private var isTransportBarVisible = false
     private var subtitleLift = SubtitleLift()
     private var liftEndTask: Task<Void, Never>?
+    /// Select held: double speed until it is let go (`HeldDoubleSpeed`), with a badge saying so.
+    private var heldSpeed = HeldDoubleSpeed()
+    private let speedBadge = PaddedLabel()
+    private lazy var speedHold: UILongPressGestureRecognizer = {
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleSpeedHold(_:)))
+        hold.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
+        hold.allowedTouchTypes = []
+        hold.minimumPressDuration = HeldDoubleSpeed.minimumPressDuration
+        hold.delegate = self
+        return hold
+    }()
     /// The user's caption style, read when the player opens and again when it changes.
     private var captionStyle = CaptionStyle(system: .current)
     private var captionStyleObserver: (any NSObjectProtocol)?
@@ -286,6 +297,7 @@ final class NativeVideoPlayer: NSObject {
         player.defaultRate = source.rate
         controller.delegate = self
         installSubtitleView()
+        installSpeedHold()
         // A file sent from the phone for this video was chosen for it: it wins over the page's.
         selectSubtitles(source.subtitleFile != nil ? subtitles.count - 1 : source.initialSubtitles)
         startedSubtitles = selectedSubtitles
@@ -1185,6 +1197,51 @@ extension NativeVideoPlayer {
         return NSAttributedString(string: text, attributes: attributes)
     }
 
+    /// Select held plays at double speed (`HeldDoubleSpeed`): a press recognizer on the player's
+    /// view that AVKit's own Select waits for, so a short press is still AVKit's and a hold is
+    /// only ours. A small "2×" badge shows in the picture's top corner while Select is down.
+    private func installSpeedHold() {
+        controller.view.addGestureRecognizer(speedHold)
+        guard let overlay = controller.contentOverlayView else { return }
+        speedBadge.text = PlaybackSpeed.name(of: HeldDoubleSpeed.rate)
+        speedBadge.font = .preferredFont(forTextStyle: .headline)
+        speedBadge.adjustsFontForContentSizeCategory = true
+        // On `badge-disc`, which sits on the picture in either appearance, the label keeps its Dark
+        // value (DESIGN.md, Colors).
+        speedBadge.textColor = UIColor(Theme.color(.primary, in: .dark))
+        speedBadge.backgroundColor = Theme.uiColor(.badgeDisc)
+        speedBadge.layer.cornerCurve = .continuous
+        speedBadge.clipsToBounds = true
+        speedBadge.isHidden = true
+        // Agent access and the UI tests find the badge by this.
+        speedBadge.accessibilityIdentifier = "player.speedBadge"
+        speedBadge.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(speedBadge)
+        NSLayoutConstraint.activate([
+            speedBadge.topAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.topAnchor, constant: 20),
+            speedBadge.trailingAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+        ])
+    }
+
+    @objc private func handleSpeedHold(_ hold: UILongPressGestureRecognizer) {
+        switch hold.state {
+        case .began:
+            let canPlayFast = player.currentItem?.canPlayFastForward ?? false
+            guard let rate = heldSpeed.began(rate: player.rate, canPlayFast: canPlayFast) else { return }
+            player.rate = rate
+            speedBadge.isHidden = false
+            Diagnostics.log(.video, "Native player: \(PlaybackSpeed.name(of: rate)) while Select is held")
+        case .ended, .cancelled, .failed:
+            guard let previous = heldSpeed.ended() else { return }
+            speedBadge.isHidden = true
+            // Paused during the hold (Play/Pause): it stays paused.
+            if player.rate != 0 { player.rate = previous }
+            Diagnostics.log(.video, "Native player: Select let go, back to \(PlaybackSpeed.name(of: previous))")
+        default:
+            break
+        }
+    }
+
     /// Moves the subtitle line above the transport bar while it shows, in step with its animation.
     fileprivate func transportBarWillChange(visible: Bool, coordinator: any AVPlayerViewControllerAnimationCoordinator)
     {
@@ -1701,5 +1758,44 @@ extension UIColor {
         self.init(
             red: CGFloat(color.red), green: CGFloat(color.green), blue: CGFloat(color.blue), alpha: CGFloat(color.alpha)
         )
+    }
+}
+
+// MARK: - Held Select
+
+extension NativeVideoPlayer: UIGestureRecognizerDelegate {
+    /// The hold starts only over a playing video with the transport bar hidden: with the bar up,
+    /// Select belongs to its focused control, and a paused video plays on AVKit's own Select.
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === speedHold else { return true }
+        return !isTransportBarVisible && player.rate > 0 && player.currentItem?.canPlayFastForward == true
+    }
+
+    /// AVKit's own Select waits until the hold fails, which a short press does at once when it is
+    /// let go: so a click is still AVKit's, and a hold never also clicks.
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+    ) -> Bool {
+        gestureRecognizer === speedHold && other !== speedHold
+            && (other.allowedPressTypes.contains(NSNumber(value: UIPress.PressType.select.rawValue)))
+    }
+}
+
+/// A label with room around its text, half as high as round: the speed badge.
+private final class PaddedLabel: UILabel {
+    private let insets = UIEdgeInsets(top: 6, left: 16, bottom: 6, right: 16)
+
+    override func drawText(in rect: CGRect) {
+        super.drawText(in: rect.inset(by: insets))
+    }
+
+    override var intrinsicContentSize: CGSize {
+        let size = super.intrinsicContentSize
+        return CGSize(width: size.width + insets.left + insets.right, height: size.height + insets.top + insets.bottom)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
     }
 }

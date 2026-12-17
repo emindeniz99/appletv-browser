@@ -43,6 +43,19 @@ nonisolated final class IdleTabsTests: XCTestCase {
         XCTAssertEqual(loads(of: probe), 1, "a tab left with its media playing gave up its web view")
     }
 
+    /// A tab whose page opened a window (`window.open`) keeps its web view while the window is open,
+    /// however long that takes: a sign-in or payment window hands back to the page waiting in it.
+    /// Back on the window's first page closes it and shows the opener, which has not loaded again.
+    /// The idle test above opens its tab from a `target=_blank` link, which is no such window.
+    @MainActor
+    func testTheOpenerOfAnOpenWindowKeepsItsWebView() {
+        let probe = UUID().uuidString
+        let app = launch(page: "/idle-probe?id=\(probe)&window=1")
+        XCTAssertEqual(loads(of: probe), 1, "the page did not load once at launch")
+        leaveAndComeBack(app, probe: probe)
+        XCTAssertEqual(loads(of: probe), 1, "the opener of an open window gave up its web view")
+    }
+
     /// A tab left with its media playing keeps its web view past the four live engines, as past the
     /// idle limit: four tabs opened after it push it fifth in the order of use, and shown again its
     /// page has not loaded again, so the media plays on from where it was

@@ -23,8 +23,9 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// The title, URL, progress, loading state or history changed.
     func webViewDidChangeState(_ webView: BrowserWebView)
     /// A frame of the page asked for a new window at an http(s) address: `window.open`, or a
-    /// `target=_blank` link or form. WebKit asks for every one, a user gesture or not.
-    func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL)
+    /// `target=_blank` link or form. WebKit asks for every one, a user gesture or not. `scripted`:
+    /// the page's `window.open` (navigation type other), not a link or a form.
+    func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL, scripted: Bool)
     /// A frame, the main frame or any subframe, posted `body` to the video message handler.
     func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo)
     /// The compiled list `list` stopped the load of `url` for this page. A load two lists block
@@ -1489,7 +1490,7 @@ final class BrowserWebView: UIView {
             if let owner, let url = action.request.url, let scheme = url.scheme?.lowercased(),
                 scheme == "http" || scheme == "https"
             {
-                owner.delegate?.webView(owner, requestsNewTabWith: url)
+                owner.delegate?.webView(owner, requestsNewTabWith: url, scripted: action.navigationType == -1)
             }
             return nil
         }

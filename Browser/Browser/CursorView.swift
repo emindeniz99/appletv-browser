@@ -272,6 +272,8 @@ final class ReadingPillView: UIView {
     private let privateLabel = UILabel()
     private let lockIcon = UIImageView()
     private let hostLabel = UILabel()
+    /// "Still loading", after 15 s of a load without progress (`StalledLoad`).
+    private let stalledLabel = UILabel()
     private let progressLine = UIView()
     /// Under the line, the whole width: the accent on the glass as it renders over a white page in Dark
     /// (#777) measured 1.6:1; on the track it holds 3:1 (`progress-track`).
@@ -307,13 +309,20 @@ final class ReadingPillView: UIView {
         lockIcon.preferredSymbolConfiguration = symbol
         hostLabel.font = .preferredFont(forTextStyle: .caption1)
         hostLabel.lineBreakMode = .byTruncatingMiddle
+        stalledLabel.text = String(
+            localized: "Still loading. Press Play/Pause for Stop.",
+            comment: "The reading pill's note after a page made no progress for 15 seconds")
+        stalledLabel.font = .preferredFont(forTextStyle: .caption1)
+        stalledLabel.isHidden = true
+        stalledLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         stack.axis = .horizontal
         stack.alignment = .center
         stack.spacing = CGFloat(SpacingToken.sm.value)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        for view in [privateIcon, privateLabel, lockIcon, hostLabel] { stack.addArrangedSubview(view) }
+        for view in [privateIcon, privateLabel, lockIcon, hostLabel, stalledLabel] { stack.addArrangedSubview(view) }
         stack.setCustomSpacing(CGFloat(SpacingToken.md.value), after: privateLabel)
+        stack.setCustomSpacing(CGFloat(SpacingToken.md.value), after: hostLabel)
         addSubview(stack)
 
         progressTrack.translatesAutoresizingMaskIntoConstraints = false
@@ -379,6 +388,7 @@ final class ReadingPillView: UIView {
         for view in [privateIcon, lockIcon] { view.tintColor = label }
         privateLabel.textColor = label
         hostLabel.textColor = label
+        stalledLabel.textColor = label
         // The progress line stays the accent (owner, 2026-11-14 and 2026-11-15); on a site's colour,
         // where the accent may vanish, the label's colour.
         progressLine.backgroundColor = ink == nil ? accentColor : label
@@ -402,9 +412,12 @@ final class ReadingPillView: UIView {
 
     /// `siteColor`: the page's colour (`SiteColor.tint`), worn only where a label reads on it
     /// (`PillInk`); a private tab never gets one. `progress` is the load's share done, or nil when it
-    /// is not loading. `spokenMode` is the page's mode for VoiceOver only, empty for smart focus; the
-    /// pill shows none.
-    func update(url: URL?, isPrivate: Bool, progress: Double?, siteColor: SiteColor?, spokenMode: String) {
+    /// is not loading. `stalled`: the load made no progress for 15 s, and the pill says so. `spokenMode`
+    /// is the page's mode for VoiceOver only, empty for smart focus; the pill shows none.
+    func update(
+        url: URL?, isPrivate: Bool, progress: Double?, stalled: Bool = false, siteColor: SiteColor?,
+        spokenMode: String
+    ) {
         privateIcon.isHidden = !isPrivate
         privateLabel.isHidden = !isPrivate
         self.isPrivate = isPrivate
@@ -415,6 +428,7 @@ final class ReadingPillView: UIView {
         lockIcon.isHidden = url == nil
         hostLabel.text = url.map { URLResolver.displayHost($0) } ?? AppInfo.displayName
         restyle()
+        stalledLabel.isHidden = !stalled || progress == nil
         progressLine.isHidden = progress == nil
         progressTrack.isHidden = progress == nil || !siteTint.isHidden
         self.progress = min(1, max(0.05, progress ?? 0))
@@ -424,10 +438,15 @@ final class ReadingPillView: UIView {
         if isPrivate { parts.append(String(localized: "Private Tab")) }
         parts.append(hostLabel.text ?? "")
         if url != nil { parts.append(secure ? String(localized: "Secure") : String(localized: "Not secure")) }
-        if progress != nil { parts.append(String(localized: "Loading")) }
+        if progress != nil {
+            parts.append(stalledLabel.isHidden ? String(localized: "Loading") : stalledLabel.text ?? "")
+        }
         if !spokenMode.isEmpty { parts.append(String(localized: "\(spokenMode) mode")) }
         accessibilityLabel = parts.joined(separator: ", ")
     }
+
+    /// The "Still loading" note is on.
+    var isShowingStalledNote: Bool { !stalledLabel.isHidden }
 
     /// Fades in or out; the state machine says which.
     func setShown(_ shown: Bool) {

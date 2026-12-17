@@ -529,6 +529,9 @@ phone.send({ t: 'open', text: pageURL + '?second', newTab: true });
 state = await phone.until((s) => s.tabs.length === before + 1 && s.page?.url.endsWith('?second'));
 check('Open in New Tab adds a tab and shows it', !!state, `${phone.state?.tabs.length} tabs`);
 const added = phone.state!.tabs.find((tab) => tab.active);
+// The phone drew tab tiles from its own colours after the favourites took the TV's (2026-12-17).
+check('a tab carries the TV\'s tile: the test server\'s address gets the globe on the neutral colour, as a favourite does',
+  added?.letter === undefined && added?.color === '#48484A' && added?.darkInk === false, JSON.stringify(added));
 phone.send({ t: 'tab', op: 'close', id: added!.id });
 state = await phone.until((s) => s.tabs.length === before && !s.tabs.some((tab) => tab.id === added!.id));
 check('a tab closes by its id', !!state, `${phone.state?.tabs.length} tabs`);

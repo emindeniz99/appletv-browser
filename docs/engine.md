@@ -200,9 +200,10 @@ relaunch or a crash, gets its Back and Forward list and session storage
 back (`WKWebView.interactionState`, `fetchDataOfTypes:` and `restoreData:`,
 each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab past the limit that is still loading keeps its web
 view for now but stays in the order, and is suspended on the next tab
-switch or when its page finishes loading. Three kinds of tab keep their
+switch or when its page finishes loading. Four kinds of tab keep their
 web view past the four, up to six web views: the native player's tab,
-media left playing and typed text ([Idle tabs](#idle-tabs)). Idle tabs
+media left playing, typed text and the opener of an open window
+([Idle tabs](#idle-tabs)). Idle tabs
 give theirs up sooner.
 
 ### User agent
@@ -390,8 +391,29 @@ What keeps its web view however long it waits:
   reload would empty the field. The app writes every typed text into
   pages itself (`PageFill`), so it knows without asking WebKit; text a
   page script put there, or a choice in a `<select>`, does not count.
+- A tab whose page opened a window with `window.open` while that window
+  is open (`TabOpeners.hasOpenWindow`, kind `window`): a sign-in or
+  payment page in the window finishes, and the page that opened it is
+  still there, with its state, when Back on the window's first page
+  closes it. A `target=_blank` link or form does not count: other
+  browsers open those without an opener (`noopener`), and a tab the user
+  opened from the link menu is theirs, not the page's. TV Bro spares such
+  a tab for the same reason (`fac7dd5`, idea only).
 
-The four-engine cap keeps the last three too, within a ceiling
+  The limit: the window has no `window.opener`. The UI delegate opens
+  the address as a new tab and gives WebKit no web view, so `window.open`
+  returns null in the opener and the window's `window.opener` is null
+  ([Page scripts](#page-scripts)). A sign-in script that answers its
+  opener by `postMessage` or by reading `window.opener` finds nothing, and many
+  pop-up sign-in libraries take the null from `window.open` for a blocked
+  pop-up. What keeping the opener gives is the rest: its page and state
+  stay, and a page that listens for the result through the shared
+  cookies, `localStorage` (`storage` events) or `BroadcastChannel` still
+  hears it. A flow that ends with a redirect back to the site finishes in
+  the window's tab, signed in, and the opener picks the sign-in up when
+  it next loads. A real web view for the window is a roadmap item.
+
+The four-engine cap keeps the last four too, within a ceiling
 (`IdleTabs.capKeep`, `LiveEngines.trim`, `TabManager.suspendSurplusEngines`).
 Until 2026-12-08 the cap took them: after four other tabs, a page whose
 video played in Picture in Picture could not take its time back
@@ -411,7 +433,8 @@ Why two: the TV warned of memory with two to four tabs open (its log of
 506 MB in the simulators. Without a ceiling, a viewer who watched one video
 after another kept an engine for each until a memory warning took them
 all, the player's tab with them. Two covers the usual cases (a video left
-playing, a form left half-filled) and stops the growth. The numbers are
+playing, a form left half-filled, a page waiting for its sign-in window)
+and stops the growth. The numbers are
 estimates, not measured on the TV; the app's own footprint stays small (9
 to 127 MB in that log), and under pressure the system ends page processes
 first. A background tab whose process ended loads its page again when
@@ -1805,6 +1828,24 @@ count) or page full screen, and never over the start page or the error
 screen. It takes the site's colour as the capsule did, with white or black
 text by that colour (`PillInk`), and keeps its plain glass where neither
 reads over a white and a black page.
+
+**Still loading** (owner, 2026-12-17). A load that stops moving looks like
+one still working: the line sits where it was. After 15 s with no change in
+the shown tab's progress (`StalledLoad` in BrowserCore, tested there) the
+pill adds "Still loading. Press Play/Pause for Stop." after the host, and
+VoiceOver hears it in place of "Loading". Play/Pause raises the toolbar,
+whose Reload is Stop while the page loads. The note goes as soon as the
+progress changes, the load ends, or another tab is shown, whose own load
+counts from its start. Not while the page's media plays
+(`BrowserTab.isPlayingMedia`): a stream can hold a load open as long as it
+plays. The browser looks again when the 15 s are up, so the note comes
+even when nothing else changes. The log says `Still loading: no progress
+for 15 s`, without the address. The idea is sofa-tv-browser's (`3641a4b`,
+GPL-3.0, idea only), which says it of a full-screen video; the native
+player has AVKit's spinner and its own stall watchdog and recovery
+(`PlaybackRecovery`), so it is said of the page here. In the simulator,
+`/hang?s=30` on the test server holds its answer for 30 s
+(`StalledLoadTests`).
 
 ### The old menu and where its buttons went
 
@@ -6838,6 +6879,17 @@ The rule is `RedirectGuard` in BrowserCore, one per tab, asked from
   signed-in provider returns the user with no click. A load the page
   started passes nothing on: its server's next hop is judged on its own,
   so a page cannot step onto its own site and have the server send it on.
+- **Search engines' bounce pages.** A result on Bing or Brave Search goes
+  through the engine's own page (Bing's `/ck/a`, Brave Search's `/go/`),
+  whose script sends the tab on once the page is up, after the click's
+  activation ended with the results page. Such a page may send the tab
+  on when a load the user started brought it there
+  (`RedirectGuard.isSearchBounce`, reason `searchBounce`); a results
+  page's own timer that steps onto its bounce page gets no pass.
+  DuckDuckGo's `/l/` counts too, though link cleaning usually unwraps it
+  on the click, as it does Google's `/url`. The idea and the paths come
+  from wBlock's redirect guard (GPL-3.0, idea only), which lets those
+  pages through whoever opened them.
 - **What the viewer sees.** The page stays where it is, a toast says
   "Stopped a redirect to ads.example. The page menu can open it.", and the
   page menu offers two rows above Zoom: Open ads.example (loaded as the

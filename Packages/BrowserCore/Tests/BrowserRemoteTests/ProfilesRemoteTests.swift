@@ -10,7 +10,11 @@ import Testing
     let tab = UUID()
 
     private var tabs: [RemoteState.TabInput] {
-        [.init(id: tab, title: "Bank", url: URL(string: "https://bank.example/account"), isPrivate: false)]
+        [
+            .init(
+                id: tab, title: "Bank", url: URL(string: "https://bank.example/account"), isPrivate: false,
+                letter: "B", color: "#33C773", darkInk: false)
+        ]
     }
 
     private let me = RemoteState.Profile(id: "default", name: "Me", symbol: "person.fill", color: "#1F5FBF")

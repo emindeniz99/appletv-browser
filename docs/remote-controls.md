@@ -93,7 +93,8 @@ File names in the cells are short:
   ([Seeking in full screen](#seeking-in-full-screen)).
 - **Native player**: AVKit's own click on the clickpad's left or right
   edge skips 10 s; the app adds no skip buttons
-  ([Seeking in full screen](#seeking-in-full-screen)).
+  ([Seeking in full screen](#seeking-in-full-screen)). A held Select plays
+  at 2× ([In the native player](#in-the-native-player)).
 
 ## The table
 
@@ -105,7 +106,7 @@ outside a page are worked out from the single press, not watched.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Select press** | Smart focus: clicks the highlighted element (`activateLink`); with no highlight, shows it. After a click that changed the page, the highlight follows to what the page put there (`followSelect`: what took the clicked element's place, or what lies under the click), so the next Select acts on it; one it moved less than 0.5 s ago is left as it is ([`engine.md`](engine.md#smart-focus)). Pointer: click at the pointer. Either way it reloads a stopped page and hides the picked element while picking. Where When You Start a Video is Open the Native Player, Select on a paused video or its Play button whose address the player can open opens the native player at once and the page gets no click; a video the click starts opens when it starts, the film after an ad included ([`engine.md`](engine.md#video)) | Drop (BVC:738) | Activates the focused control | Activates the focused row | Activates the focused item; a carried tile: drops it (`TileCarry`) | Opens the tab | Activates the row; a Settings choice opens its list; a carried tile in Bookmarks: drops it | System keyboard key or result row (a Favorites tile before anything is typed; Find on This Page) | AVKit | As Cursor |
 | **Select double** | Two clicks, the second with `detail` 2 and a `dblclick` (BVC:1298) | Drop, then a click | Two activations | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
-| **Select hold** | Over an http or https link (the highlighted one, or the one under the pointer): the link menu, Open in New Tab and the rest, its last row the switch below; with the pointer, a move while Select is down grabs a draggable thing around the link instead ([Link actions](#link-actions)). Elsewhere, smart focus switches this page to the pointer, with a toast ("Pointer", or "Click Only"); the pointer grabs a draggable thing, else returns this page to smart focus, no toast (`HeldSelect`, `switchPage`). A new page forgets it | Drop (BVC:758) | Back or Forward: Tab History. New Tab: New Private Tab, Reopen Closed Tab. All Tabs: New Private Tab, Close This Tab, Close Other Tabs (TB; the menu opens on its first row, so the safe one comes first). Sidebar row: Close Tab, Close Other Tabs, Move, Add Bookmark, Save for Later, Show All Tabs | Free | Continue Watching card: Remove (`WatchCard`); Favorites tile: Move and Remove from Start Page (`StartPageView`, `TileCarry`); Save for Later cell: Mark as Read and Remove from Save for Later (`StartPageView`); elsewhere free | Card: the held menu, Close Tab first, then Close Other Tabs, Add Bookmark and Save for Later (Lib; the first time All Tabs opens a hint says so) | Bookmarks: Start Page, Move and Delete (Lib, `TileCarry`); Save for Later: Mark as Read or Mark as Unread, and Delete (`SavedForLaterView`); History: Delete (Lib:309); Tab History: Open in New Tab (`TabHistoryView`); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
+| **Select hold** | Over an http or https link (the highlighted one, or the one under the pointer): the link menu, Open in New Tab and the rest, its last row the switch below; with the pointer, a move while Select is down grabs a draggable thing around the link instead ([Link actions](#link-actions)). Elsewhere, smart focus switches this page to the pointer, with a toast ("Pointer", or "Click Only"); the pointer grabs a draggable thing, else returns this page to smart focus, no toast (`HeldSelect`, `switchPage`). A new page forgets it | Drop (BVC:758) | Back or Forward: Tab History. New Tab: New Private Tab, Reopen Closed Tab. All Tabs: New Private Tab, Close This Tab, Close Other Tabs (TB; the menu opens on its first row, so the safe one comes first). Sidebar row: Close Tab, Close Other Tabs, Move, Add Bookmark, Save for Later, Show All Tabs | Free | Continue Watching card: Remove (`WatchCard`); Favorites tile: Move and Remove from Start Page (`StartPageView`, `TileCarry`); Save for Later cell: Mark as Read and Remove from Save for Later (`StartPageView`); elsewhere free | Card: the held menu, Close Tab first, then Close Other Tabs, Add Bookmark and Save for Later (Lib; the first time All Tabs opens a hint says so) | Bookmarks: Start Page, Move and Delete (Lib, `TileCarry`); Save for Later: Mark as Read or Mark as Unread, and Delete (`SavedForLaterView`); History: Delete (Lib:309); Tab History: Open in New Tab (`TabHistoryView`); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | Over a playing video with the transport bar hidden: 2× while held, a "2×" badge in the top corner, the speed before at the release ([In the native player](#in-the-native-player)); else AVKit | As Cursor |
 | **Back press** | Go back; on a tab's first page the tab that opened it, else the toolbar, and a Back right after leaves the app (`BackPress`); stops the picker (BVC:878). Acts when the button goes down | Drop (BVC:890) | Collapses it, focus to the page; when Back on a first page raised it, tvOS leaves the app (`BackPress`). In the sidebar: closes it, back to what opened it: the Sidebar button (pressed, or Left from it), the page with the toolbar down (Left at its edge), the tile (Left from it), the address (Play/Pause) (focus audit, 2026-11-16; `SidebarOpener`); a row being moved is dropped where it is first | Closes it, focus to the toolbar control that opened it; Pointer Mode's choices go back to the rows first (PM) | Back to the tab's page if it has one (left by Siri's start page or the phone's Home); else the tab that opened it, else closes to the tab used before, else tvOS leaves the app (`BackPress`); a carried tile: drops it where it is, nothing else | Closes it (Lib) | Closes it (Comp:283, Set:40); a carried tile in Bookmarks: drops it where it is | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page; ends a page's element full screen (BVC:890) |
 | **Back double** | Two Backs: each acts at once | Two Backs | Collapses it, then Back on the page | Closes it, then collapses the toolbar | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
@@ -194,6 +195,31 @@ simulator (`PDFReaderTests` and by hand), not on the Apple TV.
 | **Play/Pause** | The toolbar, showing the document's address; the cycle goes on as on a page. Back from the toolbar returns to the reader. The toolbar's page menu has one row over the reader, Find on Page, which searches the document's text; the find bar's Next and Previous turn to the match's page |
 | **Select hold, Play/Pause hold** | Nothing of the reader's; the held Play/Pause raises the toolbar while page media plays, as elsewhere |
 | **Phone** | Back closes the reader, Menu raises the toolbar, Home leaves for the home page. The touchpad, clicks and the Page tab rest; there are no page buttons |
+
+### In the native player
+
+AVKit takes every input in the full-screen player, with one addition
+(owner, 2026-12-17; the idea is sofa-tv-browser's, `2cf52ae` and `efa6da8`,
+GPL-3.0, idea only):
+
+- **Select held** (0.5 s, `HeldDoubleSpeed` in BrowserCore) plays the
+  video at 2× while it is down, with a small "2×" badge in the picture's
+  top corner. At the release the speed from before comes back, a speed
+  picked in the speed menu included; a pause during the hold stays.
+- **Only over a playing video with the transport bar hidden**, and only
+  for an item AVFoundation can play fast (`canPlayFastForward`; a live
+  stream at its live edge cannot). With the bar up, Select belongs to its
+  focused control; on a paused video, AVKit's own Select plays it.
+- **A short press is still AVKit's.** The hold is a press recognizer on
+  the player's view that AVKit's own Select recognizers wait for: a short
+  press ends it at once and AVKit clicks as before; a hold cancels the
+  press, so it never also clicks. The browser's own held Select (the link
+  menu, the pointer switch) sits on the browser's view, under the
+  presented player, and never sees it.
+- The log says `Native player: 2× while Select is held` and `Select let
+  go, back to 1×`. `PlaybackHardening/testHeldSelectPlaysTheNativePlayerAtDoubleSpeed`
+  checks it in the simulator; how it feels on the Siri Remote is a TV
+  check ([`device-checklist.md`](device-checklist.md)).
 
 ### Other inputs
 
