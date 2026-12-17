@@ -1061,6 +1061,25 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     d. Holding on the clickpad's left or right edge still scans as AVKit
        does; only the centre holds for 2×.
 
+90. **AdGuard Popup Blocker's own buttons** (2026-12-17; about ten
+    minutes). Turn on Settings > General > Userscripts > AdGuard Popup
+    Blocker. In a private tab, test page 21 (`/popups?hijack=1`): click
+    the text in the middle, and the blocker's notice shows at the top
+    right (`popups-hijack-returned=object` in the server log). It folds
+    away after 10 s unless the pointer rests on it.
+    a. Reach its controls with the remote: smart focus (hold Select to
+       leave the pointer, then Up, Right, Down) and the pointer.
+    b. Continue Blocking: the notice goes. The close button folds it to
+       the shield; the shield opens it again.
+    c. Options > Show `<address>`: the blocked window opens as a new tab.
+    d. Options > Allow popups for `<host>`: "Settings saved"; after a
+       reload a click opens one tab (`popups-hijack-returned=null`), and
+       again after a relaunch (a normal tab; remove the site afterwards).
+    e. Options > Don't show this message: the next click is blocked with
+       no notice. Options > Manage preferences opens AdGuard's options
+       page in a new tab.
+    Turn Popup Blocker off again.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2
@@ -1326,6 +1345,30 @@ Things that got in the way:
 - `crashes.sh` found no new crash report. Afterwards the app was launched
   normally, with no flags, which dropped the private tabs.
 
+Item 90 on 2026-12-17, same TV, tvOS 27.2.1, build `69fdd60a` (main),
+launched with `wb launch` and `-WBTestPrivate YES`, so the page was in a
+private tab. The notice was brought up with `wb click` on the text; every
+press on it came from `atv.py`. Popup Blocker and, for one round, Trusted
+Clicks were turned on for the run and off again afterwards; both were off
+before it. The simulator (WB-Pool-tv1, Debug, the same commit) gave the
+same results with `wb click` on each control.
+
+| # | Result | What was seen |
+| --- | --- | --- |
+| 90a | Pass | Held Select, Up, Right: the ring on the shield; Down: on Continue Blocking; Left: on Options. Reached within the notice's 10 s. |
+| 90b | Fail | Select on Continue Blocking: it turned green (Hover) and the notice was still there 8 s later. In the simulator close and the shield did nothing either. With Trusted Clicks on, the same Select removed the notice at once (and in the simulator close and the shield worked): [`popup-blocker-notice-ignores-remote`](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md). |
+| 90c | Fail | Show `http://<mac-lan-ip>:8620/popups?n=1&hijacked=1` chosen in the browser's list: the menu showed it, no tab opened, and the server never got the address. |
+| 90d | Fail | Allow popups chosen: no toast, the notice stayed, and after a reload the click was blocked again (`returned=object`). Nothing was stored, so the reload and relaunch parts could not be checked. Same in the simulator with Trusted Clicks on. |
+| 90e | Not run | Same `change` handler as c and d. |
+
+Things that got in the way:
+
+- `key:menu:hold` (held Back), meant to reach the Home Screen, showed the
+  same full-screen Apple TV logo as `key:home` did in items 88 and 89;
+  the TV was put to sleep from there.
+- `crashes.sh` found no new crash report. Afterwards the app was launched
+  normally, with no flags, which dropped the private tab.
+
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID. From the
 2026-11-15 run: 22b with a person's thumb, 66 after a sleep and a
@@ -1333,7 +1376,8 @@ restart, 67, the swipe-after-click rule in 68, and 69's five-minute
 default. From item 83: 83a's presses (clickpad, scrubbing, subtitle menu,
 Picture in Picture), 83b, and source B's stall. From item 84: the test
 launch on 47801, and the Shortcut. From items 88 and 89: the Subtitles
-menu in 88b and 88c, where 88c's `BR` comes from, and 89c.
+menu in 88b and 88c, where 88c's `BR` comes from, and 89c. Item 90 after
+its bug is fixed.
 
 ## Not on this TV
 

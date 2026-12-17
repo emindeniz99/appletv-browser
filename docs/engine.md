@@ -4485,7 +4485,10 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   (click hijacking), which the gate lets through because they follow a
   click. Checked in the simulator with `/popups?hijack=1`: its notice showed
   and `window.open` returned its stand-in window; `/popups` still opened
-  one tab per click. AdGuard Extra is listed and installed from AdGuard's
+  one tab per click. Its notice's buttons and Options menu answer only
+  trusted events, so with the browser's clicks and `<select>` list none of
+  them works
+  ([bug](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md)). AdGuard Extra is listed and installed from AdGuard's
   server (see [`SOURCES.md`](SOURCES.md)).
 
 How well real scripts run, measured with 30 from Greasy Fork:

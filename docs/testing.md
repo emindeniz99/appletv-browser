@@ -2301,8 +2301,9 @@ set to the Apple TV app, it opens that app, and pressing it again there
 leaves it in place (seen on 2026-12-17). A double press opens the app
 switcher; whether two `key:home` steps, 0.2 s apart plus the network's
 time, count as one has not been tried. To reach the Home Screen,
-hold Back instead: `key:menu:hold` (Apple's remote guide; not yet tried
-with `atv.py`).
+hold Back instead: `key:menu:hold` (Apple's remote guide). Tried from the
+browser on 2026-12-17, it showed the same full-screen Apple TV logo as
+`key:home`, not the Home Screen; `sleep` works from there.
 
 `tap` touches the surface and lifts without a click, the way a thumb taps
 it: Settings > Siri Remote > Tap to Click checks it (`TapToClick` in
