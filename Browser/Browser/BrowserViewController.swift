@@ -257,6 +257,10 @@ final class BrowserViewController: UIViewController {
     private var phoneEdgePush = EdgePush()
     /// Every `observe` running, cancelled when the browser leaves its profile.
     private var observations: [Task<Void, Never>] = []
+    /// The app's notifications this browser follows, removed when it leaves its profile: an old
+    /// browser that something still holds after a switch must not save its emptied tab list over
+    /// its profile's when the app goes to the background.
+    private var notificationObservers: [NotificationObservation] = []
     private var hoverNeedsCheck = false
     private var lastHoverCheck: CFTimeInterval = 0
     /// The focus guard in `tick`: when it last looked, and how long focus has been lost.
@@ -580,40 +584,37 @@ final class BrowserViewController: UIViewController {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: BrowserViewController, _) in
             controller.appearanceChanged()
         }
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.willTerminateNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.clearHistoryIfLeaving()
-                BrowserStore.shared.flush()
-            }
-        }
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.restoreFocusIfLost()
-                self?.updateMedia()
-            }
-        }
-        NotificationCenter.default.addObserver(
-            forName: UserDefaults.sizeLimitExceededNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() } }
-        // A keep suite refused a write (docs/storage.md, The keep suite): what changed was undone
-        // where it changed; the TV says so.
-        NotificationCenter.default.addObserver(forName: KeepDefaults.writeRefused, object: nil, queue: .main) {
-            [weak self] note in
-            let key = note.userInfo?["key"] as? String ?? ""
-            let reason = note.userInfo?["reason"] as? String ?? ""
-            MainActor.assumeIsolated { self?.keepWriteRefused(key: key, reason: reason) }
-        }
-        // The pointer means nothing to someone who cannot see it: VoiceOver gets smart focus.
-        NotificationCenter.default.addObserver(
-            forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.applySmartFocus() } }
+        notificationObservers += [
+            NotificationObservation(UIApplication.didEnterBackgroundNotification) { [weak self] _ in
+                MainActor.assumeIsolated { self?.applicationDidEnterBackground() }
+            },
+            NotificationObservation(UIApplication.willTerminateNotification) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.clearHistoryIfLeaving()
+                    BrowserStore.shared.flush()
+                }
+            },
+            NotificationObservation(UIApplication.didBecomeActiveNotification) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.restoreFocusIfLost()
+                    self?.updateMedia()
+                }
+            },
+            NotificationObservation(UserDefaults.sizeLimitExceededNotification) { [weak self] _ in
+                MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() }
+            },
+            // A keep suite refused a write (docs/storage.md, The keep suite): what changed was undone
+            // where it changed; the TV says so.
+            NotificationObservation(KeepDefaults.writeRefused) { [weak self] note in
+                let key = note.userInfo?["key"] as? String ?? ""
+                let reason = note.userInfo?["reason"] as? String ?? ""
+                MainActor.assumeIsolated { self?.keepWriteRefused(key: key, reason: reason) }
+            },
+            // The pointer means nothing to someone who cannot see it: VoiceOver gets smart focus.
+            NotificationObservation(UIAccessibility.voiceOverStatusDidChangeNotification) { [weak self] _ in
+                MainActor.assumeIsolated { self?.applySmartFocus() }
+            },
+        ]
 
         tabManager.restoreSession()
         idleTabTimer = Timer.scheduledTimer(
@@ -965,6 +966,7 @@ final class BrowserViewController: UIViewController {
             case .closeTabs:
                 for task in observations { task.cancel() }
                 observations = []
+                notificationObservers = []
                 tabObservation?.cancel()
                 idleTabTimer?.invalidate()
                 tabManager.closeForProfileSwitch()
