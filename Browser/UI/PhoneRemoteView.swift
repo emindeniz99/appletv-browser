@@ -66,10 +66,13 @@ struct PhoneRemoteView: View {
                                 .focused($focusedButton, equals: .turnOff)
                                 .accessibilityIdentifier("phoneRemote.turnOff")
                             // Destructive, so it asks first, as Settings > Phone Remote does. Last,
-                            // as Apple's sheets order a destructive button.
-                            Button("Forget All Phones", role: .destructive) { confirmingForget = true }
-                                .focused($focusedButton, equals: .forgetAll)
-                                .accessibilityIdentifier("phoneRemote.forgetAll.destructive")
+                            // as Apple's sheets order a destructive button. Only while a phone is
+                            // paired; it appears as one pairs here.
+                            if !remote.pairedPhones.isEmpty {
+                                Button("Forget All Phones", role: .destructive) { confirmingForget = true }
+                                    .focused($focusedButton, equals: .forgetAll)
+                                    .accessibilityIdentifier("phoneRemote.forgetAll.destructive")
+                            }
                         }
                         .font(.body)
                         // Down from This Network's wide choices came in nearest their middle, on

@@ -772,13 +772,17 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings.pairedPhone")
             }
-            // Destructive, so red, and it asks first (DESIGN.md, Panels and Settings).
-            Button(role: .destructive) {
-                confirmForgetPhones = true
-            } label: {
-                DestructiveLabel("Forget All Phones", systemImage: "iphone.slash")
+            // Destructive, so red, and it asks first (DESIGN.md, Panels and Settings). Only while
+            // a phone is paired: a new user met it red with nothing to forget
+            // (docs/bugs/2026-12-17-forget-all-phones-with-none-paired.md).
+            if !PhoneRemote.shared.pairedPhones.isEmpty {
+                Button(role: .destructive) {
+                    confirmForgetPhones = true
+                } label: {
+                    DestructiveLabel("Forget All Phones", systemImage: "iphone.slash")
+                }
+                .accessibilityIdentifier("settings.forgetPairedPhones.destructive")
             }
-            .accessibilityIdentifier("settings.forgetPairedPhones.destructive")
         } header: {
             FormNote {
                 Text("Paired Phones")
@@ -787,6 +791,9 @@ struct SettingsView: View {
             FormNote {
                 if let phoneStatus {
                     Text(phoneStatus).foregroundStyle(Theme.color(.positive))
+                } else if PhoneRemote.shared.pairedPhones.isEmpty {
+                    Text("No phone is paired yet.")
+                        .accessibilityIdentifier("settings.noPairedPhones")
                 }
             }
         }
