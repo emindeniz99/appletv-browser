@@ -68,9 +68,10 @@ public final class RemoteServer: @unchecked Sendable {
         case enrolled(id: String, credential: RemotePairing, transport: RemoteTransport, details: PhoneDetails)
         /// The phone gave itself a name after pairing (`{"t":"name"}`).
         case phoneNamed(id: String, name: String)
-        /// A code (or transfer secret) is used up; `newCode` is the code to show from now on (a new
-        /// one when the code on screen was used, the same otherwise).
-        case codeUsed(usedCode: RemotePairing, newCode: RemotePairing)
+        /// A code (or transfer secret) is used up; `newCode` is the code of its kind to show from
+        /// now on (a new one when the code on screen was used, the same otherwise). `typed` when it
+        /// was a typed code, whose kind is the typed code's.
+        case codeUsed(usedCode: RemotePairing, newCode: RemotePairing, typed: Bool)
         /// A phone typed the short code and waits: the app asks "Allow a new phone?" with its
         /// name and `match`, the number the phone shows, and answers with `approve`.
         case approvalRequested(id: String, name: String, match: String)
@@ -390,32 +391,52 @@ public final class RemoteServer: @unchecked Sendable {
     }
 
     /// Revokes one phone: its sessions close with `closeForgotten` and its credential opens
-    /// nothing from now on. The code is replaced too (`newCode`), so a copy of the old code that
-    /// phone kept cannot enrol it again; the other phones stay paired.
-    public func removePhone(_ id: String, newCode: RemotePairing) {
+    /// nothing from now on. Both codes are replaced too (`newCode`, `newTypedCode`), so a copy of
+    /// an old code that phone kept cannot enrol it again; the other phones stay paired.
+    public func removePhone(_ id: String, newCode: RemotePairing, newTypedCode: RemotePairing) {
         queue.async { [self] in
             keys.remove(id)
             keys.replaceCode(with: newCode)
+            keys.replaceTypedCode(with: newTypedCode)
             revokeLost()
         }
     }
 
-    /// Forget All Phones: a new code and no phone but those in `keeping` (this launch's test phone),
+    /// Forget All Phones: new codes and no phone but those in `keeping` (this launch's test phone),
     /// and every other session closes with `closeForgotten`.
-    public func forgetAll(newCode: RemotePairing, keeping: Set<String> = []) {
+    public func forgetAll(newCode: RemotePairing, newTypedCode: RemotePairing, keeping: Set<String> = []) {
         queue.async { [self] in
             keys = RemoteKeys(
-                code: newCode, phones: keys.phones.filter { keeping.contains($0.key) }, usedCodes: keys.usedCodes)
+                code: newCode, typedCode: newTypedCode, phones: keys.phones.filter { keeping.contains($0.key) },
+                usedCodes: keys.usedCodes)
             revokeLost()
         }
     }
 
-    /// A new code that no phone has seen (the one on screen expired); phones stay paired, and an
+    /// A new QR code that no phone has seen (the one on screen expired); phones stay paired, and an
     /// enrolment still open with the old code closes with `closeForgotten`.
     public func replaceCode(with newCode: RemotePairing) {
         queue.async { [self] in
             keys.replaceCode(with: newCode)
             revokeLost()
+        }
+    }
+
+    /// The same for the typed code.
+    public func replaceTypedCode(with newCode: RemotePairing) {
+        queue.async { [self] in
+            keys.replaceTypedCode(with: newCode)
+            revokeLost()
+        }
+    }
+
+    /// The typed code on screen rotates (`CodeSchedule(.typed)`): `newCode` replaces it, and the old
+    /// one still enrols for `grace` seconds, so someone typing it when it changed still pairs.
+    public func rotateTypedCode(to newCode: RemotePairing, grace: Double = CodeSchedule.typedRotationGrace) {
+        queue.async { [self] in
+            keys.rotateTyped(to: newCode, graceUntil: now + grace)
+            for client in clients.values where client.holder == .typedCode { client.holder = .typedGraceCode }
+            for client in secureClients.values where client.holder == .typedCode { client.holder = .typedGraceCode }
         }
     }
 
@@ -444,8 +465,9 @@ public final class RemoteServer: @unchecked Sendable {
         func lost(_ holder: RemoteKeys.Holder?) -> Bool {
             switch holder {
             case nil: false
-            case .code, .usedCode: true
+            case .code, .typedCode, .usedCode: true
             case .graceCode: keys.graceCode == nil
+            case .typedGraceCode: keys.typedGraceCode == nil
             case .transfer(let id): keys.transfers[id] == nil
             case .pending(let id): pending[id] == nil
             case .phone(let id): keys.phones[id] == nil
@@ -727,7 +749,7 @@ public final class RemoteServer: @unchecked Sendable {
                 return closeAtOnce(
                     client, key: key, code: Self.closeForgotten, "typed code while too many pairings failed", at: time)
             }
-            guard webSocketCount < Self.maxSockets, let pairing = keys.pairing(for: holder, short: short) else {
+            guard webSocketCount < Self.maxSockets, let pairing = keys.pairing(for: holder) else {
                 return refuse(client, 503, "too many phones")
             }
             client.channel = RemoteChannel(key: pairing.key)
@@ -836,7 +858,7 @@ public final class RemoteServer: @unchecked Sendable {
             return
         case .pending:
             if kind != "k" { onEvent(.refused("message while waiting for the TV")) }
-        case .code, .graceCode, .transfer:
+        case .code, .graceCode, .typedCode, .typedGraceCode, .transfer:
             switch kind {
             case "enrol":
                 return enrol(
@@ -963,10 +985,10 @@ public final class RemoteServer: @unchecked Sendable {
         reply(["t": "sub", "op": "failed", "id": id, "code": code], to: link)
     }
 
-    /// Whether a holder's session may enrol: the code on screen, the grace code, a transfer.
+    /// Whether a holder's session may enrol: a code on screen, a grace code, a transfer.
     private static func enrols(_ holder: RemoteKeys.Holder) -> Bool {
         switch holder {
-        case .code, .graceCode, .transfer: true
+        case .code, .graceCode, .typedCode, .typedGraceCode, .transfer: true
         case .phone, .usedCode, .pending: false
         }
     }
@@ -998,7 +1020,7 @@ public final class RemoteServer: @unchecked Sendable {
         for client in secureClients.values where client !== link && client.holder == holder {
             close(client, code: Self.closeUsed)
         }
-        onEvent(.codeUsed(usedCode: used, newCode: code))
+        onEvent(.codeUsed(usedCode: used, newCode: code, typed: holder == .typedCode || holder == .typedGraceCode))
         guard link.isShort else { return finishEnrolment(link, details: details, phoneKey: phoneKey) }
         let id = Base64URL.encode(RemoteChannel.randomBytes(9))
         let match = String(format: "%02d", Int.random(in: 0..<100))

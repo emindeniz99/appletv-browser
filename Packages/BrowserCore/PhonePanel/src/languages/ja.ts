@@ -68,6 +68,7 @@ const ja: Record<Key, Text> = {
   "zoomReset": "拡大率{0}、タップで100%",
   "fit": "幅に合わせる",
   "tvAsks": "Apple TVの入力欄:",
+  "tvAsksSearch": "Apple TVの入力欄: 検索語またはWebサイト",
   "text": "テキスト",
   "fill": "入力",
   "go": "入力して移動",

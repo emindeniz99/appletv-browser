@@ -68,6 +68,7 @@ const ru: Record<Key, Text> = {
   "zoomReset": "Масштаб {0}, коснитесь для 100 %",
   "fit": "Вписать по ширине",
   "tvAsks": "Apple TV запрашивает",
+  "tvAsksSearch": "Apple TV запрашивает поиск или сайт",
   "text": "текст",
   "fill": "Заполнить",
   "go": "Заполнить и перейти",

@@ -68,6 +68,7 @@ const ko: Record<Key, Text> = {
   "zoomReset": "확대/축소 {0}, 탭하면 100%",
   "fit": "너비에 맞추기",
   "tvAsks": "Apple TV에서 요청:",
+  "tvAsksSearch": "Apple TV에서 요청: 검색어 또는 웹사이트",
   "text": "텍스트",
   "fill": "채우기",
   "go": "채우고 이동",

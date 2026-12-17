@@ -32,7 +32,7 @@ export interface State extends Message {
   tabs: Tab[];
   /** The start page's favourites (StartPageShelf.shownFavorites), each with the tile the TV draws. */
   favorites: { id: string; title: string; url: string; letter?: string; color: string; darkInk: boolean }[];
-  prompt?: { title?: string; secure: boolean };
+  prompt?: { title?: string; secure: boolean; search?: boolean };
   media?: { title?: string; playing: boolean; time: number; duration?: number; rate: number; native: boolean };
   site?: { name?: string; isPrivate: boolean; zoom: number; settings: SiteSetting[]; actions: Record<string, boolean> };
   screen?: Screen;
@@ -79,19 +79,6 @@ export const sleep = (ms: number): Promise<void> => new Promise((resolve) => set
 export async function fixedWait(ms: number, why: string): Promise<string> {
   await sleep(ms);
   return `a fixed wait of ${ms / 1000} s: ${why}`;
-}
-
-/** The short code the TV shows under the QR code for `code` (ShortCode.of in BrowserRemote). */
-export function shortCodeOf(code: Uint8Array): string {
-  const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-  const digest = createHash('sha512').update(Buffer.concat([Buffer.from('tvremote/v2/short-of'), code])).digest();
-  let value = digest.readBigUInt64BE(0);
-  let text = '';
-  for (let i = 0; i < 7; i++) {
-    text += alphabet[Number(value % 31n)];
-    value /= 31n;
-  }
-  return text;
 }
 
 /** The secret a typed short code stands for (ShortCode.pairing in BrowserRemote). */

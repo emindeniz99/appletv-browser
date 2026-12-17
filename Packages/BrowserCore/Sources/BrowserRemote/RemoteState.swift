@@ -60,14 +60,17 @@ public struct RemoteState: Codable, Sendable, Equatable {
         }
     }
 
-    /// The TV is asking for text. `title` is nil in a private tab.
+    /// The TV is asking for text. `title` is nil in a private tab, and for the search screen.
     public struct Prompt: Codable, Sendable, Equatable {
         public var title: String?
         public var secure: Bool
+        /// The TV's search screen, not a page's field (C61); nil for a page's field.
+        public var search: Bool?
 
-        public init(title: String?, secure: Bool) {
+        public init(title: String?, secure: Bool, search: Bool? = nil) {
             self.title = title
             self.secure = secure
+            self.search = search
         }
     }
 
@@ -278,14 +281,14 @@ public struct RemoteState: Codable, Sendable, Equatable {
         }
     }
 
-    /// The state for `tabs`, the one shown being `selected`. `promptTitle` is the open prompt's
-    /// label, if a prompt is open; `media` what plays; `site` the Page tab's; `screen` the
+    /// The state for `tabs`, the one shown being `selected`. `prompt` is the open prompt, if any
+    /// (its label goes only with a normal tab on screen); `media` what plays; `site` the Page tab's; `screen` the
     /// controls listed (already filtered by `RemoteScreen.listing`). `profile` is the active
     /// profile, `profiles` the ones to switch to, `pin` the PIN pad on screen. While `locked` (the
     /// active profile waits for its PIN) nothing of its pages, tabs or favourites goes out.
     public static func make(
         tabs: [TabInput], selected: UUID?, favorites: [Favorite],
-        prompt: (title: String, secure: Bool)?, media: Media?, site: Site? = nil, screen: RemoteScreen? = nil,
+        prompt: Prompt?, media: Media?, site: Site? = nil, screen: RemoteScreen? = nil,
         profile: Profile? = nil, profiles: [Profile] = [], pin: PinPad? = nil, locked: Bool = false
     ) -> RemoteState {
         if locked {
@@ -322,7 +325,7 @@ public struct RemoteState: Codable, Sendable, Equatable {
                     letter: $0.letter, color: $0.color, darkInk: $0.darkInk)
             },
             favorites: favorites,
-            prompt: prompt.map { Prompt(title: shownIsPrivate ? nil : $0.title, secure: $0.secure) },
+            prompt: prompt.map { Prompt(title: shownIsPrivate ? nil : $0.title, secure: $0.secure, search: $0.search) },
             media: media, site: site, screen: screen, profile: profile, profiles: profiles, pin: pin)
     }
 

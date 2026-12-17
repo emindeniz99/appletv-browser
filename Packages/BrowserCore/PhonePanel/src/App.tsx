@@ -99,7 +99,7 @@ export function App() {
 
   // A prompt on the TV takes the phone to Type, once per prompt.
   const prompt = state?.prompt;
-  const promptKey = prompt ? `${prompt.title ?? ''}|${prompt.secure}` : null;
+  const promptKey = prompt ? `${prompt.title ?? ''}|${prompt.secure}|${!!prompt.search}` : null;
   const lastPrompt = useRef<string | null>(null);
   useEffect(() => {
     if (promptKey && promptKey !== lastPrompt.current) setMode('type');

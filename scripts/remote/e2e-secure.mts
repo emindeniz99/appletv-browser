@@ -44,7 +44,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { b64url, Channel, findPort, fixedWait, pairingKeys, ports, recordScreens, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
+import { b64url, Channel, findPort, fixedWait, pairingKeys, ports, recordScreens, sleep, usePortBase, type Message, type State } from './channel.mts';
 import { portArgs, simulatorPortBase } from '../sim/ports.mts';
 import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
@@ -293,6 +293,19 @@ async function codeOnScreen(): Promise<string | null> {
   }
   await closePairing();
   return found;
+}
+
+/** The typed code on the TV's Phone Remote screen ("Or type K7Q-4MZ8"), read as a person reads
+ *  it: the watcher lists the screen. It has its own secret since C59, so the QR code does not give
+ *  it; empty when the screen showed none. */
+async function typedCodeOnScreen(): Promise<string> {
+  watcher.close();
+  await watcher.open();
+  await openPairing();
+  const shown = /\[phoneRemote\.shortCode\][^\n]*\b([2-9A-HJKMNP-Z]{3})-([2-9A-HJKMNP-Z]{4})\b/;
+  const text = (await act({ t: 'ui', all: true }, (text) => shown.test(text))).text;
+  await closePairing();
+  return shown.exec(text)?.slice(1).join('') ?? '';
 }
 
 /** Switches This Network on the TV to Shared and back to Home, as the owner would on the Phone
@@ -646,6 +659,33 @@ async function checkProfiles(page: Page) {
   check('a state without pin closes the PIN sheet', (await page.until(closed('pinSheet'), 5000)) !== null);
 }
 
+/** The TV's search screen asks for text on the phone as a page's field does (C61; new-user
+ *  walkthrough, 2026-12-17, finding 7): Type shows the prompt card, saying it is the search or a
+ *  website and naming no field, and Go from the phone opens what was typed. Read by ids: the panel
+ *  follows the Mac's language. */
+async function checkSearchPrompt(page: Page) {
+  const inToolbar = (text: string) => text.includes('focus: [toolbar.');
+  const inSearch = (text: string) => text.includes('AddressSearchController');
+  const now = await act({ t: 'ui' });
+  if (!inToolbar(now.text) && !inSearch(now.text)) await act({ t: 'key', key: 'playpause' }, inToolbar);
+  const opened = await act({ t: 'press', id: 'toolbar.address' }, inSearch);
+  await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-keyboard')).click(); return true;");
+  const card = await page.until("document.getElementById('prompt') && document.getElementById('promptText')", 8000);
+  check('the TV\'s search screen shows the prompt card on the phone, naming no field',
+    inSearch(opened.text) && card !== null && (await page.run("return !document.querySelector('#prompt b');")) === true,
+    opened.error || opened.text.split('\n')[0]);
+  const searched = `${loaderOrigin}/?searched-${Date.now()}`;
+  await page.run(`const input = document.getElementById('promptText');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(searched)});
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((done) => setTimeout(done, 100));
+    input.form.querySelector('button[type=submit]').click(); return true;`);
+  const loaded = await watcher.until((s) => s.page?.url === searched && !s.prompt, 10000);
+  check('Go from the phone opens it on the TV and the card goes', !!loaded
+    && (await page.until("!document.getElementById('prompt')", 5000)) !== null, watcher.state?.page?.url ?? 'no page');
+  await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-layers')).click(); return true;");
+}
+
 /** Favorites and bookmark files in the panel (docs/remote.md, Bookmarks on the phone), from Tabs >
  *  Favorites: Add the Page on the TV; a bookmark file in three parts (a comment pads it past one
  *  message, and a 40 KB icon the phone must strip) whose preview counts two new favourites, one
@@ -838,6 +878,8 @@ timing.section('secure transport');
     timing.section('the address from the phone');
     await phoneGroup('the address from the phone', () => checkEditAddress({ page, watcher, check, origin: loaderOrigin }));
     await phoneGroup('site CSS that loads an address', () => checkSiteCSSRefusal({ watcher, check }));
+    timing.section('the search screen from the phone');
+    await phoneGroup('the search screen from the phone', () => checkSearchPrompt(page));
     if (!quick) {
       timing.section('the Library');
       await phoneGroup('the Library', () => checkLibrary({ page, watcher, check, origin: loaderOrigin }));
@@ -1069,12 +1111,11 @@ async function checkQuestion(match: string | null): Promise<{ asked: boolean; gu
 }
 
 timing.section('typed code');
-// 5c. A typed code (the short code under the QR code), on the TV's own page with empty storage: the
-//     TV asks "Allow a new phone?" with the number the page shows; Allow pairs it.
+// 5c. A typed code (the one under the QR code), on the TV's own page with empty storage: the TV asks
+//     "Allow a new phone?" with the number the page shows; Allow pairs it.
 let typedCode = '';
 if (!quick) {
-  const scanned = await codeOnScreen();
-  typedCode = scanned ? shortCodeOf(new Uint8Array(Buffer.from(scanned, 'base64url'))) : '';
+  typedCode = await typedCodeOnScreen();
   const mark = tvLog().length;
   const { page, match } = await typeCode(typedCode);
   check('a typed code waits for the TV, and the page shows the number to compare', !!match, await page.run(bootText));
@@ -1100,8 +1141,7 @@ if (!quick) {
 
 // 5e. Deny: the next code typed, and Deny on the TV.
 if (!quick) {
-  const scanned = await codeOnScreen();
-  const short = scanned ? shortCodeOf(new Uint8Array(Buffer.from(scanned, 'base64url'))) : '';
+  const short = await typedCodeOnScreen();
   const mark = tvLog().length;
   const { page, match } = await typeCode(short);
   await checkQuestion(match);

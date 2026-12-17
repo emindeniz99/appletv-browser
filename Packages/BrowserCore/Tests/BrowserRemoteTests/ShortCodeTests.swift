@@ -3,8 +3,8 @@ import Testing
 
 @testable import BrowserRemote
 
-/// The short code under the QR code: typed by a phone that cannot scan, rotating and used up with
-/// the QR code it is made from (owner, 2026-11-08).
+/// The short code under the QR code: typed by a phone that cannot scan (owner, 2026-11-08), made
+/// from a secret of its own with a slower schedule than the QR code's (C59).
 @Suite struct ShortCodeTests {
     let code = RemotePairing(secret: Array(repeating: 5, count: 32))!
 
@@ -28,21 +28,50 @@ import Testing
         #expect(ShortCode.normalized("K7Q4MZO") == nil, "O is not in the alphabet")
     }
 
-    @Test("A typed code opens the same kind of session as its QR code, and is used up with it")
+    // The typed code used to be made from the QR code's secret and change with it, every minute: a
+    // new user who read it, opened the TV's address on the phone and typed it took a little over a
+    // minute and was refused (new-user walkthrough, 2026-12-17, finding 4; C59). It has its own
+    // secret now, so the QR code's minute does not reach it.
+    @Test("The typed code has a secret of its own: it pairs as typed, and the QR code's short code does not")
     func matches() throws {
-        var keys = RemoteKeys(code: code)
-        let typed = ShortCode.pairing(ShortCode.of(code))
-        #expect(typed != code)
+        let typedSecret = RemotePairing.generate()
+        var keys = RemoteKeys(code: code, typedCode: typedSecret)
+        let typed = ShortCode.pairing(ShortCode.of(typedSecret))
         let match = try #require(keys.match(typed.token))
-        #expect(match.holder == .code && match.isShort && match.pairing == typed)
-        #expect(keys.pairing(for: .code, short: true) == typed)
-        #expect(keys.match(code.token)?.isShort == false)
+        #expect(match.holder == .typedCode && match.isShort && match.pairing == typed)
+        #expect(keys.pairing(for: .typedCode) == typed)
+        #expect(keys.match(code.token)?.holder == .code && keys.match(code.token)?.isShort == false)
+        #expect(keys.match(typedSecret.token) == nil, "the typed code's own secret is never a token")
+        #expect(keys.match(ShortCode.pairing(ShortCode.of(code)).token) == nil, "the QR code's short code pairs")
+        // Each is used up on its own: the QR code's enrolment leaves the typed code, and the reverse.
         _ = keys.enrol()
-        #expect(keys.holder(of: typed.token) == .usedCode, "using the QR code used the typed one too")
-        // Rotated: the typed code of the replaced code pairs during its grace.
-        let next = keys.code
-        keys.rotate(to: RemotePairing.generate(), graceUntil: 15)
-        #expect(keys.match(ShortCode.pairing(ShortCode.of(next)).token)?.holder == .graceCode)
+        #expect(keys.holder(of: typed.token) == .typedCode, "using the QR code used the typed one")
+        let enrolled = keys.enrol(with: .typedCode)
+        let (_, _, used, shown) = try #require(enrolled)
+        #expect(used == typedSecret && shown == keys.typedCode && shown != typedSecret)
+        #expect(keys.holder(of: typed.token) == .usedCode, "a used typed code is refused as used")
+        #expect(keys.enrol(with: .typedGraceCode) == nil, "no typed grace code to enrol with")
+    }
+
+    @Test("A typed rotation keeps the old typed code for its grace, and leaves the QR code alone")
+    func typedRotation() throws {
+        let first = RemotePairing.generate()
+        var keys = RemoteKeys(code: code, typedCode: first)
+        let second = RemotePairing.generate()
+        keys.rotateTyped(to: second, graceUntil: 300)
+        let old = ShortCode.pairing(ShortCode.of(first)).token
+        let new = ShortCode.pairing(ShortCode.of(second)).token
+        #expect(keys.holder(of: old) == .typedGraceCode && keys.holder(of: new) == .typedCode)
+        #expect(keys.code == code && keys.graceCode == nil, "the QR code did not move")
+        #expect(!keys.endGrace(at: 299.9) && keys.holder(of: old) == .typedGraceCode)
+        #expect(keys.endGrace(at: 300) && keys.holder(of: old) == nil)
+        // A QR rotation's grace and the typed one end on their own times.
+        keys.rotate(to: RemotePairing.generate(), graceUntil: 315)
+        keys.rotateTyped(to: RemotePairing.generate(), graceUntil: 420)
+        #expect(keys.endGrace(at: 315) && keys.graceCode == nil && keys.typedGraceCode != nil)
+        // Remove and Forget All replace both codes and end both graces.
+        keys.replaceTypedCode(with: RemotePairing.generate())
+        #expect(keys.typedGraceCode == nil && keys.holder(of: new) == nil)
     }
 
     @Test("A transfer secret pairs one more phone for the phone that asked, once, until it expires")

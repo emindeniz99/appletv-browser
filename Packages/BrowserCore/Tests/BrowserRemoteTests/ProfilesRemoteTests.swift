@@ -83,7 +83,7 @@ import Testing
                     id: UUID(), title: "Mail", url: URL(string: "https://mail.example")!, letter: "M", color: "#33C773",
                     darkInk: false)
             ],
-            prompt: (title: "Password", secure: true), media: media, site: site, profile: kids,
+            prompt: .init(title: "Password", secure: true), media: media, site: site, profile: kids,
             profiles: [me, kids], pin: .init(profile: "Kids", digits: 1, step: .current), locked: true)
         #expect(state.page == nil && state.tabs.isEmpty && state.favorites.isEmpty)
         #expect(state.prompt == nil && state.media == nil && state.site == nil)

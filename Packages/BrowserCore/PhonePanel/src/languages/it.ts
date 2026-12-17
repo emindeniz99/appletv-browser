@@ -68,6 +68,7 @@ const it: Record<Key, Text> = {
   "zoomReset": "Zoom {0}, tocca per il 100%",
   "fit": "Adatta alla larghezza",
   "tvAsks": "Apple TV chiede:",
+  "tvAsksSearch": "Apple TV chiede una ricerca o un sito web",
   "text": "testo",
   "fill": "Compila",
   "go": "Compila e vai",

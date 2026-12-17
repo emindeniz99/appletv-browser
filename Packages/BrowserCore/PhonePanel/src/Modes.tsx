@@ -125,7 +125,7 @@ function PromptCard() {
   const prompt = state?.prompt;
   const [text, setText] = useState('');
   const field = useRef<HTMLInputElement>(null);
-  const promptKey = prompt ? `${prompt.title ?? ''}|${prompt.secure}` : null;
+  const promptKey = prompt ? `${prompt.title ?? ''}|${prompt.secure}|${!!prompt.search}` : null;
   // A new prompt starts empty and takes the keyboard.
   useEffect(() => {
     setText('');
@@ -140,8 +140,10 @@ function PromptCard() {
   };
   return (
     <Form className="card glass asking" id="prompt" validationBehavior="aria" onSubmit={(event) => { event.preventDefault(); fill(true); }}>
-      <div className="row"><Tv aria-hidden /><span className="grow">{t('tvAsks')} <b>{prompt.title || t('text')}</b></span></div>
-      <TextField aria-label={prompt.title || t('text')} value={text} onChange={setText}
+      <div className="row"><Tv aria-hidden /><span className="grow">
+        {prompt.search ? t('tvAsksSearch') : <>{t('tvAsks')} <b>{prompt.title || t('text')}</b></>}
+      </span></div>
+      <TextField aria-label={prompt.search ? t('tvAsksSearch') : prompt.title || t('text')} value={text} onChange={setText}
         type={prompt.secure ? 'password' : 'text'}>
         <Input ref={field} id="promptText" className="field" autoComplete={prompt.secure ? 'current-password' : 'off'}
           autoCapitalize="off" autoCorrect="off" spellCheck={false} />

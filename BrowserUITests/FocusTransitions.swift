@@ -1439,6 +1439,56 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertNil(again, "the old code still pairs a phone")
     }
 
+    /// Forget All Phones shows only while a phone is paired. On a fresh install it showed, red and
+    /// pressable, with nothing to forget (docs/bugs/2026-12-17-forget-all-phones-with-none-paired.md).
+    /// The Pair a Phone screen follows the list while it is open: a phone that pairs from it brings
+    /// the button, and Forget All takes it away again. The launch's test phone is not a paired phone.
+    @MainActor
+    func testForgetAllPhonesOnlyWhileAPhoneIsPaired() async throws {
+        let code = RemotePairing.generate()
+        let app = launch(
+            page: nil,
+            arguments: [
+                "-WBPhoneRemoteSecret", Base64URL.encode(RemotePairing.generate().secret), "-WBPhoneRemoteCode",
+                Base64URL.encode(code.secret),
+            ])
+        func gone(_ identifier: String) -> Bool {
+            let element = app.descendants(matching: .any)[identifier].firstMatch
+            let absent = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+            return XCTWaiter().wait(for: [absent], timeout: 5) == .completed
+        }
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "Phone Remote")
+        expectFocusedLabel(app, "Pair a Phone", "Phone Remote's first row")
+        XCTAssertFalse(
+            app.buttons["settings.forgetPairedPhones.destructive"].exists, "Settings offers Forget All with no phone")
+        XCTAssertTrue(
+            app.staticTexts["settings.noPairedPhones"].waitForExistence(timeout: 3), "the empty list says nothing")
+
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["phoneRemote.done"].waitForExistence(timeout: 5), "Pair a Phone showed no code")
+        let forgetAll = app.buttons["phoneRemote.forgetAll.destructive"]
+        XCTAssertFalse(forgetAll.exists, "Pair a Phone offers Forget All with no phone")
+        var paired: RemotePairing?
+        for _ in 0..<20 where paired == nil {
+            paired = await PhoneClient.enrol(code, name: "Kitchen iPhone")
+            if paired == nil { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        XCTAssertNotNil(paired, "no phone could pair with the code")
+        XCTAssertTrue(forgetAll.waitForExistence(timeout: 5), "a phone paired, and the open screen offers no Forget All")
+
+        choose(app, "phoneRemote.forgetAll.destructive")
+        let forget = app.alerts.buttons["Forget"].firstMatch
+        XCTAssertTrue(forget.waitForExistence(timeout: 5), "Forget All asks first")
+        moveFocus(app, to: forget)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(gone("phoneRemote.forgetAll.destructive"), "Forget All stays with every phone forgotten")
+        choose(app, "phoneRemote.done")
+        XCTAssertTrue(
+            app.staticTexts["settings.noPairedPhones"].waitForExistence(timeout: 5), "Settings lists a phone after Forget All")
+        XCTAssertFalse(app.buttons["settings.forgetPairedPhones.destructive"].exists)
+    }
+
     /// My Filters on the TV (docs/engine.md, My Filters): Settings > Ad Blocking > My Filters lists
     /// the rules one row per line, and a rule typed with the TV keyboard in Add Rule… becomes a row
     /// and counts; the row's Delete Rule takes it away again. Typing is slow with a Siri Remote,
@@ -1530,11 +1580,12 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(renamed.waitForExistence(timeout: 5), "the row did not take the new name")
     }
 
-    /// The typed code (owner, 2026-11-08): the Phone Remote screen shows the QR code's short code
-    /// under it; a phone that types it waits, the TV asks "Allow a new phone?" with the number the
+    /// The typed code (owner, 2026-11-08): the Phone Remote screen shows a short code under the QR
+    /// code; a phone that types it waits, the TV asks "Allow a new phone?" with the number the
     /// phone shows, with focus on Deny so a stray Select refuses, and only Allow pairs the phone.
     /// Only the Siri Remote answers it: an already paired phone's Select, Back and Home change
-    /// nothing while it is open.
+    /// nothing while it is open. Since C59 the typed code has a secret of its own, so the test
+    /// reads it off the screen as a person does.
     @MainActor
     func testTypedCodeAsksTheTV() async throws {
         let code = RemotePairing.generate()
@@ -1546,10 +1597,15 @@ nonisolated final class FocusTransitions: XCTestCase {
                 Base64URL.encode(code.secret),
             ])
         openPairing(app)
-        let short = ShortCode.of(code)
         let label = app.staticTexts["phoneRemote.shortCode"]
         XCTAssertTrue(label.waitForExistence(timeout: 10), "no short code under the QR code")
-        XCTAssertEqual(label.label, "Or type \(ShortCode.display(short))", "the short code is the QR code's")
+        let short = try XCTUnwrap(
+            label.label.split(separator: " ").last.flatMap { ShortCode.normalized(String($0)) },
+            "no code in \(label.label)")
+        XCTAssertEqual(label.label, "Or type \(ShortCode.display(short))")
+        XCTAssertNotEqual(short, ShortCode.of(code), "the typed code is still made from the QR code's secret")
+        XCTAssertTrue(
+            app.staticTexts["phoneRemote.typeWhere"].exists, "nothing says where to type the code (C59)")
 
         let request = await PhoneClient.requestApproval(ShortCode.pairing(short), name: "Typed iPhone")
         let (phone, match) = try XCTUnwrap(request, "the typed code did not ask the TV")

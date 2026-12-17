@@ -141,7 +141,8 @@ import Testing
     func privateTabs() throws {
         let media = RemoteState.Media(title: "Clip", playing: true, time: 3, duration: 10, rate: 1, native: false)
         let state = RemoteState.make(
-            tabs: tabs, selected: secret, favorites: [], prompt: (title: "Card number", secure: false), media: media)
+            tabs: tabs, selected: secret, favorites: [], prompt: .init(title: "Card number", secure: false),
+            media: media)
         #expect(state.tabs.map(\.id) == [normal.uuidString])
         #expect(state.page == nil)
         #expect(state.prompt == .init(title: nil, secure: false), "a prompt is announced, without its label")
@@ -160,12 +161,34 @@ import Testing
                     id: UUID(), title: "Fav", url: URL(string: "https://fav.example")!, letter: "F", color: "#FAC733",
                     darkInk: true)
             ],
-            prompt: (title: "Search", secure: true), media: nil)
+            prompt: .init(title: "Search", secure: true), media: nil)
         #expect(state.page == .init(title: "News", url: "https://news.example/a"))
         #expect(state.tabs.first?.active == true)
         #expect(state.prompt == .init(title: "Search", secure: true))
         #expect(state.favorites.count == 1)
         #expect(state.message["t"] as? String == "state")
+    }
+
+    // The search screen told the user to type on the phone while the phone showed no prompt (new-user
+    // walkthrough, 2026-12-17, finding 7; C61). The phone must learn that it is open, in a private
+    // tab too, and nothing more: no label, never what the field holds.
+    @Test("The search screen goes out as a search prompt, with no title in either kind of tab")
+    func searchPrompt() throws {
+        let search = RemoteState.Prompt(title: nil, secure: false, search: true)
+        for selected in [normal, secret] {
+            let state = RemoteState.make(tabs: tabs, selected: selected, favorites: [], prompt: search, media: nil)
+            #expect(state.prompt == search)
+            let object = try #require(
+                JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
+            let prompt = try #require(object["prompt"] as? [String: Any])
+            #expect(prompt["search"] as? Bool == true && prompt["title"] == nil)
+            #expect(Set(prompt.keys) == ["secure", "search"])
+        }
+        // A page's field says nothing about search, so the phone shows its label as before.
+        let field = RemoteState.make(
+            tabs: tabs, selected: normal, favorites: [], prompt: .init(title: "Name", secure: false), media: nil)
+        let json = String(decoding: try JSONEncoder().encode(field), as: UTF8.self)
+        #expect(!json.contains("\"search\""))
     }
 
     // The phone drew favourites with its own letters and colours (first-time walkthrough,
