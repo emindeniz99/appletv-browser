@@ -28,6 +28,9 @@ public struct NativePlayerSession: Equatable, Sendable {
         /// Another video asked for the native player (Play Video, a held Play/Pause, a page's
         /// full-screen request). The browser keeps one player.
         case anotherVideo
+        /// The video played to its end. AVKit on tvOS leaves the player open on a black screen with
+        /// no controls until a press (C60); the TV app closes a single film instead.
+        case playedToEnd
     }
 
     /// The video came from a private tab.
@@ -97,6 +100,9 @@ public struct NativePlayerSession: Equatable, Sendable {
     ///   a hand-back: the page would get the video back, a live stream playing again, for whoever
     ///   is at the TV now (docs/bugs/2026-12-01-profile-switch-old-audio.md).
     /// - Another video: it replaces this one.
+    /// - The video's end: the player closes, full screen or in the small window, and the page gets
+    ///   its video back at the end, so the site's own end of film (a next episode, a replay
+    ///   screen) follows.
     public mutating func handle(_ event: Event) -> Bool {
         guard !hasEnded else { return false }
         switch event {
@@ -109,7 +115,7 @@ public struct NativePlayerSession: Equatable, Sendable {
         case .profileLocked, .profileSwitched:
             ownerIsGone = true
             return end()
-        case .anotherVideo:
+        case .anotherVideo, .playedToEnd:
             return end()
         }
     }

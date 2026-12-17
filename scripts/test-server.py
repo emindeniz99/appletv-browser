@@ -117,6 +117,7 @@ def index(handler, query):
             ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; drop: closes halfway through each range; nobytes: closes the first answer to each range after its headers; star: no total in Content-Range; gzip: the whole file gzipped when offered; swap: the second half from another file; slow: 64 KB a second; token&gone=1: 410; start=N starts the page at N s)"),
             ("/faults", "Streams that fail as the player's recovery ladder must handle (?mode=hang, outage&for=N, expire, expire-all, playlist-503-once, key-503-once, live&window=N, drm, eme, codec)"),
             ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
+            ("/video-end", "A 6-second video for the native player's end of playback (the player closes, the page sees ended)"),
             ("/iframe-seek", "An hour-long stream with an AUDIO playlist, two renditions and an I-frame playlist of byte ranges (long seeks in the native player)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
@@ -521,6 +522,30 @@ def video(handler, query):
         '<track kind=subtitles label="English" srclang=en src="/test.vtt" default></video>'
         "<p>Expect: Play Video or a held Play/Pause opens the native player at the page's time, "
         "with the subtitle lines and a Subtitles menu.</p>" + report,
+    )
+
+
+@route("/video-end")
+def video_end(handler, query):
+    # C60: a video played to its end in the native player. The 6-second video ends soon after Play
+    # Video; the player must close by itself and hand the end back, and the page must see its video
+    # end (an `ended` event, which a site's next-episode or replay screen waits for). The page
+    # reports its time, whether it is paused, its duration and how many `ended` events it saw every
+    # second (/test-state "video-end").
+    return page(
+        "A short video played to its end",
+        '<video id=v controls playsinline preload=auto width=960 src="/test-ad.mp4"></video>'
+        "<script>var v = document.getElementById('v'), ended = 0;"
+        " function report() { "
+        + pack_report(
+            "video-end",
+            "t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '&d=' + (v.duration || 0).toFixed(1)"
+            " + '&ended=' + ended + '",
+        )
+        + "; }"
+        " v.addEventListener('ended', function () { ended++; report(); }); setInterval(report, 1000);</script>"
+        "<p>Expect: Play Video plays the 6 s video, then the player closes by itself, the page's video is "
+        "at its end and the page counted one <code>ended</code>.</p>",
     )
 
 
@@ -7440,6 +7465,7 @@ class Handler(BaseHTTPRequestHandler):
             "/playlist-schemes/report",
             "/mirrors/report",
             "/iframe-seek/report",
+            "/video-end/report",
             "/hostile-range/report",
             "/faults/report",
             "/wk-fullscreen/report",

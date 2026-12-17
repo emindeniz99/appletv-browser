@@ -227,6 +227,7 @@ final class NativeVideoPlayer: NSObject {
     /// link (the address and the player's position).
     var onOpenInInfuse: ((URL) -> Void)?
     private var failureObserver: (any NSObjectProtocol)?
+    private var endObserver: (any NSObjectProtocol)?
     private var mediaSelectionObserver: (any NSObjectProtocol)?
     /// Loads every address through the browser; nil with Check Video Streams off, and after Play
     /// Without Checking.
@@ -374,6 +375,12 @@ final class NativeVideoPlayer: NSObject {
                 self?.playbackFailed(error ?? CocoaError(.fileReadUnknown), item: item)
             }
         }
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.playedToEnd(item) }
+        }
         if let mediaSelectionObserver { NotificationCenter.default.removeObserver(mediaSelectionObserver) }
         // The system's own choice of subtitles (tvOS 27's generated ones among them) arrives here.
         mediaSelectionObserver = NotificationCenter.default.addObserver(
@@ -381,6 +388,13 @@ final class NativeVideoPlayer: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.keepGeneratedSubtitlesOff() }
         }
+    }
+
+    /// The video played to its end: the player closes and hands the end back to the page
+    /// (`NativePlayerSession.Event.playedToEnd`).
+    private func playedToEnd(_ item: AVPlayerItem) {
+        guard item === player.currentItem, !hasFinished else { return }
+        handle(.playedToEnd)
     }
 
     /// What Now Playing and the info panel show besides the title: the site, as the subtitle, and
@@ -1075,6 +1089,8 @@ final class NativeVideoPlayer: NSObject {
         captionStyleObserver = nil
         if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
         failureObserver = nil
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = nil
         if let mediaSelectionObserver { NotificationCenter.default.removeObserver(mediaSelectionObserver) }
         mediaSelectionObserver = nil
         _ = session.end()
