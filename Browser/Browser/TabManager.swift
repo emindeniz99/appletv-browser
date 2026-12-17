@@ -254,6 +254,45 @@ final class TabManager {
         return tab
     }
 
+    /// A page's window (`PageWindow.Opening.window`): a tab after `opener`, shown at once, whose
+    /// web view is made from the configuration WebKit passed, so the window has `window.opener`.
+    /// It is private when its opener is: the configuration carries the opener's data store. Nil,
+    /// with no tab opened, when the view could not be made.
+    func newWindow(opener: BrowserTab, url: URL?, configuration: WebKitWebViewConfiguration) -> BrowserWebView? {
+        let tab = BrowserTab(opened: nextOpened, url: url, isPrivate: opener.isPrivate)
+        guard let window = tab.makeWindow(configuration: configuration) else { return nil }
+        nextOpened += 1
+        tab.delegate = tabDelegate
+        openers.opened(tab.id, by: opener.id, as: .window)
+        if let index = tabs.firstIndex(where: { $0 === opener }) {
+            tabs.insert(tab, at: index + 1)
+        } else {
+            tabs.append(tab)
+        }
+        select(tab)
+        saveSession()
+        return window
+    }
+
+    /// The page in `tab`'s window called `window.close()`: the tab closes, and its opener shows
+    /// when the window was on screen (`PageWindow.close`).
+    func closeWindow(_ tab: BrowserTab) {
+        guard tabs.contains(where: { $0 === tab }) else { return }
+        let opener = opener(of: tab)
+        switch PageWindow.close(
+            isWindow: tab.webView?.isWindow ?? false, isShown: tab.id == selectedID, hasOpener: opener != nil)
+        {
+        case .ignore:
+            return
+        case .close:
+            close(tab)
+        case .closeShowingOpener:
+            if let opener { close(tab, returningTo: opener) }
+        case .closeShowingPrevious:
+            closeReturningToPrevious(tab)
+        }
+    }
+
     /// Whether a tab that `opener` opens from `tab` is private (`NewTabSide`): New Tab in a private
     /// tab opens a private one.
     func opensPrivate(_ opener: NewTabSide.Opener, from tab: BrowserTab?) -> Bool {

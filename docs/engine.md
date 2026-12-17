@@ -400,18 +400,12 @@ What keeps its web view however long it waits:
   opened from the link menu is theirs, not the page's. TV Bro spares such
   a tab for the same reason (`fac7dd5`, idea only).
 
-  The limit: the window has no `window.opener`. The UI delegate opens
-  the address as a new tab and gives WebKit no web view, so `window.open`
-  returns null in the opener and the window's `window.opener` is null
-  ([Page scripts](#page-scripts)). A sign-in script that answers its
-  opener by `postMessage` or by reading `window.opener` finds nothing, and many
-  pop-up sign-in libraries take the null from `window.open` for a blocked
-  pop-up. What keeping the opener gives is the rest: its page and state
-  stay, and a page that listens for the result through the shared
-  cookies, `localStorage` (`storage` events) or `BroadcastChannel` still
-  hears it. A flow that ends with a redirect back to the site finishes in
-  the window's tab, signed in, and the opener picks the sign-in up when
-  it next loads. A real web view for the window is a roadmap item.
+  Since 2026-12-17 the window is a real one, with `window.opener`
+  ([Page scripts](#page-scripts), New windows): a sign-in page in it
+  answers by `postMessage` and closes itself, and the opener, kept here,
+  is the page that hears it. Before, the window was a tab that loaded the
+  address itself, `window.open` returned null and many pop-up sign-in
+  libraries took that for a blocked pop-up.
 
 The four-engine cap keeps the last four too, within a ceiling
 (`IdleTabs.capKeep`, `LiveEngines.trim`, `TabManager.suspendSurplusEngines`).
@@ -491,9 +485,47 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
 
 - **New windows are WebKit's own.** `window.open`, `target=_blank` links
   and forms reach the UI delegate
-  (`webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:`),
-  which opens an http(s) address as a tab and gives WebKit no web view, so
-  `window.open` returns null. `javaScriptCanOpenWindowsAutomatically` is
+  (`webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:`)
+  at an http(s) address or a blank one, and the pop-up rules below decide.
+  What they let through opens as `PageWindow` (BrowserCore) says:
+  - A `window.open` after a click is a real window. The tab's web view is
+    made from the configuration WebKit passed, which links it to its opener
+    (`BrowserWebView.init(window:…)`), and goes to WebKit before the tab
+    loads anything: WebKit loads the window's page into it. `window.open`
+    returns the window and its page has `window.opener`, so a sign-in or
+    payment page answers its opener by `postMessage`
+    ([research](research/2026-12-17-popup-windows.md)). The tab opens
+    after its opener and shows at once, with opener kind `window`
+    ([Idle tabs](#idle-tabs)). A blank window (`window.open('')`) works
+    too: the opener writes into it or sends it on.
+  - WebKit requires that configuration as it is: the opener's process pool
+    and data store (a private tab's window is private, a profile's stays
+    in the profile) and its URL scheme handlers, which cannot be set
+    twice. It shares the opener's user content controller, so the window
+    gets a new one, with the base scripts, handlers, block lists and
+    add-ons any tab gets; the opener's scripts and handlers stay the
+    opener's. The preferences object stays shared; what the browser sets
+    on it is app-wide.
+  - `window.close()` in the window (`webViewDidClose:`) closes its tab on
+    the next turn: on screen, its opener shows again, as after Back on the
+    window's first page; behind another tab it just closes. Only a tab
+    whose web view WebKit asked for closes: WebKit also asks for a page
+    with one entry in its history, and a page in a tab the user opened
+    must not close it. A window's tab whose web view an idle tab or a
+    memory warning freed loads its page again in a view of its own,
+    without the opener.
+  - A `target=_blank` link or form still opens as a tab that loads the
+    address itself, without an opener, as other browsers open those
+    (`noopener`); a form's POST body becomes a GET there. A window This
+    Site > Pop-ups > Allow lets through without a click stays such a tab
+    in the background, which loads when shown, so a page that opens
+    itself again cannot fill the memory. With Settings > Open Pop-ups in
+    New Tabs off, the address loads in the tab itself, and a blank window
+    opens nothing. Before 2026-12-17 every window was such a tab, and
+    `window.open` returned null.
+  - The phone remote lists a window's tab as any other tab.
+
+  `javaScriptCanOpenWindowsAutomatically` is
   on (`WebKitPopupPreference`), so WebKit asks for every window, with a
   user gesture or without one, and the browser decides. A WebKit without
   it drops a window no gesture opened before the browser hears of it;

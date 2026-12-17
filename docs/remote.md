@@ -652,7 +652,8 @@ three directions of the
   fills nothing. The address follows the same rule as the title: no
   separate choice for it (decided 2026-11-15, when the field began to
   fill). While a profile waits for its PIN there is no `page` either.
-- **Tabs:** the TV's normal tabs (select, close), each with the same tile
+- **Tabs:** the TV's normal tabs (select, close), a page's pop-up window
+  among them as a tab of its own, each with the same tile
   its site's favourite has: the TV sends the letter, colour and ink of
   `SiteMonogram`, the globe for an address, and nothing for a tab on the
   start page, which gets the house the TV's sidebar draws (the phone's own
