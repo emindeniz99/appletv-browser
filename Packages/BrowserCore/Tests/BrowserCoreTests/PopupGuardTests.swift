@@ -291,6 +291,11 @@ import Testing
         #expect(ClickedLink.address(inClickResult: #"{"kind":"click"}"#) == nil)
         #expect(ClickedLink.cancelled(inClickResult: #"{"kind":"click","cancelled":true}"#) == true)
         #expect(ClickedLink.cancelled(inClickResult: #"{"kind":"click"}"#) == nil)
+        // A click WebKit sent: the watch saw it cancelled, saw it go through, or saw nothing.
+        #expect(ClickedLink.cancelled(inWatchAnswer: "true") == true)
+        #expect(ClickedLink.cancelled(inWatchAnswer: "false") == false)
+        #expect(ClickedLink.cancelled(inWatchAnswer: "") == nil)
+        #expect(ClickedLink.cancelled(inWatchAnswer: nil) == nil)
     }
 
     /// Runs `PageFunctions.clickedLink` on a small tree: `setup` builds it and names the clicked

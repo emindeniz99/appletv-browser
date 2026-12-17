@@ -1079,10 +1079,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             PageScripts.click(x: x, y: y, detail: detail, dispatch: false), fallback: .client)
         let kind = TrustedClick.kind(ofClickResult: found)
         if let viewPoint, let webView, TrustedClick.dispatchesNatively(kind: kind, detail: detail) {
-            // WebKit clicks as the user; whether the page cancelled the click cannot be read.
-            popupGuard.clickFound(link: ClickedLink.address(inClickResult: found))
+            // WebKit clicks as the user. On a link, the click script watches for the click event
+            // and reads afterwards whether the page cancelled it.
+            let link = ClickedLink.address(inClickResult: found)
+            popupGuard.clickFound(link: link)
             if await webView.clickAsUser(at: viewPoint) {
-                landClick(cancelled: nil)
+                var watched: String?
+                if link != nil { watched = await evaluatePointer(PageScripts.clickCancelled, fallback: .client) }
+                landClick(cancelled: ClickedLink.cancelled(inWatchAnswer: watched))
                 return kind == "frame" ? #"{"kind":"click"}"# : found
             }
         }

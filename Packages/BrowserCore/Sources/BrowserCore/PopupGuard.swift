@@ -58,7 +58,7 @@ public struct PopupGuard: Equatable, Sendable {
     /// The link the last click landed on, nil when it landed on anything else.
     private var link: URL?
     /// Whether the page cancelled the link's own navigation; nil until the click's events have
-    /// gone out, or when the browser cannot tell (Trusted Clicks).
+    /// gone out, or when the browser cannot tell (a WebKit click nothing saw).
     private var cancelled: Bool?
     /// A window to another address than the link's was refused for this click.
     private var refusedForLink = false
@@ -265,6 +265,17 @@ public enum ClickedLink {
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return nil }
         return object["cancelled"] as? Bool
+    }
+
+    /// Whether the page cancelled a click WebKit sent (Trusted Clicks), from
+    /// `PageScripts.clickCancelled`: nil when no click event was seen, as when WebKit's click
+    /// landed somewhere the click script did not watch.
+    public static func cancelled(inWatchAnswer answer: String?) -> Bool? {
+        switch answer {
+        case "true": true
+        case "false": false
+        default: nil
+        }
     }
 
     public static func address(href: String?, document: String?) -> URL? {

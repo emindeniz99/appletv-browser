@@ -1082,7 +1082,9 @@ enum PageScripts {
     /// the browser runs it first to learn what the click lands on, then again to click, or has
     /// WebKit click instead (Trusted Clicks, `TrustedClick` in BrowserCore). A click or toggle
     /// answer carries the link it lands on (`link`, `doc`: `ClickedLink`), and, once the events
-    /// went out, whether the page cancelled the click (`cancelled`), for `PopupGuard`.
+    /// went out, whether the page cancelled the click (`cancelled`), for `PopupGuard`. Without
+    /// dispatching, a link click also watches for the click event WebKit sends, which
+    /// `clickCancelled` reads.
     static func click(x: Double, y: Double, detail: Int = 1, dispatch: Bool = true) -> String {
         """
         (function(x,y){
@@ -1197,6 +1199,17 @@ enum PageScripts {
         })();
         """
 
+    /// After WebKit clicked a link the click script found (Trusted Clicks): "true" when the page
+    /// cancelled that click, "false" when it did not, "" when no click event reached the link's
+    /// window. Run it in the world the click script ran in (`BrowserTab.evaluatePointer`).
+    static let clickCancelled = """
+        (function(){
+          var e = window.__wbClickSeen;
+          window.__wbClickSeen = null;
+          return e ? (e.defaultPrevented ? 'true' : 'false') : '';
+        })();
+        """
+
     /// The click of `click(x:y:detail:)`, run in the frame from another origin that a click in the
     /// frame holding it landed on (`target`). The frame first checks that it is the frame at
     /// `target.path`, else answers `{kind: 'wrongFrame'}`; it scales the point by its own width
@@ -1308,6 +1321,15 @@ enum PageScripts {
           if (\(dispatch)) {
             answer.cancelled = false;
             try { answer.cancelled = (\(PageFunctions.mouseClick))(e, view, x, y, \(detail)) === true; } catch (err) {}
+          } else if (link) {
+            // WebKit may send this click (Trusted Clicks): keep the next click event the link's
+            // window sees, for `clickCancelled` to read once every handler has run.
+            window.__wbClickSeen = null;
+            var watched = view, watch = function(ev) {
+              window.__wbClickSeen = ev;
+              watched.removeEventListener('click', watch, true);
+            };
+            watched.addEventListener('click', watch, true);
           }
           return JSON.stringify(answer);
         """

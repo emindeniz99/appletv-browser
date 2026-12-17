@@ -614,8 +614,11 @@ the client world, as the click always has), so the page sees neither the
 lookup nor its answer and cannot move the link between the two. The window
 request reaches the browser during the second run, after the link is
 known. With Trusted Clicks the lookup is the same, but WebKit sends the
-click, so the browser cannot read whether the page cancelled it, and does
-not open a cancelled link itself.
+click. On a link the lookup also adds a capture listener for `click` to
+the link's window in the browser's world, which keeps the event; once
+WebKit's click is done, `PageScripts.clickCancelled` reads
+that event's `defaultPrevented`. When the listener saw nothing, the
+browser cannot tell and does not open a cancelled link itself.
 
 Known limits:
 
