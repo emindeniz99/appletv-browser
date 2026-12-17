@@ -92,7 +92,7 @@ description = "No package test asserts elapsed wall time, which a starved parall
 run = "python -I scripts/lint/wall-time.py"
 
 [tasks."lint:test-continuations"]
-description = "No package test waits in a continuation that cancellation cannot resume, which holds the run past the suite's time limit; resume it in withTaskCancellationHandler's onCancel (scripts/lint/test-continuations.py, docs/testing.md)"
+description = "No package test waits in a continuation that cancellation cannot resume, or hands a wait a limit as long as its time limit; either holds the run past the limit (scripts/lint/test-continuations.py, docs/testing.md)"
 run = "python -I scripts/lint/test-continuations.py"
 
 [tasks."lint:observer-tokens"]

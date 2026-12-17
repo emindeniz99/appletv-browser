@@ -13,6 +13,11 @@ it is inside the operation block of a `withTaskCancellationHandler` (on the same
 an earlier line and not yet closed). A deliberate one carries `// continuation-ok: <why>` on its
 line or the line above.
 
+The same hang comes from a limit the time limit cannot cut short: `Deadline.wait` ignores
+cancellation, so a test that hands it a day waits a day when Deadline breaks. In a file with a
+`.timeLimit(.minutes(N))`, a duration literal (`.seconds(86_400)`, `.seconds(1_800)`) of N minutes or
+more fails; a deliberate one carries `// time-limit-ok: <why>`.
+
     python -I scripts/lint/test-continuations.py      (mise run lint:test-continuations)
 """
 
@@ -25,6 +30,10 @@ CONTINUATION = re.compile(r"\bwith(?:Checked|Unsafe)(?:Throwing)?Continuation\b"
 HANDLER = re.compile(r"\bwithTaskCancellationHandler\b")
 STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 OPT_OUT = re.compile(r"//\s*continuation-ok:\s*\S")
+TIME_LIMIT = re.compile(r"\.timeLimit\(\s*\.minutes\(\s*([\d_]+)\s*\)")
+DURATION = re.compile(r"\.(milliseconds|seconds|minutes|hours)\(\s*([\d_]+(?:\.\d+)?)\s*\)")
+SECONDS = {"milliseconds": 0.001, "seconds": 1, "minutes": 60, "hours": 3600}
+LIMIT_OPT_OUT = re.compile(r"//\s*time-limit-ok:\s*\S")
 
 
 def code(line: str) -> str:
@@ -70,17 +79,42 @@ def findings(text: str) -> list[int]:
     return found
 
 
+def long_limits(text: str) -> list[int]:
+    """The line numbers of duration literals at or past the file's shortest time limit, opted-out ones left out."""
+    lines = text.splitlines()
+    limits = [int(minutes.replace("_", "")) * 60 for line in lines for minutes in TIME_LIMIT.findall(code(line))]
+    if not limits:
+        return []
+    found = []
+    for index, line in enumerate(lines):
+        body = code(line)
+        if TIME_LIMIT.search(body):
+            continue
+        if not any(float(amount.replace("_", "")) * SECONDS[unit] >= min(limits) for unit, amount in DURATION.findall(body)):
+            continue
+        if LIMIT_OPT_OUT.search(line) or (index > 0 and LIMIT_OPT_OUT.search(lines[index - 1])):
+            continue
+        found.append(index + 1)
+    return found
+
+
 def main() -> int:
     found = []
     for path in sorted(ROOT.glob("Packages/*/Tests/**/*.swift")):
-        for number in findings(path.read_text(encoding="utf-8")):
-            found.append((path, number))
-    for path, number in found:
-        print(
-            f"{path.relative_to(ROOT)}:{number}: a continuation outside withTaskCancellationHandler holds the run "
-            "past the suite's time limit when nothing resumes it; resume it in onCancel, read a callback that "
-            "answers at once without one, or mark it `// continuation-ok: <why>` (scripts/lint/test-continuations.py)"
-        )
+        text = path.read_text(encoding="utf-8")
+        for number in findings(text):
+            found.append((
+                path, number,
+                "a continuation outside withTaskCancellationHandler holds the run past the suite's time limit "
+                "when nothing resumes it; resume it in onCancel, read a callback that answers at once without "
+                "one, or mark it `// continuation-ok: <why>`"))
+        for number in long_limits(text):
+            found.append((
+                path, number,
+                "a duration as long as the time limit or longer: a wait that ignores cancellation (Deadline.wait) "
+                "runs past the limit when the code breaks; use one below it, or mark it `// time-limit-ok: <why>`"))
+    for path, number, why in sorted(found):
+        print(f"{path.relative_to(ROOT)}:{number}: {why} (scripts/lint/test-continuations.py)")
     return 1 if found else 0
 
 

@@ -71,8 +71,9 @@ import Testing
     @Test("A task that finishes in time ends the wait at once, not at the limit")
     func finishesInTime() async {
         let task = Task<Void, Never> {}
-        // A limit of a day, which the suite's time limit ends long before: only the task finishing can end
-        // this wait, so returning at all proves it did not wait for the limit.
-        #expect(await Deadline.wait(for: task, atMost: .seconds(86_400)))
+        // Only the task finishing returns true; the limit returns false. The limit is far above a starved
+        // runner's 33.8 s (2026-12-17) and below the suite's 10 minutes, so a Deadline that missed the
+        // finish fails here instead of waiting past the time limit, which cannot end its wait.
+        #expect(await Deadline.wait(for: task, atMost: .seconds(300)))
     }
 }
