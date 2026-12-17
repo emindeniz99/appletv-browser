@@ -304,6 +304,22 @@ command this page gave before, `xcodebuild test` for the same test, took
 116 s with new DerivedData and 32 s the second time, with no test server
 running, so the test failed after 5 s.
 
+### Timing in tests
+
+The package tests run in parallel, and a CI runner can be starved for longer
+than any bound a test sets: on 2026-12-17 a task that does nothing took 33.8 s
+to be waited for, and a `< .seconds(30)` check failed although the code was
+right. So a package test judges by what happened, never by how much wall time
+passed: a signal the code gives (a gate the test holds, a count the stub server
+keeps), the CPU time the work took (`threadCPUTime` in BrowserCoreTests), or,
+for something that should happen, a wait with a budget only a hang reaches
+(`poll(until:)` in RemoteServerTests, a minute) that returns as soon as it
+does. A check that nothing arrives waits out a short window instead
+(`RawClient.arrived(within:)`); a starved run only makes it longer.
+`mise run lint:wall-time` (in `mise run lint`) fails on an `#expect` or
+`#require` that compares elapsed wall time with a bound; a deliberate one
+carries `// wall-time-ok: <why>` on its line or the line above.
+
 ### Merging a branch
 
 `scripts/merge-gate.sh` (`mise run gate -- <branch>`) is how a branch
