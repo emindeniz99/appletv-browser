@@ -140,6 +140,14 @@ private final class RawClient: @unchecked Sendable {
     func close() { state.withLock { if !$0.closed { _ = shutdown(socket, SHUT_RDWR) } } }
 }
 
+/// A clock a test moves by hand (`RemoteServer`'s `clock`).
+private final class SimulatedClock: Sendable {
+    private let time: Mutex<Double>
+    init(_ start: Double) { time = Mutex(start) }
+    var now: Double { time.withLock { $0 } }
+    func set(_ value: Double) { time.withLock { $0 = value } }
+}
+
 /// What the server handed the app.
 private final class Received: Sendable {
     let commands = Mutex<[RemoteCommand]>([])
@@ -162,6 +170,7 @@ private final class Received: Sendable {
         agentPhone: String? = nil, keys: RemoteKeys? = nil, transferLifetime: Double = RemoteKeys.transferLifetime,
         approvalTimeout: Double = RemoteServer.approvalTimeout,
         typedGuessBudget: Double = RemoteServer.typedGuessBudget,
+        clock: (@Sendable () -> Double)? = nil,
         // A serial queue of its own, as the app's main queue is. Each delivery takes whatever commands
         // are waiting, so on a concurrent queue two of them could run at once and a later command
         // reach the app first (a busy Mac saw ui, click, press for ui, press, click).
@@ -181,7 +190,8 @@ private final class Received: Sendable {
                 received.clients.withLock { $0.append(client) }
             },
             onEvent: { event in received.events.withLock { $0.append(event) } }, transferLifetime: transferLifetime,
-            approvalTimeout: approvalTimeout, typedGuessBudget: typedGuessBudget)
+            approvalTimeout: approvalTimeout, typedGuessBudget: typedGuessBudget,
+            clock: clock ?? { ProcessInfo.processInfo.systemUptime })
         server.start()
         var port: UInt16?
         // The server should become ready: `poll`'s minute.
@@ -932,6 +942,46 @@ private final class Received: Sendable {
         }
         try await expectClosed(port: port, token: old.token, code: 4401, "past its grace: unknown, not used")
         #expect(latestTypedCode(received) == typedCode, "a rotation is not a use")
+    }
+
+    @Test("A grace or a transfer that ends closes only its own sessions; one opened with a code on screen pairs")
+    func endingGraceKeepsCodesOnScreen() async throws {
+        // A simulated clock: a grace and a transfer end when the test says, not after a sleep. It
+        // stays under 45 s from the sessions' start, or the sweep would close them as silent.
+        let clock = SimulatedClock(1000)
+        let (server, port, received) = try await start(transferLifetime: 5, clock: { clock.now })
+        defer { server.stop() }
+        let (phone, challenge) = try await pair(port: port)
+        phone.send(frame(["t": "transfer"], challenge: challenge, counter: 1))
+        let answer = try #require(await nextMessage(phone, key: pairing.key))
+        let transfer = try #require(
+            Base64URL.decode(answer["secret"] as? String ?? "").flatMap { RemotePairing(secret: $0) })
+        let second = RemotePairing.generate()
+        let nextTyped = RemotePairing.generate()
+        server.rotateCode(to: second, grace: 30)
+        server.rotateTypedCode(to: nextTyped, grace: 40)
+        // A phone scans the new QR code, another types the new typed code; neither has enrolled yet.
+        let (scanned, scannedChallenge, scannedHello) = try await connect(port: port, with: second)
+        #expect(scannedHello["enrol"] as? Bool == true)
+        let short = typed(nextTyped)
+        let (typing, typingChallenge, typingHello) = try await connect(port: port, with: short)
+        #expect(typingHello["enrol"] as? Bool == true)
+
+        // The transfer ends (5 s), then the QR code's grace (30 s), then the typed code's (40 s).
+        // Each is noticed by the next request, which here names what ended: 4401 for each.
+        clock.set(1010)
+        try await expectClosed(port: port, token: transfer.token, code: 4401, "the transfer past its lifetime")
+        clock.set(1031)
+        try await expectClosed(port: port, token: code.token, code: 4401, "the old QR code past its grace")
+        clock.set(1041)
+        try await expectClosed(port: port, token: typed(typedCode).token, code: 4401, "the old typed code, past it")
+
+        // The sessions opened with the codes on screen were not part of any of it: both still enrol.
+        scanned.send(frame(["t": "enrol", "name": "Scan"], challenge: scannedChallenge, counter: 1, key: second.key))
+        #expect(await nextMessage(scanned, key: second.key)?["t"] as? String == "enrolled", "the QR code on screen")
+        typing.send(frame(["t": "enrol", "name": "Typed"], challenge: typingChallenge, counter: 1, key: short.key))
+        #expect(await nextMessage(typing, key: short.key)?["t"] as? String == "pending", "the typed code on screen")
+        #expect(enrolledIDs(received).count == 1)
     }
 
     @Test("Only one typed-code request waits at a time")

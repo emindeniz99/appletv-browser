@@ -158,6 +158,8 @@ public final class RemoteServer: @unchecked Sendable {
     private var pending: [String: Pending] = [:]
     private let transferLifetime: Double
     private let approvalTimeout: Double
+    /// The time in seconds every deadline here counts in (`now`).
+    private let clock: @Sendable () -> Double
 
     private struct Pending {
         let link: PhoneLink
@@ -263,6 +265,8 @@ public final class RemoteServer: @unchecked Sendable {
     ///   - onEvent: what happened, on the server's queue.
     ///   - agentPhone: the phone whose agent requests (`ui`, `press`, `key`) are read; refused as
     ///     unknown from every other session.
+    ///   - clock: the time in seconds for graces, transfers, timeouts and rate limits; the system's
+    ///     uptime, and a simulated one in tests.
     public init(
         keys: RemoteKeys, ports: [UInt16] = RemoteServer.defaultPorts, agentPhone: String? = nil,
         files: [PanelFile: [UInt8]] = RemoteServer.panelFiles(),
@@ -277,8 +281,10 @@ public final class RemoteServer: @unchecked Sendable {
         transferLifetime: Double = RemoteKeys.transferLifetime,
         approvalTimeout: Double = RemoteServer.approvalTimeout,
         typedGuessBudget: Double = RemoteServer.typedGuessBudget,
-        shortcutLink: String? = nil
+        shortcutLink: String? = nil,
+        clock: @escaping @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime }
     ) {
+        self.clock = clock
         self.transferLifetime = transferLifetime
         self.approvalTimeout = approvalTimeout
         typedGuesses = RateLimiter(capacity: typedGuessBudget, refill: typedGuessBudget / 60, maxKeys: 1)
@@ -398,7 +404,7 @@ public final class RemoteServer: @unchecked Sendable {
             keys.remove(id)
             keys.replaceCode(with: newCode)
             keys.replaceTypedCode(with: newTypedCode)
-            revokeLost()
+            revokeLost(codeReplaced: true, typedCodeReplaced: true)
         }
     }
 
@@ -409,7 +415,7 @@ public final class RemoteServer: @unchecked Sendable {
             keys = RemoteKeys(
                 code: newCode, typedCode: newTypedCode, phones: keys.phones.filter { keeping.contains($0.key) },
                 usedCodes: keys.usedCodes)
-            revokeLost()
+            revokeLost(codeReplaced: true, typedCodeReplaced: true)
         }
     }
 
@@ -418,7 +424,7 @@ public final class RemoteServer: @unchecked Sendable {
     public func replaceCode(with newCode: RemotePairing) {
         queue.async { [self] in
             keys.replaceCode(with: newCode)
-            revokeLost()
+            revokeLost(codeReplaced: true, typedCodeReplaced: false)
         }
     }
 
@@ -426,7 +432,7 @@ public final class RemoteServer: @unchecked Sendable {
     public func replaceTypedCode(with newCode: RemotePairing) {
         queue.async { [self] in
             keys.replaceTypedCode(with: newCode)
-            revokeLost()
+            revokeLost(codeReplaced: false, typedCodeReplaced: true)
         }
     }
 
@@ -456,16 +462,22 @@ public final class RemoteServer: @unchecked Sendable {
     private func endGrace(at time: Double) {
         let graceEnded = keys.endGrace(at: time)
         let transfersEnded = keys.endTransfers(at: time)
-        if graceEnded || transfersEnded { revokeLost() }
+        // Neither code on screen changed: a phone that has just opened a session with one goes on.
+        if graceEnded || transfersEnded { revokeLost(codeReplaced: false, typedCodeReplaced: false) }
     }
 
-    /// Closes every session whose token no longer opens one: a removed phone's, and an enrolment
-    /// with a code that was replaced.
-    private func revokeLost() {
+    /// Closes every session whose token no longer opens one: a removed phone's, a grace code's or
+    /// transfer's that ended, and an enrolment with a code that was replaced. A session holding a
+    /// code on screen names no secret, only its kind, so the caller says which codes it replaced;
+    /// a session on a code that still opens stays open
+    /// (docs/bugs/2026-12-18-new-code-session-closed-by-grace-end.md).
+    private func revokeLost(codeReplaced: Bool, typedCodeReplaced: Bool) {
         func lost(_ holder: RemoteKeys.Holder?) -> Bool {
             switch holder {
             case nil: false
-            case .code, .typedCode, .usedCode: true
+            case .usedCode: true
+            case .code: codeReplaced
+            case .typedCode: typedCodeReplaced
             case .graceCode: keys.graceCode == nil
             case .typedGraceCode: keys.typedGraceCode == nil
             case .transfer(let id): keys.transfers[id] == nil
@@ -606,7 +618,7 @@ public final class RemoteServer: @unchecked Sendable {
 
     // MARK: Connections
 
-    private var now: Double { ProcessInfo.processInfo.systemUptime }
+    private var now: Double { clock() }
 
     private func accept(_ connection: NWConnection) {
         guard clients.count < Self.maxConnections else {

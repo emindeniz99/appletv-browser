@@ -230,9 +230,12 @@ each):
   still enrol; that uses it up (4410 for it from then on) and leaves the
   code on screen as it is. After the grace it is an unknown token (4401,
   "no longer valid"), and a session still open with it that has not
-  enrolled is closed with 4401 (the server checks every 2 s). So at most
-  two codes pair at any moment. Remove, Forget All and the expiry below
-  end a grace at once.
+  enrolled is closed with 4401 (the server checks every 2 s). A session
+  opened with the code on screen is not touched when a grace or a
+  transfer secret ends; only replacing that code closes it
+  ([`2026-12-18-new-code-session-closed-by-grace-end.md`](bugs/2026-12-18-new-code-session-closed-by-grace-end.md)).
+  So at most two codes pair at any moment. Remove, Forget All and the
+  expiry below end a grace at once.
 - When the Phone Remote screen closes, the code stays valid for two more
   minutes and is then replaced (`CodeSchedule.closedGrace`); opening the
   screen again in time keeps it. The grace is for a phone that scanned the
