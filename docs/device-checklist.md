@@ -1061,7 +1061,6 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        Put the speed back.
     d. Holding on the clickpad's left or right edge still scans as AVKit
        does; only the centre holds for 2×.
-
 90. **A sign-in pop-up answers the page that opened it** (2026-12-17;
     about ten minutes; [engine.md](engine.md#page-scripts), New windows).
     A person does this with their own account; agents enter no
@@ -1082,6 +1081,23 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the site says the sign-in was cancelled or offers it again.
     d. In a private tab: the window is private too (the tab shows the
        private look) and after it closes no history entry remains.
+91. **Block Malware & Phishing Sites** (2026-12-17, simulator only; about
+    ten minutes; [engine.md](engine.md#block-malware--phishing-sites)).
+    a. After installing the build, the log's first refresh fetches
+       `urlhaus-1` and `curben-phishing` and converts and compiles the
+       `badware` group (`Converted block list group badware …`, then its
+       compile). Note both times: the estimate is 2.9 to 4.0 s for the
+       compile, and the comparison's runner-up (the phishing list's
+       domain-only build, a third of the rules) is the answer if it is
+       much more.
+    b. Settings > General > Ad Blocking shows the switch on. Turn it off:
+       the three lists under Malware and Scams go off, the others stay.
+       Turn it on again.
+    c. In a private tab, open a host from the day's phishing list (from
+       `Caches/Blocklists/lists/curben-phishing.txt`, never typed into a
+       normal tab): the blocked page leads with "This website is on a
+       list of sites that spread malware, steal passwords or cheat
+       people." Go Back.
 
 ## Results
 

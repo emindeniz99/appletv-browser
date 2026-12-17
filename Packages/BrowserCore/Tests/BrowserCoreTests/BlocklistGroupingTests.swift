@@ -23,7 +23,8 @@ import Testing
             ])
         #expect(groups[1].listIDs == ["easyprivacy", "ublock-privacy", "plowe-0", "ublock-unbreak"])
         #expect(groups[2].listIDs == ["adguard-3", "ublock-unbreak"])
-        #expect(groups[3].listIDs == ["ublock-badware", "ublock-unbreak"])
+        // Block Malware & Phishing Sites' three lists, one group: 72,573 rules on 2026-12-17.
+        #expect(groups[3].listIDs == ["ublock-badware", "urlhaus-1", "curben-phishing", "ublock-unbreak"])
         #expect(groups[4].listIDs == ["adguard-4", "fanboy-cookiemonster", "ublock-unbreak"])
         // The DNS filter, pruned to fit, after the groups it is pruned against.
         #expect(groups[5].listIDs == ["adguard-15", "ublock-unbreak"])
@@ -38,6 +39,8 @@ import Testing
         "adguard-13": 3_816, "easyprivacy": 56_479, "ublock-privacy": 984, "plowe-0": 3_559,
         "ublock-badware": 4_767, "adguard-11": 4_954, "adguard-2": 39_349, "adguard-3": 113_126, "adguard-4": 8_526,
         "fanboy-cookiemonster": 9_710, "adguard-15": 32_498,
+        // 2026-12-17.
+        "urlhaus-1": 2_162, "curben-phishing": 64_337,
     ]
 
     /// AdGuard Base's exceptions fix its own rules and, as AdGuard's apps compile them, the ad lists

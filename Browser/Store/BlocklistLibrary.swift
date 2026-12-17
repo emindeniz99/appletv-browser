@@ -308,6 +308,26 @@ final class BlocklistLibrary {
         refreshIfDue(startedBy: .owner)
     }
 
+    /// Block Malware & Phishing Sites: on while every one of its lists is on (`UnsafeSites`).
+    var blocksUnsafeSites: Bool { choices.blocksUnsafeSites(among: lists) }
+
+    /// Turns every list of Block Malware & Phishing Sites on or off for the active profile, as
+    /// `setEnabled` turns one: one change of the choices, one compile and one refresh.
+    func setBlocksUnsafeSites(_ enabled: Bool) {
+        var changed = choices
+        changed.setBlocksUnsafeSites(enabled, among: lists)
+        guard changed != choices else { return }
+        guard changed.fits() else {
+            Diagnostics.log(
+                .storage, "Malware and phishing lists were not turned \(enabled ? "on" : "off"): no room left")
+            return
+        }
+        choices = changed
+        profileDefaults.set(try? JSONEncoder().encode(choices), forKey: Self.choicesKey)
+        apply()
+        refreshIfDue(startedBy: .owner)
+    }
+
     /// WebKit rules the list makes on its own, as measured when the app was built.
     func ruleCount(for list: Blocklist) -> Int? {
         manifest?.lists.first { $0.id == list.id }?.convertedRules

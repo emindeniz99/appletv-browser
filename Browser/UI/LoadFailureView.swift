@@ -117,6 +117,13 @@ extension PageBlocker {
     var sentence: String {
         guard !isUnknown else { return String(localized: "Blocked by a block list or My Filters.") }
         var parts: [String] = []
+        // Why such a site is blocked comes first, in plain words; the lists' names follow.
+        if isUnsafeSite {
+            parts.append(
+                String(
+                    localized:
+                        "This website is on a list of sites that spread malware, steal passwords or cheat people."))
+        }
         for group in groups {
             if group.isMyFilters {
                 parts.append(
