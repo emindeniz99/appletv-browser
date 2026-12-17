@@ -106,6 +106,22 @@ import Testing
         #expect(first["detail"]?.contains("hls=maybe") == true)
     }
 
+    @Test("The page report says whether the cookie banner script is in the frame")
+    func consentReport() throws {
+        // The script is left out where it cannot answer (Answer Cookie Banners Off, or the site
+        // switched off), and the frame probe is how a UI test or a person sees that it was.
+        let (_, postedWithout, fireWithout) = try runScript()
+        fireWithout("load", [:])
+        let plain = try #require(postedWithout().first { $0["kind"] == "dom" })
+        #expect(plain["detail"]?.hasSuffix(" consent=no") == true, "\(plain)")
+
+        let (context, posted, fire) = try runScript()
+        context.evaluateScript("window.autoconsentSendMessage = function() {};")
+        fire("load", [:])
+        let answered = try #require(posted().first { $0["kind"] == "dom" })
+        #expect(answered["detail"]?.hasSuffix(" consent=yes") == true, "\(answered)")
+    }
+
     @Test("A repeated error is reported once, and a frame stops at its limit with a notice")
     func frameLimit() throws {
         let (_, posted, fire) = try runScript()

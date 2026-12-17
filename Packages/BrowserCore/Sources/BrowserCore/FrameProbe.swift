@@ -105,7 +105,8 @@ public enum FrameProbe {
     ///   `MediaSource`, `ManagedMediaSource` and `WebKitMediaSource` exist, and what
     ///   `canPlayType` says about HLS.
     /// - `dom`: at DOMContentLoaded, load, and 3 s and 10 s after load, the number of videos,
-    ///   audios and frames, and the player libraries recognised by their markup.
+    ///   audios and frames, the player libraries recognised by their markup, and whether Answer
+    ///   Cookie Banners' script is in the frame (`consent`: its sender, in this world too).
     /// - `iframe`: a frame added or pointed elsewhere, as the origin it loads.
     /// - `video` / `audio`: a media element's event (loadstart, play, pause, error …) with its
     ///   source's origin and extension, `readyState`, `networkState`, the time, whether it is
@@ -173,7 +174,8 @@ public enum FrameProbe {
               var found = players.filter(function(p) { return document.querySelector(p[0]); }).map(function(p) { return p[1]; });
               post('dom', when + ' videos=' + document.getElementsByTagName('video').length +
                 ' audios=' + document.getElementsByTagName('audio').length +
-                ' iframes=' + document.getElementsByTagName('iframe').length + ' players=' + (found.join(',') || '-'),
+                ' iframes=' + document.getElementsByTagName('iframe').length + ' players=' + (found.join(',') || '-') +
+                ' consent=' + (typeof window.autoconsentSendMessage === 'function' ? 'yes' : 'no'),
                 when);
             } catch (err) {}
           }

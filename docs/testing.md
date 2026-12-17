@@ -1478,9 +1478,10 @@ per frame and 400 per page:
 - `frame`: whether it is the top frame, the referrer's origin, whether
   `MediaSource`, `ManagedMediaSource` and `WebKitMediaSource` exist, and
   what `canPlayType` says about HLS;
-- `dom`: videos, audios and frames, and the player libraries its markup
-  shows (JW Player, video.js, Plyr …), at DOMContentLoaded, load, and 3 s
-  and 10 s later;
+- `dom`: videos, audios and frames, the player libraries its markup shows
+  (JW Player, video.js, Plyr …), and whether the frame got Answer Cookie
+  Banners' script (`consent=yes` or `no`), at DOMContentLoaded, load, and
+  3 s and 10 s later;
 - `iframe`: a frame added or pointed elsewhere, with the origin it loads;
 - `video` / `audio`: each media event (loadstart, play, pause, volumechange,
   error …) with the source's origin and extension, `readyState`,
