@@ -368,7 +368,10 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         func written() -> Bool {
             folder.hot?.data(forKey: "hot") != nil && folder.churn?.data(forKey: "positions") != nil
         }
-        for _ in 0..<100 where !written() { try await Task.sleep(for: .milliseconds(20)) }
+        // The write should happen: wait until it does, for up to a minute, which only a hang reaches.
+        // A starved CI runner held tests for 30 s (2026-12-17); the 2 s this waited could fail.
+        let giveUp = ContinuousClock.now + .seconds(60)
+        while !written(), ContinuousClock.now < giveUp { try await Task.sleep(for: .milliseconds(20)) }
         #expect(written())
         #expect(storedHistory(folder) == nil, "a visit rewrites the small hot suite, not the churn suite's history")
     }

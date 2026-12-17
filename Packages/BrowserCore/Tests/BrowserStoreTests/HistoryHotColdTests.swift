@@ -126,7 +126,10 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         var arrived = false
         store.loadAllHistory(reason: "test") { arrived = true }
         #expect(!arrived, "the decode runs in the background")
-        for _ in 0..<200 where !arrived { try await Task.sleep(for: .milliseconds(10)) }
+        // The rest should arrive: wait until it does, for up to a minute, which only a hang reaches.
+        // A starved CI runner held tests for 30 s (2026-12-17); the 2 s this waited could fail.
+        let giveUp = ContinuousClock.now + .seconds(60)
+        while !arrived, ContinuousClock.now < giveUp { try await Task.sleep(for: .milliseconds(10)) }
         #expect(arrived)
         #expect(store.recentHistory(limit: 300).count == 300)
     }
