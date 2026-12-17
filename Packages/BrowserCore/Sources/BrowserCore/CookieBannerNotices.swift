@@ -11,10 +11,10 @@
 /// Answer Cookie Banners' Reject disables them (`CookieBannerMode.disabledRules`).
 public enum CookieBannerNotices {
     /// The autoconsent version the names were taken from.
-    public static let version = "18.22.0"
+    public static let version = "18.23.0"
     /// The SHA-256 of the compact-rules.json shipped with them: `CookieBannerNoticesTests` fails
     /// when the vendored file is another one.
-    public static let compactRulesSHA256 = "ec8932dba2db6f7521c3a7c5a889affc2ac6d450ea0a75115eeb5a82e05d54bf"
+    public static let compactRulesSHA256 = "9c3599f97773c326ce57537190abd7de17895a6cda084bae62cbfba6b3eec7a0"
     /// 229 rules, 77 of them generic (they run on every site).
     public static let names: [String] = [
         "2gis",
