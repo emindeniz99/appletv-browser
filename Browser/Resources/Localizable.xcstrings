@@ -83559,6 +83559,84 @@
         }
       }
     },
+    "profiles.lock.notSaved" : {
+      "comment" : "Add Profile: the Keychain refused the PIN or pattern chosen for the new profile, which was added without it; the argument is its name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde ohne Sperre hinzugefügt. Lege unter Einstellungen > Profile eine PIN oder ein Muster fest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was added without its lock. Set a PIN or a pattern in Settings > Profiles."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se ha añadido sin bloqueo. Configura un PIN o un patrón en Ajustes > Perfiles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été ajouté sans verrou. Définissez un code PIN ou un schéma dans Réglages > Profils."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è stato aggiunto senza blocco. Imposta un PIN o una sequenza in Impostazioni > Profili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はロックなしで追加されました。“設定”＞“プロフィール”でPINまたはパターンを設定してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 프로필이 잠금 없이 추가되었습니다. 설정 > 프로필에서 PIN이나 패턴을 설정하십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is toegevoegd zonder slot. Stel een pincode of patroon in via 'Instellingen' > 'Profielen'."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi adicionado sem trava. Defina um PIN ou uma sequência em Ajustes > Perfis."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Профиль «%@» добавлен без замка. Задайте PIN-код или комбинацию в Настройках > Профили."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kilidi olmadan eklendi. Ayarlar > Profiller’den bir PIN veya desen belirleyin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加“%@”，但没有锁。请在“设置”>“个人资料”中设置PIN码或图案。"
+          }
+        }
+      }
+    },
     "profiles.lockAfter" : {
       "comment" : "Settings > Profiles: how long the app may be away before a profile with a PIN asks for it again",
       "extractionState" : "manual",

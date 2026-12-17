@@ -331,8 +331,21 @@ after a sleep ([`testing.md`](../testing.md), Launch flags).
 
 ## The PIN
 
-Four digits, optional per profile, set in the profile's Edit sheet by
-typing it twice. Changing or removing it asks for the old one.
+Four digits, optional per profile, set by typing it twice in Add Profile
+or in the profile's Edit sheet. Changing or removing it asks for the old
+one.
+
+Add Profile shows Edit Profile's lock rows and footer above its button
+(candidate C62, 2026-12-17;
+[`c62-pin-in-add-profile.md`](../roadmap/candidates/c62-pin-in-add-profile.md)
+compares this with a step after the add). The pad turns the two entries
+into the lock's record at once, salted and hashed (`PINRecord`), and the
+page keeps only that until Add Profile (`NewProfileLock`). The add then
+writes it for the new profile's id in the same turn, so the profile is
+never listed without its lock and iCloud never copies it. A refused add
+writes nothing. Before the add, Change PIN and Use a Pattern Instead ask for
+no old lock, and Remove PIN forgets the lock without a pad. If the Keychain
+refuses the lock, an alert says the profile was added without it.
 
 ### On the TV
 
@@ -411,9 +424,9 @@ app (testing.md, Launch flags).
 Owner, 2026-11-15, from option 4 of
 [`research/2026-11-15-pin-entry-and-clickpad-touch.md`](../research/2026-11-15-pin-entry-and-clickpad-touch.md).
 A profile's lock can be a direction pattern instead of the PIN. Edit
-Profile offers Set PIN and Set Pattern; a locked profile offers Change,
-Use a Pattern Instead (or Use a PIN Instead) and Remove. Each asks for the
-lock the profile has first. Back from the pad, focus is on the lock's first
+Profile and Add Profile offer Set PIN and Set Pattern; a locked profile
+offers Change, Use a Pattern Instead (or Use a PIN Instead) and Remove.
+Each asks for the lock the profile has first. Back from the pad, focus is on the lock's first
 row (Change PIN after Set PIN); it fell to the name at the top of the page
 until 2026-12-17 (first-time walkthrough, finding 11). Setting a lock stays on the TV: the phone
 never sets one and never learns which kind a profile has until it is
@@ -689,6 +702,7 @@ comment for translators:
 | `profiles.lockAfter` | Lock After |
 | `profiles.limit` | You can have up to %d profiles. |
 | `profiles.locked.badge` | Locked with a PIN |
+| `profiles.lock.notSaved` | %@ was added without its lock. Set a PIN or a pattern in Settings > Profiles. |
 | `profiles.phone.switch` | The TV is on %@'s profile. |
 | `favorite.guest.footer` | Guest can't save favorites. |
 
