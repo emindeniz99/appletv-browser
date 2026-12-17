@@ -59,13 +59,27 @@ class TestLaunchesTests(unittest.TestCase):
                 "const launchArgs = [\n  ...testLaunchArgs, '-WBLocalOnly', 'YES',\n];\n"
                 "execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...launchArgs]);\n"
             ),
-            "scripts/c.sh": 'xcrun simctl launch "$SIM" "$BUNDLE" -settings.searchSuggestions NO\n',
+            "scripts/c.sh": 'xcrun simctl launch "$SIM" "$BUNDLE" -settings.searchSuggestions NO -WBTestNoRemoteGuide YES\n',
             "scripts/d.mts": "execFileSync('xcrun', ['simctl', 'launch', simulator, 'com.apple.TVSettings']);\n",
             "scripts/e.mts": "execFileSync('xcrun', ['simctl', 'spawn', sim, 'launchctl', 'list']);\n",
             "scripts/device/install.sh": 'xcrun devicectl device process launch --device "$udid" "$bundle"\n',
             "scripts/f.test.mts": "tools.run(['simctl', 'launch', udid, bundle]);\n",
         }
         self.assertEqual(test_launches.findings(checkout(files)), [])
+
+    def test_a_script_that_spells_out_only_the_suggestions_flag_fails(self):
+        # It would open on the first launch's guide to the remote, which takes the run's first press.
+        files = {"scripts/a.sh": 'xcrun simctl launch "$SIM" "$BUNDLE" -settings.searchSuggestions NO\n'}
+        found = test_launches.findings(checkout(files))
+        self.assertEqual([line.split(":")[0] for line in found], ["scripts/a.sh"])
+
+    def test_a_list_without_the_guide_flag_fails(self):
+        files = {
+            "BrowserUITests/TestLaunch.swift": 'static let arguments = ["-settings.searchSuggestions", "NO"]\n',
+            "scripts/test-launch.mts": "export const testLaunchArgs = ['-settings.searchSuggestions', 'NO', '-WBTestNoRemoteGuide', 'YES'];\n",
+        }
+        found = test_launches.findings(checkout(files))
+        self.assertEqual(found, ["BrowserUITests/TestLaunch.swift: the test launch arguments lack -WBTestNoRemoteGuide"])
 
 
 if __name__ == "__main__":

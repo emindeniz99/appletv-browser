@@ -14,7 +14,11 @@
 //  these arguments and says that it reaches the engine: only the built-in engines have a
 //  suggestion endpoint, so there is no test-server engine to point it at.
 //
+//  A fresh install opens on a short guide to the remote (`FirstLaunchGuide`), which would take a
+//  test's first press. `-WBTestNoRemoteGuide YES` keeps it away; the guide's own test passes `NO`
+//  after these, and the last value wins.
+//
 
 nonisolated enum TestLaunch {
-    static let arguments = ["-settings.searchSuggestions", "NO"]
+    static let arguments = ["-settings.searchSuggestions", "NO", "-WBTestNoRemoteGuide", "YES"]
 }

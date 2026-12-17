@@ -1663,8 +1663,21 @@ gets.
 
 ### Teaching
 
-- **No tutorial screen** (owner, 2026-11-14). The Remote Controls Guide
-  no longer opens at a profile's first launch; it stays in Settings.
+- **One short screen on the install's first launch** (C58, 2026-12-18),
+  in place of "no tutorial screen" (owner, 2026-11-14). Both new-user
+  walkthroughs missed the Play/Pause toast and found the remote's
+  controls only in Settings
+  ([`docs/research/2026-12-17-new-user-walkthrough.md`](docs/research/2026-12-17-new-user-walkthrough.md),
+  finding 1). It is not the old tutorial: four rows, not the full guide,
+  over the start page, once per install, not per profile. Its title is
+  Siri Remote, with the remote's symbol on the leading half as on Settings
+  > Siri Remote. Rows: Play/Pause, Hold Select on a link, Hold Play/Pause,
+  Back. A last line says where the full guide is. OK is focused, so one
+  Select closes it. Back closes it and stays in the app. Play/Pause closes
+  it and takes its step of the cycle, as over the Settings guide. The
+  Remote Controls Guide is the first row of Settings > Siri Remote. The
+  comparison of forms is in
+  [`c58-remote-guide-on-first-launch.md`](docs/roadmap/candidates/c58-remote-guide-on-first-launch.md).
 - **Three hints, each once per profile**, each a 6 s toast (owner,
   2026-11-14): "Press Play/Pause for the toolbar" on the first page a
   profile opens; "Hold Select to close a tab" the first time All Tabs

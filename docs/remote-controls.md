@@ -72,6 +72,9 @@ File names in the cells are short:
 - **Panels**: Website Settings, Settings, Bookmarks, Save for Later, History, QR Code, Phone
   Remote and the Remote Controls Guide (Settings > Siri Remote; since stage
   6d a profile's first launch no longer opens it), all in `PanelContainer`.
+  The install's first launch opens a short guide over the start page
+  (`FirstLaunchGuideView`, C58): OK and Back close it, Play/Pause closes it
+  and takes the cycle's next step, as over the Remote Controls Guide.
   Settings, its pages, Website Settings and the profile editor are list
   panels (DESIGN.md, Panels and Settings): only the list on the trailing
   half takes focus, and Left from it goes nowhere. Back pops a pushed

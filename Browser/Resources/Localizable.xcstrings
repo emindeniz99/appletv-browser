@@ -26004,6 +26004,77 @@
         }
       }
     },
+    "Every control is in Settings > Siri Remote > Remote Controls Guide." : {
+      "comment" : "The first launch's guide to the remote: where the full guide is",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Tasten findest du unter Einstellungen > Siri Remote > Bedienungsanleitung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los controles están en Ajustes > Siri Remote > Guía del mando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les commandes figurent dans Réglages > Siri Remote > Guide de la télécommande."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i comandi sono in Impostazioni > Siri Remote > Guida ai comandi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての操作は“設定”＞“Siri Remote”＞“リモコン操作ガイド”にあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 조작은 설정 > Siri Remote > 리모컨 사용법에 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle bediening staat in 'Instellingen' > 'Siri Remote' > 'Bedieningsgids'."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os controles estão em Ajustes > Siri Remote > Guia do Controle Remoto."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все кнопки описаны в разделе «Настройки» > «Пульт Siri Remote» > «Справка по пульту»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm kontroller Ayarlar > Siri Remote > Kumanda Rehberi'nde."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有操作都在“设置”>“Siri Remote”>“遥控器使用指南”中。"
+          }
+        }
+      }
+    },
     "Every paired phone stops working until it scans the code on the TV again." : {
       "localizations" : {
         "de" : {
@@ -30026,6 +30097,77 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Go back a page. On a tab's first page, the toolbar comes up; Back again leaves the app." : {
+      "comment" : "The first launch's guide to the remote: what Back does",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geht eine Seite zurück. Auf der ersten Seite eines Tabs erscheint die Symbolleiste; noch einmal: die App verlassen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrocede una página. En la primera página de una pestaña, aparece la barra de herramientas; otra vez, sale de la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revient à la page précédente. Sur la première page d’un onglet, la barre d’outils apparaît ; une nouvelle fois, quitte l’app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Torna alla pagina precedente. Sulla prima pagina di un pannello compare la barra strumenti; di nuovo, esce dall’app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前のページに戻ります。タブの最初のページではツールバーが表示され、もう一度押すとアプリを終了します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 페이지로 돌아갑니다. 탭의 첫 페이지에서는 도구 막대가 나타나며, 다시 누르면 앱을 나갑니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gaat een pagina terug. Op de eerste pagina van een tabblad verschijnt de knoppenbalk; nog een keer: verlaat de app."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volta uma página. Na primeira página de uma aba, aparece a barra de ferramentas; de novo, sai do app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возвращает на страницу назад. На первой странице вкладки появляется панель инструментов; еще раз — выход из приложения."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sayfa geri gider. Sekmenin ilk sayfasında araç çubuğu açılır; yeniden basınca uygulamadan çıkar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回上一页。在标签页的第一页时会显示工具栏；再按一次则退出App。"
           }
         }
       }
@@ -43833,6 +43975,77 @@
         }
       }
     },
+    "On a link, its choices: open it in a new tab, bookmark it and more." : {
+      "comment" : "The first launch's guide to the remote: what a held Select does on a link",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einem Link seine Optionen: in neuem Tab öffnen, als Lesezeichen sichern und mehr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En un enlace, sus opciones: abrirlo en una pestaña nueva, añadirlo a marcadores y más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur un lien, ses options : l’ouvrir dans un nouvel onglet, l’ajouter aux signets, et plus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su un link, le sue opzioni: aprirlo in un nuovo pannello, aggiungerlo ai segnalibri e altro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンク上では、そのリンクの選択肢を表示します: 新規タブで開く、ブックマークに追加など。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "링크에서는 링크 선택 사항을 엽니다: 새로운 탭에서 열기, 북마크 추가 등."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op een link: de keuzes ervoor, zoals openen in een nieuw tabblad of een bladwijzer maken."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em um link, as opções dele: abrir em uma nova aba, adicionar aos favoritos e mais."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На ссылке — ее варианты: открыть в новой вкладке, добавить в закладки и другие."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir bağlantıda bağlantının seçeneklerini açar: yeni sekmede açma, yer imi ekleme ve daha fazlası."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在链接上：显示链接选项，例如在新标签页中打开、添加书签等。"
+          }
+        }
+      }
+    },
     "On a link, its choices: open it in a new tab, bookmark it, send it to a phone. Elsewhere, switch this page between %@. With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices." : {
       "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”. On a link it opens the link menu",
       "localizations" : {
@@ -49267,6 +49480,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在页面中播放"
+          }
+        }
+      }
+    },
+    "Play the video full screen. While something plays, show the toolbar." : {
+      "comment" : "The first launch's guide to the remote: what a held Play/Pause does",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spielt das Video im Vollbild ab. Während etwas läuft: die Symbolleiste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduce el vídeo a pantalla completa. Mientras algo se reproduce, muestra la barra de herramientas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit la vidéo en plein écran. Pendant une lecture, affiche la barre d’outils."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riproduce il video a tutto schermo. Mentre qualcosa è in riproduzione, mostra la barra strumenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオをフルスクリーンで再生します。何かを再生中はツールバーを表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오를 전체 화면으로 재생합니다. 무언가 재생 중이면 도구 막대를 엽니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speelt de video schermvullend af. Terwijl er iets speelt: toont de knoppenbalk."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduz o vídeo em tela cheia. Enquanto algo toca, mostra a barra de ferramentas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Воспроизводит видео на весь экран. Во время воспроизведения показывает панель инструментов."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videoyu tam ekran oynatır. Bir şey oynarken araç çubuğunu açar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全屏播放视频。正在播放时，显示工具栏。"
           }
         }
       }
@@ -68974,6 +69258,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网站自身的按钮"
+          }
+        }
+      }
+    },
+    "The toolbar; again, the sidebar with your tabs and Settings; again, the page." : {
+      "comment" : "The first launch's guide to the remote: the Play/Pause cycle, press by press",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Symbolleiste; noch einmal: die Seitenleiste mit deinen Tabs und den Einstellungen; noch einmal: die Seite."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La barra de herramientas; otra vez, la barra lateral con tus pestañas y Ajustes; otra vez, la página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La barre d’outils ; une nouvelle fois, la barre latérale avec vos onglets et les réglages ; une nouvelle fois, la page."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La barra strumenti; di nuovo, la barra laterale con i tuoi pannelli e le impostazioni; di nuovo, la pagina."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバーを表示します。もう一度押すとタブと設定のあるサイドバー、さらに押すとページに戻ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도구 막대를 엽니다. 다시 누르면 탭과 설정이 있는 사이드바, 한 번 더 누르면 페이지로 돌아갑니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De knoppenbalk; nog een keer: de navigatiekolom met je tabbladen en instellingen; nog een keer: de pagina."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A barra de ferramentas; de novo, a barra lateral com suas abas e os Ajustes; de novo, a página."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Панель инструментов; еще раз — боковое меню с вкладками и настройками; еще раз — страница."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç çubuğunu açar; yeniden basınca sekmelerin ve ayarların olduğu kenar çubuğu, bir kez daha sayfa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示工具栏；再按一次显示含标签页和设置的边栏；再按一次返回页面。"
           }
         }
       }
