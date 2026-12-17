@@ -5,11 +5,13 @@
 //  "Answer Cookie Banners": DuckDuckGo's autoconsent (Browser/Resources/Autoconsent, MPL-2.0)
 //  rejects consent pop-ups for the user, or hides them where there is nothing to reject. Its
 //  content script runs at document start in every frame, in WebKit's client world, where the
-//  page cannot see it or post to its handler. The app plays the part of autoconsent's
+//  page cannot see it or post to its handler, of the pages it answers on (`answers`; a page add-on,
+//  `PageAddOns`): with the setting Off or the site switched off a page does not get it. The app plays the part of autoconsent's
 //  background worker (`CookieBannerMessage` in BrowserCore): it answers `init` with the rules
 //  for that frame, runs a rule's snippet in the page's own world when one asks, hides a pop-up
 //  until it is answered, or for the page's life where it can only be hidden, with user style
-//  sheets the page cannot see (`CookieBannerSheets`), and logs what was done. A site the user switched off, or the setting off, gets no answer to
+//  sheets the page cannot see (`CookieBannerSheets`), and logs what was done. A page that still has
+//  the script after the site or the setting went off, until its next load, gets no answer to
 //  `init`, and autoconsent then does nothing. Under Reject the answer disables the rules that would
 //  press a notice's only button (`CookieBannerMode`). Nothing here sends anything over the network.
 //

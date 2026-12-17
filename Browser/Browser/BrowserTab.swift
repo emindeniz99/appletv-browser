@@ -533,23 +533,21 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// The scripts every page gets in WebKit's client world but the media state, which takes the
-    /// navigation's channel (`baseScripts`): the page-change notifier, the stream capture, the
-    /// frame registry, and the cookie banner script when the app has it. The advanced-rule guard's
-    /// check comes with a page's advanced rules (`AdvancedBlocker`); only its handler is set up here.
-    private static let clientScripts: [BrowserWebView.ClientScript] =
-        [
-            BrowserWebView.ClientScript(source: PageScripts.pageChanges, messageName: PageScripts.changesBridgeName),
-            BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName),
-            BrowserWebView.ClientScript(source: PageScripts.frameRegistry, messageName: PageScripts.frameBridgeName),
-            BrowserWebView.ClientScript(
-                source: "// The advanced-rule guard's handler.", messageName: AdvancedRuleGuard.messageName),
-            BrowserWebView.ClientScript(
-                source: "// Let Clicks Through's handler.", messageName: ClickCatchers.messageName),
-        ]
-        + (CookieBanners.script.map {
-            [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
-        }
-            ?? [])
+    /// navigation's channel (`baseScripts`): the page-change notifier, the stream capture and the
+    /// frame registry. The advanced-rule guard's check comes with a page's advanced rules
+    /// (`AdvancedBlocker`), Let Clicks Through's sweep and the cookie banner script with the pages
+    /// that get them (`PageAddOns`); only their handlers are set up here, as a web view's handlers
+    /// are added once, when it is made.
+    private static let clientScripts: [BrowserWebView.ClientScript] = [
+        BrowserWebView.ClientScript(source: PageScripts.pageChanges, messageName: PageScripts.changesBridgeName),
+        BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName),
+        BrowserWebView.ClientScript(source: PageScripts.frameRegistry, messageName: PageScripts.frameBridgeName),
+        BrowserWebView.ClientScript(
+            source: "// The advanced-rule guard's handler.", messageName: AdvancedRuleGuard.messageName),
+        BrowserWebView.ClientScript(source: "// Let Clicks Through's handler.", messageName: ClickCatchers.messageName),
+        BrowserWebView.ClientScript(
+            source: "// Answer Cookie Banners' handler.", messageName: CookieBanners.messageName),
+    ]
 
     /// What every page of a web view gets, for the channel of one main-frame navigation
     /// (`PageWorldNames`): the video shim in the page's world, the video bridge, the media state and

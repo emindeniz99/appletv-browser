@@ -4218,6 +4218,7 @@ names its world and is never moved to another:
 
 | What | World | Handler |
 | --- | --- | --- |
+| Answer Cookie Banners (`CookieBanners.script`), where it answers | WebKit's default client world, every frame | `__wbConsent`, set up with the base scripts |
 | Advanced rules: scriptlets | page | none |
 | Advanced rules: extended CSS | WebKit's default client world | none |
 | Reading: Text Size, Bolder Text, Hide Sticky Bars (and Minimum Font Size where WebKit cannot draw it) | WebKit's default client world, main frame | none |
@@ -6838,7 +6839,28 @@ mode) runs DuckDuckGo's autoconsent
 sender bound to the `__wbConsent` handler followed by autoconsent's own
 `autoconsent.playwright.js` bundle. It runs at document start in every
 frame, in WebKit's client world, so the page can neither see it nor post to
-its handler. The app plays the part of autoconsent's background worker:
+its handler.
+
+It goes only into pages it can answer on. The script is a page add-on
+([When add-on scripts go in](#when-add-on-scripts-go-in)): each main-frame
+load gets it only when `CookieBanners.answers` holds for its address, that
+is, the setting is not Off and the site is not switched off (in a private
+tab, This Site's choice there comes first). A site's switch can only turn
+it off, so with the setting Off no page gets it. Its handler is set up with
+the base scripts, once per web view, since a web view's handlers cannot
+change with each load; a handler that no script posts to does nothing. A
+change reaches a page with its next load: This Site reloads the page when
+it closes (the phone's switch at once); a change in Settings waits for the
+next load. Until then a page keeps the script it got, its `init` gets no
+answer, and autoconsent does nothing. Before 2026-12-17 every frame of
+every page got the script, 205,797 characters, about 3 ms a frame and
+18 ms in the main frame in the simulator, Off or not
+([measurement](research/2026-12-17-injected-script-size.md)). A WebKit
+that cannot remove user scripts (`removeAllUserScripts`) gets no add-ons,
+and so no answers; tvOS has it. The frame probe's `dom` report says whether
+a frame got the script (`consent=yes`, `-WBFrameProbe`).
+
+The app plays the part of autoconsent's background worker:
 
 - `init`: the app answers with its settings and the rules for that frame,
   picked from `compact-rules.json` as autoconsent's `filterCompactRules`
@@ -6846,8 +6868,8 @@ its handler. The app plays the part of autoconsent's background worker:
   generic rule plus the site rules whose pattern matches its address, a
   subframe the frame rules that match. The 600 KB set is read and its
   about 870 patterns compiled once, off the main thread, at launch. With
-  the setting or the site off there is no answer, and autoconsent does
-  nothing.
+  the setting or the site off there is no answer (only a page loaded
+  before the change still has the script), and autoconsent does nothing.
 - The settings opt out on their own (`autoAction: optOut`), hide what
   cannot be answered (cosmetic rules), and run the heuristic for pop-ups no
   rule knows in "reject" mode: it clicks a button only when it reads as a

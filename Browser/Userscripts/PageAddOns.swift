@@ -3,9 +3,9 @@
 //  Browser
 //
 //  The scripts a page gets beyond the browser's base ones, decided at each main-frame
-//  navigation before its first request (`BrowserWebView.applyPageScripts`): the block lists'
-//  advanced rules, the reading choices, userscripts, extensions' content scripts and Let Clicks
-//  Through. Each names its world; none ever runs in a world other than the one it names. The
+//  navigation before its first request (`BrowserWebView.applyPageScripts`): the cookie banner
+//  script, the block lists' advanced rules, the reading choices, userscripts, extensions' content
+//  scripts and Let Clicks Through. Each names its world; none ever runs in a world other than the one it names. The
 //  user's site CSS and hidden elements, extensions' CSS and the block lists' CSS are no script:
 //  WebKit applies them as user style sheets, out of the page's DOM (`styleSheets`,
 //  `ExtensionStyles`, `advancedCSS`).
@@ -109,6 +109,13 @@ enum PageAddOns {
     /// (`PageWorldNames`), for the userscripts' handlers and their page-value helper.
     static func scripts(for page: URL, isPrivate: Bool, log: Bool, names: PageWorldNames) -> [PageScript] {
         var scripts: [PageScript] = []
+        // Answer Cookie Banners: autoconsent in every frame, only where the app answers its `init`
+        // (the setting is not Off and the site is not switched off). Elsewhere it would wait in
+        // every frame for an answer that never comes, at about 3 ms a frame and 18 ms in the main
+        // frame (docs/research/2026-12-17-injected-script-size.md). Its handler is a base one.
+        if let source = CookieBanners.script, CookieBanners.answers(on: page, isPrivate: isPrivate) {
+            scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: false, world: .client))
+        }
         // Full Screen Like an iPhone: element full screen answers off in every frame, an embedded
         // player's included, from document start, before the page's scripts ask.
         if BrowserSettings.shared.isLikeIPhone(for: page, isPrivate: isPrivate) {
