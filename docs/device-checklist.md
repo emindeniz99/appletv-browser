@@ -1038,8 +1038,10 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        back.
     d. The same film site with When You Start a Video set to Open the
        Native Player: start the film from the site's play button. The
-       player opens at once, and its subtitles show within a few seconds
-       without the Subtitles menu; the log says `arrived after it opened`.
+       player opens at once, and its subtitles show without the Subtitles
+       menu, even after Off was picked in the player for another video;
+       the log says `page subtitle track(s), starts on one: shown on
+       begin` (with `, over a remembered Off` after such an Off).
 
 89. **Select held in the native player** (2026-12-17; about five
     minutes; [remote-controls.md](remote-controls.md#in-the-native-player)).

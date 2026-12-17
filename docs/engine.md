@@ -5496,9 +5496,17 @@ own AVPlayerViewController
   The begin event reaches the video before the player reads its tracks, so
   a track the page shows on begin starts on in the player
   (`PageVideo.startingSubtitles`). It ranks after a track the page already
-  showed and the page's own captions button, and after the viewer's
-  remembered choice (Off stays off), and before the system's caption
-  language. A text track WebKit built from the media itself (an HLS
+  showed and the page's own captions button, and before the viewer's
+  remembered choice and the system's caption language. Until 2026-12-17
+  it ranked after the remembered choice, as the site's default rather
+  than the viewer's (8686e6e4), so Off stayed off; but a film site shows
+  its track on begin only while its own subtitle switch is on, so the
+  track is the viewer's choice on that site, and an Off picked on some
+  other video left its Turkish lines off on the play-button path while
+  Play Video after the hand-back showed them (the remembered choice is
+  one for all sites). Now it wins over a remembered Off, as a track the
+  page already shows does. Tracks the page does not show still respect
+  Off. A text track WebKit built from the media itself (an HLS
   subtitle rendition: no `<track>` owns it, and it has WebKit's numeric
   `id`) is no page track and takes no part in this
   (`PageTextTrack.isFromMedia`): the player gets that rendition from
@@ -5628,7 +5636,8 @@ own AVPlayerViewController
   Turkish entry. The Turkish lines showed after four long skips forward
   and two back. The first opening, by When You Start a Video 43 ms after
   the play button, came before the player had fetched its file, as the
-  item above says of its track (fixed by the next item). The local test pages were not tried on the
+  item above says of its track; the cause turned out to be a remembered
+  Off (the next item's Apple TV note). The local test pages were not tried on the
   TV: the Mac's test server got no request over the network that day.
 - **Subtitles that come after the player opened** (2026-12-17). When You
   Start a Video opens the player as the page's video starts, and a film
@@ -5641,10 +5650,11 @@ own AVPlayerViewController
   (`{via: 'subtitles', video: {...}}`, only for a video in the bridge's
   `native` set). The player adds what it lacks, named by address, else by
   kind, label and language (`LateSubtitles.plan`). A new track turns on
-  only while nothing shows, the viewer has picked nothing in this player
-  (Off included, in the menu or from the phone) and the remembered choice
-  is not Off; which one: the remembered language, else one the page shows,
-  else the newest fetched file, else the first. A choice the player made
+  only while nothing shows and the viewer has picked nothing in this
+  player (Off included, in the menu or from the phone); which one: one the
+  page shows (over the remembered choice, Off included, since 2026-12-17),
+  else the remembered language, else none under a remembered Off, else the
+  newest fetched file, else the first. A choice the player made
   this way is not remembered as the viewer's. The page's own track after
   the player took the fetched copy of its file replaces that copy, so the
   menu lists it once. The same covers a track a page adds in or after
@@ -5663,12 +5673,15 @@ own AVPlayerViewController
   in the video as the player opened (hidden, shown on begin), and the
   player started on it and drew its cues. Seeded with a remembered Off,
   the same opening started without subtitles, as on the TV: a remembered
-  Off beats a track shown on begin, by design (8686e6e4). Play Video after
-  the hand-back showed them because the track was then already showing,
-  which ranks above the remembered choice. The log now says which:
-  `Native player: N page subtitle track(s)`, with `one shown on begin`
-  and `remembered Off`, then `starts on one` or `starts off`
-  (`PlaybackHardening.testRememberedOffOverTheBeginTrackIsLogged`).
+  Off then beat a track shown on begin (8686e6e4). Play Video after the
+  hand-back showed them because the track was then already showing, which
+  ranks above the remembered choice. A track shown on begin now wins over
+  a remembered Off (Full Screen Like an iPhone, above). The log names the
+  rule that decided: `Native player: N page subtitle track(s), starts on
+  one: shown on begin, over a remembered Off`, or `starts off: remembered
+  Off` (`PageVideo.SubtitleStartRule`;
+  `PlaybackHardening.testBeginTrackWinsOverARememberedOff`,
+  `testRememberedOffKeepsTracksThePageDoesNotShowOff`).
   Tests: `LateSubtitlesTests.swift`,
   `PlaybackHardening.testFetchedFileAfterTheStartReachesTheOpenPlayer`,
   `testTrackAddedAfterTheStartReachesTheOpenPlayer`,
@@ -5829,7 +5842,8 @@ own AVPlayerViewController
   it has them: the subtitle track of that language (the same tag first,
   then the same language, so `en-US` finds `en`), the audio option of that
   language once the item is ready (`AVPlayerItem.select(_:in:)`), the speed
-  when the menu offers it. A track the page itself shows wins over a
+  when the menu offers it. A track the page itself shows, or shows on
+  begin with Full Screen Like an iPhone (since 2026-12-17), wins over a
   remembered subtitle choice; a track WebKit built from the stream's own
   rendition does not count as the page's, so the remembered choice picks
   the stream's option. Forced subtitle options are never chosen. A
