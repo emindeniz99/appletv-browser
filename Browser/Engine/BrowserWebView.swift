@@ -24,12 +24,13 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webViewDidChangeState(_ webView: BrowserWebView)
     /// A frame of the page asked for a new window at an http(s) address or a blank one (nil, or
     /// `about:blank`): `window.open`, or a `target=_blank` link or form. WebKit asks for every one,
-    /// a user gesture or not. `scripted`: the page's `window.open` (navigation type other), not a
-    /// link or a form. Returns the view made from `configuration` for the window
-    /// (`init(window:…)`), which WebKit then loads and links to its opener; nil opens nothing in
-    /// WebKit's eyes (`window.open` returns null), whatever the browser opened itself.
+    /// a user gesture or not. `source`: the page's `window.open`, a form or a link, from the
+    /// navigation type. Returns the view made from `configuration` for the window
+    /// (`init(window:…)`), which WebKit then loads (a form's POST with its body) and links to its
+    /// opener; nil opens nothing in WebKit's eyes (`window.open` returns null, a form's request
+    /// goes nowhere), whatever the browser opened itself.
     func webView(
-        _ webView: BrowserWebView, requestsWindowWith url: URL?, scripted: Bool,
+        _ webView: BrowserWebView, requestsWindowWith url: URL?, source: PageWindow.Source,
         configuration: WebKitWebViewConfiguration
     ) -> BrowserWebView?
     /// The page of a view made for a window (`isWindow`) called `window.close()`.
@@ -1521,7 +1522,8 @@ final class BrowserWebView: UIView {
             }
             // WebKit loads the window's page into the view itself; returned now, as WebKit asks.
             return delegate.webView(
-                owner, requestsWindowWith: action.request.url, scripted: action.navigationType == -1,
+                owner, requestsWindowWith: action.request.url,
+                source: PageWindow.Source(NavigationKind(webKitValue: action.navigationType)),
                 configuration: configuration)?.engine
         }
 

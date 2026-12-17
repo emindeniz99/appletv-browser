@@ -11,7 +11,7 @@ protocol BrowserTabDelegate: AnyObject {
     /// The page opened a window. `inBackground`: it came without a click (This Site > Pop-ups >
     /// Allow), so the new tab is not shown. `scripted`: by `window.open`, not a link or a form.
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool, scripted: Bool)
-    /// The page's `window.open` opens a window (`PageWindow.Opening.window`): a new tab shown at
+    /// The page's `window.open` or form opens a window (`PageWindow.Opening.window`): a new tab shown at
     /// once, after `tab`, whose web view is made from `configuration` (`BrowserTab.makeWindow`).
     /// `url` is nil for a blank window. Nil when the view could not be made.
     func tab(_ tab: BrowserTab, opensWindowWith configuration: WebKitWebViewConfiguration, url: URL?)
@@ -2448,18 +2448,20 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// site: Block refuses every window, Allow takes windows without a click too, in tabs that
     /// stay in the background, so they load only when shown and a page that opens itself again
     /// cannot multiply. What the rules let through opens as `PageWindow.opening` says: a
-    /// `window.open` after a click gets a real window, with `window.opener`.
+    /// `window.open` or a form after a click gets a real window, which has `window.opener` (a
+    /// form's as its `rel` says) and gets a form's POST with its body.
     func webView(
-        _ webView: BrowserWebView, requestsWindowWith url: URL?, scripted: Bool,
+        _ webView: BrowserWebView, requestsWindowWith url: URL?, source: PageWindow.Source,
         configuration: WebKitWebViewConfiguration
     ) -> BrowserWebView? {
+        let scripted = source == .script
         switch popupGuard.window(to: PageWindow.ruleAddress(url), at: Date(), site: popupChoice) {
         case .refuse(let notice, let openLink):
             if notice { delegate?.tabDidBlockPopup(self) }
             if let openLink { openClickedLink(openLink) }
         case .open(let inBackground):
             switch PageWindow.opening(
-                url, scripted: scripted, inBackground: inBackground, inNewTab: settings.openPopupsInNewTab)
+                url, source: source, inBackground: inBackground, inNewTab: settings.openPopupsInNewTab)
             {
             case .window:
                 if let window = delegate?.tab(self, opensWindowWith: configuration, url: url) { return window }

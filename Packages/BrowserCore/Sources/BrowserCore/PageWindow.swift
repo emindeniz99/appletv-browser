@@ -9,7 +9,8 @@
 //  links it to its opener. Until 2026-12-17 every window was a tab that loaded the address itself:
 //  `window.open` returned null, the window had no `window.opener`, and such a sign-in stalled.
 //  Firefox for iOS and DuckDuckGo's browser return a web view the same way (ideas only,
-//  docs/research/2026-12-17-popup-windows.md).
+//  docs/research/2026-12-17-popup-windows.md). A form posted into a new window gets one too, so
+//  its POST body arrives (docs/research/2026-12-17-form-popup-windows.md).
 //
 
 import Foundation
@@ -18,7 +19,8 @@ public enum PageWindow {
     /// How a window the pop-up rules allowed opens.
     public enum Opening: Equatable, Sendable {
         /// The web view WebKit asked for, in a new tab shown at once: `window.open` returns the
-        /// window, and the window's page has `window.opener`. WebKit loads the page into it.
+        /// window, and the window's page has `window.opener` (a form's, as its `rel` says).
+        /// WebKit loads the page into it, a form's POST with its body.
         case window
         /// A new tab that loads `url` itself, with no opener; in the background when no click
         /// asked for it (This Site > Pop-ups > Allow).
@@ -55,14 +57,37 @@ public enum PageWindow {
     /// `about:blank`, which always parses; the fallback is never used.
     private static let blank = URL(string: "about:blank") ?? URL(fileURLWithPath: "/")
 
-    /// How a window the pop-up rules allowed opens. `scripted`: the page's `window.open`, not a
-    /// `target=_blank` link or form, which other browsers open without an opener (`noopener`) and
-    /// which keep opening as a tab of their own. `inBackground`: no click asked for it (This Site >
-    /// Pop-ups > Allow): such a window stays an address that loads when its tab is shown, so a
-    /// page that opens itself again cannot fill the TV's memory with pages. `inNewTab`: Settings >
-    /// Open Pop-ups in New Tabs.
-    public static func opening(_ url: URL?, scripted: Bool, inBackground: Bool, inNewTab: Bool) -> Opening {
-        if scripted, inNewTab, !inBackground { return .window }
+    /// What asked for a window, from WebKit's navigation type for the request.
+    public enum Source: Equatable, Sendable {
+        /// The page's `window.open` (navigation type other).
+        case script
+        /// A form whose target is a new window: `target=_blank`, or the name of a window that does
+        /// not exist yet. A payment provider's cart button posts into one.
+        case form
+        /// A `target=_blank` link.
+        case link
+
+        public init(_ kind: NavigationKind) {
+            switch kind {
+            case .other: self = .script
+            case .formSubmitted, .formResubmitted: self = .form
+            case .linkActivated, .backForward, .reload: self = .link
+            }
+        }
+    }
+
+    /// How a window the pop-up rules allowed opens. A `window.open` or a form gets the web view
+    /// WebKit asked for: a form's POST then reaches the window with its body, and WebKit gives or
+    /// withholds `window.opener` by the form's `rel` (`_blank` implies `noopener`). A tab that
+    /// loaded the form's address itself sent a GET with no body, until 2026-12-17
+    /// (docs/research/2026-12-17-form-popup-windows.md). A `target=_blank` link keeps opening as a
+    /// tab of its own, without an opener, as other browsers open those (`noopener`): its address
+    /// carries everything it needs. `inBackground`: no click asked for it (This Site > Pop-ups >
+    /// Allow): such a window stays an address that loads when its tab is shown, so a page that
+    /// opens itself again cannot fill the TV's memory with pages. `inNewTab`: Settings > Open
+    /// Pop-ups in New Tabs.
+    public static func opening(_ url: URL?, source: Source, inBackground: Bool, inNewTab: Bool) -> Opening {
+        if source != .link, inNewTab, !inBackground { return .window }
         guard let url, isWeb(url) else { return .nothing }
         return inNewTab ? .tab(url, inBackground: inBackground) : .sameTab(url)
     }

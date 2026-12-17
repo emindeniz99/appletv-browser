@@ -1118,6 +1118,25 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        page in a new tab.
     Turn Popup Blocker off again.
 
+93. **A form that posts into a new window** (2026-12-17; about ten
+    minutes; [engine.md](engine.md#page-scripts), New windows). Use a
+    private tab.
+    a. Test page 10e (`/popup-form`): Select on Pay. A new tab opens and
+       reads "Received POST item=remote-batteries&qty=2". The server's
+       `/popup-form/state` lists `request` with `method=POST` and
+       `child` with `opener=null`. Back on the new tab's first page
+       closes it and the Pay page shows again.
+    b. `/popup-form?rel=opener`, then `/popup-form?target=shop`: the same
+       text, and the state adds `opener=object` and `message` with
+       `data=posted`.
+    c. `/popup-form?rel=noreferrer`: the same text; the state's `request`
+       has an empty `referer` and `opener=null`.
+    d. If you know a small shop whose "Add to Cart" button opens the
+       payment provider's cart in a new tab: press it and note whether
+       the cart shows the item (it showed an empty cart or the
+       provider's home page before). Note the shop in private notes, not
+       here. Close the cart tab without paying.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2
