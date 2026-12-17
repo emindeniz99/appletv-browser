@@ -169,6 +169,7 @@ public enum SettingsCatalog {
         "pairedPhone": "Paired phones: the phone remote's own security. TV only.",
         "forgetPairedPhones": "Paired phones: the phone remote's own security. TV only.",
         "forgetPairedPhonesConfirm": "Forget All Phones' question: the phone remote's own security, TV only.",
+        "noPairedPhones": "A status line under the empty Paired Phones list, not a setting.",
         "clearWebsiteData": "Destructive: TV only.",
         "clearCache": "An action, not a value: TV only.",
         "clearHistory": "Destructive: TV only (the Library's History page clears history).",
