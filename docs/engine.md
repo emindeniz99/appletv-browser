@@ -1255,7 +1255,7 @@ WebKit's own mouse move, so its events are trusted.
 
 ### Trusted clicks
 
-Settings > Siri Remote > Trusted Clicks (per profile, off by default) has
+Settings > Siri Remote > Trusted Clicks (per profile, on by default) has
 WebKit click at the pointer as the user would. The click script runs
 without dispatching (`PageScripts.click(…, dispatch: false)`); when it
 found a button, a link, a checkbox or a frame from another origin
@@ -1276,8 +1276,12 @@ enters frames from other origins itself and sends `pointerdown`,
 - In the simulator, 20 of 20 clicks on `/trusted-click` were trusted, half
   of them in a frame from another origin, on a scrolled page and at 150%
   page zoom too. The touch routes other browsers tried crash the app on
-  tvOS 27.2 ([research](research/2026-11-09-trusted-click.md)). Not yet
-  tried on an Apple TV.
+  tvOS 27.2 ([research](research/2026-11-09-trusted-click.md)). On the
+  Apple TV (tvOS 27.2.1) it closed AdGuard Popup Blocker's notice, which
+  ignores the script's click.
+- Off by default until 2026-12-17, when the owner turned it on for every
+  profile after that first run on the TV. Only the registered default
+  changed: a profile that turned it off keeps it off.
 
 ### Hover
 
@@ -4486,8 +4490,9 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   click. Checked in the simulator with `/popups?hijack=1`: its notice showed
   and `window.open` returned its stand-in window; `/popups` still opened
   one tab per click. Its notice's buttons and Options menu answer only
-  trusted events, so with the browser's clicks and `<select>` list none of
-  them works
+  trusted events: the buttons work with Trusted Clicks (on by default), the
+  Options menu with no setting, since a `<select>` choice reaches the page
+  as an untrusted `change`
   ([bug](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md)). AdGuard Extra is listed and installed from AdGuard's
   server (see [`SOURCES.md`](SOURCES.md)).
 
