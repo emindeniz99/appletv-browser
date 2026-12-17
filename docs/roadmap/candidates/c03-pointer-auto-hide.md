@@ -3,6 +3,9 @@
 Area: Input. Row C3 of the candidates table in
 [`research/2026-11-08-comparison.md`](../../research/2026-11-08-comparison.md#candidates).
 
+Done on 2026-12-18 as the first option
+([`2026-12-18-pointer-auto-hide.md`](../done/2026-12-18-pointer-auto-hide.md)).
+
 **The problem.** A still pointer sits over an in-page video or the text
 being read. TV Bro and tvOSofaBrowse hide it after 5 s and take the next
 press to show it again.
