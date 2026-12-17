@@ -98,7 +98,7 @@ enum WebKitRuntime {
             feature: "playing the stream a page loaded when its video has no address of its own"),
         .init(
             className: "WKUserContentController", proto: WebKitUserScriptRemoval.self, isRequired: false,
-            feature: "the block lists' advanced rules (scriptlets and extended CSS)"),
+            feature: "the block lists' advanced rules (scriptlets and extended CSS) and Answer Cookie Banners"),
         .init(
             className: "_WKUserStyleSheet", proto: WebKitUserStyleSheet.self, isRequired: false,
             feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS), extensions' CSS and the "
@@ -979,7 +979,7 @@ enum WebKitRuntime {
 }
 
 /// `WKUserContentController`'s `removeAllUserScripts` (WKUserContentController.h), checked on its
-/// own: without it pages get no advanced block-list rules.
+/// own: without it pages get no advanced block-list rules and no cookie banner answers.
 @objc protocol WebKitUserScriptRemoval: NSObjectProtocol {
     @objc(removeAllUserScripts) func removeAllUserScripts()
 }
