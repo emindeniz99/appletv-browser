@@ -305,6 +305,20 @@ enum SettingsDescription {
                 item.about = String(localized: "This version of tvOS has no content blocker.")
             }
             return item
+        case .blockUnsafeSites:
+            // Not stored by BrowserSettings: it reads and writes its lists' choices, as
+            // Settings > General > Ad Blocking's switch does.
+            let library = BlocklistLibrary.shared
+            return Item(
+                id: id.rawValue, kind: .toggle, title: String(localized: "Block Malware & Phishing Sites"),
+                about: String(
+                    localized:
+                        "Turns the malware and phishing lists below on or off together. Only the lists are downloaded; no address you open is sent anywhere."
+                ),
+                value: .toggle(library.blocksUnsafeSites), enabled: ContentBlocker.isSupported && s.blockAds
+            ) { value in
+                if case .toggle(let on) = value { library.setBlocksUnsafeSites(on) }
+            }
         case .cursorSpeed:
             return choice(
                 id, String(localized: "Pointer Speed"), s, \.cursorSpeed, SettingsView.speeds, wire: { String($0) })

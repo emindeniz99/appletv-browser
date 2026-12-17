@@ -73,7 +73,12 @@ public enum BlocklistCatalog {
     /// owner's iPhone, and the EasyList Cookie List, which hides cookie notices that offer no
     /// "reject" for autoconsent to press (NTV's "OKUDUM"); it only hides and blocks, it accepts
     /// nothing. AdGuard's Cookie Notices filter was not taken: 2,781 of its rules are scriptlets,
-    /// most of them clicking banner buttons or writing consent cookies.
+    /// most of them clicking banner buttons or writing consent cookies. malware-filter's URLhaus and
+    /// phishing lists joined on 2026-12-17 behind Block Malware & Phishing Sites (`UnsafeSites`),
+    /// under uBlock's ids for them but at the addresses of the builds with `||host^` rules: uBlock
+    /// points at a 25 MB URLhaus build, past the 10 MB cap, and at a phishing build whose bare host
+    /// names the converter reads as text matched anywhere in an address
+    /// (docs/research/2026-12-17-malware-phishing-lists.md).
     public static let defaults: [Blocklist] = {
         func list(
             _ id: String, _ title: String, _ url: String, _ kind: BlocklistKind, group: String? = nil,
@@ -82,6 +87,7 @@ public enum BlocklistCatalog {
             Blocklist(
                 id: id, title: title, url: URL(string: url)!, kind: kind, group: group, isExceptionList: exceptions,
                 isDefault: true, isTrusted: id.hasPrefix("ublock-") || id.hasPrefix("adguard-"),
+                updateInterval: UnsafeSites.listIDs.contains(id) ? UnsafeSites.refreshInterval : nil,
                 homepage: URL(string: homepage))
         }
         let uAssets = "https://ublockorigin.github.io/uAssets/filters/"
@@ -112,6 +118,14 @@ public enum BlocklistCatalog {
             list(
                 "ublock-badware", "uBlock filters – Badware risks", uAssets + "badware.txt", .malware,
                 homepage: uBlockHome),
+            list(
+                "urlhaus-1", "Online Malicious URL Blocklist",
+                "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh-online.txt", .malware,
+                homepage: "https://gitlab.com/malware-filter/urlhaus-filter"),
+            list(
+                "curben-phishing", "Phishing URL Blocklist",
+                "https://malware-filter.gitlab.io/malware-filter/phishing-filter-ag.txt", .malware,
+                homepage: "https://gitlab.com/malware-filter/phishing-filter"),
             list(
                 "adguard-11", "AdGuard Mobile Ads filter",
                 "https://filters.adtidy.org/extension/safari/filters/11_optimized.txt", .ads,

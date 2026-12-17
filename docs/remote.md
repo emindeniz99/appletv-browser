@@ -1425,7 +1425,10 @@ engine without them, Block All Cookies without the cookie policy, the
 block lists while Block Ads & Trackers is off). The panel leaves hidden
 items out. The sections are the TV's Settings pages that hold such settings,
 in the TV's order (`SettingSection`, held to the pages by
-`SettingsCatalogTests`): General, Ad Blocking (the page General opens),
+`SettingsCatalogTests`): General, Ad Blocking (the page General opens:
+Block Ads & Trackers and Block Malware & Phishing Sites, the one item
+`BrowserSettings` does not store, since it reads and writes the choices of
+its three block lists),
 Search, Appearance, Reading, Read Aloud Voices (a choice per language the
 TV has voices for, `readAloudVoice.<language>`, its value a voice's
 identifier or `""` for Best Available; not in Guest), Tabs, Siri Remote,
@@ -1457,7 +1460,8 @@ the same `didSet` and the browser's observers run: Block Ads recompiles
 or drops the block lists, Block All Cookies sets the cookie policy,
 Request Websites As reloads the agents, Pointer Mode switches smart focus,
 Pointer Speed takes effect with the next move. A block list's switch goes
-through `BlocklistLibrary.setEnabled`, as Settings > General > Ad Blocking's does.
+through `BlocklistLibrary.setEnabled`, as Settings > General > Ad Blocking's does,
+and Block Malware & Phishing Sites through `BlocklistLibrary.setBlocksUnsafeSites`.
 
 **Staying in step.** The state carries `settings`, a hash of the
 description (FNV-1a over its JSON, sorted keys): any change on the TV, from

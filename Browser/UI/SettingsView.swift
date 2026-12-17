@@ -1266,6 +1266,8 @@ enum About {
         "Reject presses a banner's reject button and leaves a notice that offers no choice on screen. Reject or Dismiss also presses its OK or close button, which some sites take as consent."
     static let blockRedirects: LocalizedStringKey =
         "A site can no longer send you to another site by itself, with a timer or a script. What you click still opens, and sign-in pages still send you back. The page menu offers a stopped redirect."
+    static let blockUnsafeSites: LocalizedStringKey =
+        "Turns the malware and phishing lists below on or off together. Only the lists are downloaded; no address you open is sent anywhere."
 }
 
 /// The list a choice row opens; This Site's Request As button opens it too.

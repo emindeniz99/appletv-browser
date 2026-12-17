@@ -34,7 +34,7 @@ public enum SettingSection: String, Sendable, CaseIterable {
 }
 
 /// A setting the phone may change. The raw value is its id on the wire and, after `settings.`,
-/// its key in the profile's defaults.
+/// its key in the profile's defaults, for each one `isStored` says `BrowserSettings` keeps.
 public enum SettingID: String, Sendable, CaseIterable {
     case searchEngine, searchSuggestions, homePage, showSuggestedSites
     case accentTheme, topShelf
@@ -44,13 +44,17 @@ public enum SettingID: String, Sendable, CaseIterable {
     case rememberSubtitleLanguage, rememberAudioLanguage, rememberSpeed
     case clickThroughLayers, blockRedirects, cookieBanners
     case restoreTabs, tabSwitchMedia
-    case blockAds
+    case blockAds, blockUnsafeSites
     case cursorSpeed, scrollSpeed, arrowButtons, pointerMode, edgeScrolling, snapToLinks, pageHover
     case tapToClick, trustedClicks, pictureText
     case historyLimit, clearHistoryOnExit, httpsOnly, globalPrivacyControl, hideNowPlaying, blockAllCookies
 
     /// The key `BrowserSettings` stores it under.
     public var key: String { "settings." + rawValue }
+
+    /// Whether `BrowserSettings` stores it under `key`. Block Malware & Phishing Sites does not:
+    /// it reads and writes the choices of its block lists (`UnsafeSites`).
+    public var isStored: Bool { self != .blockUnsafeSites }
 
     public var kind: SettingKind {
         switch self {
@@ -75,7 +79,7 @@ public enum SettingID: String, Sendable, CaseIterable {
             .clickThroughLayers, .blockRedirects:
             .general
         case .restoreTabs, .tabSwitchMedia: .tabs
-        case .blockAds: .adBlocking
+        case .blockAds, .blockUnsafeSites: .adBlocking
         case .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode, .edgeScrolling, .snapToLinks, .pageHover,
             .tapToClick, .trustedClicks, .pictureText:
             .siriRemote

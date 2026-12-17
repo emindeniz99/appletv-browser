@@ -33,7 +33,7 @@ rule ([`engine.md`](engine.md#the-apps-own-requests)).
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
 | A favourite's web app manifest and large icon | A normal tab finishes loading a page on the origin of a bookmark (once per site and launch), or the page is made a favourite | The page's own origin for the manifest its `<link rel="manifest">` names (a manifest elsewhere is not fetched), then the best icon in it or the page's Apple touch icon, which can sit on the site's CDN; never over http for an https page. At most 64 KB for the manifest, 512 KB for the icon. WebKit also fetches the manifest itself, with the page's cookies, whatever the app does | never |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
-| Block lists | At launch, on return to the front and when you turn a list on or off: each list that is on and past its `! Expires:` interval, and its `!#include` files whenever its group is converted | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > General > Ad Blocking | not per tab |
+| Block lists | At launch, on return to the front and when you turn a list on or off: each list that is on and past its `! Expires:` interval, and its `!#include` files whenever its group is converted. The malware and phishing lists of Block Malware & Phishing Sites (on by default) ask for every 12 hours, uBlock's badware list every 5 days, and one of them with no `Expires` line is fetched daily | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org`, `filters.adtidy.org` and `malware-filter.gitlab.io` for the defaults, plus the server of any list you turn on in Settings > General > Ad Blocking. Each list is downloaded whole: no address you open is sent, as it would be to a lookup service such as Safe Browsing | not per tab |
 | A userscript and its `@require` and `@resource` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > General > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` and `@resource` file's (https only, or http on the script's own host for a local test server; their redirects too). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
 | Update check | At launch and each return to the front, at most once every 5 minutes, while Settings > About > Check for Updates is on (on by default); and Check Now. Never before a time a 403 or 429 named | The address in `UPDATE_FEED_URL`: `api.github.com`, this repository's latest release, once the repository is public (empty until then, and the check is off); Debug builds ask the test server on the Mac. One `GET` with the app's user agent, `Accept`, `X-GitHub-Api-Version` and the last answer's ETag; no cookies, no token. Nothing is downloaded or installed | not per tab |
 | Userscript update check | Once a day, 20 s after a launch, when the last check is a day old | Each installed script's `@updateURL` (else `@downloadURL`, else the address it came from); no cookies. Nothing is installed | not per tab |
@@ -53,6 +53,16 @@ asked, the ETag, the latest release, the notice shown and the version
 skipped) is a few hundred bytes in the device's suite (`updates.state`).
 GitHub's handling of what it logs is in its
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+Block Malware & Phishing Sites (Settings > General > Ad Blocking, on by
+default) works only from downloaded lists. Its URLhaus and phishing lists
+come from GitLab Pages (`malware-filter.gitlab.io`) about every 12 hours
+while the app is used, 2 MB at most, with the last copy's validators, so
+GitLab sees the TV's IP address and roughly when the app runs, as GitHub
+does for uBlock's lists. The request names no page, tab or profile.
+Nothing asks a service about the addresses you open; that is why the app
+has no Safe Browsing lookup
+([comparison](research/2026-12-17-malware-phishing-lists.md#privacy)).
 
 ### Send Feedback
 
