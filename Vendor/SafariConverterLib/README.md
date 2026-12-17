@@ -2,7 +2,7 @@
 
 AdGuard's filter list converter and advanced-rule engine, copied from
 <https://github.com/AdguardTeam/SafariConverterLib> at
-`a62146d0f7907c9781a497d0d5f335403ddc0148` (tag v4.3.3). Licence: GPL-3.0,
+`44a3ba4a78f8fa6876e307b8aef3e2ae481f71b8` (tag v4.3.4). Licence: GPL-3.0,
 in `LICENSE` next to this file.
 
 **Seven-day rule exception, for SafariConverterLib 4.3.2 only.** 4.3.2 was
@@ -17,7 +17,7 @@ script, which moves every `v<tag>` here, leaves this record alone.)
 - `Sources/ContentBlockerConverter` and `Sources/FilterEngine` are upstream's
   files, byte for byte, read line by line before they came in
   ([`docs/audits/2026-11-07-safariconverterlib.md`](../../docs/audits/2026-11-07-safariconverterlib.md)),
-  with two changes of ours. First, `FilterEngine` reads integers out of small `Data`
+  with three changes of ours. First, `FilterEngine` reads integers out of small `Data`
   values with `loadUnaligned` where upstream uses `load` (six reads in
   `FilterRuleStorage.swift`, `FilterRuleSerialization.swift` and
   `EngineMeta.swift`). `load` needs aligned bytes, and a Debug build of the app
@@ -30,10 +30,14 @@ script, which moves every `v<tag>` here, leaves this record alone.)
   `\\` into `\`), and `RuleConverter.convertUboScriptletRule` reads uBO's
   `+js(...)` arguments as uBO does and quotes them for that parser
   (`uboScriptletArguments`, `quotedScriptletArgument`; upstream split on
-  `", "` and wrapped each piece in quotes unescaped). Both are marked "Local
-  change" in the source. Audit finding 16 has the cause;
+  `", "` and wrapped each piece in quotes unescaped). Third, since 4.3.4,
+  `RuleConverter.wrapInDoubleQuotes`, which quotes Adblock Plus snippet
+  arguments, quotes them with `quotedScriptletArgument` as well; upstream
+  escapes every backslash there for its own parser, which unescapes `\\`
+  where ours does not. All three are marked "Local change" in the source.
+  Audit finding 16 and its v4.3.4 section have the cause;
   `ScriptletArgumentTests` in `Packages/BrowserCore` fails when an update
-  brings either back. Neither change touches the CSS check that 4.3.2
+  brings any of them back. None of them touches the CSS check that 4.3.2
   added; `CSSAddressTests` fails when an update loses it.
 - `Sources/ContentBlockerConverter/ContentBlockerConverterVersion.swift` is
   ours. Upstream generates it with its `GenerateVersion` build plugin, which
@@ -49,7 +53,7 @@ The app reaches it through `BrowserBlocking` in `Packages/BrowserCore`.
 
 ```bash
 scripts/vendor/update-safariconverter.sh            # the newest v* release tag
-scripts/vendor/update-safariconverter.sh v4.3.3     # or a tag or a full commit
+scripts/vendor/update-safariconverter.sh v4.3.4     # or a tag or a full commit
 ```
 
 It fetches that revision into a temporary folder, replaces the two source

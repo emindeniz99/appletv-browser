@@ -1,6 +1,6 @@
 // swift-tools-version:5.6
 // AdGuard's SafariConverterLib, vendored: the ContentBlockerConverter and FilterEngine targets of
-// https://github.com/AdguardTeam/SafariConverterLib at a62146d (v4.3.3), copied unchanged except
+// https://github.com/AdguardTeam/SafariConverterLib at 44a3ba4 (v4.3.4), copied unchanged except
 // for Sources/ContentBlockerConverter/ContentBlockerConverterVersion.swift, which stands in for
 // the GenerateVersion build plugin. See README.md here and docs/audits/2026-11-07-safariconverterlib.md.
 // Tools 5.6 and the Swift 5 language mode, as upstream. Upstream names no platforms; tvOS is set to the app's floor because FilterEngine's `#available(macOS

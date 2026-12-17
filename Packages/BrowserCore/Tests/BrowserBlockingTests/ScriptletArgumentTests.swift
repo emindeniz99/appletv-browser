@@ -17,6 +17,8 @@ import Testing
 ///   every other backslash stays.
 /// - AdGuard (AGTree's `removeQuotesAndUnescape`): only `\` before the argument's own quote goes;
 ///   `\\` stays two backslashes.
+/// - Adblock Plus snippets (`#$#name arg …`), as the converter reads them: arguments split at
+///   spaces, an argument may be wrapped in `'` or `"`, and every backslash stays.
 @Suite struct ScriptletArgumentTests {
     private let folder = FileManager.default.temporaryDirectory.appending(
         path: "ScriptletArgumentTests-\(UUID().uuidString)")
@@ -25,6 +27,7 @@ import Testing
     private let library: ScriptletLibrary = {
         let names = [
             ["ubo-rmnt", "ubo-rmnt.js"], ["ubo-rpnt"], ["ubo-set-constant"], ["remove-node-text"], ["set-constant"],
+            ["abp-override-property-read"],
         ]
         let entries = names.map { names -> [String: Any] in
             ["names": names, "scriptlet": "function (source, args) { received.push(args); }"]
@@ -93,5 +96,17 @@ import Testing
             try await received(#"example.com#%#//scriptlet("set-constant", "a", "say \"hi\"")"#) == ["a", #"say "hi""#])
         #expect(
             try await received(#"example.com#%#//scriptlet('set-constant', 'a', '\"x\" \/')"#) == ["a", #"\"x\" \/"#])
+    }
+
+    /// SafariConverterLib 4.3.4 started doubling every backslash of these arguments for upstream's
+    /// parser, which halves them again; ours keeps them, so `/\d+/` would have reached the page
+    /// as `/\\d+/` (a literal backslash and a "d"). It also fixed a `"` inside an argument, which
+    /// had broken the whole rule.
+    @Test("Adblock Plus: backslashes arrive as written, and a double quote inside an argument keeps the rule")
+    func adblockPlusSnippets() async throws {
+        #expect(try await received(#"example.com#$#override-property-read a /\d+\./"#) == ["a", #"/\d+\./"#])
+        #expect(try await received(#"example.com#$#override-property-read a 'say "hi"'"#) == ["a", #"say "hi""#])
+        #expect(try await received(#"example.com#$#override-property-read a x"y"#) == ["a", #"x"y"#])
+        #expect(try await received(#"example.com#$#override-property-read a x\"y"#) == ["a", #"x\"y"#])
     }
 }

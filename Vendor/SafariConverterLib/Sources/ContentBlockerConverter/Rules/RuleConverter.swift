@@ -454,25 +454,26 @@ public enum RuleConverter {
         return String(str[firstIndex..<lastIndex])
     }
 
-    /// Wraps the specified string in doublequotes escaping quotes inside if required.
+    /// Wraps the specified string in double quotes, stripping the wrapping
+    /// single or double quotes first and escaping backslashes and quotes
+    /// inside. (Local change: see the end of the function.)
     private static func wrapInDoubleQuotes(str: String) -> String {
         var modified = str
         // https://github.com/AdguardTeam/SafariConverterLib/issues/34
-        if str.utf8.count <= 1 {
-            modified = modified.replacingOccurrences(of: "\"", with: "\\\"")
-        } else if str.utf8.first == Chars.QUOTE_SINGLE && str.utf8.last == Chars.QUOTE_SINGLE {
-            modified =
-                modified
-                .trimmingCharacters(in: Chars.TRIM_SINGLE_QUOTE)
-                .replacingOccurrences(of: "\"", with: "\\\"")
-        } else if str.utf8.first == Chars.QUOTE_DOUBLE && str.utf8.last == Chars.QUOTE_DOUBLE {
-            modified =
-                modified
-                .trimmingCharacters(in: Chars.TRIM_DOUBLE_QUOTE)
-                .replacingOccurrences(of: "'", with: "\'")
+        // A single quote character is a value, not a wrapping quote.
+        if str.utf8.count > 1 {
+            if str.utf8.first == Chars.QUOTE_SINGLE && str.utf8.last == Chars.QUOTE_SINGLE {
+                modified = modified.trimmingCharacters(in: Chars.TRIM_SINGLE_QUOTE)
+            } else if str.utf8.first == Chars.QUOTE_DOUBLE && str.utf8.last == Chars.QUOTE_DOUBLE {
+                modified = modified.trimmingCharacters(in: Chars.TRIM_DOUBLE_QUOTE)
+            }
         }
 
-        return "\"\(modified)\""
+        // Local change (Web Browser, Vendor/SafariConverterLib/README.md): upstream 4.3.4 escapes
+        // every backslash here for its ScriptletParser, which unescapes `\\`; ours keeps every
+        // backslash, so `/\d+/` would reach the page as `/\\d+/`. The argument is quoted as the
+        // uBO path quotes it, escaping only the quote it is wrapped in.
+        return quotedScriptletArgument(modified)
     }
 
     /// Replaces placeholders for domains and arguments in the specified template string.
