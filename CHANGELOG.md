@@ -1,5 +1,68 @@
 # Changelog
 
+## [0.7.0](https://github.com/emindeniz99/appletv-browser/compare/v0.6.0...v0.7.0) (2026-12-17)
+
+
+### Features
+
+* **blocking:** block malware and phishing sites with one switch ([12d58c4](https://github.com/emindeniz99/appletv-browser/commit/12d58c47c3860142c06b4f4ce084d01bd67aade1))
+* **engine:** give a page's window.open a real window with an opener ([0b7862b](https://github.com/emindeniz99/appletv-browser/commit/0b7862b58966e80a03c81d92e16c970d606fee03))
+* **engine:** post a form into a real window with its body ([7ce3d99](https://github.com/emindeniz99/appletv-browser/commit/7ce3d996689c5f4d0376eee630b642f102696fb5))
+* **gate:** run a few UI tests on request with --ui-smoke ([63a155a](https://github.com/emindeniz99/appletv-browser/commit/63a155a9c90afa672d430bd8d529f6a64143edcf))
+* **remote:** let paired phones use a profile the TV opened with its PIN ([c6b49d8](https://github.com/emindeniz99/appletv-browser/commit/c6b49d8d1ee913678ff44326d2bc36b6b823b5f5))
+* **scripts:** hold a remote button for a set time from atv.py ([84758c1](https://github.com/emindeniz99/appletv-browser/commit/84758c1e82cf4878ac1c6242bfc476d35d77cabf))
+* **settings:** turn Trusted Clicks on by default ([917cad0](https://github.com/emindeniz99/appletv-browser/commit/917cad05f12078fb64386709d84b1cf779b10f7e))
+* **tabs:** keep a tab's web view while a window it opened is open ([3ea11a8](https://github.com/emindeniz99/appletv-browser/commit/3ea11a8aa268eab85926235357a2939e9bc457bb))
+* **toolbar:** say when a page has made no progress for 15 s ([4629fda](https://github.com/emindeniz99/appletv-browser/commit/4629fdaa706b2a7ee9992d300c50d4eb1376a5af))
+* **video:** open a wrapped player frame's video, offer fetched subtitles ([c6b68a9](https://github.com/emindeniz99/appletv-browser/commit/c6b68a9b63d29815bb8605d7ab8f066f5fdcd324))
+* **video:** play at 2x while Select is held in the native player ([cfa9108](https://github.com/emindeniz99/appletv-browser/commit/cfa91085c6dff12f8107496c167c004957e624f2))
+
+
+### Bug Fixes
+
+* **blocking:** hold block lists and userscript files to https on redirects ([1387d4f](https://github.com/emindeniz99/appletv-browser/commit/1387d4ffa9c75e7a7098306297293750a67a58ac))
+* **engine:** open a cancelled link after a trusted click too ([b29eb6c](https://github.com/emindeniz99/appletv-browser/commit/b29eb6c0a7fcb7df8e047b862d2b3951d9f9152c))
+* **l10n:** name Settings &gt; General for Userscripts and Extensions ([11a3f71](https://github.com/emindeniz99/appletv-browser/commit/11a3f7167a09cbd66ebb0393cca7a61404d376d4))
+* **privacy:** clear site icons with history, keeping bookmarked sites' ([a363b80](https://github.com/emindeniz99/appletv-browser/commit/a363b80eaecd838a859817001519d728a2ed94dc))
+* **profiles:** give each wait of a profile leave a limit ([ca60646](https://github.com/emindeniz99/appletv-browser/commit/ca60646d47bff9dbbe78c69a4e77c79c80fcf4c4))
+* **profiles:** keep focus on the lock rows after the PIN pad ([3e9331b](https://github.com/emindeniz99/appletv-browser/commit/3e9331bd122cdc3c65801bd7dac445f9a898832e))
+* **profiles:** name the picture colours for VoiceOver ([1a6a52d](https://github.com/emindeniz99/appletv-browser/commit/1a6a52d711f14046c2a98a94efd49028bad79bbf))
+* **profiles:** remove each browser's and media center's observers ([6400482](https://github.com/emindeniz99/appletv-browser/commit/64004827bb2ac45eeb52376965f6f483d82f02fa))
+* **profiles:** time the PIN's wait on the device's clock, not the wall's ([4bea16d](https://github.com/emindeniz99/appletv-browser/commit/4bea16d2f6e4da148a17979ff6323d38e53eb231))
+* **prompt:** make Go the stop below a page field's prompt ([c5038dd](https://github.com/emindeniz99/appletv-browser/commit/c5038dda7b74ae1b37324c8c13563dc8e875839e))
+* **redirects:** let a clicked search result through the engine's bounce page ([c550916](https://github.com/emindeniz99/appletv-browser/commit/c55091680caacec0a2a176890fb85e4e263d0255))
+* **remote:** close the TV's sidebar when the phone opens a page ([a40f797](https://github.com/emindeniz99/appletv-browser/commit/a40f797f194f5dc9cb7146805b8e033973fb4cd6))
+* **remote:** draw the phone's tab tiles as the TV draws the site ([48ff3c9](https://github.com/emindeniz99/appletv-browser/commit/48ff3c90d21e65bba13993ed21a7ba6392d785c7))
+* **remote:** name Settings &gt; Phone Remote &gt; Pair a Phone when unpaired ([080bf1e](https://github.com/emindeniz99/appletv-browser/commit/080bf1ef93696000a0729b4c43350d171d8fdbb0))
+* **remote:** show the start page's favourites and tiles on the phone ([7c6a7ff](https://github.com/emindeniz99/appletv-browser/commit/7c6a7ff071c6e710fbb4328e352f8147c129140c))
+* **settings:** put Ad Blocking at the top of General ([8781913](https://github.com/emindeniz99/appletv-browser/commit/878191375706491f00ab07fcab245872af11636e))
+* **settings:** say Not Signed In on the iCloud row with no account ([3fbe255](https://github.com/emindeniz99/appletv-browser/commit/3fbe2551d2a8aea1a5c25ba3d258caa3c00a6c56))
+* **sim:** read the key check's screen with simctl, not axe describe-ui ([beba6e1](https://github.com/emindeniz99/appletv-browser/commit/beba6e1f55373911b67263088cf51b561174de29))
+* **smart-focus:** keep the ring on what a click put in its place ([b66ed3d](https://github.com/emindeniz99/appletv-browser/commit/b66ed3dc9d8f17be3be204ee48dd45e4717f5ee8))
+* **testing:** count a ui:only test server only once it is its own ([cca15f6](https://github.com/emindeniz99/appletv-browser/commit/cca15f6832fa7f9fd451ec11e0015f20c4b331a8))
+* **toolbar:** let a playing video win over a field the page left ([9524bc1](https://github.com/emindeniz99/appletv-browser/commit/9524bc14de4cb3b7ceeb05789233862dca0a40be))
+* **toolbar:** open All Tabs' held menu on New Private Tab ([43ae847](https://github.com/emindeniz99/appletv-browser/commit/43ae847256713c8a25e98f0be2b6c539273907db))
+* **video:** bring subtitles that come late into the open native player ([cec869e](https://github.com/emindeniz99/appletv-browser/commit/cec869e5ce443b278423960d9b5875d18442a219))
+* **video:** draw the 2x badge from the design tokens ([1f157ef](https://github.com/emindeniz99/appletv-browser/commit/1f157ef9acffd4efadab228eb2508e544e4756f9))
+* **video:** hand the open player subtitles that came before its pause ([34701f0](https://github.com/emindeniz99/appletv-browser/commit/34701f09932166c9c78bf9dfb3eb1f2f1213ca7e))
+* **video:** keep subtitles off after a remembered Off, as before cf83ec94 ([3f75a6b](https://github.com/emindeniz99/appletv-browser/commit/3f75a6bb411e19a8cdf33d37068408d97384e1da))
+* **video:** let a track the page shows on begin win over a remembered Off ([cf83ec9](https://github.com/emindeniz99/appletv-browser/commit/cf83ec946da22163ee99684c5d9a635307b675f6))
+* **video:** log why a page's subtitles start off in the native player ([a1ed733](https://github.com/emindeniz99/appletv-browser/commit/a1ed733163fe8378e28fa6291d6c6405fd66d1d1))
+* **video:** read a bare BR in subtitle text as a line break ([c66fe58](https://github.com/emindeniz99/appletv-browser/commit/c66fe58720915db6e9bedd2bce0a0feeecf69d94))
+* **video:** replace the subtitle readers only in frames with a video ([1bb9954](https://github.com/emindeniz99/appletv-browser/commit/1bb99547262258de2a9d66bbaac1d09861a9686a))
+* **video:** show a &lt;br&gt; in subtitle text as a line break ([aecd282](https://github.com/emindeniz99/appletv-browser/commit/aecd282b19a34763291e98f27129122790545f51))
+* **video:** start the page's default subtitle track in the player ([b69ea31](https://github.com/emindeniz99/appletv-browser/commit/b69ea315b16a8b946298b6b6143cc6d3c7d729d0))
+
+
+### Performance
+
+* **cookie-banners:** inject autoconsent only into pages it answers on ([eb046da](https://github.com/emindeniz99/appletv-browser/commit/eb046daee8390c3f9fe8a9d6e88989628b037715))
+
+
+### Reverts
+
+* **remote:** have each paired phone type the PIN, as before c6b49d8d ([92dcdaa](https://github.com/emindeniz99/appletv-browser/commit/92dcdaa0e1cf8c2d4d2b1a82b0b5bbd780c7d2aa))
+
 ## [0.6.0](https://github.com/emindeniz99/appletv-browser/compare/v0.5.1...v0.6.0) (2026-12-13)
 
 
