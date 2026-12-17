@@ -5666,7 +5666,15 @@ own AVPlayerViewController
   HLS subtitle segments (`X-TIMESTAMP-MAP`) are not. The hook wraps the
   readers, not `fetch` or `open`, so it reads no body the page did not
   read and returns the page's own promise; its replacements look like
-  WebKit's functions but for their source. It tells the bridge by an
+  WebKit's functions but for their source. It goes in only once the
+  frame has a video: the bridge sees a video's `loadstart`, or finds a
+  video at `DOMContentLoaded`, at `load` or after a click
+  (`FetchedSubtitles.whenVideo`), and tells the shim with an event of the
+  channel. A page without a video finds all four readers WebKit's own; a
+  frame with one finds them replaced from then on, beside the shim's
+  functions, and a file read before its video came is not seen
+  ([`2026-12-17-fetched-subtitle-hooks-on-every-page.md`](bugs/2026-12-17-fetched-subtitle-hooks-on-every-page.md)).
+  It tells the bridge by an
   event with a random name at the window, which the bridge stops. Each
   frame keeps its last 8 files, the newest last (`FetchedSubtitles.keep`),
   and sends them with its video (`PageVideo.fetchedFiles`). The player
