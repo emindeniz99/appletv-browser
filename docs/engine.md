@@ -1168,7 +1168,11 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   under VoiceOver each move also posts it as an announcement. It follows
   its element when the page reports a change (`PageScripts.pageChanges`),
   goes when the element does, and hides when the element is
-  scrolled off screen.
+  scrolled off screen. A new address takes it away with the page, but
+  only a new path or query counts: a new fragment is the same page
+  (`samePage`, after `PopupGuard.sameAddress`). A page that writes its
+  reading place into the fragment every few seconds lost the ring each
+  time until 2026-12-17.
 - **Select** acts only on a ring the viewer can see. With no ring on
   screen, or when the ring's element has scrolled off screen since, it only
   shows the ring on the element nearest the hidden pointer. An arrow with
@@ -1192,11 +1196,18 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   came (`LinkNavigation.added`: a player that showed its controls), the
   ring moves onto the new one nearest the hidden pointer, which sat on the
   element's middle, its play button. When the element went away and
-  neither applies, the ring moves onto the smallest target that now lies
-  under that middle (`LinkNavigation.successor`): a search button the site
-  turned into its search bar. Before 2026-12-17 the ring was simply gone,
-  and the next Select only brought it back (first-time walkthrough,
-  finding 6). A target beside the spot does not count. A ring moved in any
+  neither applies, the ring moves onto the target the page focused
+  (`LinkNavigation.focusTaken`, the scan's `fo`): YouTube's mobile site
+  turns a click on its search box into a search bar at the top of the
+  page and focuses its field, far from the box (new-user walkthrough,
+  2026-12-17, finding 2). That click also adds `#searching` to the
+  address; a new fragment does not end the look. With nothing focused,
+  it moves onto the smallest
+  target that now lies under that middle (`LinkNavigation.successor`): a
+  search button the site turned into its search bar. Before 2026-12-17 the
+  ring was simply gone, and the next Select only brought it back
+  (first-time walkthrough, finding 6). A target beside the spot does not
+  count. A ring moved in any
   of these ways takes Select only once it has shown for 0.5 s
   (`LinkNavigation.movedRingSettle`): a Select that comes sooner, perhaps
   pressed before the move could be seen, leaves it where it is.

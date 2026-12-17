@@ -1212,6 +1212,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         /// A player (`LinkTargets.Item.isPlayer`), and whether the page asked to focus it first.
         var isPlayer = false
         var isAutofocus = false
+        /// It has the page's focus now (`LinkTargets.Item.isFocused`).
+        var isFocused = false
         /// A frame's content box in page coordinates (CSS pixels from the page's top left) and
         /// the frame's own viewport width, to map the frame's answers into the page.
         var frameBox: CGRect?
@@ -1241,7 +1243,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             LinkCandidate(
                 owner: .main, index: index, rect: item.rect, isHidden: item.isHidden, isCurrent: index == top.current,
                 isTrigger: index == top.trigger, appeared: item.appeared, isPlayer: item.isPlayer,
-                isAutofocus: item.isAutofocus, frameBox: nil, frameWidth: 0)
+                isAutofocus: item.isAutofocus, isFocused: item.isFocused, frameBox: nil, frameWidth: 0)
         }
         var pictures = top.pictures
         var queue = top.frames.map { (path: $0.path, box: $0.box) }
@@ -1263,7 +1265,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                         owner: .frame(frame, path: path), index: index, rect: rect,
                         isHidden: item.isHidden || !viewport.intersects(rect), isCurrent: index == targets.current,
                         isTrigger: index == targets.trigger, appeared: item.appeared, isPlayer: item.isPlayer,
-                        isAutofocus: item.isAutofocus, frameBox: pageBox, frameWidth: width))
+                        isAutofocus: item.isAutofocus, isFocused: item.isFocused, frameBox: pageBox,
+                        frameWidth: width))
             }
             pictures += targets.pictures.map { LinkTargets.map($0, fromFrameOf: width, into: box) }
             queue += targets.frames.map { (path: $0.path, box: LinkTargets.map($0.box, fromFrameOf: width, into: box)) }

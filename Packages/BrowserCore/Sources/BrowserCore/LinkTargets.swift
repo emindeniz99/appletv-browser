@@ -25,15 +25,20 @@ public struct LinkTargets: Equatable, Sendable {
         public var appeared: Bool
         /// It has `autofocus`, or the page's focus: where the ring starts in a modal.
         public var isAutofocus: Bool
+        /// It has the page's focus now (not only `autofocus`): where the ring goes after a click
+        /// took the clicked element away (`LinkNavigation.focusTaken`).
+        public var isFocused: Bool
 
         public init(
-            rect: CGRect, isHidden: Bool = false, kind: String = "b", appeared: Bool = false, isAutofocus: Bool = false
+            rect: CGRect, isHidden: Bool = false, kind: String = "b", appeared: Bool = false, isAutofocus: Bool = false,
+            isFocused: Bool = false
         ) {
             self.rect = rect
             self.isHidden = isHidden
             self.kind = kind
             self.appeared = appeared
             self.isAutofocus = isAutofocus
+            self.isFocused = isFocused
         }
 
         /// A `<video>`, a box that holds one, or a play surface (`PageFunctions.linkTargets`).
@@ -78,7 +83,7 @@ public struct LinkTargets: Equatable, Sendable {
         self.pictures = pictures
     }
 
-    /// Parses `{vw, vh, sx, sy, items: [{l, t, r, b, o, k, a}], cur, trig, frames: [{path, l, t, w, h}],
+    /// Parses `{vw, vh, sx, sy, items: [{l, t, r, b, o, k, a, af, fo}], cur, trig, frames: [{path, l, t, w, h}],
     /// pics: [{l, t, r, b}]}`.
     /// Nil for anything else, a `wrongFrame` answer included. Items of no size and frame paths
     /// that are not paths (`FrameClickTarget.isPath`) are dropped.
@@ -99,7 +104,8 @@ public struct LinkTargets: Equatable, Sendable {
                 Item(
                     rect: rect, isHidden: Self.number(raw["o"]).map { $0 != 0 } ?? false,
                     kind: raw["k"] as? String ?? "b", appeared: Self.number(raw["a"]).map { $0 != 0 } ?? false,
-                    isAutofocus: Self.number(raw["af"]).map { $0 != 0 } ?? false))
+                    isAutofocus: Self.number(raw["af"]).map { $0 != 0 } ?? false,
+                    isFocused: Self.number(raw["fo"]).map { $0 != 0 } ?? false))
         }
         self.items = items
         current = Self.number(object["cur"]).flatMap { indexes[Int($0)] }

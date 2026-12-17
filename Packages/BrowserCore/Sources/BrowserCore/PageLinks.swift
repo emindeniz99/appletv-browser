@@ -137,7 +137,8 @@ extension PageFunctions {
     ///
     /// Each item has a kind (`k`): "f" a field, "l" a link, "m" a player (a `<video>` or
     /// `<audio controls>`, a box that clicks and holds a `<video>`, or a play surface), "b"
-    /// anything else. `af: 1` marks the element with `autofocus` or the document's focus.
+    /// anything else. `af: 1` marks the element with `autofocus` or the document's focus; `fo: 1`
+    /// only the page's focus, in its document or its shadow root.
     ///
     /// `pics` lists, apart from the items, up to 24 drawn surfaces on screen at least 40 × 16
     /// pixels: `<canvas>`, `<img>`, `<svg>`, `<video>`, `<embed>` and `<object>` elements that are
@@ -332,6 +333,10 @@ extension PageFunctions {
               if (m.k === 'b' && !isStrong && el.querySelector && el.querySelector('video')) { m.k = 'm'; }
               // The element the page asked to have focus first: where the ring starts in a modal.
               if (attr(el, 'autofocus') !== null || (el.ownerDocument && el.ownerDocument.activeElement === el)) { m.af = 1; }
+              // The page's focus now, in its document or its shadow root: after a click took the
+              // clicked element away, the ring follows the field the page focused.
+              var root = el.getRootNode ? el.getRootNode() : null;
+              if ((root && root.activeElement === el) || (el.ownerDocument && el.ownerDocument.activeElement === el)) { m.fo = 1; }
               if (big) { bigs.push({m: m, el: el}); continue; }
               items.push(m);
               els.push(el);

@@ -23,6 +23,19 @@ import Testing
 
     private func at(_ seconds: TimeInterval) -> Date { click.addingTimeInterval(seconds) }
 
+    /// The rule smart focus also uses to tell whether the page changed under the ring: a new
+    /// fragment (YouTube's #searching, a script writing the reading place) keeps the page; a new
+    /// path or query is another page.
+    @Test("The same address, the fragment aside: a new fragment is the same page, a new path or query is not")
+    func sameAddressIgnoresOnlyTheFragment() {
+        let searching = URL(string: "https://films.example/list#searching")!
+        #expect(PopupGuard.sameAddress(page, searching))
+        #expect(PopupGuard.sameAddress(searching, URL(string: "https://films.example/list#place-2")!))
+        #expect(!PopupGuard.sameAddress(page, URL(string: "https://films.example/list/two")!))
+        #expect(!PopupGuard.sameAddress(page, URL(string: "https://films.example/list?page=2")!))
+        #expect(!PopupGuard.sameAddress(page, nil))
+    }
+
     // MARK: Windows
 
     @Test("After a press on a thumbnail link, the page's ad window is refused, with the toast")

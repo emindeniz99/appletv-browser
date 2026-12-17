@@ -1136,6 +1136,19 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the cart shows the item (it showed an empty cart or the
        provider's home page before). Note the shop in private notes, not
        here. Close the cart tab without paying.
+94. **The search screen during the first launch's block lists**
+    (2026-12-17, simulator only; about five minutes;
+    [bug](bugs/2026-12-17-search-screen-blank-at-first-launch.md)). Needs
+    a fresh install, so use a build you can put back afterwards.
+    a. Delete the app, install it, open it. Within 30 s, Up to the
+       address field and Select. Note the seconds until the keyboard
+       shows. The diagnostics log's "Converting block list group" lines
+       say whether the lists were still being made.
+    b. Once the log says "Block lists ready" for the last time, Back,
+       then Select on the address field again and note the seconds. The
+       simulator, on a loaded Mac, took one to three seconds both ways
+       with the app idle; more than a second on the TV is worth a new
+       bug.
 
 ## Results
 

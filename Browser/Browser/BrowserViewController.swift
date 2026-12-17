@@ -1114,7 +1114,7 @@ final class BrowserViewController: UIViewController {
                     $0.tab === left ? (url: $0.url, candidate: $0.candidate) : nil
                 }
             }
-            let kept = tab.leftLinkFocus.flatMap { $0.url == tab.url ? $0 : nil }
+            let kept = tab.leftLinkFocus.flatMap { Self.samePage($0.url, tab.url) ? $0 : nil }
             tab.leftLinkFocus = nil
             // The shown tab was closed from the open sidebar (Close Tab on the current tab's row): the
             // tab after it is shown, but nothing was chosen, and the sidebar stays open with focus on
@@ -2554,13 +2554,16 @@ final class BrowserViewController: UIViewController {
     }
 
     /// After Select clicked the ring's element, the page may put something else there. For
-    /// about two seconds, unless the ring moves or the page goes: when the element went away and
+    /// about two seconds, unless the ring moves or the page goes (a new fragment keeps the page,
+    /// as YouTube's `#searching` does): when the element went away and
     /// something took its place (`LinkNavigation.replacement`: a play poster the page replaced
     /// with its player), the ring moves onto it, so the next Select starts the film; when the
     /// element now holds targets it did not when the ring came (a player that showed its
     /// controls), the ring moves onto the new one nearest the hidden pointer, which sat on the
     /// element's middle (its play button). Second trial, 2026-11-15. When the element went away
-    /// and neither applies, the ring goes to what now lies under that middle
+    /// and neither applies, the ring goes to the target the page focused
+    /// (`LinkNavigation.focusTaken`: a search box that opened a search bar at the top of the page;
+    /// new-user walkthrough, 2026-12-17), else to what now lies under that middle
     /// (`LinkNavigation.successor`: a search button that became the search bar; first-time
     /// walkthrough, 2026-12-16). A ring moved this way takes Select only after
     /// `LinkNavigation.movedRingSettle`.
@@ -2572,7 +2575,9 @@ final class BrowserViewController: UIViewController {
         Task {
             for wait in [0.4, 0.8, 1.6] {
                 try? await Task.sleep(for: .seconds(wait))
-                guard tab === currentTab, tab.url == url, isSmartFocus, !isPageCovered, presentedViewController == nil
+                // A new fragment is the same page: YouTube's search box adds #searching.
+                guard tab === currentTab, Self.samePage(tab.url, url), isSmartFocus, !isPageCovered,
+                    presentedViewController == nil
                 else { return }
                 // An arrow moved the ring on: nothing to follow.
                 if linkFocus != nil, linkFocusSerial != serial { return }
@@ -2616,11 +2621,14 @@ final class BrowserViewController: UIViewController {
                 ).map { shown[$0] }
             }
         }
-        // The element went away and nothing took its place: what the page put under the click (a
+        // The element went away and nothing took its place: the field the page focused (a search
+        // box that opened a search bar elsewhere), else what the page put under the click (a
         // search button that became the search bar), so the next Select acts there.
         if index == nil, current == nil {
-            index = LinkNavigation.successor(
-                of: old, candidates: rects, visible: scan.candidates.map { !$0.isHidden })
+            let visible = scan.candidates.map { !$0.isHidden }
+            index =
+                LinkNavigation.focusTaken(focused: scan.candidates.map(\.isFocused), visible: visible)
+                ?? LinkNavigation.successor(of: old, candidates: rects, visible: visible)
         }
         guard let index else { return false }
         followLinkHover(onto: scan.candidates[index], tab: tab)
@@ -2776,6 +2784,14 @@ final class BrowserViewController: UIViewController {
 
     private func scheduleLinkRefresh(after delay: TimeInterval) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.refreshLinkRing() }
+    }
+
+    /// Whether the ring's page is still the one shown: the same address, the fragment aside
+    /// (`PopupGuard.sameAddress`). YouTube's search box adds #searching, and a page that writes its
+    /// reading place into the fragment does so every few seconds; each took the ring away
+    /// (2026-12-17). A new path or query is another page, `pushState` included.
+    private static func samePage(_ a: URL?, _ b: URL?) -> Bool {
+        a == b || PopupGuard.sameAddress(a, b)
     }
 
     private func clearLinkFocus() {
@@ -5664,8 +5680,8 @@ extension BrowserViewController: BrowserTabDelegate {
         // The page under the pointer may have changed, so refresh its hover state.
         hoverNeedsCheck = true
         hoverPacer.forget()
-        // Another page: the ring's element is gone with the old one.
-        if let focus = linkFocus, focus.tab === tab, focus.url != tab.url { clearLinkFocus() }
+        // Another page: the ring's element is gone with the old one. A new fragment is not one.
+        if let focus = linkFocus, focus.tab === tab, !Self.samePage(focus.url, tab.url) { clearLinkFocus() }
         syncContent()
     }
 
