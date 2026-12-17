@@ -1,6 +1,6 @@
 # Every page can tell it is in this browser from the video bridge's names
 
-Status: open
+Status: fixed (07ee67d3, 59d540e0)
 
 Found on 2026-11-21 by the agent fixing
 [`bootstrap-names-identify-browser`](2026-11-21-bootstrap-names-identify-browser.md),

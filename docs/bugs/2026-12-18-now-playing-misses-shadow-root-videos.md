@@ -1,6 +1,6 @@
 # Now Playing and the phone miss a video in a web component's shadow root
 
-Status: open
+Status: fixed (4274f30e)
 
 Since 261d2874 the native player finds a video inside a shadow root (the
 Internet Archive's `<play-av>`,
