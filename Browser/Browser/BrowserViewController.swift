@@ -940,42 +940,79 @@ final class BrowserViewController: UIViewController {
     /// keeps running. Last, WebKit's processes are told to end; the shader cache every profile
     /// shares goes once they have, and the next browser makes no web view before that
     /// (`WebKitProcesses`). The caller replaces the root view controller afterwards.
+    ///
+    /// Each step that waits gets at most `ProfileLeave.Step.limit`; past it the switch goes on
+    /// without that answer (`leaveStepTimedOut`), so a dismissal or a WebKit call that never
+    /// answers cannot hold the switch (docs/bugs/2026-12-01-profile-switch-old-audio.md).
     func leaveProfile() async {
-        for step in ProfileLeave.steps {
-            switch step {
-            case .silence:
-                silenceForLeave()
-            case .dismissScreens:
-                // A screen already on its way out (the native player, which its end dismissed)
-                // would never call back on a second dismissal.
-                if let presented = presentedViewController, !presented.isBeingDismissed {
-                    await withCheckedContinuation { continuation in
-                        dismiss(animated: false) { continuation.resume() }
-                    }
+        await ProfileLeave.run { [self] step in
+            await performLeave(step)
+        } timedOut: { [self] step in
+            leaveStepTimedOut(step)
+        }
+    }
+
+    private func performLeave(_ step: ProfileLeave.Step) async {
+        switch step {
+        case .silence:
+            silenceForLeave()
+        case .dismissScreens:
+            // A screen already on its way out (the native player, which its end dismissed)
+            // would never call back on a second dismissal.
+            if let presented = presentedViewController, !presented.isBeingDismissed {
+                await withCheckedContinuation { continuation in
+                    dismiss(animated: false) { continuation.resume() }
                 }
-            case .readSessionStorage:
-                for tab in tabManager.tabs where tab.webView != nil && !tab.isPrivate {
-                    await tab.refreshSessionStorage()
-                }
-            case .save:
-                tabManager.saveSession()
-                library.saveNow()
-                BrowserStore.shared.flush()
-            case .backUpCookies:
-                await CookieVault.backUpNow()
-            case .closeTabs:
-                for task in observations { task.cancel() }
-                observations = []
-                notificationObservers = []
-                tabObservation?.cancel()
-                idleTabTimer?.invalidate()
-                tabManager.closeForProfileSwitch()
-                mediaUpdate += 1
-                _ = mediaCenter.update(tab: nil, webKitState: nil, isAppActive: true, isNativePlayerShown: false)
-                removePrivacyCover()
-            case .endProcesses:
-                WebKitProcesses.beginEnding()
             }
+        case .readSessionStorage:
+            // All at once, so a page that never answers costs only its own tab's newest copy.
+            let reads = tabManager.tabs.filter { $0.webView != nil && !$0.isPrivate }.map { tab in
+                Task { await tab.refreshSessionStorage() }
+            }
+            for read in reads { await read.value }
+        case .save:
+            tabManager.saveSession()
+            library.saveNow()
+            BrowserStore.shared.flush()
+        case .backUpCookies:
+            await CookieVault.backUpNow()
+        case .closeTabs:
+            for task in observations { task.cancel() }
+            observations = []
+            notificationObservers = []
+            tabObservation?.cancel()
+            idleTabTimer?.invalidate()
+            tabManager.closeForProfileSwitch()
+            mediaUpdate += 1
+            _ = mediaCenter.update(tab: nil, webKitState: nil, isAppActive: true, isNativePlayerShown: false)
+            removePrivacyCover()
+        case .endProcesses:
+            WebKitProcesses.beginEnding()
+        }
+    }
+
+    /// A step of the leave did not answer within its limit; the switch goes on without it. What it
+    /// still waits for runs on and may answer later, after the next profile is active, so each
+    /// late answer is made harmless here or where it lands.
+    private func leaveStepTimedOut(_ step: ProfileLeave.Step) {
+        let limit = step.limit.map { "\($0.components.seconds) s" } ?? "its limit"
+        switch step {
+        case .dismissScreens:
+            Diagnostics.log(
+                .storage, "Profile leave: the screens over the page did not close within \(limit); left anyway")
+        case .readSessionStorage:
+            // A late answer finds its tab closed (`refreshSessionStorage` checks the web view) and
+            // is dropped; the save kept the copy read before.
+            Diagnostics.log(
+                .storage, "Profile leave: no session storage from WebKit within \(limit); saved the last copy")
+        case .backUpCookies:
+            // The read still waiting never writes: by then the profile may be deleted, and a late
+            // write would bring its copy back.
+            CookieVault.abandonBackup()
+            Diagnostics.log(
+                .storage, "Profile leave: WebKit's cookies not read within \(limit); the Keychain copy stays as it was")
+        case .silence, .save, .closeTabs, .endProcesses:
+            break
         }
     }
 

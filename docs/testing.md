@@ -319,6 +319,12 @@ for something that should happen, a wait with a budget only a hang reaches
 (`poll(until:)` in RemoteServerTests, a minute) that returns as soon as it
 does. A check that nothing arrives waits out a short window instead
 (`RawClient.arrived(within:)`); a starved run only makes it longer.
+A suite's `.timeLimit` catches a hang only when the test can stop: Swift
+Testing records the limit and cancels the test, then waits for its tasks,
+and a task suspended in a continuation that nothing resumes never ends
+(measured 2026-12-17, a run that hung 7 minutes past its 1-minute limit).
+A stand-in for a callback that never comes resumes on cancellation
+(`withTaskCancellationHandler`), as `ProfileLeaveTests` does.
 `mise run lint:wall-time` (in `mise run lint`) fails on an `#expect` or
 `#require` that compares elapsed wall time with a bound; a deliberate one
 carries `// wall-time-ok: <why>` on its line or the line above.

@@ -536,7 +536,14 @@ What a switch does, in order:
    switch from the phone, iCloud or a deletion takes the same step.
 3. The current profile's session is saved (`SaveSchedule`'s immediate
    save), its tab session storage read from the live tabs, its cookie
-   backup written.
+   backup written. Each wait has a limit (`ProfileLeave.Step.limit`: 2 s
+   for the screens to close, 3 s for the session storage, 3 s for the
+   cookies). Past it the switch goes on and the log says which wait gave
+   up: a tab that did not answer keeps the session storage read before, and
+   the Keychain keeps its last cookie copy, which a late answer never
+   overwrites. Until 2026-12-17 a wait that never ended held the switch
+   ([bug](../bugs/2026-12-01-profile-switch-old-audio.md), "The leave's
+   waits").
 4. Every tab closes, private ones included (`BrowserTab.close`): its web
    view goes and WebKit closes its page at once
    ([`engine.md`](../engine.md#closing-a-page)). The private store is
