@@ -1267,6 +1267,13 @@ enters frames from other origins itself and sends `pointerdown`,
 `mousedown`, `mouseup` and `click` with `isTrusted` true.
 
 - Fields, sign-in forms and `<select>` keep the browser's prompt, as before.
+  The option chosen there still reaches the page as the script's untrusted
+  `change`: WebKit's select-menu-item interaction can name the `<select>`
+  (a text extraction gives its node identifier), but tvOS 27.2's WebKit
+  only sets the value by `value` attribute and sends no `input` or `change`
+  event. WebKit made it choose by label and send trusted events on
+  2026-12-03 (`328554@main`); a tvOS whose WebKit has that can take it
+  ([bug](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md)).
 - The second click of a double click is the script's: WebKit's click has
   `detail` 1 and sends no `dblclick`.
 - A WebKit without the three classes (`WebKitWebViewInteraction`,

@@ -1,11 +1,13 @@
 # AdGuard Popup Blocker's notice ignores the remote: no button does anything
 
-Status: open
+Status: open. The buttons work since Trusted Clicks became the default
+(2026-12-17); the Options menu waits for a tvOS whose WebKit sends a
+trusted `change` (below).
 
 Found on 2026-12-17 while checking tracked-source idea 4
 ([`research/2026-12-17-tracked-sources.md`](../research/2026-12-17-tracked-sources.md),
 from wBlock `f9090fb`), in the simulator and on the Apple TV (tvOS
-27.2.1, build `69fdd60a`). Results: device checklist item 90.
+27.2.1, build `69fdd60a`). Results: device checklist item 92.
 
 ## What happened
 
@@ -57,22 +59,37 @@ the mouse handlers). Our events are not trusted:
   never trusted, Trusted Clicks or not. So no menu choice works in any
   setting.
 
-## What a fix could be
+## Fixes
 
-Not built; each part needs a decision or a measurement.
+- **The buttons: fixed.** The owner turned Trusted Clicks on by default
+  for every profile on 2026-12-17 (docs/engine.md, Trusted clicks).
+  `TrustedClickTests.testClicksAreTrustedByDefault` fails without that.
+- **The menu: not possible on tvOS 27.2.** WebKit has a route for a
+  `<select>`: `_WKTextExtractionInteraction` with the select-menu-item
+  action (2, the private interface Trusted Clicks and Hover use), aimed at
+  the node identifier a text extraction gives
+  (`-[WKWebView _extractDebugTextWithConfiguration:completionHandler:]`,
+  interactive nodes, a 4-point rect at the pointer). Tried in the tvOS
+  27.2 simulator on test page `/trusted-select`, whose `change` handler
+  acts only on a trusted event:
+  - The extraction works and names the select (`select uid=371 …
+    id=target`).
+  - Asked for the option's label ("First"), the interaction failed with
+    "'First' not found inside the target node", and the browser's script
+    choice followed (`trusted=false`).
+  - Asked for the option's value ("first"), it reported success and the
+    select showed First, but the page got no `change` at all.
 
-- **The menu.** WebKit has a trusted route for a `<select>`:
-  `_WKTextExtractionInteraction` with the select-menu-item action (2, the
-  same private interface Trusted Clicks and Hover use). In WebKit's
-  `TextExtraction.cpp` it matches the option by label or value, then calls
-  `HTMLSelectElement::optionSelectedByUser` under a
-  `UserGestureIndicator`, so `input` and `change` arrive trusted and the
-  handler may open a window. It needs the select's node identifier from a
-  text extraction; unlike click and hover it has no location branch
-  ("Missing nodeIdentifier"). Not tried on tvOS.
-- **The buttons.** Trusted Clicks is off by default on purpose (private
-  API, new in tvOS 27). Turning it on, or using WebKit's click for
-  buttons inside an add-on's own frame, is the owner's call.
+  That matches WebKit's history: until `328554@main` (2026-12-03, "Make
+  the `selectMenuItem` text extraction action more lenient") the action
+  called `HTMLSelectElement::setValue()`, which matches only `value`,
+  sends no `input` or `change`, and on no match clears the selection and
+  falls back to a click searching for the text. Since that commit it
+  matches the label too and calls `optionSelectedByUser` under a
+  `UserGestureIndicator`, so `input` and `change` arrive trusted. tvOS
+  27.2 has the old code, so nothing was shipped: a value-only route would
+  change the menu without telling the page. Retry on a tvOS whose WebKit
+  has `328554@main`, with `/trusted-select` as the test.
 - **After that, still unchecked:** Show and Manage preferences call
   `window.open` from the `change` handler. Our pop-up rule lets a window
   through within 2 s of a click (docs/engine.md, Pop-ups and tab-unders);
