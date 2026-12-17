@@ -143,6 +143,7 @@ def index(handler, query):
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
             ("/popup-window", "Pop-up window: a sign-in button whose window posts back to window.opener and closes itself (?kind=blank: window.open('') then a move; ?other=1: the window on the server's other name; ?auto=1: opened at load, no click)"),
+            ("/popup-form", "Pop-up form: a Pay button whose form posts into a new window (?target=_blank or a name such as shop; ?rel=opener, noopener or noreferrer; ?auto=1: submitted at load, no click)"),
             ("/popup-guard?kind=ad", "Pop-up guard: a thumbnail link whose click opens an ad window (?kind=ad-cancel, blank, own, button, tabunder, tabunder-same)"),
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
             ("/heavy", "Heavy JavaScript"),
@@ -1612,6 +1613,73 @@ def popup_window_child(handler, query):
         f"if (opener) {{ opener.postMessage('signed-in', {json.dumps(target)});"
         " document.getElementById('state').textContent = 'Answered the opener'; }"
         "setTimeout(function () { window.close(); }, 1000);</script>",
+    )
+
+
+@route("/popup-form")
+def popup_form(handler, query):
+    # A payment form that posts into a new window (docs/engine.md, New windows), as a payment
+    # provider's cart button does: a big Pay button in the middle, where the pointer starts,
+    # submits a POST form with ?target= (default _blank; a name such as `shop` names a window that
+    # does not exist yet) and ?rel= (opener, noopener, noreferrer, or none) to the server's other
+    # name, another origin as a payment provider is. The window's page, /popup-form/target, puts
+    # the request it got (method, body, referer) in the server log (/popup-form/state) and reports
+    # whether it has window.opener; with one it posts "posted" back. This page reports `page`,
+    # `submitted`, the `message`, and its visibility changes. GET /popup-form/state lists the
+    # reports, ?reset=1 empties it. ?auto=1 submits the form at load, without a click (the pop-up
+    # rules refuse it). Until the browser returned WebKit's view for a form's window, the window
+    # was a tab that loaded the address itself, so the POST arrived as a GET with no body.
+    target = query.get("target", ["_blank"])[0]
+    rel = query.get("rel", [""])[0]
+    auto = query.get("auto", [""])[0] == "1"
+    action = f"//{other_host(handler)}:{handler.server.server_port}/popup-form/target"
+    center = "position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px; padding:40px"
+    form = (
+        f'<form id=cart method=post action="{html.escape(action)}" target="{html.escape(target)}"'
+        + (f' rel="{html.escape(rel)}"' if rel else "")
+        + '><input type=hidden name=item value="remote-batteries"><input type=hidden name=qty value="2">'
+        f'<button id=pay style="{center}">Pay</button></form>'
+    )
+    script = (
+        "<script>function report(q) { fetch('/popup-form/report?' + q, {keepalive: true}); }"
+        "var cart = document.getElementById('cart');"
+        "cart.addEventListener('submit', function () { report('kind=submitted'); });"
+        "window.addEventListener('message', function (e) {"
+        "report('kind=message&data=' + encodeURIComponent(String(e.data))); });"
+        "document.addEventListener('visibilitychange', function () { report('kind=' + document.visibilityState); });"
+        + ("report('kind=submitted'); cart.submit();" if auto else "")
+        + "report('kind=page');</script>"
+    )
+    return page(
+        "Pop-up form",
+        form + script + "<p>Expect: Select on Pay opens a new tab that reads \"Received POST item=remote-batteries"
+        "&amp;qty=2\". It has window.opener only with ?rel=opener or a named ?target=. The reports read "
+        "request method=POST, child opener=null (opener=object and message data=posted with rel=opener).</p>",
+    )
+
+
+@route("/popup-form/target")
+def popup_form_target_get(handler, query):
+    return popup_form_target(handler, "GET", urlparse(handler.path).query)
+
+
+def popup_form_target(handler, method, body):
+    # The window of /popup-form: logs the request it came with, then reports its opener and, with
+    # one, posts "posted" to it.
+    entry = {
+        "kind": "request",
+        "method": method,
+        "body": body,
+        "referer": handler.headers.get("Referer") or "",
+        "at": str(round(time.time(), 2)),
+    }
+    STATE.setdefault("popup-form", []).append(entry)
+    return page(
+        "Pop-up form: payment",
+        f"<p id=state>Received {html.escape(method)} {html.escape(body)}</p><script>"
+        "var opener = window.opener;"
+        "fetch('/popup-form/report?kind=child&opener=' + (opener ? 'object' : 'null'), {keepalive: true});"
+        "if (opener) { opener.postMessage('posted', '*'); }</script>",
     )
 
 
@@ -7155,6 +7223,14 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("popup-window", None)
             return self.send(200, json.dumps(STATE.get("popup-window", [])), "application/json")
+        if url.path == "/popup-form/report":
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
+            STATE.setdefault("popup-form", []).append(entry)
+            return self.send(204, "")
+        if url.path == "/popup-form/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("popup-form", None)
+            return self.send(200, json.dumps(STATE.get("popup-form", [])), "application/json")
         if url.path == "/popup-guard/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
             STATE.setdefault("popup-guard", []).append(entry)
@@ -7568,6 +7644,9 @@ class Handler(BaseHTTPRequestHandler):
             if kind.startswith("multipart/form-data"):
                 return self.send(200, kind.split(";")[0] + ";" + str(len(data)), "text/plain")
             return self.send(200, data, "application/octet-stream")
+        if path == "/popup-form/target":
+            # The form of /popup-form, posted into its window.
+            return self.send(200, popup_form_target(self, "POST", self.rfile.read(length).decode()))
         form = parse_qs(self.rfile.read(length).decode())
         if path == "/login":
             return self.sign_in(form.get("user", [""])[0])

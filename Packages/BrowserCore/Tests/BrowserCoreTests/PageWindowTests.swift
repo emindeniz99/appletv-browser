@@ -10,33 +10,61 @@ import Testing
 
     @Test("A window.open the rules let through after a click is a real window, a blank one too")
     func scriptedIsAWindow() {
-        #expect(PageWindow.opening(site, scripted: true, inBackground: false, inNewTab: true) == .window)
-        #expect(PageWindow.opening(nil, scripted: true, inBackground: false, inNewTab: true) == .window)
+        #expect(PageWindow.opening(site, source: .script, inBackground: false, inNewTab: true) == .window)
+        #expect(PageWindow.opening(nil, source: .script, inBackground: false, inNewTab: true) == .window)
         #expect(
-            PageWindow.opening(URL(string: "about:blank"), scripted: true, inBackground: false, inNewTab: true)
+            PageWindow.opening(URL(string: "about:blank"), source: .script, inBackground: false, inNewTab: true)
                 == .window)
     }
 
-    @Test("A target=_blank link or form keeps opening as a tab of its own, without an opener")
+    @Test("A target=_blank link keeps opening as a tab of its own, without an opener")
     func linkIsATab() {
         #expect(
-            PageWindow.opening(site, scripted: false, inBackground: false, inNewTab: true)
+            PageWindow.opening(site, source: .link, inBackground: false, inNewTab: true)
                 == .tab(site, inBackground: false))
+    }
+
+    /// A tab that loads the form's address itself sends a GET with no body: a payment provider's
+    /// cart button posted into a new window and the cart stayed empty (until 2026-12-17).
+    @Test("A form posted into a new window after a click is a real window, so WebKit sends its body")
+    func formIsAWindow() {
+        let checkout = URL(string: "https://pay.example/cart")!
+        #expect(PageWindow.opening(checkout, source: .form, inBackground: false, inNewTab: true) == .window)
+    }
+
+    @Test("A form's window no click asked for, or with new tabs off, opens as before")
+    func formFallsBackAsBefore() {
+        let checkout = URL(string: "https://pay.example/cart")!
+        #expect(
+            PageWindow.opening(checkout, source: .form, inBackground: true, inNewTab: true)
+                == .tab(checkout, inBackground: true))
+        #expect(PageWindow.opening(checkout, source: .form, inBackground: false, inNewTab: false) == .sameTab(checkout))
+    }
+
+    @Test("The source of a window comes from WebKit's navigation type")
+    func sourceFromNavigationType() {
+        #expect(PageWindow.Source(NavigationKind(webKitValue: -1)) == .script)
+        #expect(PageWindow.Source(NavigationKind(webKitValue: 1)) == .form)
+        #expect(PageWindow.Source(NavigationKind(webKitValue: 4)) == .form)
+        #expect(PageWindow.Source(NavigationKind(webKitValue: 0)) == .link)
+        // A value WebKit may add later counts as `other`, so as a script's window: the pop-up
+        // rules still decide, and a window is what a script's request gets.
+        #expect(PageWindow.Source(NavigationKind(webKitValue: 9)) == .script)
     }
 
     @Test("A window no click asked for (Pop-ups Allow) stays an address that loads when shown")
     func backgroundStaysAnAddress() {
         #expect(
-            PageWindow.opening(site, scripted: true, inBackground: true, inNewTab: true)
+            PageWindow.opening(site, source: .script, inBackground: true, inNewTab: true)
                 == .tab(site, inBackground: true))
         // A blank one has no address to keep.
-        #expect(PageWindow.opening(nil, scripted: true, inBackground: true, inNewTab: true) == .nothing)
+        #expect(PageWindow.opening(nil, source: .script, inBackground: true, inNewTab: true) == .nothing)
     }
 
     @Test("Open Pop-ups in New Tabs off loads the address in the tab itself; a blank window opens nothing")
     func sameTab() {
-        #expect(PageWindow.opening(site, scripted: true, inBackground: false, inNewTab: false) == .sameTab(site))
-        #expect(PageWindow.opening(nil, scripted: true, inBackground: false, inNewTab: false) == .nothing)
+        #expect(PageWindow.opening(site, source: .script, inBackground: false, inNewTab: false) == .sameTab(site))
+        #expect(PageWindow.opening(nil, source: .script, inBackground: false, inNewTab: false) == .nothing)
     }
 
     @Test("Web addresses and blank windows reach the pop-up rules; other schemes never do")

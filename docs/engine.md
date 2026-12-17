@@ -395,8 +395,9 @@ What keeps its web view however long it waits:
   is open (`TabOpeners.hasOpenWindow`, kind `window`): a sign-in or
   payment page in the window finishes, and the page that opened it is
   still there, with its state, when Back on the window's first page
-  closes it. A `target=_blank` link or form does not count: other
-  browsers open those without an opener (`noopener`), and a tab the user
+  closes it. A form's window counts too (New windows, below). A
+  `target=_blank` link does not: other browsers open those without an
+  opener (`noopener`), and a tab the user
   opened from the link menu is theirs, not the page's. TV Bro spares such
   a tab for the same reason (`fac7dd5`, idea only).
 
@@ -514,14 +515,25 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
     must not close it. A window's tab whose web view an idle tab or a
     memory warning freed loads its page again in a view of its own,
     without the opener.
-  - A `target=_blank` link or form still opens as a tab that loads the
-    address itself, without an opener, as other browsers open those
-    (`noopener`); a form's POST body becomes a GET there. A window This
-    Site > Pop-ups > Allow lets through without a click stays such a tab
-    in the background, which loads when shown, so a page that opens
-    itself again cannot fill the memory. With Settings > Open Pop-ups in
-    New Tabs off, the address loads in the tab itself, and a blank window
-    opens nothing. Before 2026-12-17 every window was such a tab, and
+  - A form whose target is a new window (`target=_blank`, or the name of a
+    window that does not exist yet) is a real window too, since
+    2026-12-17 (`PageWindow.Source.form`, from WebKit's navigation type):
+    WebKit posts the form, body included, into the view, and gives or
+    withholds `window.opener` by the form's `rel` as the HTML standard says
+    (`_blank` implies `noopener` unless `rel=opener`; `noreferrer` also
+    drops the `Referer`). A payment provider's legacy cart button posts
+    into a named window this way
+    ([research](research/2026-12-17-form-popup-windows.md)); before, its
+    POST arrived as a GET with no body. Its tab has opener kind `window`
+    whether WebKit gave it an opener or not: the browser cannot tell.
+  - A `target=_blank` link still opens as a tab that loads the address
+    itself, without an opener, as other browsers open those (`noopener`).
+    A window This Site > Pop-ups > Allow lets through without a click
+    stays such a tab in the background, which loads when shown, so a page
+    that opens itself again cannot fill the memory. With Settings > Open
+    Pop-ups in New Tabs off, the address loads in the tab itself, and a
+    blank window opens nothing. In both, a form's POST arrives as a GET
+    with no body. Before 2026-12-17 every window was such a tab, and
     `window.open` returned null.
   - The phone remote lists a window's tab as any other tab.
 

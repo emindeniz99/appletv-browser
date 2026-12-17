@@ -5429,7 +5429,8 @@ final class BrowserViewController: UIViewController {
 extension BrowserViewController: BrowserTabDelegate {
     /// A link a private tab opens in a new tab stays private. A `window.open` tab is its opener's
     /// window, which keeps the opener's web view while it is open (`TabOpeners.hasOpenWindow`); a
-    /// `target=_blank` link or form opens without an opener in other browsers (`noopener`).
+    /// `target=_blank` link opens without an opener in other browsers (`noopener`). A form comes
+    /// here only when it could not get a real window (`PageWindow.opening`).
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool, scripted: Bool) {
         tabManager.newTab(
             url: url, select: !inBackground, after: tab, isPrivate: tabManager.opensPrivate(.link, from: tab),
@@ -5437,8 +5438,10 @@ extension BrowserViewController: BrowserTabDelegate {
         toast.show(String(localized: "Opened in New Tab"))
     }
 
-    /// A page's window with `window.opener` (`PageWindow`): its tab is shown at once, as the
-    /// window a sign-in waits on, and is the opener's window like the tab above.
+    /// A page's window with `window.opener` (`PageWindow`), or a form's window: its tab is shown at
+    /// once, as the window a sign-in or a payment waits on, and is the opener's window like the tab
+    /// above. A form's window counts as one whether WebKit gave it an opener or not: a named target
+    /// or `rel=opener` has one, and the browser cannot tell which.
     func tab(_ tab: BrowserTab, opensWindowWith configuration: WebKitWebViewConfiguration, url: URL?)
         -> BrowserWebView?
     {
