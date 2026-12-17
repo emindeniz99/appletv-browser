@@ -19,9 +19,11 @@ What was read before it came in (2026-11-07):
   `@resource`, gives an empty address, and the alert uses a system font.
 - Network: `flushPageCache()` sends one `GET` of the page's own address with
   `no-cache` headers when its instance id or its lists change. Its alert's
-  settings button opens `https://popupblocker.adguard.com/release/v1/options.html`
-  with `window.open`, which the browser's own pop-up rule lets through only
-  as the answer to that click. On that options page (and its two mirrors) it
+  Options menu has Manage preferences, which opens
+  `https://popupblocker.adguard.com/release/v1/options.html` with
+  `window.open`. The alert takes only trusted events, so none of its
+  controls answers the remote yet
+  (`docs/bugs/2026-12-17-popup-blocker-notice-ignores-remote.md`). On that options page (and its two mirrors) it
   blocks nothing and hands the page an `optionsApi` with its lists.
 - No `eval`, `new Function`, `GM_xmlhttpRequest` or script elements in the
   code path that runs on WebKit (the `<script>` path is for Firefox's

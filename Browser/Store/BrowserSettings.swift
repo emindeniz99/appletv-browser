@@ -260,8 +260,9 @@ final class BrowserSettings {
         }
     }
     /// Trusted Clicks: WebKit clicks at the pointer as the user (`TrustedClick`), so a site that
-    /// checks `isTrusted` takes the click. Off by default: it rests on private WebKit API that has
-    /// only been tried in the simulator (docs/research/2026-11-09-trusted-click.md).
+    /// checks `isTrusted` takes the click. On by default since 2026-12-17 (the owner's call, after
+    /// it worked on the Apple TV); a profile that turned it off keeps it off, since only the
+    /// registered default changed. A click WebKit refuses falls back to the script's.
     var trustedClicks: Bool { didSet { defaults.set(trustedClicks, forKey: Keys.trustedClicks) } }
     /// Hover: WebKit moves its own mouse to the pointer (`PointerHover`), so menus, tooltips and
     /// player controls that open under a mouse open under the pointer. On by default, as a mouse
@@ -413,7 +414,7 @@ final class BrowserSettings {
             Keys.rememberAudioLanguage: true,
             Keys.rememberSpeed: RememberSpeed.perSite.rawValue,
             Keys.blockAllCookies: false,
-            Keys.trustedClicks: false,
+            Keys.trustedClicks: true,
             Keys.pageHover: true,
             Keys.pictureText: false,
             Keys.readerTheme: ReaderTheme.automatic.rawValue,

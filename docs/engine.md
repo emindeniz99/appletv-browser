@@ -614,8 +614,11 @@ the client world, as the click always has), so the page sees neither the
 lookup nor its answer and cannot move the link between the two. The window
 request reaches the browser during the second run, after the link is
 known. With Trusted Clicks the lookup is the same, but WebKit sends the
-click, so the browser cannot read whether the page cancelled it, and does
-not open a cancelled link itself.
+click. On a link the lookup also adds a capture listener for `click` to
+the link's window in the browser's world, which keeps the event; once
+WebKit's click is done, `PageScripts.clickCancelled` reads
+that event's `defaultPrevented`. When the listener saw nothing, the
+browser cannot tell and does not open a cancelled link itself.
 
 Known limits:
 
@@ -1287,7 +1290,7 @@ WebKit's own mouse move, so its events are trusted.
 
 ### Trusted clicks
 
-Settings > Siri Remote > Trusted Clicks (per profile, off by default) has
+Settings > Siri Remote > Trusted Clicks (per profile, on by default) has
 WebKit click at the pointer as the user would. The click script runs
 without dispatching (`PageScripts.click(…, dispatch: false)`); when it
 found a button, a link, a checkbox or a frame from another origin
@@ -1299,6 +1302,13 @@ enters frames from other origins itself and sends `pointerdown`,
 `mousedown`, `mouseup` and `click` with `isTrusted` true.
 
 - Fields, sign-in forms and `<select>` keep the browser's prompt, as before.
+  The option chosen there still reaches the page as the script's untrusted
+  `change`: WebKit's select-menu-item interaction can name the `<select>`
+  (a text extraction gives its node identifier), but tvOS 27.2's WebKit
+  only sets the value by `value` attribute and sends no `input` or `change`
+  event. WebKit made it choose by label and send trusted events on
+  2026-12-03 (`328554@main`); a tvOS whose WebKit has that can take it
+  ([bug](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md)).
 - The second click of a double click is the script's: WebKit's click has
   `detail` 1 and sends no `dblclick`.
 - A WebKit without the three classes (`WebKitWebViewInteraction`,
@@ -1308,8 +1318,12 @@ enters frames from other origins itself and sends `pointerdown`,
 - In the simulator, 20 of 20 clicks on `/trusted-click` were trusted, half
   of them in a frame from another origin, on a scrolled page and at 150%
   page zoom too. The touch routes other browsers tried crash the app on
-  tvOS 27.2 ([research](research/2026-11-09-trusted-click.md)). Not yet
-  tried on an Apple TV.
+  tvOS 27.2 ([research](research/2026-11-09-trusted-click.md)). On the
+  Apple TV (tvOS 27.2.1) it closed AdGuard Popup Blocker's notice, which
+  ignores the script's click.
+- Off by default until 2026-12-17, when the owner turned it on for every
+  profile after that first run on the TV. Only the registered default
+  changed: a profile that turned it off keeps it off.
 
 ### Hover
 
@@ -4551,7 +4565,11 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   (click hijacking), which the gate lets through because they follow a
   click. Checked in the simulator with `/popups?hijack=1`: its notice showed
   and `window.open` returned its stand-in window; `/popups` still opened
-  one tab per click. AdGuard Extra is listed and installed from AdGuard's
+  one tab per click. Its notice's buttons and Options menu answer only
+  trusted events: the buttons work with Trusted Clicks (on by default), the
+  Options menu with no setting, since a `<select>` choice reaches the page
+  as an untrusted `change`
+  ([bug](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md)). AdGuard Extra is listed and installed from AdGuard's
   server (see [`SOURCES.md`](SOURCES.md)).
 
 How well real scripts run, measured with 30 from Greasy Fork:

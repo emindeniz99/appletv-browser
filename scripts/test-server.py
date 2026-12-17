@@ -186,6 +186,7 @@ def index(handler, query):
             ("/agent", "What the browser says it is: navigator.userAgent, platform, maxTouchPoints, userAgentData and the User-Agent and Client Hints headers, in the page and in another origin's frame"),
             ("/languages", "Which languages the browser tells sites: Accept-Language on the page, another origin's frame, an image, a fetch and a worker's fetch, and navigator.languages in each"),
             ("/trusted-click", "Whether a click counts as the user's: isTrusted, user activation and window.open, in the page and in another origin's frame"),
+            ("/trusted-select", "Whether a choice in a menu counts as the user's: a change handler that ignores untrusted events"),
             ("/hover", "Hover: a CSS menu, a mouseenter menu, a tooltip, a player whose controls show on mousemove, and another origin's frame"),
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
@@ -5856,6 +5857,35 @@ def trusted_click(handler, query):
         f"<script>{trusted_click_script('main', query)}"
         + ("addEventListener('load', function() { setTimeout(function() { scrollTo(0, 400); }, 300); });" if tall else "")
         + "</script></body></html>"
+    )
+
+
+@route("/trusted-select")
+def trusted_select(handler, query):
+    # Does a choice in a <select> count as the user's? Like AdGuard Popup Blocker's notice, the
+    # page's change handler acts only on a trusted event. The select sits where the pointer
+    # starts; each change reports to /trusted-click/state (`kind=report`, `what=select`) with
+    # isTrusted, the value, user activation and whether the handler acted. ?open=1 also asks for
+    # a window from the handler, as the notice's "Show" does (`open=window|null`, and the window
+    # loads /trusted-click/popup).
+    open_window = "true" if query.get("open", ["0"])[0] == "1" else "false"
+    return page(
+        "Trusted select",
+        "<select id=target style='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);"
+        "font-size:40px;padding:20px'>"
+        "<option value=none disabled selected>Choose</option><option value=first>First</option>"
+        "<option value=second>Second</option></select>"
+        "<p>The change handler ignores an untrusted event, as AdGuard Popup Blocker's notice does. "
+        "Each change reports to <code>/trusted-click/state</code>.</p>"
+        "<script>var target = document.getElementById('target');"
+        "target.addEventListener('change', function (e) {"
+        "  var ua = navigator.userActivation, active = ua ? ua.isActive : 'none', opened = 'skip';"
+        f"  if (e.isTrusted && {open_window}) {{"
+        "    try { opened = window.open('/trusted-click/popup?where=select') ? 'window' : 'null'; }"
+        "    catch (err) { opened = 'threw'; } }"
+        "  fetch('/trusted-click/report?what=select&trusted=' + e.isTrusted + '&value=' + target.value +"
+        "    '&active=' + active + '&acted=' + (e.isTrusted ? 1 : 0) + '&open=' + opened);"
+        "});</script>",
     )
 
 
