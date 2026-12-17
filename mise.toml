@@ -3,7 +3,7 @@
 # Xcode is pinned in .xcode-version, Python in .python-version.
 [tools]
 bun = "1.4.5"
-uv = "0.13.13"
+uv = "0.13.14"
 
 [settings]
 idiomatic_version_file_enable_tools = ["python"]
