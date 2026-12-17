@@ -1,7 +1,7 @@
 """Every pinned dependency of this repository, and with `check` the newest release of each.
 
     python -I docs/research/2026-12-08-dependencies/deps.py list              (no network)
-    python -I docs/research/2026-12-08-dependencies/deps.py check [--today YYYY-MM-DD]
+    python -I docs/research/2026-12-08-dependencies/deps.py check [--today YYYY-MM-DD] [--days N]
 
 `list` reads the pins from the files that hold them: mise.toml's [tools], .xcode-version,
 .python-version, the workflows' `uses:` lines and the mise version they pass, every Package.swift
@@ -12,7 +12,8 @@ vendored later shows up here instead of being missed.
 
 `check` asks each package's own registry (npm, PyPI, GitHub releases, GitLab, xcodereleases.com,
 endoflife.date) for its newest stable release and when it came out, applies the repository's rule
-that a release waits seven days before it is pinned (AGENTS.md), and asks OSV, and for a package
+that a release waits seven days before it is pinned (AGENTS.md; `--days` shortens or lengthens the
+wait for one round the owner chose), and asks OSV, and for a package
 released on GitHub its repository's own advisories, which of them cover each pinned version. It
 reads, never installs, and changes no file.
 
@@ -264,12 +265,12 @@ def version_key(version):
     return tuple(int(n) for n in re.findall(r"\d+", version))
 
 
-def waits_until(release):
+def waits_until(release, wait=WAIT):
     """When a release passes the seven-day rule, as text; an undated one never does by itself."""
-    return f"{release[1] + WAIT:%Y-%m-%d %H:%M}Z" if release[1] else "a date it does not carry (check by hand)"
+    return f"{release[1] + wait:%Y-%m-%d %H:%M}Z" if release[1] else "a date it does not carry (check by hand)"
 
 
-def verdict(pinned, releases, now):
+def verdict(pinned, releases, now, wait=WAIT):
     """The newest stable release, the newest one at least seven days old, and what that means for
     the pin. A release with no date never counts as old enough."""
     stable = [r for r in releases if r[2]]
@@ -277,12 +278,12 @@ def verdict(pinned, releases, now):
         return None, None, "no stable release found"
     if all(re.fullmatch(r"[0-9a-f]{7,40}", r[0]) for r in stable):  # commits: newest by date
         newest = max(stable, key=lambda r: r[1] or datetime.datetime.min.replace(tzinfo=datetime.UTC))
-        eligible = newest if newest[1] and newest[1] <= now - WAIT else None
+        eligible = newest if newest[1] and newest[1] <= now - wait else None
         if newest[0].startswith(pinned) or pinned.startswith(newest[0]):
             return newest, eligible, "current"
-        return newest, eligible, "behind" if eligible else f"behind; newest waits until {waits_until(newest)}"
+        return newest, eligible, "behind" if eligible else f"behind; newest waits until {waits_until(newest, wait)}"
     newest = max(stable, key=lambda r: version_key(r[0]))
-    old_enough = [r for r in stable if r[1] and r[1] <= now - WAIT]
+    old_enough = [r for r in stable if r[1] and r[1] <= now - wait]
     eligible = max(old_enough, key=lambda r: version_key(r[0])) if old_enough else None
     exact = re.fullmatch(r"[\d.]+", pinned)
     if not exact:
@@ -292,8 +293,8 @@ def verdict(pinned, releases, now):
     if eligible and version_key(eligible[0]) > version_key(pinned):
         if eligible[0] == newest[0]:
             return newest, eligible, "behind"
-        return newest, eligible, f"behind; {eligible[0]} can be taken, {newest[0]} waits until {waits_until(newest)}"
-    return newest, eligible, f"newer release waits until {waits_until(newest)}"
+        return newest, eligible, f"behind; {eligible[0]} can be taken, {newest[0]} waits until {waits_until(newest, wait)}"
+    return newest, eligible, f"newer release waits until {waits_until(newest, wait)}"
 
 
 OSV_ECOSYSTEM = {"npm": "npm", "pypi": "PyPI", "action": "GitHub Actions", "swiftpm": "SwiftURL"}
@@ -371,7 +372,7 @@ def advisory_hit(advisory, repo, version):
     return None
 
 
-def check(deps, now):
+def check(deps, now, wait=WAIT):
     def one(dep):
         if not dep.source:
             return dep, None, None, "not looked up", None
@@ -384,7 +385,7 @@ def check(deps, now):
                 repo_hits = [f"repository advisories not read: {error.stderr.strip()}"]
         for _ in range(3):  # registries and gh fail now and then under eight lookups at once
             try:
-                return dep, *verdict(dep.pinned, LOOKUPS[kind](spec), now), repo_hits
+                return dep, *verdict(dep.pinned, LOOKUPS[kind](spec), now, wait), repo_hits
             except Exception as error:  # a registry that fails is a row to check by hand, not a crash
                 failure = getattr(error, "stderr", None) or error
         return dep, None, None, f"lookup failed: {str(failure).strip()}", repo_hits
@@ -416,6 +417,8 @@ def main(argv=None):
     parser.add_argument("--root", type=pathlib.Path, default=ROOT)
     parser.add_argument("--today", help="YYYY-MM-DD; the day the seven-day rule is applied on (default: now)")
     parser.add_argument("--direct", action="store_true", help="leave out packages only a lock file lists")
+    parser.add_argument("--days", type=int, default=WAIT.days,
+                        help="how old a release must be to count (default: 7, the rule in AGENTS.md)")
     args = parser.parse_args(argv)
     deps = collect(args.root.resolve())
     if args.direct:
@@ -426,9 +429,9 @@ def main(argv=None):
         return 1 if any(d.kind == "unlisted" for d in deps) else 0
     now = (datetime.datetime.fromisoformat(args.today).replace(tzinfo=datetime.UTC) if args.today
            else datetime.datetime.now(datetime.UTC))
-    print("| Kind | Name | Pinned | Newest | Newest 7+ days old | Status | Advisories | Where |")
+    print(f"| Kind | Name | Pinned | Newest | Newest {args.days}+ days old | Status | Advisories | Where |")
     print("| --- | --- | --- | --- | --- | --- | --- | --- |")
-    for dep, newest, eligible, status, vulns in check(deps, now):
+    for dep, newest, eligible, status, vulns in check(deps, now, datetime.timedelta(days=args.days)):
         where = ", ".join(dep.where) + ("" if dep.direct else " (lock only)")
         print(f"| {dep.kind} | {dep.name} | {dep.pinned} | {show_release(newest)} | {show_release(eligible)} "
               f"| {status} | {', '.join(vulns) if vulns else ('none' if vulns is not None else '-')} | {where} |")
