@@ -144,3 +144,19 @@ its own request and never sends it). Run with the 3.0.0 file before
 value: 5)] and is not on the reviewed list`; with the exclusion it passes. A changed count
 fails too, so the next release that changes the code around those calls
 gets read there first.
+
+## 3.0.1, taken 2026-12-17
+
+The owner allowed a six-day wait for this round, which 3.0.1 passed at
+2026-12-17 11:39:50 UTC. The tarball matched `dist.integrity` (above);
+its SHA-256 is
+`0dea2338d1605e38ea4ae32f59e1198f8356159b1735be3ff43c021233538303`.
+Against 3.0.0, four files differ, by one line each: `version` in
+`scriptlets.corelibs.json` and `package.json`, the version comment in
+`redirects.yml` and `SCRIPTLETS_VERSION` in `index.js`; `package.json`
+also moves `@adguard/agtree` from 5.0.0 to 5.0.1, which the shipped file
+does not use. Parsed, the two JSON files hold the same 114 entries, equal
+name for name and byte for byte. `LICENSE` is the same file. The shipped
+file's SHA-256 is now
+`de987bd6133f6cf6840d555ac655cef299e75b24885ab78ed4f4cdfd7eed782b`, and
+`cxense` stays out.

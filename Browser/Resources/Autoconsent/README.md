@@ -3,7 +3,7 @@
 Two files the app uses to answer cookie banners, copied from the npm
 registry's tarball of
 [`@duckduckgo/autoconsent`](https://github.com/duckduckgo/autoconsent)
-18.22.0 (published 2026-12-09; MPL-2.0, the licence sits next to them),
+18.23.0 (published 2026-12-11; MPL-2.0, the licence sits next to them),
 with one local change to `autoconsent.playwright.js` (below). Do not
 reformat them: their checksums are how a copy is checked against the
 registry. What was read before it came in:
@@ -11,17 +11,19 @@ registry. What was read before it came in:
 then the diffs to 18.15.0
 ([`docs/audits/2026-12-08-autoconsent-18.15.0.md`](../../../docs/audits/2026-12-08-autoconsent-18.15.0.md))
 to 18.19.0
-([`docs/audits/2026-12-13-autoconsent-18.19.0.md`](../../../docs/audits/2026-12-13-autoconsent-18.19.0.md))
-and to 18.22.0
-([`docs/audits/2026-12-16-autoconsent-18.22.0.md`](../../../docs/audits/2026-12-16-autoconsent-18.22.0.md)).
+([`docs/audits/2026-12-13-autoconsent-18.19.0.md`](../../../docs/audits/2026-12-13-autoconsent-18.19.0.md)),
+to 18.22.0
+([`docs/audits/2026-12-16-autoconsent-18.22.0.md`](../../../docs/audits/2026-12-16-autoconsent-18.22.0.md))
+and to 18.23.0
+([`docs/audits/2026-12-17-autoconsent-18.23.0.md`](../../../docs/audits/2026-12-17-autoconsent-18.23.0.md)).
 
 Tarball `dist.integrity` (matched the registry):
-`sha512-jcXiNZJwA38VLwr374hAdWb0/93qKsCXa1trQXGyjUQ7uBZTWxmhj2DGYVlDdCpS4zuI3iBjOw1JotKBuUaVTg==`
+`sha512-GtUIQG72FQ1Pv6COFvrNOFIUXglkwRwdj+VSpsQj3rlN3PGqqkE6Otf9A4OT41s7dDDr/VqzCpLDIGBslQxthQ==`
 
 | File | From the package | SHA-256 |
 | --- | --- | --- |
-| `autoconsent.playwright.js` | `dist/autoconsent.playwright.js` | `433bef865c2dae569386da614c8d05e3f62fe751a3cd659b0e6b3aef4cfd562e` as published, `2b5970cf391a12d3b5cb4979eb239e64bf3c917c441c31322bf87709b19b2b20` with the local change |
-| `compact-rules.json` | `rules/compact-rules.json` | `ec8932dba2db6f7521c3a7c5a889affc2ac6d450ea0a75115eeb5a82e05d54bf` |
+| `autoconsent.playwright.js` | `dist/autoconsent.playwright.js` | `fb17c323efca156d83d6542b5711e14f86b1ca41463d850a1df2de1a36e28e52` as published, `7b992dcbc2cf1e8e3e1cf14d44c232dd69e7ac71a6395d03a1449be430d161a2` with the local change |
+| `compact-rules.json` | `rules/compact-rules.json` | `9c3599f97773c326ce57537190abd7de17895a6cda084bae62cbfba6b3eec7a0` |
 | `LICENSE` | `LICENSE` | `fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85` |
 
 ## Local change
@@ -55,7 +57,7 @@ one selector WebKit cannot parse drops a plain selector list whole: in
 no prehide on any page. `:is()` takes a forgiving list, so such a selector
 drops only itself
 ([audit](../../../docs/audits/2026-12-04-autoconsent-18.13.0.md)). In
-18.22.0 WebKit parses all 920 generic prehide selectors.
+18.23.0 WebKit parses all 920 generic prehide selectors.
 
 `getStyleElement`, `hideElements` and `appendStylesheetRule` stay in the
 file, unused. Nothing else changed: `git diff` against the published file
@@ -70,7 +72,7 @@ is missing or anything else calls `getStyleElement`.
   picks a frame's rules from it as autoconsent's `filterCompactRules` does
   (`CookieBannerRules` in BrowserCore).
 - What the bundle does (read for 17.2.0 and again, as a diff, for 18.13.0,
-  18.15.0, 18.19.0 and 18.22.0):
+  18.15.0, 18.19.0, 18.22.0 and 18.23.0):
   it has no `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `eval`,
   `new Function`, script elements or URLs. It reads `document.cookie` (in
   its `cookieContains` step, two consent managers' self-tests and some
@@ -93,7 +95,7 @@ is missing or anything else calls `getStyleElement`.
   (close, OK, sometimes labelled accept): what their opt-out clicks, their
   opt-in clicks too. 86 rules in 17.2.0, 168 in 18.13.0 (54 generic), 192
   in 18.15.0 (65 generic), 229 in 18.19.0 (76 generic), 229 in 18.22.0
-  (77 generic).
+  and in 18.23.0 (77 generic).
   Answer Cookie Banners' Reject, the default, disables them through the
   `disabledCmps` of the `init` answer; Reject or Dismiss runs them. Their
   names are in `Packages/BrowserCore/Sources/BrowserCore/CookieBannerNotices.swift`,

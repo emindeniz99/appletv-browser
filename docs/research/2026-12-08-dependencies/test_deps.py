@@ -144,6 +144,15 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(eligible[0], "1.0.0")  # but without a date it cannot pass the rule
         self.assertNotEqual(status, "behind")
 
+    def test_a_shorter_wait_chosen_for_one_round_takes_a_six_day_old_release(self):
+        # The owner may shorten the wait for one round (--days); the default must stay seven days.
+        releases = [("1.0.0", days_ago(30), True), ("1.1.0", days_ago(6.5), True)]
+        self.assertTrue(deps.verdict("1.0.0", releases, NOW)[2].startswith("newer release waits"))
+        _, eligible, status = deps.verdict("1.0.0", releases, NOW, datetime.timedelta(days=6))
+        self.assertEqual((eligible[0], status), ("1.1.0", "behind"))
+        status = deps.verdict("1.0.0", [("1.1.0", days_ago(5), True)], NOW, datetime.timedelta(days=6))[2]
+        self.assertTrue(status.startswith("newer release waits until 2026-12-09"), status)
+
     def test_versions_compare_as_numbers(self):
         _, _, status = deps.verdict("1.1.209", [("1.1.99", days_ago(90), True), ("1.1.209", days_ago(30), True)], NOW)
         self.assertEqual(status, "current")
