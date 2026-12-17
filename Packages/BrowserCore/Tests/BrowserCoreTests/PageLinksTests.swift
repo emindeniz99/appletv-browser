@@ -174,6 +174,7 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
                   hidden: res.items.map(function(m) { return !!m.o; }),
                   kinds: res.items.map(function(m) { return m.k; }),
                   autofocus: res.items.map(function(m) { return !!m.af; }),
+                  focused: res.items.map(function(m) { return !!m.fo; }),
                   names: res.els.map(function(e) { return e.getAttribute('id') || ''; }),
                   frames: res.frames, pics: res.pics};
         })()
@@ -776,6 +777,18 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(listed.kinds == ["m", "m", "b", "b"])
         let autofocus = value.forProperty("autofocus").toArray() as? [Bool]
         #expect(autofocus == [false, false, false, true])
+        // Only the page's focus is `fo`: the ring follows it after a click took the clicked element
+        // away (`LinkNavigation.focusTaken`), and an `autofocus` attribute the page set at load is
+        // not where it moved focus since.
+        let (_, focusValue) = try list(
+            """
+            var bar = El('input', {rect: [110, 5, 730, 32], attrs: {id: 'bar'}});
+            var w = Win(1920, 1080, [El('input', {rect: [100, 400, 300, 40], attrs: {id: 'login', autofocus: ''}}), bar]);
+            w.document.activeElement = bar;
+            return w;
+            """)
+        #expect(focusValue.forProperty("focused").toArray() as? [Bool] == [false, true])
+        #expect(focusValue.forProperty("autofocus").toArray() as? [Bool] == [true, true])
         let (surface, _) = try list(
             """
             return Win(1780, 1000, [El('div', {rect: [0, 0, 1780, 1000], attrs: {id: 'surface'}, style: {cursor: 'pointer'}})]);

@@ -169,7 +169,18 @@ public enum LinkNavigation {
         return best?.index
     }
 
-    /// How long a highlight the page moved (after a click, `successor` or `replacement`) shows
+    /// The candidate on screen that has the page's focus (`focused`), when the clicked element
+    /// went away and nothing took its place (`replacement`): the page said where typing goes
+    /// next. YouTube's mobile site turns a click on its search box into a search bar at the top
+    /// of the page and focuses the bar's field; nothing lay under the clicked box's middle, so
+    /// `successor` found nothing and the highlight was gone until a second Select (new-user
+    /// walkthrough, 2026-12-17). Asked before `successor`: what the page focused beats what
+    /// happens to lie under the click, such as a backdrop.
+    public static func focusTaken(focused: [Bool], visible: [Bool]) -> Int? {
+        focused.indices.first { $0 < visible.count && visible[$0] && focused[$0] }
+    }
+
+    /// How long a highlight the page moved (after a click, `focusTaken`, `successor` or `replacement`) shows
     /// before Select acts on it. A Select that comes sooner leaves it where it is: the viewer
     /// may have pressed before seeing it move, and a click must land only on what they saw.
     public static let movedRingSettle: TimeInterval = 0.5

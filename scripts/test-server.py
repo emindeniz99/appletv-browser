@@ -3560,7 +3560,9 @@ def links(handler, query):
     # "Film frame", whose layer has no name; player-controls: a player whose click shows its
     # controls, Play in the middle, which reports "play". search-swap: a search button that a click
     # hides, putting a search field far wider than the button where it was, as a video site's
-    # header does (first-time walkthrough, 2026-12-16).
+    # header does (first-time walkthrough, 2026-12-16). search-bar: a row of Explore, a wide search
+    # box and Voice; a click on the box hides the row, opens a search bar fixed at the top with
+    # its field focused and adds #searching to the address, as YouTube's mobile site does (new-user walkthrough, 2026-12-17).
     kind = query.get("kind", ["grid"])[0]
     if kind == "late-modal":
         cards = "".join(f'<a href="#" data-id="card-{i}">Card {i}</a>' for i in range(1, 7))
@@ -3615,6 +3617,28 @@ def links(handler, query):
             "i.setAttribute('data-id','search-field');i.setAttribute('aria-label','Search the site');"
             "i.style.cssText='position:absolute;left:40px;right:40px;top:10px;height:70px';"
             "document.getElementById('head').appendChild(i)},50)})</script>"
+        )
+    elif kind == "search-bar":
+        # YouTube's mobile home page (new-user walkthrough, 2026-12-17): a click on the search box
+        # hides its row and opens a search bar fixed at the top of the page, under a dimming layer
+        # that lets clicks through, focuses the bar's field and adds #searching to the address.
+        # Nothing lies under the old box.
+        body = (
+            "<style>#row{display:flex;gap:8px;margin-top:180px}#row div{height:40px;cursor:pointer;background:#ccd}"
+            "#bar{display:none;position:fixed;left:0;right:0;top:0;height:48px;background:#223;z-index:5}"
+            "#bar.open{display:flex;gap:10px;align-items:center}#dim{display:none;position:fixed;inset:0;"
+            "background:rgba(0,0,0,.3);pointer-events:none;z-index:4}#dim.open{display:block}</style>"
+            '<div id="dim"></div><div id="bar"><button data-id="back" aria-label="Back">&lt;</button>'
+            '<input data-id="search-field" aria-label="Search the videos" style="flex:1;height:28px">'
+            '<button data-id="go" aria-label="Search">Go</button></div>'
+            '<div id="row"><div role="button" data-id="explore" aria-label="Explore" style="width:40px"></div>'
+            '<div role="button" data-id="search-box" aria-label="Open the search" style="flex:1"></div>'
+            '<div role="button" data-id="voice" aria-label="Voice" style="width:40px"></div></div>'
+            '<p style="margin-top:200px"><a href="#" data-id="below">Below the search</a></p>'
+            "<script>document.querySelector('[data-id=search-box]').addEventListener('click',function(){"
+            "setTimeout(function(){document.getElementById('row').style.display='none';"
+            "document.getElementById('bar').classList.add('open');document.getElementById('dim').classList.add('open');"
+            "location.hash='searching';document.querySelector('[data-id=search-field]').focus()},50)})</script>"
         )
     elif kind == "player-controls":
         body = (

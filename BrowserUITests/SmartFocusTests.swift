@@ -418,6 +418,22 @@ nonisolated final class SmartFocusTests: XCTestCase {
             app.textFields.firstMatch.waitForExistence(timeout: 5), "the Select after the change opened no prompt")
     }
 
+    /// Select on a search box that the page hides, opening a search bar at the top of the page and
+    /// focusing its field, far from the box: the ring moves onto that field, and the next Select
+    /// opens the prompt. On YouTube's mobile site the ring was gone, and two more Selects reached
+    /// the prompt (new-user walkthrough, 2026-12-17).
+    @MainActor
+    func testSearchBoxThatOpensABarElsewhereKeepsTheRingOnItsField() {
+        let app = launch(page: "/links?kind=search-bar")
+        XCTAssertTrue(press(.up, app, until: ["Open the search"]), "Up did not reach the search box")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        expectRing(app, "Search the videos", "the ring moved onto the field the page focused")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            app.textFields.firstMatch.waitForExistence(timeout: 5), "the Select after the change opened no prompt")
+    }
+
     /// Held Select on a highlighted link opens the link menu (C5), which shows where the link goes,
     /// and Open in New Tab opens that address in a new tab after this one: the relative link's
     /// address is the one WebKit resolved, and Back on the new tab's first page returns to the page

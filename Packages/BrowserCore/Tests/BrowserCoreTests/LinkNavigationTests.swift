@@ -118,6 +118,21 @@ import Testing
         #expect(LinkNavigation.successor(of: button, candidates: [bar], visible: [false]) == nil, "not one hidden")
     }
 
+    /// The new-user walkthrough's YouTube search (2026-12-17): Select on the search box, the site
+    /// hid it and opened a search bar at the top of the page with its field focused. Nothing lay
+    /// under the box's middle any more, so the highlight was gone and two more Selects reached
+    /// the prompt.
+    @Test("After the clicked element went away, the highlight goes to the field the page focused")
+    func focusTakenAfterTheClick() {
+        let box = CGRect(x: 130, y: 170, width: 700, height: 40)
+        let bar = CGRect(x: 110, y: 5, width: 730, height: 32)
+        let back = CGRect(x: 80, y: 5, width: 25, height: 32)
+        #expect(LinkNavigation.successor(of: box, candidates: [back, bar], visible: [true, true]) == nil)
+        #expect(LinkNavigation.focusTaken(focused: [false, true], visible: [true, true]) == 1)
+        #expect(LinkNavigation.focusTaken(focused: [false, false], visible: [true, true]) == nil, "no focus moved")
+        #expect(LinkNavigation.focusTaken(focused: [false, true], visible: [true, false]) == nil, "not one hidden")
+    }
+
     @Test("A highlight the page moved takes Select only once it has shown for half a second")
     func movedRingSettles() {
         #expect(LinkNavigation.selectActs(movedAt: nil, now: 10))
@@ -339,15 +354,16 @@ import Testing
         #expect(LinkTargets(json: #"{"vw":980,"vh":551,"trig":-1,"items":[]}"#)?.trigger == nil)
     }
 
-    @Test("Players, the page's autofocus and a modal over the ring's element are read")
+    @Test("Players, the page's autofocus and focus, and a modal over the ring's element are read")
     func playerAndModalFlags() throws {
         let targets = try #require(
             LinkTargets(
                 json:
-                    #"{"vw":980,"vh":551,"items":[{"l":0,"t":0,"r":9,"b":9,"k":"m"},{"l":0,"t":0,"r":9,"b":9,"af":1}]}"#
+                    #"{"vw":980,"vh":551,"items":[{"l":0,"t":0,"r":9,"b":9,"k":"m"},{"l":0,"t":0,"r":9,"b":9,"af":1,"fo":1}]}"#
             ))
         #expect(targets.items.map(\.isPlayer) == [true, false])
         #expect(targets.items.map(\.isAutofocus) == [false, true])
+        #expect(targets.items.map(\.isFocused) == [false, true])
         let reveal = try #require(LinkReveal(json: #"{"l":1,"t":2,"r":11,"b":22,"n":"","m":1,"out":1}"#))
         #expect(reveal.isPlayer && reveal.isOutsideModal)
         let plain = try #require(LinkReveal(json: #"{"l":1,"t":2,"r":11,"b":22,"n":"Row"}"#))
