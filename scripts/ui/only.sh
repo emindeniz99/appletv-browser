@@ -58,25 +58,41 @@ fi
 # reuses another worktree's server, which lacks this branch's new pages (2026-11-09). A
 # TEST_RUNNER_WB_SERVER set by the caller is used as it is. The server also reads this simulator's
 # Now Playing (--now-playing-sim), which a test cannot read from inside the simulator.
+# The port is free when picked, but another run can pick it too before either server binds: on
+# 2026-12-17 two runs started together got 8300, the second server could not bind and exited, the
+# check below got its answer from the first run's server, and that run's tests then reset the
+# other run's reports and lost their server when it ended. So the port must be our own server's
+# (lsof) before it counts; if that server exited, the next free pair is tried.
 if [ -z "${TEST_RUNNER_WB_SERVER:-}" ]; then
-    port=$(/usr/bin/python3 -I -c '
-import socket
-for port in range(8300, 8400, 2):
+    from=8300
+    port=""
+    while [ -z "$port" ]; do
+        port=$(/usr/bin/python3 -I -c '
+import socket, sys
+for port in range(int(sys.argv[1]), 8400, 2):
     try:
         with socket.socket() as a, socket.socket() as b:
             a.bind(("0.0.0.0", port)); b.bind(("0.0.0.0", port + 1))
         print(port); break
     except OSError:
-        pass')
-    [ -n "$port" ] || { echo "no free port pair in 8300-8399 for the test server" >&2; exit 1; }
-    /usr/bin/python3 -I "$root/scripts/test-server.py" --port "$port" --now-playing-sim "$sim" \
-        >"$work/ui-only-test-server-$port.log" 2>&1 &
-    server=$!
-    trap 'kill "$server" 2>/dev/null || true' EXIT
-    # The first start renders the test video, which takes a while.
-    for _ in $(seq 120); do
-        if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then break; fi
-        sleep 1
+        pass' "$from")
+        [ -n "$port" ] || { echo "no free port pair in 8300-8399 for the test server" >&2; exit 1; }
+        /usr/bin/python3 -I "$root/scripts/test-server.py" --port "$port" --now-playing-sim "$sim" \
+            >"$work/ui-only-test-server-$port.log" 2>&1 &
+        server=$!
+        trap 'kill "$server" 2>/dev/null || true' EXIT
+        # The first start renders the test video, which takes a while.
+        for _ in $(seq 120); do
+            kill -0 "$server" 2>/dev/null || break
+            if lsof -nP -a -p "$server" -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 \
+                && curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then break; fi
+            sleep 1
+        done
+        if ! kill -0 "$server" 2>/dev/null; then
+            echo "the test server on $port exited (another run took the port?); trying the next pair" >&2
+            from=$((port + 2))
+            port=""
+        fi
     done
     export TEST_RUNNER_WB_SERVER="http://127.0.0.1:$port"
     echo "test server: $TEST_RUNNER_WB_SERVER (this checkout)"

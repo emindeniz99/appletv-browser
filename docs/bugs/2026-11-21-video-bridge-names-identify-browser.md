@@ -162,6 +162,12 @@ page's side hears none of them, and the replacements' shapes.
   browser once the repository is public, and an error thrown through one
   names a `user-script:` frame. The comparison above says why each stays.
   The bug stays open for them.
+- **The subtitle hook's four readers** (since 2026-12-16):
+  `Response.prototype.text` and `arrayBuffer`, and the getters
+  `responseText` and `response` of `XMLHttpRequest.prototype`
+  (`FetchedSubtitles.hook`), the same shape and the same tell. Only in a
+  frame that has a video, from when it has one
+  ([`2026-12-17-fetched-subtitle-hooks-on-every-page.md`](2026-12-17-fetched-subtitle-hooks-on-every-page.md)).
 - **On tvOS 26**, which has no world that reads closed shadow roots, a
   video inside a closed shadow root that asks for full screen does not
   reach the native player: the default client world sees only its host.

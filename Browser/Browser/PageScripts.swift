@@ -74,6 +74,8 @@ enum PageScripts {
           function later(then) { apply(queue, window, [then]); }
           // Subtitle files the page's script reads (`FetchedSubtitles.hook`): told at the window
           // with the address as the event's detail, a string, which reaches the bridge's world.
+          // The readers are replaced only once the bridge says this frame has a video
+          // (`FetchedSubtitles.whenVideo`), so a page without one finds them all WebKit's own.
           var CE = window.CustomEvent, TD = window.TextDecoder, U8 = window.Uint8Array;
           var decoder = TD ? new TD('utf-8') : null, decode = decoder && TD.prototype.decode;
           var byteLength = window.ArrayBuffer && Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength');
@@ -82,10 +84,11 @@ enum PageScripts {
             return apply(decode, decoder, [new U8(buffer, 0, Math.min(length, \(FetchedSubtitles.headLength)))]);
           }
           if (CE && decoder && U8 && byteLength) {
-            (\(FetchedSubtitles.hook))(window.Response && Response.prototype,
+            var hookReaders = (\(FetchedSubtitles.hook))(window.Response && Response.prototype,
               window.XMLHttpRequest && XMLHttpRequest.prototype, head, function(detail) {
                 apply(dispatch, window, [new CE(channel + 'subtitle', {detail: detail})]);
               });
+            listen('subtitle-hook', function() { if (hookReaders) { var install = hookReaders; hookReaders = null; install(); } });
           }
           (\(PageFunctions.fullscreenRequests))(\(TestMode.webKitFullscreen ? "null" : "window.HTMLVideoElement && HTMLVideoElement.prototype"),
             window.Element && Element.prototype, window.Document && Document.prototype, tell);
@@ -465,13 +468,20 @@ enum PageScripts {
           // (`NativeOnPlay`), and only then asks for the video (`describe`).
           var watchStarts = (\#(PageFunctions.startedVideos))(document, idOf, isAd, function(v) { return native.has(v); },
             function(message) { try { handler.postMessage(JSON.stringify(message)); } catch (err) {} });
+          // The page-world hook for subtitle files goes in once this frame has a video
+          // (`FetchedSubtitles.whenVideo`): the bridge tells the shim with an event of the channel.
+          var subtitleSweep = (\#(FetchedSubtitles.whenVideo))(document, deepVideos, function() {
+            window.dispatchEvent(new Event(\#(JavaScript.stringLiteral(channel + "subtitle-hook")), {cancelable: true}));
+          });
           // A video in a shadow root starts unheard at the document (media events are not
           // composed), so each shadow root gets the same listeners: those there at
           // DOMContentLoaded and load, and after each click, those a player made for it: looked
           // for on the pointerdown, once the click's handlers have run (a timer queued before
           // the page's `play()` queues its event) and 0.3, 1 and 3 s later, within the 5 s a start
           // counts after the browser's click (`NativePlayback.pageRequestWindow`).
-          function sweep() { try { shadowRoots(document).forEach(watchStarts); } catch (err) {} }
+          function sweep() {
+            try { var roots = shadowRoots(document); roots.forEach(watchStarts); subtitleSweep(roots); } catch (err) {}
+          }
           var lastSweep = 0;
           function sweepSoon() {
             var now = Date.now();
