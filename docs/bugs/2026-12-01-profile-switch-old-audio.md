@@ -342,6 +342,7 @@ PINs).
 - Each `PageMediaCenter` adds an audio interruption observer and never
   removes it (`PageMediaCenter.swift:91-109`). Each switch makes a new
   center, so after N switches one interruption writes N log lines.
+  **2026-12-17:** fixed, [The interruption observer](#the-interruption-observer-2026-12-17).
 - The old browser's idle-tab timer is never invalidated
   (`BrowserViewController.swift:599-603`). It holds the browser weakly, so it
   only keeps firing.
@@ -619,6 +620,132 @@ suites are still. The log's "ended within N ms" read 50, 67, 60, 63 and
 line. `ProcessExitTests`, `LeaveGPUProcessTests` and `ProfileLeaveTests`
 passed (11 tests).
 
+## The leave's waits (2026-12-17)
+
+`leaveProfile` awaited three things with no limit: the dismissal of the
+screens over the page, each live normal tab's session storage from WebKit
+(one tab after another), and WebKit's cookies for the Keychain copy
+(`CookieVault.backUpNow`). Read from the code at `037feb4a`, a wait that
+never ended did more than hold the switch:
+
+- `ProfileSwitch.isSwitching` stayed set, and `open` and `reopen` return at
+  once while it is set, so no later switch, restore or iCloud reopen ran.
+- `ProfileActions.delete` and `deleteForGood` call `leave` (which calls
+  `open`) and then delete the profile whether or not the switch ran. With
+  `isSwitching` stuck, deleting the open profile from Settings, the phone
+  or iCloud deleted it under its own browser.
+- The Keychain write itself (`SecItemDelete`, `SecItemAdd`) is synchronous
+  on the main thread, so no async limit can cover it; one that hung would
+  stop the whole app, not only the switch. What the backup awaits is
+  WebKit's `getAllCookies`.
+
+### Ways compared
+
+What is at stake if a wait gives up: the session storage of a tab that
+did not answer (the copy read at the last save stays; sites treat it as
+per-tab and losable, and every browser drops it when a tab closes), and
+the Keychain copy of the cookies, a backup against tvOS emptying WebKit's
+files (WebKit's own store keeps the cookies; the copy is the last one the
+5 s debounce wrote, and the next open of the profile backs up again once
+its restore is done). Nothing else waits: the session, the library and the
+store are written synchronously.
+
+| Way | Ends the hang | Data kept | Cost and risk |
+| --- | --- | --- | --- |
+| A. A limit per wait; past it the switch goes on, the log says which wait gave up, and each late answer is made harmless | yes | everything but the newest session storage of a tab that did not answer, and a Keychain copy newer than the last backup | a stuck switch takes at most 8 s; the work that timed out runs on in the background and holds the old browser until it answers |
+| B. A limit per wait; past it the switch is cancelled and the profile stays | yes | the same on disk; the stuck tab's session storage stays in its live page and could be saved later if WebKit recovers | the leave is one-way after its first step: every tab's media is suspended for `closing`, which nothing lifts, the native player ended without a hand-back, the display link stopped, the picker or PIN pad closed. Undoing each is new code that runs only on a fault. The next save waits on the same stuck call. The person who asked to leave stays in the previous person's profile, Guest's private tabs and a PIN profile included. A deletion of the open profile would go on to delete it under its browser unless every caller learned to check |
+| C. One limit for the whole leave, the leave going on in the background past it | yes | as A | the steps that wait for nothing would run late, after the next profile is active: `closeForProfileSwitch` removes private tabs' snapshots from `ProfileStorage.current`, which would then be the next profile's; a late save of the old session races the new browser |
+| D. Leave it unbounded (main) | no | as A while it waits | the switch, restores and deletions of the open profile are stuck until the app is killed |
+
+Chosen: A. It is the only way that ends the hang without new undo paths
+and without keeping one person in another's profile, and it loses nothing
+that WebKit does not still hold. B's one gain, the stuck tab's session
+storage, is per-tab data every browser loses at a close. The runner-up is B
+for a profile with no private tabs and no PIN, which is not worth a second
+path.
+
+### What the leave does now
+
+`ProfileLeave.run` (BrowserCore) runs the steps in order. A step that
+waits gets at most `Step.limit`: 2 s for the screens (a non-animated
+dismissal ends on the next frame), 3 s for the session storage and 3 s for
+the cookies (the launch restore's limit). Past it `Deadline.wait` gives up
+without cancelling the work, the switch goes on, and the log says
+"Profile leave: … within N s". Steps that wait for nothing run in line, so
+the save and the close are done before the next profile is made. The
+total is at most 8 s.
+
+How each late answer is made harmless:
+
+- **Session storage.** The tabs are read all at once, so a page that never
+  answers costs only its own tab's newest copy. A late answer finds its
+  tab closed (`refreshSessionStorage` checks that the web view is still the
+  tab's) and is dropped; the save already wrote the copy read before.
+- **Cookies.** `CookieVault.abandonBackup` bumps the backup's generation, so
+  the read still waiting writes nothing when it answers. Without it, a late
+  answer that came after the deletion of the open profile
+  (`ProfileActions.delete` deletes its Keychain items once the switch
+  returns) and before the next profile's restore started a new generation
+  would put the deleted person's cookies back into the Keychain. The
+  Keychain keeps the last copy written whole.
+- **The screens.** Nothing waits on a late dismissal. Not checked: whether
+  a screen that never finished its dismissal stays over the next profile's
+  browser when the window's root changes.
+- **The old browser.** The work that timed out holds the old browser until
+  it answers. Its notification observers were never removed, so on the
+  next trip to the background it would have run
+  `applicationDidEnterBackground` and saved its emptied tab list over its
+  profile's session. Its six observers are now `NotificationObservation`s,
+  dropped in the close step. The diagnostics line "… web views still in
+  memory 2 s later" will count a tab held by a session storage read that
+  never answered.
+
+Tests (`ProfileLeaveTests`, BrowserCore, a 1-minute time limit on the
+suite): stand-ins for UIKit, WebKit and the Keychain whose waits answer
+only when the test lets them, or when the test is cancelled. Four are new:
+a leave where no wait answers still ends, with every save and close done
+before it returns and each wait reported; a leave whose waits answer in
+time ends at once and reports nothing; with the steps' own limits, a
+screen that never closes is given up on (2 s); and the limits add up to
+at most 10 s. Run on 2026-12-17 (macOS, `mise run test:only`):
+
+| Runner | Result |
+| --- | --- |
+| main's loop (`for step in steps { await perform(step) }`, put back for one run) | the first two of those fail: "Time limit was exceeded: 60.000 seconds", then nothing timed out and the saves had not run (6 issues, 64 s) |
+| the same, with stand-ins that ignore cancellation | the time limit is recorded at 60 s, then the run hangs: Swift Testing waits for every task of a test, and one suspended in a continuation nothing resumes never ends (stopped by hand after 7 minutes) |
+| with the limits | `ProfileLeaveTests` 9 of 9, `NotificationObservationTests` 2 of 2, `DeadlineTests` 2 of 2 |
+
+The second row is why the stand-ins answer on cancellation: a suite time
+limit catches a test that waits too long only if the test can stop.
+
+## The interruption observer (2026-12-17)
+
+`PageMediaCenter.init` added a block observer for the audio session's
+interruptions and dropped the token, and a notification center keeps a
+block until `removeObserver` is called with its token. Each switch makes a
+new center, so after N switches one interruption wrote N log lines. The
+center now holds a `NotificationObservation` (BrowserCore), which removes
+the observer when released. The browser's six observers had the same
+shape; they held the browser weakly and did nothing once it was gone, but
+see the old browser above.
+
+The class check: `mise run lint:observer-tokens`
+(`scripts/lint/observer-tokens.py`) fails on a block observer whose token
+is dropped, unless `scripts/lint/observer-tokens.allow` lists it as made
+once per launch with why (12 entries: the app delegate's, the singletons'
+and the static ones). On `037feb4a` it fails on seven: the media center's
+and the browser's six. `NotificationObservationTests` (2) shows the
+premise (a dropped token's block runs on, three runs for three dropped
+observers) and the fix (dropped observations run 0 times, a held one once,
+then 0 after its owner goes). The app has no unit test target, so no
+package test drives `PageMediaCenter` itself.
+
+Commits: `64004827` (the observers and their lint), `ca60646d` (the
+leave's limits). In the simulator (tvOS 27.2, Debug) the switch still
+passes `ProfileTests/testPickerSwitchesProfiles` and the two switch tests
+of `ClosedPagesTests`, and `e2e:quick` passed 85 of 85. No run reached a
+timed-out wait outside the stand-ins.
+
 ## What is left
 
 - The Apple TV: [`device-checklist.md`](../device-checklist.md) item 80,
@@ -626,9 +753,3 @@ passed (11 tests).
   switch waits for the GPU process.
 - The known limits above: the shader cache within one profile, and a
   WebKit that cannot end its processes.
-- The first side finding: each `PageMediaCenter` still adds an
-  interruption observer it never removes.
-- The leave still waits, without a limit, for each screen's dismissal, for
-  WebKit's session storage and for the Keychain. A wait that never ends
-  holds the switch (`ProfileSwitch.isSwitching` stays set), though no
-  longer the sound.

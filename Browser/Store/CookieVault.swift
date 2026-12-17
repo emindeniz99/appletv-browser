@@ -160,6 +160,14 @@ enum CookieVault {
         }
     }
 
+    /// A profile leave stopped waiting for `backUpNow` (WebKit's cookie store did not answer). The
+    /// read still waiting then writes nothing when it answers: by then the profile may have been
+    /// deleted with its copy, which a late write would bring back. The Keychain keeps the last
+    /// copy that was written whole.
+    static func abandonBackup() {
+        generation += 1
+    }
+
     /// Clear Cookies & Website Data: the active profile's copy goes with its cookies. Other
     /// profiles' copies stay (deleting a profile deletes its own, `ProfileSecrets`).
     static func deleteBackup() {

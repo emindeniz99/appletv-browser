@@ -8,6 +8,12 @@
 //  covering screen that had just closed lifted its suspension and the old page played again
 //  (docs/bugs/2026-12-01-profile-switch-old-audio.md).
 //
+//  Each step that waits has a limit. Past it the leave goes on without that answer: a dismissal
+//  or a WebKit call that never answered held the switch, and `ProfileSwitch.isSwitching` stayed
+//  set, so no later switch, deletion of the open profile or restore could leave the profile
+//  either. Going on loses at most a copy that WebKit still holds (the bug file, "The leave's
+//  waits", compares this with cancelling the switch).
+//
 
 public enum ProfileLeave {
     public enum Step: Hashable, Sendable, CaseIterable {
@@ -32,17 +38,46 @@ public enum ProfileLeave {
         /// next profile shows at once.
         case endProcesses
 
-        /// Whether the step waits for an answer, so the run loop turns before the next one.
-        public var waits: Bool {
+        /// How long the leave waits for the step's answer; nil for a step that waits for nothing.
+        /// A non-animated dismissal ends on the next frame, and WebKit hands over a page's session
+        /// storage and the store's cookies in milliseconds; the limits are for an answer that never
+        /// comes, and together keep a stuck switch under 10 s. The cookie read has the launch
+        /// restore's limit (`CookieVault.restoreTimeout`).
+        public var limit: Duration? {
             switch self {
-            case .silence, .save, .closeTabs, .endProcesses: false
-            case .dismissScreens, .readSessionStorage, .backUpCookies: true
+            case .silence, .save, .closeTabs, .endProcesses: nil
+            case .dismissScreens: .seconds(2)
+            case .readSessionStorage, .backUpCookies: .seconds(3)
             }
         }
+
+        /// Whether the step waits for an answer, so the run loop turns before the next one.
+        public var waits: Bool { limit != nil }
     }
 
     /// The steps, in the order they run.
     public static let steps: [Step] = [
         .silence, .dismissScreens, .readSessionStorage, .save, .backUpCookies, .closeTabs, .endProcesses,
     ]
+
+    /// Runs the steps in order through `perform`. A step that waits gets at most `limit(step)`;
+    /// past it the leave goes on to the next step and `timedOut` hears which one. Its work is not
+    /// cancelled (a UIKit or WebKit callback cannot be interrupted) and may still finish after the
+    /// leave, with the next profile active: `timedOut` makes that late answer harmless. A step
+    /// that waits for nothing runs in line, so every save and close is done before this returns.
+    @MainActor
+    public static func run(
+        limit: (Step) -> Duration? = \.limit,
+        perform: @escaping @MainActor (Step) async -> Void,
+        timedOut: @MainActor (Step) -> Void
+    ) async {
+        for step in steps {
+            guard let bound = limit(step) else {
+                await perform(step)
+                continue
+            }
+            let work = Task { await perform(step) }
+            if await !Deadline.wait(for: work, atMost: bound) { timedOut(step) }
+        }
+    }
 }

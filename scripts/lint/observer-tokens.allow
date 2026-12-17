@@ -1,0 +1,17 @@
+# Block observers whose token is dropped on purpose, checked by scripts/lint/observer-tokens.py:
+# path | the notification's name as written | why it is made once per launch.
+# Each lives as long as the app, so nothing would ever remove it. Anything made more than once (a
+# browser, a tab, a media center: one per profile switch) holds a NotificationObservation instead.
+
+Browser/App/PressLog.swift | .GCControllerDidConnect | GameControllerWatch.start, from PressLog.start, which its isStarted flag runs once per launch
+Browser/App/SystemResources.swift | UIApplication.systemPrefersReducedResourceUsageDidChangeNotification | SystemResources.start, once from AppDelegate at launch
+Browser/Extensions/ExtensionStyles.swift | .addOnsDidChange | observeChanges, static, run once by its observing flag
+Browser/Store/AddOnCopy.swift | .addOnsDidChange | AddOnCopy.start, once from AppDelegate at launch
+Browser/Store/BlocklistLibrary.swift | UIApplication.willEnterForegroundNotification | BlocklistLibrary.shared.start, once from AppDelegate at launch
+Browser/Store/BlocklistLibrary.swift | UIApplication.didEnterBackgroundNotification | BlocklistLibrary.shared.start, once from AppDelegate at launch
+Browser/Store/ICloudService.swift | NSUbiquitousKeyValueStore.didChangeExternallyNotification | ICloudService.shared.start, run once by its started flag
+Browser/Store/ICloudService.swift | .NSUbiquityIdentityDidChange | ICloudService.shared.start, run once by its started flag
+Browser/Store/ICloudService.swift | KeepDefaults.didSave | ICloudService.shared.start, run once by its started flag
+Browser/Remote/PhoneRemote.swift | UIApplication.didEnterBackgroundNotification | PhoneRemote.shared, on the first browser it attaches to only (a switch returns before it)
+Browser/Remote/PhoneRemote.swift | UIApplication.willEnterForegroundNotification | PhoneRemote.shared, on the first browser it attaches to only (a switch returns before it)
+Browser/UI/TVQuestions.swift | BlocklistLibrary.trustedRulesDidChange | TVQuestions.shared, run once by its observing flag

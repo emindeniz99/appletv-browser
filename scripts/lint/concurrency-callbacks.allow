@@ -22,17 +22,17 @@ Browser/Extensions/ExtensionBackground.swift | assume-isolated | MainActor.assum
 Browser/Extensions/ExtensionStyles.swift | assume-isolated | MainActor.assumeIsolated { prune() }
 # Timer.scheduledTimer from viewDidLoad: the main run loop fires it (idle tabs).
 Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated { self?.freeIdleTabs() }
-# didEnterBackground observer, queue: .main.
-Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
-# willTerminate observer, queue: .main.
+# didEnterBackground observer, a NotificationObservation on its default queue, .main.
+Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated { self?.applicationDidEnterBackground() }
+# willTerminate observer, a NotificationObservation on its default queue, .main.
 Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated {
-# didBecomeActive observer, queue: .main.
+# didBecomeActive observer, a NotificationObservation on its default queue, .main.
 Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated {
-# UserDefaults.sizeLimitExceededNotification observer, queue: .main (the system may post it
-# from any thread; the queue moves it).
-Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() } }
-# voiceOverStatusDidChangeNotification observer, queue: .main.
-Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.applySmartFocus() } }
+# UserDefaults.sizeLimitExceededNotification observer, a NotificationObservation on its default
+# queue, .main (the system may post it from any thread; the queue moves it).
+Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() }
+# voiceOverStatusDidChangeNotification observer, a NotificationObservation on its default queue, .main.
+Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated { self?.applySmartFocus() }
 # KVO of WKWebView's title, URL, progress and history flags: WebKit changes them on the main
 # thread only (its API is main-thread only).
 Browser/Engine/BrowserWebView.swift | assume-isolated | MainActor.assumeIsolated {

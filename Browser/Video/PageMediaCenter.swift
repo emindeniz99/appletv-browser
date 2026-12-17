@@ -34,6 +34,8 @@ final class PageMediaCenter {
     private var wasHoldingScreen = false
     /// The trial of the app's own Now Playing (`-WBAppNowPlaying YES`).
     private let appNowPlaying = AppNowPlaying()
+    /// The audio session's interruptions, logged while this center lives.
+    private let interruptions: NotificationObservation
 
     /// Images for the native player's Now Playing come from an ephemeral session: no cookies,
     /// cache or credentials, and at most 20 s for the whole fetch.
@@ -90,9 +92,9 @@ final class PageMediaCenter {
 
     init() {
         // Interruptions of the app's own session, to see in the log what takes the audio from it.
-        NotificationCenter.default.addObserver(
-            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
-        ) { note in
+        // Held, so the observer goes with this center: each switch makes a new one, and a dropped
+        // token kept every old center's block, one log line each per interruption.
+        interruptions = NotificationObservation(AVAudioSession.interruptionNotification) { note in
             let info = note.userInfo ?? [:]
             let type = (info[AVAudioSessionInterruptionTypeKey] as? UInt)
                 .flatMap(AVAudioSession.InterruptionType.init(rawValue:))
