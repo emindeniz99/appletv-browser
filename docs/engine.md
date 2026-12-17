@@ -5322,7 +5322,8 @@ own AVPlayerViewController
   otherwise. With the browser's double click, a player that goes full
   screen on `dblclick` opens the native player too. A request whose video
   the player cannot open (a `blob:` source, none yet) leaves the page full
-  screen with its own player, with no toast and no in-page enlarging. On the TV (`/fullscreen`), player 1's button
+  screen with its own player and no in-page enlarging; one toast says why
+  (`VideoReason`, C22): protected, only inside the page, or no source. On the TV (`/fullscreen`), player 1's button
   and a double click on it, and a double click on player 2 whose handler
   asks for the container of both players, each opened the player's own
   video. Each video gets an id in a WeakMap
@@ -5379,8 +5380,9 @@ own AVPlayerViewController
   request sends) and hands it to the same player path with the trigger
   `pagePlay`, which plays. A `blob:` video plays the captured stream when
   there is one (`StreamCapture.source`, as Play Video does); with no
-  source the player can open, the video stays in the page with no toast,
-  and the click is kept for the `playing` that follows, by when the
+  source the player can open, the video stays in the page, with a toast
+  saying why only while the page is full screen (as is a clip under a
+  minute, C22), and the click is kept for the `playing` that follows, by when the
   player's stream may have been captured. The click is used up once the
   player opens, so a page that starts the video again after the hand-back
   (its own resume, the live stream's ladder) does not open the player
@@ -6573,7 +6575,22 @@ own AVPlayerViewController
   every same-origin frame on the way enlarged too. Back puts it all back,
   scroll position included, and pauses the video (see the next point). A
   `blob:` video in a frame from another origin, with no captured stream,
-  gets a toast. A video with no source gets a toast that says so.
+  gets a toast. A video with no source gets a toast that says so. The
+  enlarged video's toast says why first, on a line of its own: protected,
+  or only inside the page.
+- **Why a video stays with the site** (C22, `VideoReason` in BrowserCore).
+  One set of reasons for both ends: Can't Play This Video's format and
+  network messages, and the line shown when the native player never
+  opens. `VideoReason.staying` reads it from what the browser found
+  (`StreamCapture.source`): a protected video (EME) is `protected`, with a
+  captured stream too, since that stream is protected as well; a `blob:`
+  video with nothing captured is `pageOnly`; no source is `noSource`. Of
+  the starts that stay in the page (`NativeOnPlay.skip`), only a clip
+  under a minute gets a line. The line shows in the page's full screen,
+  where the viewer asked for a full-screen video and sees the site's
+  player, and in the toast of Play Video's enlarged video; a video that
+  plays in the page with the page around it gets none, as before. The
+  words live once in the app (`VideoReason+Text.swift`).
 - While a page's video plays, the Apple TV sends the Siri Remote's
   Play/Pause to that video, not to the browser: no press reaches the app
   (`pressesBegan` sees nothing, the hold gesture never begins), and the

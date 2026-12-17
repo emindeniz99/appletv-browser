@@ -20138,6 +20138,77 @@
         }
       }
     },
+    "Clips under a minute stay in the site's player." : {
+      "comment" : "A toast when a video started in the page's full screen stays with the web page's own player because it is shorter than a minute (it may be an ad before the film)",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clips unter einer Minute bleiben im Player der Website."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los clips de menos de un minuto se quedan en el reproductor del sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les clips de moins d’une minute restent dans le lecteur du site."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I clip di meno di un minuto restano nel player del sito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1分未満のクリップはサイトのプレーヤーで再生されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1분 미만의 클립은 사이트의 플레이어에서 재생됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clips korter dan een minuut blijven in de speler van de website."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipes com menos de um minuto ficam no reprodutor do site."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ролики короче минуты остаются в плеере сайта."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir dakikadan kısa klipler sitenin oynatıcısında kalır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短于一分钟的片段会留在网站的播放器中。"
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "de" : {
@@ -72835,6 +72906,77 @@
         }
       }
     },
+    "This video exists only inside the page, so the site's player plays it." : {
+      "comment" : "A toast when a video stays with the web page's own player: its source is a blob: address and the page loaded no stream the TV's player could open",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Video gibt es nur innerhalb der Seite, daher spielt es der Player der Website ab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo solo existe dentro de la página, así que lo reproduce el reproductor del sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette vidéo n’existe qu’à l’intérieur de la page, c’est donc le lecteur du site qui la lit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo video esiste solo all’interno della pagina, quindi lo riproduce il player del sito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビデオはページ内にのみ存在するため、サイトのプレーヤーで再生されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 비디오는 페이지 안에만 있으므로 사이트의 플레이어가 재생합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze video bestaat alleen in de pagina, dus de speler van de website speelt hem af."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo só existe dentro da página, então o reprodutor do site o reproduz."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это видео существует только внутри страницы, поэтому его воспроизводит плеер сайта."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu video yalnızca sayfanın içinde var, bu yüzden onu sitenin oynatıcısı oynatır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此视频只存在于页面内，因此由网站的播放器播放。"
+          }
+        }
+      }
+    },
     "This video has no address Infuse can open" : {
       "localizations" : {
         "de" : {
@@ -72971,6 +73113,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此视频没有播放器可以打开的来源"
+          }
+        }
+      }
+    },
+    "This video is protected, so only the site's player can play it." : {
+      "comment" : "A toast when a video stays with the web page's own player: it is DRM-protected",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Video ist geschützt, daher kann es nur der Player der Website abspielen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo está protegido, así que solo el reproductor del sitio puede reproducirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette vidéo est protégée : seul le lecteur du site peut la lire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo video è protetto, quindi solo il player del sito può riprodurlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビデオは保護されているため、サイトのプレーヤーでのみ再生できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 비디오는 보호되어 있으므로 사이트의 플레이어만 재생할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze video is beveiligd, dus alleen de speler van de website kan hem afspelen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo é protegido, então só o reprodutor do site consegue reproduzi-lo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это видео защищено, поэтому воспроизвести его может только плеер сайта."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu video korumalı, bu yüzden onu yalnızca sitenin oynatıcısı oynatabilir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此视频受保护，因此只有网站的播放器可以播放。"
           }
         }
       }

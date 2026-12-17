@@ -4886,12 +4886,14 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Enlarges the page's own video to the screen (`PageScripts.fillVideo`), for a video only the
-    /// page can play: a `blob:` source, or protected content.
-    private func fillInPage(_ video: PageVideo, in tab: BrowserTab) async {
+    /// page can play: a `blob:` source, or protected content. The toast names `reason` when given:
+    /// not after Can't Play This Video, which said why already.
+    private func fillInPage(_ video: PageVideo, in tab: BrowserTab, because reason: VideoReason? = nil) async {
         tab.webView?.reachesScreenEdges = true
         if await tab.evaluateVideo(PageScripts.fillVideo(id: video.id)) == "1" {
             inPageVideoTab = tab
-            toast.show(String(localized: "Playing in the page. Press Back to return."))
+            let back = String(localized: "Playing in the page. Press Back to return.")
+            toast.show(reason.map { "\($0.text)\n\(back)" } ?? back)
         } else {
             Diagnostics.log(.video, "The page's video could not be enlarged")
             tab.webView?.reachesScreenEdges = false
@@ -4987,26 +4989,33 @@ final class BrowserViewController: UIViewController {
             mediaFrameURL = stream.frameURL
             Diagnostics.log(.video, "Playing the \(stream.kind.rawValue) the page loaded; its video has no address")
         case .inPage:
-            // A video that opens because it started stays in the page as it is, playing.
-            guard let video, !pageGoesFullscreen, trigger != .pagePlay else { return }
+            // A video that opens because it started stays in the page as it is, playing. In the
+            // page's own full screen the viewer sees the site's player where they asked for a
+            // full-screen video, so one line says why (C22).
+            guard let video, !pageGoesFullscreen, trigger != .pagePlay else {
+                if pageGoesFullscreen, let reason = VideoReason.staying(.inPage, video: video) {
+                    toast.show(reason.text)
+                }
+                return
+            }
             // A blob: source exists only inside the page, so the page's own video is enlarged
             // instead (after Nebula's CSS full-screen fallback). A frame from another origin
             // cannot enlarge itself on the page, so only its button's request is refused there.
             guard frame == nil || frame?.isMainFrame == true else {
-                toast.show(String(localized: "This video plays only in its frame on the page"))
+                toast.show(VideoReason.otherFrame.text)
                 return
             }
             if video.isEncrypted {
                 Diagnostics.log(.video, "The page's video is protected (EME); it plays in the page's own player")
             }
-            await fillInPage(video, in: tab)
+            await fillInPage(video, in: tab, because: VideoReason.staying(.inPage, video: video))
             return
         case .unavailable:
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
             Diagnostics.log(
                 .video, "No source the player can open (\(video.flatMap { URL(string: $0.src)?.scheme } ?? "empty"))")
-            if pageGoesFullscreen || trigger == .pagePlay { return }
-            toast.show(String(localized: "This video has no source the player can open"))
+            if trigger == .pagePlay { return }
+            toast.show((VideoReason.staying(.unavailable, video: video) ?? .noSource).text)
             return
         }
         // The page on screen, not a load it started and still waits for (`ShownPage`): its
