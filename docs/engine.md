@@ -5889,7 +5889,14 @@ own AVPlayerViewController
   BrowserCore. Cue text loses its tags and keeps its lines: `<br>`, which
   WebVTT lacks but files converted from SubRip carry, is a line break,
   and a conversion's override blocks (`{\an8}`) go, for a fetched file
-  and for the cues WebKit had alike (`WebVTT.plainText`). Before 2026-11-09 every `<track>` file was fetched, so one
+  and for the cues WebKit had alike (`WebVTT.plainText`). So are the
+  capital letters `BR` where no word has them, alone or glued to the
+  words around them (`Fine. BR -Is it?`, `Fine.BRIs it?`, `wordBRword`):
+  a film site's file had lost its tags' brackets, and its own player drew
+  "BR" as well
+  ([`2026-12-17-subtitles-show-bare-br.md`](bugs/2026-12-17-subtitles-show-bare-br.md)).
+  A word in capitals (`COBRA`, `BRB`), a name (`SITE.COM.BR`) and a road
+  number (`BR-116`) stay (`CueText.bareLineBreaks`, in every format). Before 2026-11-09 every `<track>` file was fetched, so one
   the page made itself (a `blob:` address, which exists only inside the
   page) was not offered while WebKit held its cues
   ([`2026-11-09-blob-subtitles-missing.md`](bugs/2026-11-09-blob-subtitles-missing.md))
