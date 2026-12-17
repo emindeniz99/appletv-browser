@@ -785,6 +785,105 @@ every package test and the phone e2e.
 | citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.5.0's ranges and its remark packages |
 | @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed |
 
+## 2026-12-17 (late): updates taken
+
+Branch `chore/deps-2026-12-17-late`, cut from main at `27190225`. For this
+round only, the owner chose a six-day wait in place of seven. `deps.py`
+learned a `--days` option for it (`fe86f63e`), and `deps.py check --days 6`
+ran at 20:01 UTC; its output is
+[`check-output-2026-12-17-late.md`](2026-12-08-dependencies/check-output-2026-12-17-late.md).
+A release counts when it was published before 2026-12-11 20:01 UTC. Each
+release time was read again from the npm registry or PyPI. Nothing was
+built or run from a package before its read. Downloads sit in a downloads
+folder outside the repository; every npm tarball matched the registry's
+`dist.integrity`.
+
+| Dependency | From | To (released) | Commit | Read |
+| --- | --- | --- | --- | --- |
+| @adguard/scriptlets | 3.0.0 | 3.0.1 (2026-12-11 11:39 UTC) | `5f51a711` | Every file of the package against 3.0.0 ([audit](../audits/2026-12-16-scriptlets-3.0.0.md#301-taken-2026-12-17)) |
+| @duckduckgo/autoconsent | 18.22.0 | 18.23.0 (2026-12-11 13:41 UTC) | `67cb66df` | The whole bundle diff and its source lines; rules compared by script ([audit](../audits/2026-12-17-autoconsent-18.23.0.md)) |
+| acorn (scripts lock) | 8.19.0 | 8.19.2 (2026-12-11 09:56 UTC) | `32d44c1a` | The whole diff of `dist/acorn.mjs`, and the CJS build compared with it |
+| lucide-react | 1.89.0 | 1.90.0 (2026-12-11 06:13 UTC) | `d243f4c6` | Every non-icon file; the two changed icons; the rebuilt `app.js` |
+
+### What the reads found
+
+- **Scriptlets 3.0.1.** The 3.0.0 audit's claim holds: four files differ
+  from 3.0.0 by one line each, all version strings, and `package.json`
+  also moves `@adguard/agtree` to 5.0.1, which the shipped file does not
+  use. Parsed, both `scriptlets.corelibs.json` files hold the same 114
+  entries, byte for byte. `cxense` stays in `ScriptletLibrary.excluded`,
+  and `ScriptletNetworkTests` passes.
+- **autoconsent 18.23.0.** Two lines of code: "cookies and similar tools"
+  now counts as notice text, a plain phrase with word boundaries. One new
+  frame rule, for a sports site's video-privacy consent frame, clicks the
+  secondary button to opt out. It hides nothing and calls no snippet. The
+  notice list keeps its 229 names; WebKit parses all 920 generic prehide
+  selectors. The 19.x line is a major version and stays out.
+- **acorn 8.19.2.** Parser fixes only: escaped `in` and `instanceof` are
+  identifiers, `++` or `--` after `"use strict"` starts a new statement,
+  `const` without an initializer fails outside a `for` head, `?.class` no
+  longer crashes, and a regexp check runs in linear time. It sits under
+  the DESIGN.md linter, and `lint:design` gives the same result.
+- **lucide-react 1.90.0.** `Icon.mjs` changes only its licence comment.
+  Two icons are redrawn, `mountain` and `mountain-snow`; the panel uses
+  neither. The export list is reordered with no icon added or removed, so
+  the rebuilt `app.js` swaps the order of the two chevron icons and changes
+  its licence line, nothing more.
+
+### Not taken although they pass six days
+
+- **idna 3.22** (2026-12-10 23:00:31 UTC). The three TV script locks set
+  `exclude-newer = "7 days"`, so `uv lock --script` cannot pick 3.22 until
+  2026-12-17 23:00:31 UTC. A lock edited by hand, or made with a shorter
+  `--exclude-newer`, would fail `uv run --locked` in `mise run atv`,
+  `owner-hold` and `atv:deps-check` until then. The wheel was read: whole
+  names now follow RFC 5893's Bidi Rule across labels once one label is
+  right-to-left, a Punycode overflow raises `IDNAError` in place of
+  `OverflowError`, and an A-label with a leading hyphen fails as
+  non-canonical. It can come in with no further read after that time.
+- **release-please-action 5.0.2.** It runs 5.0.1's code: its `dist/` was
+  not rebuilt (2026-12-16 section). The next move is 5.0.3, with a read of
+  its release-please 17.12.0 bundle.
+
+### What ran
+
+`deps.py`'s own tests (21) and `check --days 6`; `test:only` for the
+scriptlet, AdvancedRules, SafariListConverter, Blocklist and
+BrowserBlockingTests suites (116 tests) after Scriptlets, and for
+`CookieBanner` (22) after autoconsent; autoconsent's `rules.py`,
+`prehide-selectors.swift` and `autoconsent_notices.py`; `lint:design`
+(0 errors, 91 warnings, 1 info, as before), `lint:ts`, `lint:loader` and
+`test:scripts` (174 bun tests, 306 unittests) after the npm moves;
+`mise run lint`. In pool simulator `WB-Pool-tv3`: the Debug build and the
+phone remote's quick tier, `e2e` 65 of 65 and `e2e-secure` 85 of 85. No
+Apple TV step; the full gate is left to the merge.
+
+### Not taken, and when each can come in
+
+Times are for the usual seven-day rule.
+
+| Dependency | Pinned | Next release past seven days | Why not today |
+| --- | --- | --- | --- |
+| idna (TV scripts' locks) | 3.21 | 3.22, 2026-12-17 23:00 UTC | Passes six days, but the locks' `exclude-newer` holds it to seven (above) |
+| lucide-react | 1.90.0 | 1.91.0, 2026-12-19 06:14 UTC (1.94.0 on 2026-12-24 06:11) | Too new |
+| swift-psl | 1.1.219 | 1.1.220, 2026-12-19 06:52 UTC (1.1.223 on 2026-12-24 18:47) | Too new; data only |
+| uv | 0.13.14 | 0.13.15, 2026-12-19 10:36 UTC (0.13.17 on 2026-12-23 21:39) | Too new |
+| mise in CI | 2026.12.6 | 2026.12.7, 2026-12-19 11:45 UTC (2026.12.10 on 2026-12-23 12:24) | Too new |
+| ClearURLs rules | `c10b137` | `dd46755`, 2026-12-19 15:46 UTC | Too new; adds a YouTube parameter |
+| tinytag (TV scripts) | 2.3.2 | 2.3.3, 2026-12-19 23:23 UTC | Too new |
+| release-please-action | 5.0.1 | 5.0.3, 2026-12-21 17:40 UTC | 5.0.2 passes but runs 5.0.1's code (above) |
+| Xcode | 27.2 | 27.3, 2026-12-21 | Too new |
+| @types/react | 19.3.3 | 19.3.4, 2026-12-21 16:42 UTC | Too new |
+| jdx/mise-action | 5.6.0 | 5.6.1 2026-12-21 01:29 UTC; 5.6.2 2026-12-23 04:37 UTC | Too new. 5.6.1 is for GitHub Enterprise only; 5.6.2 hardens the cached-bin and download paths |
+| @duckduckgo/autoconsent | 18.23.0 | 19.0.0, 2026-12-21 17:59 UTC (19.3.0 on 2026-12-24 16:41) | A major version: read what changed in the API and the rule format first |
+| multidict, urllib3 (TV scripts) | 7.2.1, 2.8.0 | 7.3.0 2026-12-22 17:13 UTC; 2.8.1 2026-12-22 06:58 UTC | Too new |
+| Python | 3.14.10 | 3.14.11, 2026-12-22 21:46 UTC | Held: its standalone build was one day old on 2026-12-16 |
+| undici-types | 8.9.0 | 8.14.1 | Held: @types/node 26.6.12 still asks for `~8.9.0` |
+| PunycodeSwift | 3.0.0 | 5.0.0 | Held: swift-psl 1.1.219 still asks for exactly 3.0.0 |
+| srptools | 1.0.1 | 2.0.0 | Held: breaks pyatv 0.18.0's pairing ([audit](../audits/2026-12-05-tv-script-deps.md)) |
+| citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.5.0's ranges and its remark packages |
+| @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed |
+
 ## How the list was found
 
 Run [`2026-12-08-dependencies/deps.py`](2026-12-08-dependencies/deps.py),
@@ -804,14 +903,15 @@ vendored files its `VENDORED` table names. A README under `Vendor/` or
 `Browser/Resources/` that the table leaves out comes back as `unlisted`, and
 `list` then exits 1. `check` adds the newest release and its date from npm,
 PyPI, GitHub releases, GitLab, xcodereleases.com and endoflife.date, applies
-the seven-day rule, and asks OSV and the GitHub repositories for
+the seven-day rule (`--days N` for a round the owner shortens or lengthens),
+and asks OSV and the GitHub repositories for
 advisories. It installs nothing and changes no file. Its output for this
 note is [`check-output.md`](2026-12-08-dependencies/check-output.md).
 
 Tests:
 `mise exec -- python -I -m unittest discover -s docs/research/2026-12-08-dependencies`
-(20 tests: each kind of pin, the unlisted README, the seven-day arithmetic,
-advisory ranges, and that this repository has no unlisted README). They are
+(21 tests: each kind of pin, the unlisted README, the seven-day arithmetic
+and a shorter wait, advisory ranges, and that this repository has no unlisted README). They are
 not in `test:scripts`.
 
 The script does not read pins written only in prose outside the `VENDORED`
