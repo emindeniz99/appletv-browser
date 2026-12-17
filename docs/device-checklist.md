@@ -1062,6 +1062,27 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     d. Holding on the clickpad's left or right edge still scans as AVKit
        does; only the centre holds for 2×.
 
+90. **A sign-in pop-up answers the page that opened it** (2026-12-17;
+    about ten minutes; [engine.md](engine.md#page-scripts), New windows).
+    A person does this with their own account; agents enter no
+    credentials and create no accounts.
+    a. Test page 10d (`/popup-window?other=1`), then `?kind=blank&other=1`:
+       Select on Sign in. A new tab shows "Answered the opener", closes a
+       second later, and the page that opened it is back on screen. The
+       server's `/popup-window/state` lists `opened` with
+       `returned=object`, `message` with `data=signed-in` and
+       `fromWindow=true`, `closed`, and `visible` last.
+    b. On a site that offers "Sign in with Google" (or Apple, or another
+       provider) in a pop-up: choose it, sign in in the new tab, and
+       note whether the window closes by itself and the site shows you
+       signed in without a reload. Note the site (in private notes, not
+       here) and what happened if it stalls.
+    c. The same button again, then Back on the window's first page before
+       signing in: the window's tab closes, the site is on screen, and
+       the site says the sign-in was cancelled or offers it again.
+    d. In a private tab: the window is private too (the tab shows the
+       private look) and after it closes no history entry remains.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2

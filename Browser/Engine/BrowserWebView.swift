@@ -22,10 +22,18 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webView(_ webView: BrowserWebView, didFailLoad error: any Error)
     /// The title, URL, progress, loading state or history changed.
     func webViewDidChangeState(_ webView: BrowserWebView)
-    /// A frame of the page asked for a new window at an http(s) address: `window.open`, or a
-    /// `target=_blank` link or form. WebKit asks for every one, a user gesture or not. `scripted`:
-    /// the page's `window.open` (navigation type other), not a link or a form.
-    func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL, scripted: Bool)
+    /// A frame of the page asked for a new window at an http(s) address or a blank one (nil, or
+    /// `about:blank`): `window.open`, or a `target=_blank` link or form. WebKit asks for every one,
+    /// a user gesture or not. `scripted`: the page's `window.open` (navigation type other), not a
+    /// link or a form. Returns the view made from `configuration` for the window
+    /// (`init(window:…)`), which WebKit then loads and links to its opener; nil opens nothing in
+    /// WebKit's eyes (`window.open` returns null), whatever the browser opened itself.
+    func webView(
+        _ webView: BrowserWebView, requestsWindowWith url: URL?, scripted: Bool,
+        configuration: WebKitWebViewConfiguration
+    ) -> BrowserWebView?
+    /// The page of a view made for a window (`isWindow`) called `window.close()`.
+    func webViewDidClose(_ webView: BrowserWebView)
     /// A frame, the main frame or any subframe, posted `body` to the video message handler.
     func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo)
     /// The compiled list `list` stopped the load of `url` for this page. A load two lists block
@@ -82,6 +90,9 @@ final class BrowserWebView: UIView {
 
     /// Private web views keep cookies and storage in memory only (see WebsiteData).
     let isPrivate: Bool
+    /// Made from the configuration WebKit passed for a page's window (`init(window:…)`): WebKit
+    /// links it to its opener, and its page may close it with `window.close()`.
+    let isWindow: Bool
 
     private let engine: WebKitWebView
     private let engineView: UIView
@@ -181,12 +192,28 @@ final class BrowserWebView: UIView {
     /// cannot be loaded; for a private view, when it cannot get a non-persistent data store (a
     /// private page never falls back to the persistent one); and for a normal view, when the
     /// profile has no store of its own (Guest, or a WebKit that cannot keep profiles apart).
-    init?(userAgent: String?, baseScripts: @escaping (String) -> BaseScripts, isPrivate: Bool) {
+    ///
+    /// `window`: the configuration WebKit passed to `createWebViewWith` for a page's window. WebKit
+    /// requires the view to be made from it, with the opener's process pool and data store, and
+    /// raises otherwise; it already carries the opener's store and URL scheme handlers, which
+    /// cannot be set twice. It shares the opener's user content controller, so the view gets one
+    /// of its own: the opener's scripts and message handlers stay the opener's. The preferences
+    /// object stays shared; everything the browser sets on it is app-wide. Nil when the store is
+    /// not the one `isPrivate` asks for. The caller never loads it: WebKit loads the window's page.
+    init?(
+        userAgent: String?, baseScripts: @escaping (String) -> BaseScripts, isPrivate: Bool,
+        window: WebKitWebViewConfiguration? = nil
+    ) {
         guard let configurationClass = WebKitRuntime.configuration, WebKitRuntime.canMakeWebViews,
             let userScriptClass = WebKitRuntime.userScript
         else { return nil }
-        let configuration = configurationClass.init()
-        if isPrivate {
+        let configuration = window ?? configurationClass.init()
+        if let window {
+            guard let controllerClass = WebKitRuntime.userContentController,
+                window.websiteDataStore.isPersistent == !isPrivate
+            else { return nil }
+            window.userContentController = controllerClass.init()
+        } else if isPrivate {
             // The store must be on the configuration before the web view exists.
             guard let setStore = configuration.setWebsiteDataStore, let store = WebsiteData.currentPrivateStore()
             else { return nil }
@@ -200,7 +227,8 @@ final class BrowserWebView: UIView {
             setStore(store)
         }
         // Extensions' web-accessible resources (`wbext:`); the handler serves nothing else to a tab.
-        if WebKitRuntime.canHostExtensions {
+        // A window's configuration has its opener's already, and WebKit raises on a second one.
+        if window == nil, WebKitRuntime.canHostExtensions {
             ((configuration as AnyObject) as? WebKitURLSchemeHandlers)?.setURLSchemeHandler(
                 ExtensionSchemeHandler.pages, forURLScheme: ExtensionRuntime.scheme)
         }
@@ -289,6 +317,7 @@ final class BrowserWebView: UIView {
             let engineView = engine as? UIView, !isPrivate || !engine.configuration.websiteDataStore.isPersistent
         else { return nil }
         self.isPrivate = isPrivate
+        isWindow = window != nil
         self.engine = engine
         self.engineView = engineView
         self.userContentController = userContentController
@@ -1487,12 +1516,22 @@ final class BrowserWebView: UIView {
             _ webView: WebKitWebView, createWebViewWith configuration: WebKitWebViewConfiguration,
             for action: WebKitNavigationAction, windowFeatures: AnyObject
         ) -> WebKitWebView? {
-            if let owner, let url = action.request.url, let scheme = url.scheme?.lowercased(),
-                scheme == "http" || scheme == "https"
-            {
-                owner.delegate?.webView(owner, requestsNewTabWith: url, scripted: action.navigationType == -1)
+            guard let owner, let delegate = owner.delegate, PageWindow.isOpenable(action.request.url) else {
+                return nil
             }
-            return nil
+            // WebKit loads the window's page into the view itself; returned now, as WebKit asks.
+            return delegate.webView(
+                owner, requestsWindowWith: action.request.url, scripted: action.navigationType == -1,
+                configuration: configuration)?.engine
+        }
+
+        /// The window's page called `window.close()`. On the next turn, never inside WebKit's
+        /// own call: closing the tab lets go of this view.
+        func webViewDidClose(_ webView: WebKitWebView) {
+            DispatchQueue.main.async { [weak self] in
+                guard let owner = self?.owner, owner.isWindow else { return }
+                owner.delegate?.webViewDidClose(owner)
+            }
         }
 
         func webView(

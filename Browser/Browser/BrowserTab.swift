@@ -11,6 +11,13 @@ protocol BrowserTabDelegate: AnyObject {
     /// The page opened a window. `inBackground`: it came without a click (This Site > Pop-ups >
     /// Allow), so the new tab is not shown. `scripted`: by `window.open`, not a link or a form.
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool, scripted: Bool)
+    /// The page's `window.open` opens a window (`PageWindow.Opening.window`): a new tab shown at
+    /// once, after `tab`, whose web view is made from `configuration` (`BrowserTab.makeWindow`).
+    /// `url` is nil for a blank window. Nil when the view could not be made.
+    func tab(_ tab: BrowserTab, opensWindowWith configuration: WebKitWebViewConfiguration, url: URL?)
+        -> BrowserWebView?
+    /// The page in `tab`'s window called `window.close()` (`PageWindow.close`).
+    func tabClosesWindow(_ tab: BrowserTab)
     /// The page asked for a window without a click from the user, and got none.
     func tabDidBlockPopup(_ tab: BrowserTab)
     func tabDidUpdate(_ tab: BrowserTab)
@@ -254,7 +261,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         self.pendingURL = url
     }
 
-    var isStartPage: Bool { url == nil && pendingURL == nil && !isLoading }
+    /// A page's blank window (`window.open()`), until its first web page: not the start page,
+    /// though it has no address yet. The opener writes into it or sends it somewhere.
+    private var isBlankWindow = false
+
+    var isStartPage: Bool { url == nil && pendingURL == nil && !isLoading && !isBlankWindow }
 
     /// What the browser's chrome (progress bar, status capsule, error toast) shows for this tab.
     /// Observing it tracks exactly the properties the chrome reads.
@@ -292,11 +303,33 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @discardableResult
     func makeWebViewIfNeeded() -> BrowserWebView? {
         if let webView { return webView }
+        guard let view = makeView(window: nil) else { return nil }
+        if let pendingURL {
+            self.pendingURL = nil
+            addressRule.browserStarts(.address(pendingURL))
+            if !restoreHistory(in: view, page: pendingURL) { view.load(URLRequest(url: pendingURL)) }
+        }
+        return view
+    }
+
+    /// A page's window (`PageWindow.Opening.window`): the tab's web view is made from the
+    /// configuration WebKit passed, before the tab is shown, and loads nothing: WebKit loads the
+    /// window's page into it and links it to its opener. Nil when it could not be made.
+    func makeWindow(configuration: WebKitWebViewConfiguration) -> BrowserWebView? {
+        guard webView == nil, let view = makeView(window: configuration) else { return nil }
+        isBlankWindow = url == nil
+        pendingURL = nil
+        return view
+    }
+
+    /// The tab's web view, set up for it; `window` as in `makeWindow`.
+    private func makeView(window: WebKitWebViewConfiguration?) -> BrowserWebView? {
         let frameProbe = TestMode.frameProbe && (!isPrivate || TestMode.privateTabs)
         guard
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url),
-                baseScripts: { Self.baseScripts(channel: $0, frameProbe: frameProbe) }, isPrivate: isPrivate)
+                baseScripts: { Self.baseScripts(channel: $0, frameProbe: frameProbe) }, isPrivate: isPrivate,
+                window: window)
         else {
             let message =
                 isPrivate
@@ -315,11 +348,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         webView = view
         keepsNoHistory = false
         if !mediaSuspensions.isEmpty { view.setMediaSuspended(true) }
-        if let pendingURL {
-            self.pendingURL = nil
-            addressRule.browserStarts(.address(pendingURL))
-            if !restoreHistory(in: view, page: pendingURL) { view.load(URLRequest(url: pendingURL)) }
-        }
         return view
     }
 
@@ -1812,8 +1840,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     private func syncFromEngine() {
         guard let webView else { return }
         // On the start page the engine keeps its old page underneath; ignore it until the user
-        // goes back to it.
-        guard url != nil else {
+        // goes back to it. A blank window has no other page.
+        guard url != nil || isBlankWindow else {
             resetProgress()
             if siteColor != nil { siteColor = nil }
             return
@@ -1831,6 +1859,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let scheme = current.scheme?.lowercased(), scheme == "http" || scheme == "https"
         {
             url = current
+            isBlankWindow = false
         }
         if let pageTitle = webView.title, !pageTitle.isEmpty, pageTitle != title {
             // The history entry was written when the load finished; a title the page sets later
@@ -2416,19 +2445,40 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// a thumbnail press is refused and the link opens. This Site > Pop-ups changes that for one
     /// site: Block refuses every window, Allow takes windows without a click too, in tabs that
     /// stay in the background, so they load only when shown and a page that opens itself again
-    /// cannot multiply.
-    func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL, scripted: Bool) {
-        switch popupGuard.window(to: url, at: Date(), site: popupChoice) {
+    /// cannot multiply. What the rules let through opens as `PageWindow.opening` says: a
+    /// `window.open` after a click gets a real window, with `window.opener`.
+    func webView(
+        _ webView: BrowserWebView, requestsWindowWith url: URL?, scripted: Bool,
+        configuration: WebKitWebViewConfiguration
+    ) -> BrowserWebView? {
+        switch popupGuard.window(to: PageWindow.ruleAddress(url), at: Date(), site: popupChoice) {
         case .refuse(let notice, let openLink):
             if notice { delegate?.tabDidBlockPopup(self) }
             if let openLink { openClickedLink(openLink) }
         case .open(let inBackground):
-            if settings.openPopupsInNewTab {
-                delegate?.tab(self, requestsNewTabWith: url, inBackground: inBackground, scripted: scripted)
-            } else {
-                load(url)
+            switch PageWindow.opening(
+                url, scripted: scripted, inBackground: inBackground, inNewTab: settings.openPopupsInNewTab)
+            {
+            case .window:
+                if let window = delegate?.tab(self, opensWindowWith: configuration, url: url) { return window }
+                // No view could be made: a web address in a tab of its own, as before 2026-12-17.
+                guard let url, !PageWindow.isBlank(url) else { return nil }
+                delegate?.tab(self, requestsNewTabWith: url, inBackground: false, scripted: scripted)
+            case .tab(let address, let inBackground):
+                delegate?.tab(self, requestsNewTabWith: address, inBackground: inBackground, scripted: scripted)
+            case .sameTab(let address):
+                load(address)
+            case .nothing:
+                break
             }
         }
+        return nil
+    }
+
+    /// The window's page called `window.close()` (`PageWindow.close` decides).
+    func webViewDidClose(_ webView: BrowserWebView) {
+        guard webView === self.webView else { return }
+        delegate?.tabClosesWindow(self)
     }
 
     /// The page cancelled the clicked link's own navigation and asked for a window elsewhere,

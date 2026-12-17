@@ -5437,6 +5437,22 @@ extension BrowserViewController: BrowserTabDelegate {
         toast.show(String(localized: "Opened in New Tab"))
     }
 
+    /// A page's window with `window.opener` (`PageWindow`): its tab is shown at once, as the
+    /// window a sign-in waits on, and is the opener's window like the tab above.
+    func tab(_ tab: BrowserTab, opensWindowWith configuration: WebKitWebViewConfiguration, url: URL?)
+        -> BrowserWebView?
+    {
+        guard let window = tabManager.newWindow(opener: tab, url: url, configuration: configuration) else {
+            return nil
+        }
+        toast.show(String(localized: "Opened in New Tab"))
+        return window
+    }
+
+    func tabClosesWindow(_ tab: BrowserTab) {
+        tabManager.closeWindow(tab)
+    }
+
     func tab(_ tab: BrowserTab, opensScriptTab url: URL, active: Bool, insert: Bool) -> BrowserTab? {
         let opened = tabManager.newTab(
             url: url, select: active, after: insert ? tab : nil, isPrivate: tabManager.opensPrivate(.link, from: tab),

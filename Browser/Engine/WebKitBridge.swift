@@ -311,6 +311,11 @@ enum WebKitRuntime {
             as? WebKitWebViewConfiguration.Type
     }
 
+    static var userContentController: WebKitUserContentController.Type? {
+        webKitClass("WKUserContentController", adopting: WebKitUserContentController.self)
+            as? WebKitUserContentController.Type
+    }
+
     static var userScript: WebKitUserScript.Type? {
         webKitClass("WKUserScript", adopting: WebKitUserScript.self) as? WebKitUserScript.Type
     }
@@ -909,6 +914,9 @@ enum WebKitRuntime {
 
 /// `WKUserContentController` (WKUserContentController.h).
 @objc protocol WebKitUserContentController: NSObjectProtocol {
+    /// A controller of its own for a page's window (`BrowserWebView`): the configuration WebKit
+    /// passes for one shares its opener's controller, with the opener's scripts and handlers.
+    @objc(init) init()
     @objc(addUserScript:) func addUserScript(_ userScript: WebKitUserScript)
     @objc(addScriptMessageHandler:name:) func add(_ handler: WebKitScriptMessageHandler, name: String)
     @objc(removeScriptMessageHandlerForName:) func removeScriptMessageHandler(forName name: String)
@@ -1358,6 +1366,10 @@ extension WebKitFrameInfo {
         _ webView: WebKitWebView, createWebViewWith configuration: WebKitWebViewConfiguration,
         for action: WebKitNavigationAction, windowFeatures: AnyObject
     ) -> WebKitWebView?
+    /// The page in a web view the delegate returned from the call above called `window.close()`
+    /// (WebKit also asks for a page with one entry in its history).
+    @objc(webViewDidClose:)
+    optional func webViewDidClose(_ webView: WebKitWebView)
     @objc(webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:)
     optional func webView(
         _ webView: WebKitWebView, runJavaScriptAlertPanelWithMessage message: String,

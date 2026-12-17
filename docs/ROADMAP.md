@@ -1445,17 +1445,16 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
 
 ### Follow-ups from the 2026-12-17 batch
 
-- **Return a real web view from `createWebViewWith`**, so pop-up
-  sign-ins can answer through `window.opener`. Today a page's window is a
-  new tab with a web view of its own: `window.open` returns null, the
-  window has no `window.opener`, and a sign-in that hands its result back
-  by `postMessage` does not finish; many libraries report a blocked
-  pop-up. Keeping the opener's web view while its window is open landed
-  with this batch and is the first half
-  ([`engine.md`](engine.md#idle-tabs)). The second creates the tab's web
-  view from the configuration WebKit passes and gives it back, with the
-  pop-up rules unchanged; check a Google sign-in pop-up on a site that
-  offers one. No sign-in item on the roadmap covers it yet.
+- **A `target=_blank` form's POST in its window.** Since 2026-12-17 a
+  page's `window.open` gets a real window with `window.opener`
+  ([done](roadmap/done/2026-12-17-real-popup-window.md)); a
+  `target=_blank` link or form still opens as a tab that loads the address
+  itself, so a form's POST body arrives as a GET. Returning WebKit's view
+  for forms too would carry the body (Firefox for iOS does it for every
+  window); first find a payment page whose form opens a new window (one
+  that posts into a window its script opened already works)
+  ([research](research/2026-12-17-popup-windows.md), runner-up). The TV
+  check of a real sign-in pop-up is device checklist 90.
 
 ### Parked by the owner (2026-11-22)
 
