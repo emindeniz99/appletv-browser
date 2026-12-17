@@ -81,19 +81,6 @@ export async function fixedWait(ms: number, why: string): Promise<string> {
   return `a fixed wait of ${ms / 1000} s: ${why}`;
 }
 
-/** The short code the TV shows under the QR code for `code` (ShortCode.of in BrowserRemote). */
-export function shortCodeOf(code: Uint8Array): string {
-  const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-  const digest = createHash('sha512').update(Buffer.concat([Buffer.from('tvremote/v2/short-of'), code])).digest();
-  let value = digest.readBigUInt64BE(0);
-  let text = '';
-  for (let i = 0; i < 7; i++) {
-    text += alphabet[Number(value % 31n)];
-    value /= 31n;
-  }
-  return text;
-}
-
 /** The secret a typed short code stands for (ShortCode.pairing in BrowserRemote). */
 export function typedSecret(short: string): Uint8Array {
   return new Uint8Array(createHash('sha512').update(`tvremote/v2/short${short}`).digest().subarray(0, 32));

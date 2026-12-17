@@ -241,7 +241,9 @@ each):
   code seen just before the screen closed stays valid up to two minutes,
   longer than a minute on screen; shortening `closedGrace` would close
   that gap.
-- The app checks the schedule with its state tick, twice a second while
+- The typed code (below) has a secret and a schedule of its own, longer
+  than the QR code's.
+- The app checks the schedules with its state tick, twice a second while
   the server runs (`PhoneRemote.checkCodeSchedule`), on the monotonic
   uptime clock.
 
@@ -250,15 +252,40 @@ means the Phone Remote screen.
 
 ### The typed code
 
-For a phone that cannot scan, the Phone Remote screen shows the same code
-as seven characters under the QR code ("Or type K7Q-4MZ8", `ShortCode`):
-digits and capitals without 0, 1, I, L and O. It is made from the QR
-code's secret (the first 8 bytes of SHA-512(`tvremote/v2/short-of` ‖
-secret), in base 31), so it rotates, expires and is used up with it: the
-two are one code. The "Not paired" page has a field, "Or type the code
-shown under it on the TV". The page turns what was typed into a secret
-(the first 32 bytes of SHA-512(`tvremote/v2/short` ‖ the seven
+For a phone that cannot scan, the Phone Remote screen shows a code of
+seven characters under the QR code ("Or type K7Q-4MZ8", `ShortCode`):
+digits and capitals without 0, 1, I, L and O. Under it a line says where
+to type it: "No camera? Open http://<host>:<port> in your phone's browser
+and type the code." The address is always the TV's own page, also with
+Shared chosen, because the public page takes a typed code only from a
+phone that paired before. The "Not paired" page has a field, "Or type the
+code shown under it on the TV". The page turns what was typed into a
+secret (the first 32 bytes of SHA-512(`tvremote/v2/short` ‖ the seven
 characters)), which gives a token and a key like any other, and connects.
+
+The seven characters come from a secret of their own (the first 8 bytes of
+SHA-512(`tvremote/v2/short-of` ‖ secret), in base 31; `RemoteKeys.typedCode`),
+not from the QR code's, so the two change on their own schedules
+(`CodeSchedule(.typed)`; C59, 2026-12-18):
+
+- **On screen it changes every 3 minutes** (`CodeSchedule.typedRotation`),
+  and the code it replaced still pairs for 2 minutes more
+  (`CodeSchedule.typedRotationGrace`). So whenever someone reads it, it
+  pairs for at least 2 minutes after; at most two typed codes pair at
+  once.
+- Like the QR code, it is one-time (its enrolment makes a new one; the QR
+  code stays), it is replaced two minutes after the screen closes and at
+  every launch, and Remove and Forget All Phones replace both codes.
+
+Why it may live longer than the QR code: a typed code never pairs on its
+own. The QR code's minute (owner, 2026-11-08) is there so a photo of an
+idle screen stops working; a photo of the typed code still needs someone
+at the TV to choose Allow. Until 2026-12-18 the typed code was made from
+the QR code's secret and changed with it, so it paired for 15 to 75 s
+after it was read. The new-user walkthrough needed a little over a minute
+from reading it to typing it on the phone, and failed
+([`2026-12-17-new-user-walkthrough.md`](research/2026-12-17-new-user-walkthrough.md),
+finding 4).
 
 A typed code does not pair at once. When the page asks to enrol, the TV
 uses the code up (a new one appears), answers `{"t":"pending","match":"47"}`
@@ -308,14 +335,16 @@ the address is refused) and against a budget for the whole TV
 (`RemoteServer.typedGuessBudget`: 20, then 20 a minute). While the TV-wide
 budget is used up, even the right typed code is refused like a wrong one,
 so guesses from many addresses cannot add up; the QR code and the phones'
-credentials do not depend on it. A code lives at most 75 s on screen (60 s
-and the 15 s grace) or two minutes after the screen closes plus its time on
-screen, so at most about 3 minutes; in that time the budget allows 20 + 60
-= 80 guesses, a chance of 80 / 2.75 × 10^10, about 3 × 10^-9, per code. A
-right guess still only asks the TV, which shows "Allow a new phone?" and
-a number on no phone of the owner's. The cost: someone failing pairings
-on purpose can keep the typed code from working (the QR code still
-works).
+credentials do not depend on it. A typed code pairs at most 5 minutes:
+3 on screen and the 2-minute grace, or less than 3 on screen and two
+minutes after the screen closes. In that time the budget allows 20 + 100
+= 120 guesses, a chance of 120 / 2.75 × 10^10, about 4.4 × 10^-9, per code
+(before C59: 80 guesses, about 3 × 10^-9). Over an hour the budget allows
+1,220 guesses whatever the codes' lives, and each can hit one of at most
+two codes, so the chance stays under 10^-7 an hour. A right guess still
+only asks the TV, which shows "Allow a new phone?" and a number on no
+phone of the owner's. The cost: someone failing pairings on purpose can
+keep the typed code from working (the QR code still works).
 
 ### Add to Home Screen
 
@@ -2249,7 +2278,7 @@ otherwise.
 | Threat | Defence |
 | --- | --- |
 | Another member of the household's paired phone controls a profile with a PIN while its owner uses it on the TV | every session to a profile with a PIN starts locked and gets nothing of it until that phone types the PIN (`SessionLocks`), also while the TV has the profile open with its PIN (owner, 2026-12-17: two PINs, not one); switching, Lock After and sleep lock again |
-| Someone guessing the typed code | 2.75 × 10^10 codes, the per-address lockout and a TV-wide budget of failed pairings: at most about 80 guesses in a code's life, and a right guess still waits for Allow on the TV ([The typed code](#the-typed-code)). |
+| Someone guessing the typed code | 2.75 × 10^10 codes, the per-address lockout and a TV-wide budget of failed pairings: at most about 120 guesses in a code's five-minute life, and a right guess still waits for Allow on the TV ([The typed code](#the-typed-code)). Since C59 (2026-12-18) a typed code lives up to five minutes, not about three, and two can pair for 2 of every 3 minutes; the budget, not the code's life, caps the guesses an hour. |
 | A recording of a typed-code pairing on the TV's own page | The code can be guessed offline from the token, but the credential went sealed to the page's X25519 key and the session closed right after. |
 | A shared link to the page | It holds no secret, or at most a used or expired transfer secret ([Add to Home Screen](#add-to-home-screen)). |
 | Someone on the network without the code or a credential | No known token, no session: a WebSocket that closes with 4401 before any message, or no secure session (4401). Five failed pairings from an address, over either transport, lock it out until they refill (5 a minute). Without the key nothing they send opens. |
@@ -2262,9 +2291,9 @@ otherwise.
 | Replay of recorded traffic | Per-connection challenge and rising counter (above). |
 | Eavesdropping on the Wi-Fi | Contents are encrypted and authenticated (secretbox on the WebSocket, TLS on the secure transport). Message sizes and timing are visible; the loader and the panel are the same for every TV anyway. |
 | Floods | 8 TCP connections, 4 WebSockets; 4 QUIC connections, 4 secure sessions; 30 requests per address (3 a second refill); 240 messages per phone (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request or the token. |
-| A phone that should no longer have access | Remove it in Settings > Phone Remote: its credential is revoked, its sessions close with 4401, and the code is replaced, so a copy of the code it kept cannot enrol it again. The other phones stay paired. Forget All Phones revokes every credential and replaces the code. |
+| A phone that should no longer have access | Remove it in Settings > Phone Remote: its credential is revoked, its sessions close with 4401, and both codes (QR and typed) are replaced, so a copy of a code it kept cannot enrol it again. The other phones stay paired. Forget All Phones revokes every credential and replaces both codes. |
 | A lost or shared phone | Same as above. Its credential is in that origin's `localStorage`; the code's secret is not kept once the phone has enrolled. |
-| Someone who scanned or photographed the code (it was on screen) | The code enrols one phone, then a new one replaces it; a photo of a used code gets 4410. On screen the code rotates every minute and the old one pairs for 15 s more, so a photo of an idle screen works for at most 75 s. An unused code is replaced two minutes after the Phone Remote screen closes, and at every launch. A phone that did enrol is listed in Settings, where it can be removed. At most 8 phones are paired. |
+| Someone who scanned or photographed the code (it was on screen) | The code enrols one phone, then a new one replaces it; a photo of a used code gets 4410. On screen the QR code rotates every minute and the old one pairs for 15 s more, so a photo of an idle screen works for at most 75 s. A photo of the typed code works for up to five minutes, but only to ask "Allow a new phone?" on the TV, with Deny first (C59). An unused code is replaced two minutes after the Phone Remote screen closes, and at every launch. A phone that did enrol is listed in Settings, where it can be removed. At most 8 phones are paired. |
 | A paired phone reading what is on screen | Since round 2 the pairing reads the labels of the controls on screens without the pointer (the screen list) and can press any of them, Settings' too, as the Siri Remote can. It never gets a field's value, a private tab's title, address or site, or, while a private tab is on screen, a control without an identifier (`RemoteScreen.listing`). History and bookmarks show when those panels are open. |
 | A paired phone and profiles | It drives whichever profile is active, as the Siri Remote does, and can switch to any profile, typing the PIN on the TV's pad when one is asked for: the same pad, attempt count and waits, so it guesses no faster than someone at the TV. It never learns whether a profile has a PIN until the TV shows the pad (both kinds of switch answer the same on the wire), never sees a digit, and gets nothing of a locked profile's pages; while one is locked it can only switch or type the PIN ([Profiles](#profiles)). Every key travels inside the sealed channel, so the PIN never crosses the network readable. |
 | Agent requests (`ui`, `press`, `key`) from a paired phone | Refused: they need a launch with `-WBAgentAccess YES` and a test secret, which only a Mac that can launch the app on the TV (a paired Xcode device) can give. The next normal launch ends it. |

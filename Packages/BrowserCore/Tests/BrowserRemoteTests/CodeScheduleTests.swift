@@ -81,4 +81,49 @@ import Testing
         #expect(schedule.due(at: 146) == .expire, "two minutes at 0.25 is 30 s")
         #expect(CodeSchedule().scale == 1 && CodeSchedule().grace == CodeSchedule.rotationGrace)
     }
+
+    // A first-time user reads the typed code, finds the TV's address, opens it on the phone and
+    // types it: about 70 s in the new-user walkthrough (2026-12-17), up to 150 s for a slow typist.
+    // Tied to the QR code's minute, the code changed under them (C59).
+    @Test("The typed code: three minutes on screen, two of grace, the same two minutes after closing")
+    func typedTimings() {
+        #expect(CodeSchedule.typedRotation == 180 && CodeSchedule.typedRotationGrace == 120)
+        #expect(CodeSchedule.typedRotationGrace < CodeSchedule.typedRotation, "at most two typed codes pair at once")
+        let typed = CodeSchedule(.typed)
+        #expect(typed.rotation == 180 && typed.grace == 120)
+        #expect(CodeSchedule().rotation == 60 && CodeSchedule().grace == 15, "the QR code's minute is unchanged")
+    }
+
+    @Test("Read at any second, a typed code still pairs for at least two minutes; a QR code may not")
+    func typedCodeOutlastsANewUser() {
+        // The code read at second `readAt` of its rotation pairs until the end of the next grace.
+        func pairsFor(_ kind: CodeSchedule.Kind, readAt: Double) -> Double {
+            var schedule = CodeSchedule(kind)
+            schedule.show(at: 0)
+            var now = 0.0
+            while schedule.due(at: now) != .rotate { now += 0.5 }
+            return now + schedule.grace - readAt
+        }
+        // Read in the code's last second on screen, it pairs for its grace and that second.
+        let typed = stride(from: 0.0, to: CodeSchedule.typedRotation, by: 1).map { pairsFor(.typed, readAt: $0) }
+        #expect(typed.allSatisfy { $0 > 120 }, "the worst moment to read it still leaves two minutes")
+        #expect(typed.min() == CodeSchedule.typedRotationGrace + 1)
+        // The QR code is for a camera, which reads it at once: read late, it is gone in 16 s.
+        let scanned = stride(from: 0.0, to: CodeSchedule.rotation, by: 1).map { pairsFor(.scanned, readAt: $0) }
+        #expect(scanned.min() == CodeSchedule.rotationGrace + 1)
+    }
+
+    @Test("The typed schedule rotates every three minutes on screen and expires two minutes after closing")
+    func typedSchedule() {
+        var schedule = CodeSchedule(.typed)
+        schedule.show(at: 0)
+        #expect(schedule.due(at: 60) == nil, "the QR code's minute does not reach it")
+        #expect(schedule.due(at: 179.9) == nil && schedule.due(at: 180) == .rotate)
+        schedule.newCode(at: 180)
+        schedule.hide(at: 200)
+        #expect(schedule.due(at: 319.9) == nil && schedule.due(at: 320) == .expire)
+        // A test launch scales it like the QR code's.
+        let scaled = CodeSchedule(.typed, scale: 0.25)
+        #expect(scaled.rotation == 45 && scaled.grace == 30)
+    }
 }

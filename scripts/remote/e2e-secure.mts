@@ -44,7 +44,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { b64url, Channel, findPort, fixedWait, pairingKeys, ports, recordScreens, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
+import { b64url, Channel, findPort, fixedWait, pairingKeys, ports, recordScreens, sleep, usePortBase, type Message, type State } from './channel.mts';
 import { portArgs, simulatorPortBase } from '../sim/ports.mts';
 import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
@@ -293,6 +293,19 @@ async function codeOnScreen(): Promise<string | null> {
   }
   await closePairing();
   return found;
+}
+
+/** The typed code on the TV's Phone Remote screen ("Or type K7Q-4MZ8"), read as a person reads
+ *  it: the watcher lists the screen. It has its own secret since C59, so the QR code does not give
+ *  it; empty when the screen showed none. */
+async function typedCodeOnScreen(): Promise<string> {
+  watcher.close();
+  await watcher.open();
+  await openPairing();
+  const shown = /\[phoneRemote\.shortCode\][^\n]*\b([2-9A-HJKMNP-Z]{3})-([2-9A-HJKMNP-Z]{4})\b/;
+  const text = (await act({ t: 'ui', all: true }, (text) => shown.test(text))).text;
+  await closePairing();
+  return shown.exec(text)?.slice(1).join('') ?? '';
 }
 
 /** Switches This Network on the TV to Shared and back to Home, as the owner would on the Phone
@@ -1067,12 +1080,11 @@ async function checkQuestion(match: string | null): Promise<{ asked: boolean; gu
 }
 
 timing.section('typed code');
-// 5c. A typed code (the short code under the QR code), on the TV's own page with empty storage: the
-//     TV asks "Allow a new phone?" with the number the page shows; Allow pairs it.
+// 5c. A typed code (the one under the QR code), on the TV's own page with empty storage: the TV asks
+//     "Allow a new phone?" with the number the page shows; Allow pairs it.
 let typedCode = '';
 if (!quick) {
-  const scanned = await codeOnScreen();
-  typedCode = scanned ? shortCodeOf(new Uint8Array(Buffer.from(scanned, 'base64url'))) : '';
+  typedCode = await typedCodeOnScreen();
   const mark = tvLog().length;
   const { page, match } = await typeCode(typedCode);
   check('a typed code waits for the TV, and the page shows the number to compare', !!match, await page.run(bootText));
@@ -1098,8 +1110,7 @@ if (!quick) {
 
 // 5e. Deny: the next code typed, and Deny on the TV.
 if (!quick) {
-  const scanned = await codeOnScreen();
-  const short = scanned ? shortCodeOf(new Uint8Array(Buffer.from(scanned, 'base64url'))) : '';
+  const short = await typedCodeOnScreen();
   const mark = tvLog().length;
   const { page, match } = await typeCode(short);
   await checkQuestion(match);

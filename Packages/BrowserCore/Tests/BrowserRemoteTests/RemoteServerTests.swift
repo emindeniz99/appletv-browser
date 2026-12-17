@@ -153,6 +153,8 @@ private final class Received: Sendable {
     let pairing = RemotePairing(secret: (1...32).map { UInt8($0) })!
     /// The code's secret, which only enrols.
     let code = RemotePairing(secret: (101...132).map { UInt8($0) })!
+    /// The typed code's own secret (C59): the TV shows `ShortCode.of` it.
+    let typedCode = RemotePairing(secret: (141...172).map { UInt8($0) })!
 
     /// Starts a server on a free port; returns it, its port and what it received.
     private func start(
@@ -169,7 +171,7 @@ private final class Received: Sendable {
     ) async throws -> (RemoteServer, UInt16, Received) {
         let received = Received()
         let server = RemoteServer(
-            keys: keys ?? RemoteKeys(code: code, phones: ["p": pairing]), ports: [0], agentPhone: agentPhone,
+            keys: keys ?? RemoteKeys(code: code, typedCode: typedCode, phones: ["p": pairing]), ports: [0], agentPhone: agentPhone,
             files: files, tables: tables,
             allowedHosts: { ["127.0.0.1:\($0)"] },
             deliver: deliver,
@@ -289,8 +291,15 @@ private final class Received: Sendable {
     /// The code the TV shows now: the one the last enrolment made, else the first.
     private func latestCode(_ received: Received) -> RemotePairing {
         received.events.withLock { events in
-            events.compactMap { if case .codeUsed(_, let code) = $0 { code } else { nil } }.last
+            events.compactMap { if case .codeUsed(_, let code, false) = $0 { code } else { nil } }.last
         } ?? code
+    }
+
+    /// The typed code's secret the TV shows now, the same way.
+    private func latestTypedCode(_ received: Received) -> RemotePairing {
+        received.events.withLock { events in
+            events.compactMap { if case .codeUsed(_, let code, true) = $0 { code } else { nil } }.last
+        } ?? typedCode
     }
 
     /// Waits until an event satisfies `predicate` (`poll`: a minute only a hang reaches).
@@ -732,7 +741,7 @@ private final class Received: Sendable {
             received.events.withLock { $0 }.contains(
                 .enrolled(
                     id: id, credential: credential, transport: .home, details: PhoneDetails(name: "iPhone · Safari"))))
-        #expect(received.events.withLock { $0 }.contains(.codeUsed(usedCode: code, newCode: next)))
+        #expect(received.events.withLock { $0 }.contains(.codeUsed(usedCode: code, newCode: next, typed: false)))
         #expect(await waitForEvent(received) { $0 == .phonesChanged([id]) })
 
         // The same socket goes on as the phone: it gets the panel now.
@@ -786,7 +795,7 @@ private final class Received: Sendable {
         #expect(await nextMessage(early, key: code.key)?["t"] as? String == "enrolled")
         #expect(
             await waitForEvent(received) {
-                if case .codeUsed(let used, let shown) = $0 {
+                if case .codeUsed(let used, let shown, false) = $0 {
                     used == code && shown == second
                 } else {
                     false
@@ -806,7 +815,7 @@ private final class Received: Sendable {
         _ = try await enrol(port: port, code: third)
     }
 
-    /// The short code typed for `code`, as a secret.
+    /// The short code typed for a typed code's secret, as a secret.
     private func typed(_ code: RemotePairing) -> RemotePairing { ShortCode.pairing(ShortCode.of(code)) }
 
     /// Opens a session with the typed short code and asks to enrol; returns the socket, its key,
@@ -814,7 +823,7 @@ private final class Received: Sendable {
     private func requestWithTypedCode(
         port: UInt16, _ received: Received, phoneKey: String? = nil
     ) async throws -> (RawClient, RemotePairing, [String: Any], String) {
-        let short = typed(latestCode(received))
+        let short = typed(latestTypedCode(received))
         let (client, challenge, hello) = try await connect(port: port, with: short)
         #expect(hello["enrol"] as? Bool == true, "a typed code is told to enrol")
         var message: [String: Any] = ["t": "enrol", "name": "Phone · Typed"]
@@ -843,9 +852,11 @@ private final class Received: Sendable {
         defer { server.stop() }
         let (client, short, _, request) = try await requestWithTypedCode(port: port, received)
         #expect(enrolledIDs(received).isEmpty, "no credential before the TV allows it")
-        // The code (QR and typed alike) was used by the request: nobody else can ask with it.
-        try await expectClosed(port: port, token: code.token, code: 4410, "the QR code of the same generation")
+        // The typed code was used by the request: nobody else can ask with it. The QR code is its
+        // own and still pairs (C59).
         try await expectClosed(port: port, token: short.token, code: 4410, "the typed code again")
+        let (_, _, qrHello) = try await connect(port: port, with: code)
+        #expect(qrHello["enrol"] as? Bool == true, "the typed code used up the QR code")
         server.approve(request, allow: true)
         let answer = try #require(await nextMessage(client, key: short.key))
         let credential = try #require(
@@ -876,13 +887,38 @@ private final class Received: Sendable {
         #expect(enrolledIDs(received).isEmpty)
     }
 
+    @Test("A typed rotation keeps the old typed code for its grace and moves its open sessions to it; the QR code stays")
+    func typedRotationGrace() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let old = typed(typedCode)
+        let (early, _, _) = try await connect(port: port, with: old)
+        let next = RemotePairing.generate()
+        server.rotateTypedCode(to: next, grace: 0.3)
+        // Within the grace the old typed code still asks the TV; the new one does too.
+        let (late, _, lateHello) = try await connect(port: port, with: old)
+        #expect(lateHello["enrol"] as? Bool == true, "within the grace the old typed code still enrols")
+        let (_, _, newHello) = try await connect(port: port, with: typed(next))
+        #expect(newHello["enrol"] as? Bool == true)
+        let (_, _, qrHello) = try await connect(port: port, with: code)
+        #expect(qrHello["enrol"] as? Bool == true, "a typed rotation moved the QR code")
+        // Past it (0.3 s here) both sessions on the old typed code close, 4401, and it opens nothing.
+        try await Task.sleep(for: .seconds(2.5))
+        for socket in [early, late] {
+            let close = try #require(await socket.nextFrame())
+            #expect(close.opcode == 8 && close.payload == [0x11, 0x31])
+        }
+        try await expectClosed(port: port, token: old.token, code: 4401, "past its grace: unknown, not used")
+        #expect(latestTypedCode(received) == typedCode, "a rotation is not a use")
+    }
+
     @Test("Only one typed-code request waits at a time")
     func oneRequestAtATime() async throws {
         let (server, port, received) = try await start()
         defer { server.stop() }
         _ = try await requestWithTypedCode(port: port, received)
         // A second phone with the new code typed: refused while the first waits.
-        let short = typed(latestCode(received))
+        let short = typed(latestTypedCode(received))
         let (client, challenge, _) = try await connect(port: port, with: short)
         client.send(frame(["t": "enrol", "name": "Second"], challenge: challenge, counter: 1, key: short.key))
         let close = try #require(await client.nextFrame())
@@ -923,7 +959,7 @@ private final class Received: Sendable {
         for attempt in 0..<3 {
             try await expectClosed(port: port, token: "AAAAAAAAAAAAAAAAAAAAAAAA", code: 4401, "guess \(attempt)")
         }
-        try await expectClosed(port: port, token: typed(code).token, code: 4401, "the right typed code")
+        try await expectClosed(port: port, token: typed(typedCode).token, code: 4401, "the right typed code")
         // The QR code does not depend on it.
         let (_, _, hello) = try await connect(port: port, with: code)
         #expect(hello["enrol"] as? Bool == true)
@@ -1013,7 +1049,8 @@ private final class Received: Sendable {
         try #require(ids.count == 2)
         let shown = latestCode(received)
         let newCode = RemotePairing.generate()
-        server.removePhone(ids[0], newCode: newCode)
+        let shownTyped = typed(latestTypedCode(received))
+        server.removePhone(ids[0], newCode: newCode, newTypedCode: RemotePairing.generate())
         let close = try #require(await firstSocket.nextFrame())
         #expect(close.opcode == 8 && close.payload == [0x11, 0x31], "4401 to the removed phone")
         #expect(await waitForEvent(received) { $0 == .phonesChanged([ids[1]]) })
@@ -1022,6 +1059,7 @@ private final class Received: Sendable {
         #expect(state.opcode == 2 && open(state.payload, key: secondCode.key)?["t"] as? String == "state")
         try await expectClosed(port: port, token: first.token, code: 4401, "the removed phone's credential")
         try await expectClosed(port: port, token: shown.token, code: 4401, "the code on screen, which it may have seen")
+        try await expectClosed(port: port, token: shownTyped.token, code: 4401, "the typed code on screen")
         try await expectClosed(port: port, token: code.token, code: 4410, "the code it used")
         _ = try await pair(port: port, with: second)
         _ = try await pair(port: port, with: pairing)
@@ -1037,12 +1075,14 @@ private final class Received: Sendable {
         let (testPhone, _) = try await pair(port: port)
         let shown = latestCode(received)
         let newCode = RemotePairing.generate()
-        server.forgetAll(newCode: newCode, keeping: [])
+        server.forgetAll(newCode: newCode, newTypedCode: RemotePairing.generate(), keeping: [])
         for client in [socket, testPhone] {
             let close = try #require(await client.nextFrame())
             #expect(close.opcode == 8 && close.payload == [0x11, 0x31])
         }
         #expect(await waitForEvent(received) { $0 == .phonesChanged([]) })
+        // Four failed pairings: a fifth would lock this address out before the new code enrols.
+        // Remove checks the old typed code (removeOne).
         for (token, what) in [(enrolled.token, "an enrolled phone"), (pairing.token, "p"), (shown.token, "old code")] {
             try await expectClosed(port: port, token: token, code: 4401, "\(what)")
         }
@@ -1055,7 +1095,7 @@ private final class Received: Sendable {
         let (server, port, _) = try await start()
         defer { server.stop() }
         let (enrolled, _, _) = try await enrol(port: port)
-        server.forgetAll(newCode: RemotePairing.generate(), keeping: ["p"])
+        server.forgetAll(newCode: RemotePairing.generate(), newTypedCode: RemotePairing.generate(), keeping: ["p"])
         try await Task.sleep(for: .milliseconds(100))
         try await expectClosed(port: port, token: enrolled.token, code: 4401, "the enrolled phone")
         _ = try await pair(port: port)

@@ -10,7 +10,8 @@
 //  (`PairedPhoneList`). The code is one-time and lives in memory only: a phone's enrolment
 //  replaces it, and so do Remove, Forget All Phones, a new launch, every minute on screen (with
 //  15 s of grace for the old one) and two minutes after the Phone Remote screen closes
-//  (`CodeSchedule`). The Page tab is `PhonePage`; the list of a screen's controls, and
+//  (`CodeSchedule`). The typed code under it has its own secret and changes every three minutes,
+//  with two minutes of grace (C59). The Page tab is `PhonePage`; the list of a screen's controls, and
 //  the remote's buttons on those screens, are `PhoneScreen`.
 //
 //  Profiles (docs/design/profiles.md, Paired phones, option A): a paired phone drives whichever
@@ -54,8 +55,11 @@ final class PhoneRemote {
     /// The address without the secret, to show under the code.
     private(set) var address: String?
     /// The short code to type instead of scanning ("K7Q-4MZ8"), shown under the QR code; nil while
-    /// there is no QR code. It is made from the QR code's secret, so it changes with it.
+    /// there is no QR code. It has a secret and a slower schedule of its own (C59).
     private(set) var shortCode: String?
+    /// The TV's own page, where a phone types the short code: the public page takes one only from
+    /// a phone that paired before. Nil while there is no QR code.
+    private(set) var typingAddress: String?
     /// The secure transport could not start, so the Shared network code cannot be made.
     private(set) var secureFailed = false
     /// Phones connected now.
@@ -108,6 +112,11 @@ final class PhoneRemote {
     @ObservationIgnored private var usedCodes: [RemotePairing] = []
     /// When the code changes on its own: every minute on screen, and after the screen closes.
     @ObservationIgnored private var codeSchedule = CodeSchedule(scale: TestMode.timeScale)
+    /// The typed code's secret (`RemoteKeys.typedCode`): one-time too, never stored.
+    @ObservationIgnored private var typedCode = RemotePairing.generate()
+    /// When the typed code changes on its own: every three minutes on screen, and after the screen
+    /// closes.
+    @ObservationIgnored private var typedSchedule = CodeSchedule(.typed, scale: TestMode.timeScale)
     /// Each paired phone's credential, by id; the test phone's too in a test launch.
     @ObservationIgnored private var credentials: [String: RemotePairing]
     /// A test launch's phone (`-WBPhoneRemoteSecret`): not stored, not listed.
@@ -293,8 +302,10 @@ final class PhoneRemote {
         credentials[id] = nil
         phoneList.remove(id)
         let fresh = RemotePairing.generate()
+        let freshTyped = RemotePairing.generate()
         saveCredentials()
-        server?.removePhone(id, newCode: fresh)
+        server?.removePhone(id, newCode: fresh, newTypedCode: freshTyped)
+        typedCodeReplaced(by: freshTyped)
         codeReplaced(by: fresh)
         Diagnostics.log(.remote, "Phone removed (\(phoneList.phones.count) paired)")
     }
@@ -305,8 +316,11 @@ final class PhoneRemote {
         credentials = testPairing.map { [Self.testPhone: $0] } ?? [:]
         phoneList = PairedPhoneList()
         let fresh = RemotePairing.generate()
+        let freshTyped = RemotePairing.generate()
         saveCredentials()
-        server?.forgetAll(newCode: fresh, keeping: testPairing == nil ? [] : [Self.testPhone])
+        server?.forgetAll(
+            newCode: fresh, newTypedCode: freshTyped, keeping: testPairing == nil ? [] : [Self.testPhone])
+        typedCodeReplaced(by: freshTyped)
         codeReplaced(by: fresh)
         Diagnostics.log(.remote, "Paired phones forgotten")
     }
@@ -314,12 +328,14 @@ final class PhoneRemote {
     /// The Phone Remote screen shows the code: it changes every `CodeSchedule.rotation` there.
     func codeShown() {
         codeSchedule.show(at: Self.uptime)
+        typedSchedule.show(at: Self.uptime)
     }
 
     /// The Phone Remote screen closed: an unused code is replaced `CodeSchedule.closedGrace` later,
     /// so a photo of it is of no use after that.
     func codeHidden() {
         codeSchedule.hide(at: Self.uptime)
+        typedSchedule.hide(at: Self.uptime)
     }
 
     private static var uptime: Double { ProcessInfo.processInfo.systemUptime }
@@ -340,6 +356,13 @@ final class PhoneRemote {
         refreshAddress(port: currentPort)
     }
 
+    /// A new typed code for any reason: its schedule starts over for it.
+    private func typedCodeReplaced(by newCode: RemotePairing) {
+        typedCode = newCode
+        typedSchedule.newCode(at: Self.uptime)
+        refreshAddress(port: currentPort)
+    }
+
     /// Rotates the code on screen, or replaces it after the screen closed, when that is due. Runs
     /// with the state tick, twice a second while the server runs.
     private func checkCodeSchedule() {
@@ -353,6 +376,19 @@ final class PhoneRemote {
             server?.replaceCode(with: fresh)
             codeReplaced(by: fresh)
             Diagnostics.log(.remote, "Unused code replaced")
+        case nil:
+            break
+        }
+        switch typedSchedule.due(at: Self.uptime) {
+        case .rotate:
+            let fresh = RemotePairing.generate()
+            server?.rotateTypedCode(to: fresh, grace: typedSchedule.grace)
+            typedCodeReplaced(by: fresh)
+        case .expire:
+            let fresh = RemotePairing.generate()
+            server?.replaceTypedCode(with: fresh)
+            typedCodeReplaced(by: fresh)
+            Diagnostics.log(.remote, "Unused typed code replaced")
         case nil:
             break
         }
@@ -429,7 +465,7 @@ final class PhoneRemote {
             }
         }
         let server = RemoteServer(
-            keys: RemoteKeys(code: code, phones: credentials, usedCodes: usedCodes), ports: ports,
+            keys: RemoteKeys(code: code, typedCode: typedCode, phones: credentials, usedCodes: usedCodes), ports: ports,
             agentPhone: agentAccess ? Self.testPhone : nil,
             secure: secure,
             onCommand: { command, client in
@@ -491,6 +527,7 @@ final class PhoneRemote {
         pairingURL = nil
         address = nil
         shortCode = nil
+        typingAddress = nil
         for question in approvalQuestions.values { question.dismiss(animated: false) }
         approvalQuestions = [:]
         sharePrompt?.controller.dismiss(animated: false)
@@ -530,11 +567,15 @@ final class PhoneRemote {
             certificates = hashes
             secureFailed = port == nil
             refreshAddress(port: currentPort)
-        case .codeUsed(let usedCode, let newCode):
+        case .codeUsed(let usedCode, let newCode, let typed):
             // The code is used up: the screen shows the new one at once. A phone that paired with
-            // the grace code or a transfer secret leaves the code on screen as it is.
+            // a grace code or a transfer secret leaves the code on screen as it is.
             usedCodes = Array((usedCodes + [usedCode]).suffix(RemoteKeys.maxUsedCodes))
-            if newCode != code { codeReplaced(by: newCode) }
+            if typed, newCode != typedCode {
+                typedCodeReplaced(by: newCode)
+            } else if !typed, newCode != code {
+                codeReplaced(by: newCode)
+            }
         case .approvalRequested(let id, let name, let match):
             askApproval(id: id, name: name, match: match)
         case .approvalEnded(let id):
@@ -576,9 +617,11 @@ final class PhoneRemote {
             pairingURL = nil
             address = nil
             shortCode = nil
+            typingAddress = nil
             return
         }
-        shortCode = ShortCode.display(ShortCode.of(code))
+        shortCode = ShortCode.display(ShortCode.of(typedCode))
+        typingAddress = "http://\(host):\(port)"
         let link = PairingLink(
             host: host, webPort: port, securePort: securePort, certificates: certificates, secret: code.secret)
         if network == .shared, let loader = Self.loaderURL {

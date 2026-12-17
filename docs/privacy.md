@@ -1326,7 +1326,7 @@ it was last seen at on the home network, when it was paired and last
 seen, and whether it last used the secure transport or the home network.
 No other identifier (no MAC address, no model) is known or kept. Removing a phone
 there disconnects only that phone; Forget All Phones disconnects every
-phone and replaces the code. The diagnostics log records the server
+phone and replaces both codes, the QR code and the one to type. The diagnostics log records the server
 starting and stopping, a phone paired (with the transport) or removed,
 with the number paired, and refused requests (the reason only, no name, address or
 secret), and for a bookmark file only counts (links read, added, already

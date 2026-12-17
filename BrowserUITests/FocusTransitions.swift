@@ -1580,11 +1580,12 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(renamed.waitForExistence(timeout: 5), "the row did not take the new name")
     }
 
-    /// The typed code (owner, 2026-11-08): the Phone Remote screen shows the QR code's short code
-    /// under it; a phone that types it waits, the TV asks "Allow a new phone?" with the number the
+    /// The typed code (owner, 2026-11-08): the Phone Remote screen shows a short code under the QR
+    /// code; a phone that types it waits, the TV asks "Allow a new phone?" with the number the
     /// phone shows, with focus on Deny so a stray Select refuses, and only Allow pairs the phone.
     /// Only the Siri Remote answers it: an already paired phone's Select, Back and Home change
-    /// nothing while it is open.
+    /// nothing while it is open. Since C59 the typed code has a secret of its own, so the test
+    /// reads it off the screen as a person does.
     @MainActor
     func testTypedCodeAsksTheTV() async throws {
         let code = RemotePairing.generate()
@@ -1596,10 +1597,15 @@ nonisolated final class FocusTransitions: XCTestCase {
                 Base64URL.encode(code.secret),
             ])
         openPairing(app)
-        let short = ShortCode.of(code)
         let label = app.staticTexts["phoneRemote.shortCode"]
         XCTAssertTrue(label.waitForExistence(timeout: 10), "no short code under the QR code")
-        XCTAssertEqual(label.label, "Or type \(ShortCode.display(short))", "the short code is the QR code's")
+        let short = try XCTUnwrap(
+            label.label.split(separator: " ").last.flatMap { ShortCode.normalized(String($0)) },
+            "no code in \(label.label)")
+        XCTAssertEqual(label.label, "Or type \(ShortCode.display(short))")
+        XCTAssertNotEqual(short, ShortCode.of(code), "the typed code is still made from the QR code's secret")
+        XCTAssertTrue(
+            app.staticTexts["phoneRemote.typeWhere"].exists, "nothing says where to type the code (C59)")
 
         let request = await PhoneClient.requestApproval(ShortCode.pairing(short), name: "Typed iPhone")
         let (phone, match) = try XCTUnwrap(request, "the typed code did not ask the TV")

@@ -6,8 +6,9 @@
 //  connected): turns the remote on or off and, while it runs, shows the QR code that pairs a phone, and This Network, which picks the page the code opens (docs/remote.md).
 //  The code holds the pairing secret, so only the address without it is written out under the
 //  code. The code is one-time: when a phone pairs with it, the TV makes a new one and this screen
-//  shows it at once (`PhoneRemote.pairingURL` changes). Under it is the same code as seven
-//  characters to type (`ShortCode`); a phone that types it waits for Allow on the TV.
+//  shows it at once (`PhoneRemote.pairingURL` changes). Under it is a code of seven characters to
+//  type (`ShortCode`), with a secret and a slower schedule of its own (C59), and where to type it;
+//  a phone that types it waits for Allow on the TV.
 //
 
 import BrowserCore
@@ -102,7 +103,8 @@ struct PhoneRemoteView: View {
             Spacer()
         }
         // The code is one-time, changes every minute on screen (the old one pairs for 15 s more),
-        // and stays valid two minutes after the screen closes (`CodeSchedule`).
+        // and stays valid two minutes after the screen closes (`CodeSchedule`); the typed code
+        // changes every three minutes, with two minutes of grace.
         .onAppear { remote.codeShown() }
         .onDisappear { remote.codeHidden() }
         .alert("Forget All Phones?", isPresented: $confirmingForget) {
@@ -170,6 +172,16 @@ struct PhoneRemoteView: View {
                     Text("Or type \(shortCode)")
                         .font(.callout.monospaced())
                         .accessibilityIdentifier("phoneRemote.shortCode")
+                }
+                // Where: nothing on the screen said so, and the new-user walkthrough had to guess
+                // (docs/roadmap/candidates/c59-typed-pairing-code-for-new-users.md).
+                if let typingAddress = remote.typingAddress {
+                    Text("No camera? Open \(typingAddress) in your phone's browser and type the code.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.color(.secondary))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 500)
+                        .accessibilityIdentifier("phoneRemote.typeWhere")
                 }
             }
         } else {
