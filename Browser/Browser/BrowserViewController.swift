@@ -5055,6 +5055,16 @@ final class BrowserViewController: UIViewController {
             // A page that shows its track once told it went full screen has it shown in the player.
             let shown = await tab.pauseVideo(video, like: likeIPhone, in: frame)
             if likeIPhone { source.initialSubtitles = initialSubtitles(shownOnBegin: shown) }
+            // Why the page's subtitles start on or off: a remembered Off beats a track the page
+            // shows on begin, which the log could not tell from a page without subtitles.
+            if !video.subtitleTracks.isEmpty {
+                let begin = (shown ?? []).contains(true) ? ", one shown on begin" : ""
+                let off = remembered.subtitles == .off ? ", remembered Off" : ""
+                Diagnostics.log(
+                    .video,
+                    "Native player: \(video.subtitleTracks.count) page subtitle track(s)\(begin)\(off), "
+                        + (source.initialSubtitles == nil ? "starts off" : "starts on one"))
+            }
         } else {
             // The video sits where no script of ours reaches (a frame from another origin).
             tab.pauseMedia()

@@ -1819,6 +1819,36 @@ nonisolated final class PlaybackHardening: XCTestCase {
             log.contains("arrived after it opened \(logs)"), "the log did not say \(logs): \(lines.suffix(8))")
     }
 
+    /// A remembered Off beats the track a page shows on `webkitbeginfullscreen` (the page's default,
+    /// not the viewer's choice), so the player starts without subtitles, and the log says why. On
+    /// the Apple TV (2026-12-17) a film site's play button opened the player without its Turkish
+    /// lines while Play Video after the hand-back showed them, and the log could not tell that
+    /// from a page without subtitles.
+    @MainActor
+    func testRememberedOffOverTheBeginTrackIsLogged() throws {
+        resetState()
+        // A plist string: the argument domain would read a bare `{...}` as a dictionary.
+        let app = launch(
+            page: "/iphone-subtitles",
+            arguments: [
+                "-settings.rememberSubtitleLanguage", "YES", "-settings.playerChoices", #""{\"t\":\"off\",\"p\":[]}""#,
+            ])
+        XCTAssertNotNil(waitForIPhoneReport { $0["event"] == "load" }, "the page did not report: \(iPhoneReports())")
+        let container = clearAppLog()
+        openNativePlayer(app)
+        XCTAssertNotNil(
+            waitForIPhoneReport { $0["event"] == "webkitbeginfullscreen" },
+            "the page was not told its video went full screen: \(iPhoneReports())")
+        let shows = app.staticTexts["Turkish subtitle"].firstMatch.waitForExistence(timeout: 4)
+        let log = appLog(container)
+        let lines = log.split(separator: "\n").filter { $0.contains("Native player") }
+        pressMenu(app, until: [Self.surface])
+        XCTAssertFalse(shows, "the remembered Off did not keep the page's begin track off")
+        XCTAssertTrue(
+            log.contains("Native player: 1 page subtitle track(s), one shown on begin, remembered Off, starts off"),
+            "the log did not say why the subtitles start off: \(lines.suffix(8))")
+    }
+
     private func iPhoneReports() -> [[String: String]] {
         (state()?["iphone-subtitles"] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }
     }
