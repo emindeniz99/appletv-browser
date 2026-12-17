@@ -4,8 +4,8 @@ import Testing
 @testable import BrowserRemote
 
 /// A paired phone is not the profile's owner: each session to a profile with a PIN types it on
-/// its own phone first (owner, 2026-11-08), unless the TV has that profile open with its PIN typed
-/// in this run (owner, 2026-12-17).
+/// its own phone first (owner, 2026-11-08), also while the TV has the profile open with its PIN
+/// (owner, 2026-12-17: two PINs; the TV's unlock is checked end to end in e2e.mts).
 @Suite struct SessionLocksTests {
     @Test("Every session is locked while the profile has a PIN; unlocking one leaves the others locked")
     func perSession() {
@@ -38,48 +38,6 @@ import Testing
         locks.unlock(7)
         locks.set(required: true, relock: false)
         #expect(locks.isLocked(7), "an unlock while no PIN is required counts for nothing later")
-    }
-
-    // The owner typed Kids' PIN on the TV and the paired phone asked for it again a second later
-    // (first-time walkthrough, 2026-12-16, finding 9). One PIN now (owner, 2026-12-17): while the TV
-    // has the profile open with its PIN, a paired phone asks for nothing; once the TV locks, it asks.
-    @Test("While the TV has the profile open with its PIN, a paired phone's session asks for nothing")
-    func tvUnlockOpensPairedPhones() {
-        var locks = SessionLocks()
-        locks.set(required: true, relock: true)
-        #expect(locks.isLocked(1, phone: "kitchen"), "before the TV took the PIN")
-        locks.set(required: true, relock: true, tvUnlocked: true)
-        #expect(!locks.isLocked(1, phone: "kitchen") && !locks.isLocked(2, phone: "sofa"))
-        #expect(!locks.isLocked(9, phone: "sofa"), "a session that opens later rides on it too")
-        #expect(locks.isLocked(3), "a session whose phone is not known yet is no paired phone: still locked")
-    }
-
-    @Test("When the TV locks again (Lock After, a switch, a relaunch), every phone that rode on it asks again")
-    func tvLockAsksAgain() {
-        var locks = SessionLocks()
-        locks.set(required: true, relock: true, tvUnlocked: true)
-        #expect(!locks.isLocked(1, phone: "kitchen"))
-        // Lock After and the TV's sleep relock; the TV is no longer open with the PIN.
-        locks.set(required: true, relock: true)
-        #expect(locks.isLocked(1, phone: "kitchen"), "the TV locked: the phone asks again")
-        // A refresh that says nothing of the TV's unlock ends it too: only the app says it holds.
-        locks.set(required: true, relock: false, tvUnlocked: true)
-        locks.set(required: true, relock: false)
-        #expect(locks.isLocked(1, phone: "kitchen"))
-        // A session that typed the PIN itself keeps its own unlock until a relock, as before.
-        locks.unlock(4)
-        locks.set(required: true, relock: false, tvUnlocked: false)
-        #expect(!locks.isLocked(4, phone: "kitchen"))
-        locks.set(required: true, relock: true)
-        #expect(locks.isLocked(4, phone: "kitchen"))
-        // A profile without a PIN: the TV's unlock means nothing, and a PIN profile later asks.
-        locks.set(required: false, relock: false, tvUnlocked: true)
-        locks.set(required: true, relock: false)
-        #expect(locks.isLocked(1, phone: "kitchen"))
-        // A relaunch starts with a new SessionLocks: locked until the TV takes the PIN again.
-        var relaunched = SessionLocks()
-        relaunched.set(required: true, relock: true)
-        #expect(relaunched.isLocked(1, phone: "kitchen"))
     }
 
     @Test("Only the test phone of a test launch skips the lock")

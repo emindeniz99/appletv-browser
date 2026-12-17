@@ -177,12 +177,8 @@ final class Profiles {
     func setHasPIN(_ hasPIN: Bool, for id: String) {
         list.setHasPIN(hasPIN, for: id)
         save()
-        // The open profile's phones: a new PIN locks every session, a removed one frees them. The
-        // new PIN was not typed to open the profile, so no phone rides on it.
-        if id == activeID {
-            ProfileLockState.pinTyped = nil
-            PhoneRemote.shared.updateSessionLocks(relock: hasPIN)
-        }
+        // The open profile's phones: a new PIN locks every session, a removed one frees them.
+        if id == activeID { PhoneRemote.shared.updateSessionLocks(relock: hasPIN) }
         PhoneRemote.shared.profilePINChanged(id)
         // A new PIN takes the profile's favourites off the Top Shelf at once; a removed one
         // puts them back.

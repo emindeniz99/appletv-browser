@@ -971,15 +971,12 @@ final class PhoneRemote {
     // MARK: Profiles
 
     /// Every phone session to a profile with a PIN starts locked and must type the PIN on its own
-    /// pad (`SessionLocks`), unless the TV has the profile open with its PIN typed in this run
-    /// (`ProfileLockState.pinTyped`; owner, 2026-12-17); `relock` locks the unlocked ones again (a
-    /// switch, Lock After, the TV's sleep, a new PIN).
+    /// pad (`SessionLocks`); `relock` locks the unlocked ones again (a switch, Lock After, the
+    /// TV's sleep, a new PIN).
     func updateSessionLocks(relock: Bool) {
         let required = Profiles.shared.active?.hasPIN == true
-        let tvUnlocked =
-            required && !ProfileLockState.isLocked && ProfileLockState.pinTyped == Profiles.shared.activeID
-        server?.setSessionLocks(required: required, relock: relock, tvUnlocked: tvUnlocked)
-        if relock || !required || tvUnlocked { sessionPads = [:] }
+        server?.setSessionLocks(required: required, relock: relock)
+        if relock || !required { sessionPads = [:] }
         if relock { profileManager.relock() }
         sent = nil
         sentLocked = nil
