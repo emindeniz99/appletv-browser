@@ -5041,14 +5041,15 @@ final class BrowserViewController: UIViewController {
         }
         let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
         // Remembered player choices (`PlayerChoices`): read in a private tab too, written only from
-        // a normal one. A track the page shows, or captions its own button shows on, win over a
-        // remembered subtitle choice: the viewer turned them on in the page.
+        // a normal one. A track the page shows, captions its own button shows on, or a track it
+        // shows on begin win over a remembered subtitle choice: the viewer turned them on in the
+        // page (`PageVideo.startingSubtitles`).
         let profileSettings = settings
         let remembered = profileSettings.playerStart(for: pageURL)
         let rememberedSubtitles = PlayerChoices.subtitleStart(
             remembered: remembered.subtitles, languages: subtitles.map(\.language))
-        func initialSubtitles(shownOnBegin: [Bool]?) -> Int? {
-            video?.startingSubtitles(
+        func initialSubtitles(shownOnBegin: [Bool]?) -> (index: Int?, rule: PageVideo.SubtitleStartRule)? {
+            video?.startingSubtitlesRule(
                 captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
                 preferredLanguages: NativeVideoPlayer.systemCaptionLanguages, remembered: rememberedSubtitles,
                 shownOnBegin: shownOnBegin)
@@ -5056,6 +5057,7 @@ final class BrowserViewController: UIViewController {
         // Full Screen Like an iPhone: the page is told its video went full screen as the player
         // opens, and left it as it closes, as iPhone Safari tells it (`PageFunctions.fullscreenEvent`).
         let likeIPhone = profileSettings.isLikeIPhone(for: pageURL, isPrivate: tab.isPrivate)
+        var subtitleStart = initialSubtitles(shownOnBegin: nil)
         // Now Playing shows the player's title too; a private tab shows only "Private Tab".
         var source = NativeVideoPlayer.Source(
             url: playURL, title: tab.isPrivate ? String(localized: "Private Tab") : title,
@@ -5064,7 +5066,7 @@ final class BrowserViewController: UIViewController {
             headers: headers, cookies: cookies,
             // The agent the page's own requests carry, so the host sees the same browser.
             userAgent: userAgent, mimeType: mimeType, subtitles: subtitles,
-            initialSubtitles: initialSubtitles(shownOnBegin: nil),
+            initialSubtitles: subtitleStart?.index,
             isResuming: resumeTime != nil,
             rate: remembered.speed ?? PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
             subtitleDelay: subtitleDelay ?? 0,
@@ -5086,7 +5088,20 @@ final class BrowserViewController: UIViewController {
         if let video {
             // A page that shows its track once told it went full screen has it shown in the player.
             let shown = await tab.pauseVideo(video, like: likeIPhone, in: frame)
-            if likeIPhone { source.initialSubtitles = initialSubtitles(shownOnBegin: shown) }
+            if likeIPhone {
+                subtitleStart = initialSubtitles(shownOnBegin: shown)
+                source.initialSubtitles = subtitleStart?.index
+            }
+            // Why the page's subtitles start on or off (`PageVideo.SubtitleStartRule`), which the log
+            // could not tell from a page without subtitles.
+            if !video.subtitleTracks.isEmpty, let subtitleStart {
+                let over = subtitleStart.index != nil && remembered.subtitles == .off ? ", over a remembered Off" : ""
+                Diagnostics.log(
+                    .video,
+                    "Native player: \(video.subtitleTracks.count) page subtitle track(s), "
+                        + "starts \(subtitleStart.index == nil ? "off" : "on one"): "
+                        + "\(subtitleStart.rule.rawValue)\(over)")
+            }
         } else {
             // The video sits where no script of ours reaches (a frame from another origin).
             tab.pauseMedia()

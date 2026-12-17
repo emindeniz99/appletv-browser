@@ -189,33 +189,57 @@ public struct PageVideo: Decodable, Equatable, Sendable {
 
     /// The subtitle track the native player starts with, everything weighed (an index into
     /// `subtitleTracks`, nil for off). A track the page shows, or its own captions shown as on,
-    /// win as in `startingSubtitleIndex`: the viewer turned them on in the page. Then the
-    /// remembered choice (`remembered`, from `PlayerChoices.subtitleStart`). Then a track the page
-    /// switched to `showing` when it was told its video went full screen (`shownOnBegin`, each of
-    /// `tracks`' modes after `webkitbeginfullscreen`, Full Screen Like an iPhone): the page's own
-    /// default for its full-screen player, as on an iPhone. Then the newest file the page fetched
-    /// and drew itself (`isFetched`). Then the system's captions setting.
+    /// win as in `startingSubtitleIndex`: the viewer turned them on in the page. Then a track the
+    /// page switched to `showing` when it was told its video went full screen (`shownOnBegin`,
+    /// each of `tracks`' modes after `webkitbeginfullscreen`, Full Screen Like an iPhone), as on
+    /// an iPhone: a page shows one there only while its own subtitle switch is on, so it is the
+    /// viewer's choice on that site and wins over a remembered Off (2026-12-17). Then the
+    /// remembered choice (`remembered`, from `PlayerChoices.subtitleStart`). Then the newest file
+    /// the page fetched and drew itself (`isFetched`). Then the system's captions setting.
     /// `shownOnBegin` counts only while it lists as many tracks as `tracks`: a page that added or
     /// removed one in between gives indexes that no longer match.
     public func startingSubtitles(
         captionsAlwaysOn: Bool, preferredLanguages: [String], remembered: PlayerChoices.SubtitleStart?,
         shownOnBegin: [Bool]?
     ) -> Int? {
-        if let showing = initialSubtitleIndex { return showing }
-        if pageCaptionsOn, !subtitleTracks.isEmpty { return 0 }
-        switch remembered {
-        case .off?: return nil
-        case .track(let index)?: return index
-        case nil: break
-        }
+        startingSubtitlesRule(
+            captionsAlwaysOn: captionsAlwaysOn, preferredLanguages: preferredLanguages, remembered: remembered,
+            shownOnBegin: shownOnBegin
+        ).index
+    }
+
+    /// Which rule of `startingSubtitles` decided, for the log: what it names, in its order.
+    public enum SubtitleStartRule: String, Sendable {
+        case pageShows = "the page shows it"
+        case pageCaptions = "the page's captions are on"
+        case shownOnBegin = "shown on begin"
+        case rememberedOff = "remembered Off"
+        case rememberedLanguage = "remembered language"
+        case fetched = "the file the page drew"
+        case system = "the system's captions setting"
+    }
+
+    /// `startingSubtitles` with the rule that decided it.
+    public func startingSubtitlesRule(
+        captionsAlwaysOn: Bool, preferredLanguages: [String], remembered: PlayerChoices.SubtitleStart?,
+        shownOnBegin: [Bool]?
+    ) -> (index: Int?, rule: SubtitleStartRule) {
+        if let showing = initialSubtitleIndex { return (showing, .pageShows) }
+        if pageCaptionsOn, !subtitleTracks.isEmpty { return (0, .pageCaptions) }
         if let shownOnBegin, shownOnBegin.count == tracks.count {
             let subtitles = tracks.indices.filter { isSubtitleTrack(tracks[$0]) }
-            if let index = subtitles.firstIndex(where: { shownOnBegin[$0] }) { return index }
+            if let index = subtitles.firstIndex(where: { shownOnBegin[$0] }) { return (index, .shownOnBegin) }
+        }
+        switch remembered {
+        case .off?: return (nil, .rememberedOff)
+        case .track(let index)?: return (index, .rememberedLanguage)
+        case nil: break
         }
         // A file the page fetched was fetched to be drawn: players fetch a file when its subtitles
         // are turned on, so the newest is the one the page showed.
-        if let fetched = subtitleTracks.lastIndex(where: \.isFetched) { return fetched }
-        return startingSubtitleIndex(captionsAlwaysOn: captionsAlwaysOn, preferredLanguages: preferredLanguages)
+        if let fetched = subtitleTracks.lastIndex(where: \.isFetched) { return (fetched, .fetched) }
+        let system = startingSubtitleIndex(captionsAlwaysOn: captionsAlwaysOn, preferredLanguages: preferredLanguages)
+        return (system, .system)
     }
 
     /// Where the native player starts: where the page video is, except that a video that
