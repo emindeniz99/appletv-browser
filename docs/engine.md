@@ -5886,7 +5886,10 @@ own AVPlayerViewController
   `<track>` whose file is in (its `readyState` 2), are sent with the video.
   Only a `<track>` without loaded cues (a disabled one) has its http(s)
   file fetched, from an ephemeral session, and parsed by `WebVTT` in
-  BrowserCore. Before 2026-11-09 every `<track>` file was fetched, so one
+  BrowserCore. Cue text loses its tags and keeps its lines: `<br>`, which
+  WebVTT lacks but files converted from SubRip carry, is a line break,
+  and a conversion's override blocks (`{\an8}`) go, for a fetched file
+  and for the cues WebKit had alike (`WebVTT.plainText`). Before 2026-11-09 every `<track>` file was fetched, so one
   the page made itself (a `blob:` address, which exists only inside the
   page) was not offered while WebKit held its cues
   ([`2026-11-09-blob-subtitles-missing.md`](bugs/2026-11-09-blob-subtitles-missing.md))
@@ -6002,8 +6005,10 @@ own AVPlayerViewController
     a fraction after a comma or a full stop with one to three digits,
     hours past 99, SubRip's `X1:… Y1:…` positions after the end time.
     `<i>`, `<b>`, `<u>`, `<s>` and `<font …>` and override blocks
-    (`{\an8}`) go, `\N` is a line break, any other `<` or `{` stays as
-    text. Overlapping cues both show, one per line. A cue that ends before
+    (`{\an8}`) go, `\N` and `<br>` (any case, `<br/>`, `<br />`) are line
+    breaks, character references (`&amp;`, `&nbsp;`, `&rsquo;`) are
+    decoded, any other `<` or `{` stays as text. Overlapping cues both
+    show, one per line. A cue that ends before
     it starts, or has no text, is left out. SubStation (`.ass`, `.ssa`)
     reads the `[Events]` section's `Dialogue:` lines by its `Format:`
     line, with override blocks removed; a cue in drawing mode (`\p1`) is

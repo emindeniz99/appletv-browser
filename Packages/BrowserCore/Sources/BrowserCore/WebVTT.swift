@@ -97,29 +97,40 @@ public enum WebVTT {
         return Double(hours) * 3600 + Double(minutes * 60 + seconds) + Double(millis) / 1000
     }
 
-    /// Cue text without markup: tags (`<v Name>`, `<i>`, `<c.yellow>`, `<00:00:01.000>`) go,
-    /// character references are decoded, and blank edges are trimmed.
+    /// Cue text without markup: tags (`<v Name>`, `<i>`, `<c.yellow>`, `<00:00:01.000>`) go, a
+    /// line-break tag (`<br>`, which WebVTT lacks but files converted from SubRip carry) is a line
+    /// break, override blocks left by such a conversion (`{\an8}`) go, character references are
+    /// decoded, and each line is trimmed (`CueText.tidy`).
     public static func plainText(_ payload: String) -> String {
         var output = ""
-        var inTag = false
+        var tag: String?
         for character in payload {
-            if inTag {
-                if character == ">" { inTag = false }
+            if tag != nil {
+                if character == ">" {
+                    if CueText.isLineBreak(tag ?? "") { output.append("\n") }
+                    tag = nil
+                } else {
+                    tag?.append(character)
+                }
             } else if character == "<" {
-                inTag = true
+                tag = ""
             } else {
                 output.append(character)
             }
         }
-        return decodeEntities(output).trimmingCharacters(in: .whitespacesAndNewlines)
+        return CueText.tidy(decodeEntities(SubRip.withoutMarkup(output)))
     }
 
     private static let namedEntities: [String: String] = [
         "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": "\u{00A0}",
         "lrm": "\u{200E}", "rlm": "\u{200F}",
+        // Punctuation that files written from web pages spell as HTML does.
+        "hellip": "\u{2026}", "ndash": "\u{2013}", "mdash": "\u{2014}", "lsquo": "\u{2018}", "rsquo": "\u{2019}",
+        "ldquo": "\u{201C}", "rdquo": "\u{201D}",
     ]
 
-    private static func decodeEntities(_ text: String) -> String {
+    /// `&amp;`, `&#233;`, `&#x1F600;` and the names above decoded; anything else stays as typed.
+    static func decodeEntities(_ text: String) -> String {
         guard text.contains("&") else { return text }
         var output = ""
         var rest = Substring(text)
@@ -145,6 +156,25 @@ public enum WebVTT {
         let digits = name.dropFirst()
         let value = digits.first == "x" || digits.first == "X" ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits)
         return value.flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+    }
+}
+
+/// What every subtitle format does to a cue's text once its own markup is gone (`WebVTT.plainText`,
+/// `SubRip.cleaned`, which SubStation uses too): a viewer sees lines of words, never markup.
+enum CueText {
+    /// Whether `inside`, the text between `<` and `>`, is a line-break tag: `br`, `br/`, `br /`,
+    /// `/br` or `br` with attributes, in any case.
+    static func isLineBreak(_ inside: some StringProtocol) -> Bool {
+        let name = inside.drop { $0 == "/" }
+        guard name.prefix(2).lowercased() == "br" else { return false }
+        let rest = name.dropFirst(2)
+        return rest.isEmpty || rest.first == "/" || rest.first?.isWhitespace == true
+    }
+
+    /// `text` with each line trimmed and empty lines dropped.
+    static func tidy(_ text: String) -> String {
+        text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .joined(separator: "\n")
     }
 }
 

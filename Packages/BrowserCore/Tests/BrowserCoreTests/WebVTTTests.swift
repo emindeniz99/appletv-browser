@@ -94,6 +94,27 @@ import Testing
         #expect(WebVTT.plainText("<c.yellow>Never</c> <00:00:01.500>gonna") == "Never gonna")
     }
 
+    @Test(
+        "A line-break tag in any spelling puts the two speakers on two lines, not on one run-together line",
+        arguments: ["<br>", "<BR>", "<br/>", "<br />", " <Br  /> ", "</br>", "<br clear=\"all\">"])
+    func lineBreakTag(tag: String) {
+        // WebVTT has no <br>, but files converted from SubRip keep it; dropped like any tag, it
+        // glued "-Fine.-Is it?" together.
+        #expect(WebVTT.plainText("-Fine.\(tag)-Is it?") == "-Fine.\n-Is it?")
+    }
+
+    @Test("Override blocks a SubRip conversion left in a WebVTT file are not shown; other braces are text")
+    func overrideBlocks() {
+        #expect(WebVTT.plainText("{\\an8}Up here {not a tag}") == "Up here {not a tag}")
+    }
+
+    @Test("Punctuation spelled as HTML spells it reads as the punctuation")
+    func namedPunctuation() {
+        #expect(
+            WebVTT.plainText("It&rsquo;s &ldquo;fine&rdquo; &ndash; really&hellip; &mdash;")
+                == "It’s “fine” – really… —")
+    }
+
     @Test("An hour count too large for whole seconds is read as a time, not a crash")
     func hugeHours() throws {
         // A subtitle file is whatever the page serves. Hours past 2.5e15 times 3600 overflowed
