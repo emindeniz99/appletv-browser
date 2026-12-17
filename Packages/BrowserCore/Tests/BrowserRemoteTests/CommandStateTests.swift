@@ -141,7 +141,8 @@ import Testing
     func privateTabs() throws {
         let media = RemoteState.Media(title: "Clip", playing: true, time: 3, duration: 10, rate: 1, native: false)
         let state = RemoteState.make(
-            tabs: tabs, selected: secret, favorites: [], prompt: .init(title: "Card number", secure: false), media: media)
+            tabs: tabs, selected: secret, favorites: [], prompt: .init(title: "Card number", secure: false),
+            media: media)
         #expect(state.tabs.map(\.id) == [normal.uuidString])
         #expect(state.page == nil)
         #expect(state.prompt == .init(title: nil, secure: false), "a prompt is announced, without its label")
@@ -180,7 +181,8 @@ import Testing
             let object = try #require(
                 JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
             let prompt = try #require(object["prompt"] as? [String: Any])
-            #expect(prompt["search"] as? Bool == true && prompt["title"] == nil && Set(prompt.keys) == ["secure", "search"])
+            #expect(prompt["search"] as? Bool == true && prompt["title"] == nil)
+            #expect(Set(prompt.keys) == ["secure", "search"])
         }
         // A page's field says nothing about search, so the phone shows its label as before.
         let field = RemoteState.make(

@@ -171,7 +171,8 @@ private final class Received: Sendable {
     ) async throws -> (RemoteServer, UInt16, Received) {
         let received = Received()
         let server = RemoteServer(
-            keys: keys ?? RemoteKeys(code: code, typedCode: typedCode, phones: ["p": pairing]), ports: [0], agentPhone: agentPhone,
+            keys: keys ?? RemoteKeys(code: code, typedCode: typedCode, phones: ["p": pairing]), ports: [0],
+            agentPhone: agentPhone,
             files: files, tables: tables,
             allowedHosts: { ["127.0.0.1:\($0)"] },
             deliver: deliver,
@@ -887,7 +888,9 @@ private final class Received: Sendable {
         #expect(enrolledIDs(received).isEmpty)
     }
 
-    @Test("A typed rotation keeps the old typed code for its grace and moves its open sessions to it; the QR code stays")
+    @Test(
+        "A typed rotation keeps the old typed code for its grace and moves its open sessions to it; the QR code stays"
+    )
     func typedRotationGrace() async throws {
         let (server, port, received) = try await start()
         defer { server.stop() }
