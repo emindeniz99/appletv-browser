@@ -119,7 +119,8 @@ nonisolated final class InstallSheetTests: XCTestCase {
             let text = sheet.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", line)).firstMatch
             XCTAssertTrue(text.exists, "the warning has no line “\(line)”")
             XCTAssertTrue(
-                screen.contains(text.frame), "“\(line)” is outside the safe area at \(text.frame) with the switch just turned on")
+                screen.contains(text.frame),
+                "“\(line)” is outside the safe area at \(text.frame) with the switch just turned on")
         }
         XCTAssertTrue(screen.contains(pageWorld.frame), "the switch left the safe area")
         sheet.terminate()

@@ -94,7 +94,9 @@ nonisolated final class ExtensionPermissionsTests: XCTestCase {
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", "5a5a0005"] + arguments
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", "5a5a0005",
+            ] + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         return app

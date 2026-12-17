@@ -54,7 +54,8 @@ nonisolated final class TapToClickUITests: XCTestCase {
         error = await tap(phone)
         XCTAssertNil(error, "the tap did nothing on a Settings row")
         let snap = app.descendants(matching: .any).matching(identifier: "settings.snapToLinks").firstMatch
-        XCTAssertTrue(snap.waitForExistence(timeout: 5), "a tap on Siri Remote did not open its page (\(focusedLabel(app)))")
+        XCTAssertTrue(
+            snap.waitForExistence(timeout: 5), "a tap on Siri Remote did not open its page (\(focusedLabel(app)))")
         XCTAssertTrue(pressDown(app, until: snap, presses: 16), "Siri Remote has no Snap to Links")
         let before = snap.value as? String
         error = await tap(phone)

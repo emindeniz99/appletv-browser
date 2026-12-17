@@ -565,9 +565,10 @@ nonisolated final class SmartFocusTests: XCTestCase {
     @MainActor
     private func launch(page: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = TestLaunch.arguments + [
-            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page,
-        ]
+        app.launchArguments =
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page,
+            ]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         let surface = app.descendants(matching: .any)["browser.surface"]

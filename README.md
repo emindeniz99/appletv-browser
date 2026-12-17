@@ -467,9 +467,11 @@ says how a string gets its translations and how a language is added.
 ## Formatting
 
 `.swift-format` (4-space indent, 120 columns) matches the existing code. Format
-with `xcrun swift-format format --in-place --recursive Browser TopShelf Packages scripts`
-and check with `xcrun swift-format lint --recursive Browser TopShelf Packages scripts`,
-which prints nothing today. `mise run lint` runs it with `--strict`, together
+with `xcrun swift-format format --in-place --recursive Browser BrowserUITests TopShelf Packages scripts`
+and check with `xcrun swift-format lint --recursive Browser BrowserUITests TopShelf Packages scripts`,
+which prints nothing today. Two folders with Swift files are left out on
+purpose: `Vendor` (third-party code, kept byte for byte) and `docs` (research
+probes, kept as they ran). `mise run lint` runs it with `--strict`, together
 with the concurrency lint below, `bun check` over the TypeScript scripts and
 the other checks `mise tasks` lists as `lint:*`, and fails on any finding.
 

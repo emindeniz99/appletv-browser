@@ -1900,7 +1900,8 @@ nonisolated final class FocusTransitions: XCTestCase {
         // test of smart focus, the default since stage 6c, passes its own Pointer Mode.
         let surface = arguments.contains("-settings.pointerMode") ? [] : ["-settings.pointerMode", "pointer"]
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO"] + surface
+            TestLaunch.arguments + ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO"]
+            + surface
             + PhoneClient.portArguments + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""

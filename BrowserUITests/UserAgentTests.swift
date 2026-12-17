@@ -77,10 +77,11 @@ nonisolated final class UserAgentTests: XCTestCase {
     ) {
         XCTAssertNotNil(reports(reset: true), "No test server answers at \(server); start scripts/test-server.py")
         let app = XCUIApplication()
-        app.launchArguments = TestLaunch.arguments + [
-            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.userAgent", mode,
-            "-WBOpenURL", server + "/agent",
-        ]
+        app.launchArguments =
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.userAgent", mode,
+                "-WBOpenURL", server + "/agent",
+            ]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         var seen: [[String: String]] = []

@@ -317,7 +317,8 @@ nonisolated final class ReaderTests: XCTestCase {
     private func launch(page: String, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments + arguments
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"]
+            + PhoneClient.portArguments + arguments
             + ["-WBOpenURL", server + page]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

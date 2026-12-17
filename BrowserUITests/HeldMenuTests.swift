@@ -82,7 +82,8 @@ nonisolated final class HeldMenuTests: XCTestCase {
         // A new private tab opens on the start page's Private Browsing heading.
         let privateStart = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Private Browsing'"))
         XCTAssertTrue(
-            privateStart.firstMatch.waitForExistence(timeout: 5), "Select on the menu's first row did not open a private tab")
+            privateStart.firstMatch.waitForExistence(timeout: 5),
+            "Select on the menu's first row did not open a private tab")
     }
 
     // MARK: Helpers
@@ -94,9 +95,10 @@ nonisolated final class HeldMenuTests: XCTestCase {
     @MainActor
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = TestLaunch.arguments + [
-            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + "/link-actions",
-        ]
+        app.launchArguments =
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + "/link-actions",
+            ]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["browser.surface"].waitForExistence(timeout: 10), "no page")
@@ -125,15 +127,20 @@ nonisolated final class HeldMenuTests: XCTestCase {
         _ app: XCUIApplication, backOn item: XCUIElement?, file: StaticString = #filePath, line: UInt = #line
     ) {
         XCUIRemote.shared.press(.select, forDuration: 1.2)
-        let closeTab = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Close Tab")).firstMatch
+        let closeTab = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Close Tab"))
+            .firstMatch
         XCTAssertTrue(closeTab.waitForExistence(timeout: 5), "holding Select opened no menu", file: file, line: line)
         XCUIRemote.shared.press(.menu, forDuration: 0.15)
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: closeTab)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Back did not close the menu", file: file, line: line)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Back did not close the menu", file: file, line: line
+        )
         if let item {
-            XCTAssertTrue(ToolbarPath.waitForFocus(on: item, timeout: 5), "focus did not come back", file: file, line: line)
+            XCTAssertTrue(
+                ToolbarPath.waitForFocus(on: item, timeout: 5), "focus did not come back", file: file, line: line)
         } else {
-            XCTAssertTrue(ToolbarPath.waitForSidebar(app), "focus did not come back to the sidebar", file: file, line: line)
+            XCTAssertTrue(
+                ToolbarPath.waitForSidebar(app), "focus did not come back to the sidebar", file: file, line: line)
         }
         Thread.sleep(forTimeInterval: 1)
     }
