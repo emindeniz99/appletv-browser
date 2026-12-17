@@ -1,8 +1,10 @@
 # AdGuard Popup Blocker's notice ignores the remote: no button does anything
 
-Status: open. The buttons work since Trusted Clicks became the default
-(2026-12-17); the Options menu waits for a tvOS whose WebKit sends a
-trusted `change` (below).
+Status: open
+
+The buttons work since Trusted Clicks became the default (2026-12-17);
+the Options menu waits for a tvOS whose WebKit sends a trusted `change`
+(below).
 
 Found on 2026-12-17 while checking tracked-source idea 4
 ([`research/2026-12-17-tracked-sources.md`](../research/2026-12-17-tracked-sources.md),
