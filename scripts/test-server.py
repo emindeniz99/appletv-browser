@@ -44,6 +44,10 @@ HLS_ENCRYPTED = os.path.join(ASSETS, "hls-encrypted")
 # The test video as two HLS streams, its picture alone and its sound alone (make_hls_split), for a
 # master with separate audio playlists (/playlist-schemes?kind=named-txt).
 HLS_SPLIT = os.path.join(ASSETS, "hls-split")
+# The film site's source B as a test stream, an hour long, with an I-frame playlist of byte ranges
+# (make_iframe_seek, /iframe-seek; docs/bugs/2026-12-05-film-source-stalls-after-seek.md).
+IFRAME_SEEK = os.path.join(ASSETS, "iframe-seek")
+IFRAME_SEEK_SECONDS = 3600
 # /playlist-schemes?kind=named-<name>: the master's own name under each, and how the playlists it
 # lists are named (a function of the base name).
 NAMED_PLAYLISTS = {
@@ -113,6 +117,7 @@ def index(handler, query):
             ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; drop: closes halfway through each range; nobytes: closes the first answer to each range after its headers; star: no total in Content-Range; gzip: the whole file gzipped when offered; swap: the second half from another file; slow: 64 KB a second; token&gone=1: 410; start=N starts the page at N s)"),
             ("/faults", "Streams that fail as the player's recovery ladder must handle (?mode=hang, outage&for=N, expire, expire-all, playlist-503-once, key-503-once, live&window=N, drm, eme, codec)"),
             ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
+            ("/iframe-seek", "An hour-long stream with an AUDIO playlist, two renditions and an I-frame playlist of byte ranges (long seeks in the native player)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
@@ -6444,6 +6449,29 @@ def mirrors(handler, query):
     )
 
 
+@route("/iframe-seek")
+def iframe_seek(handler, query):
+    # The film site's source B froze after a long seek in the native player, with the check on and
+    # off (docs/bugs/2026-12-05-film-source-stalls-after-seek.md). Its stream, rebuilt from
+    # generated media: an hour-long master with an AUDIO playlist, two video renditions of 10 s .ts
+    # segments and an I-frame playlist of byte ranges inside the first rendition's segments
+    # (make_iframe_seek). The page reports its video's time every second (/test-state
+    # "iframe-seek"); /test-state's "iframe-seek-requests" counts each segment and range asked for.
+    # ?delay=N (ms, at most 2000) answers each segment N ms late, as a distant CDN does.
+    delay = query.get("delay", ["0"])[0]
+    folder = f"slow-{int(delay)}/" if delay.isdigit() and 0 < int(delay) <= 2000 else ""
+    return page(
+        "I-frame playlist of byte ranges",
+        f'<video id=v playsinline controls preload=none width=640 src="/iframe-seek/media/{folder}master.m3u8"></video>'
+        "<script>var v = document.getElementById('v'); setInterval(function () { "
+        + pack_report("iframe-seek", "t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '")
+        + "; }, 1000);</script>"
+        "<p>Expect: Play Video plays; seeks far ahead and back (the phone's seek to 3000 s, skips of "
+        "600 s) land and play on. The stream renders once, in the background, for about two minutes after "
+        "the server starts.</p>",
+    )
+
+
 @route("/faults")
 def faults(handler, query):
     # Streams that fail the way docs/research/2026-12-13-player-error-recovery.md measured, ported
@@ -7411,6 +7439,7 @@ class Handler(BaseHTTPRequestHandler):
             "/frame-video/report",
             "/playlist-schemes/report",
             "/mirrors/report",
+            "/iframe-seek/report",
             "/hostile-range/report",
             "/faults/report",
             "/wk-fullscreen/report",
@@ -7430,6 +7459,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_schemes(url)
         if url.path.startswith("/mirrors/"):
             return self.send_mirrors(url)
+        if url.path.startswith("/iframe-seek/media/"):
+            return self.send_iframe_seek(url)
         if url.path.startswith("/faults/media/"):
             return self.send_faults(url)
         if url.path == "/hostile-range/film.mp4":
@@ -8288,7 +8319,46 @@ class Handler(BaseHTTPRequestHandler):
         with open(path, "rb") as f:
             self.send(200, f.read(), kind)
 
-    def send_video(self, path=VIDEO):
+    def send_iframe_seek(self, url):
+        """/iframe-seek/media/: the playlists and segments of /iframe-seek (make_iframe_seek). The
+        master is written here; segments answer byte ranges, as the I-frame playlist asks for them.
+        Every request is kept in /test-state's "media" list with its Range and AVFoundation's
+        X-Playback-Session-Id, and counted by name and range in "iframe-seek-requests", so a check
+        sees the same range asked for again and again whether or not the browser's loader is on."""
+        name = os.path.basename(url.path)
+        asked = self.headers.get("Range") or ""
+        slow = re.fullmatch(r"/iframe-seek/media/slow-(\d+)/.*", url.path)
+        STATE.setdefault("media", []).append(
+            {"path": url.path, "range": asked, "session": self.headers.get("X-Playback-Session-Id") or "",
+             "at": round(time.time(), 2)}
+        )
+        del STATE["media"][:-300]
+        counts = STATE.setdefault("iframe-seek-requests", {})
+        counts[f"{name} {asked}".strip()] = counts.get(f"{name} {asked}".strip(), 0) + 1
+        if not os.path.exists(os.path.join(IFRAME_SEEK, "iframes-f1-v1-a2.m3u8")):
+            return self.send(503, "The I-frame test stream is still rendering, or ffmpeg is missing.", "text/plain")
+        hls_type = "application/vnd.apple.mpegurl"
+        if name == "master.m3u8":
+            text = (
+                "#EXTM3U\n"
+                '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio0",NAME="Original",DEFAULT=YES,AUTOSELECT=YES,'
+                'URI="index-f1-a1.m3u8"\n'
+                '#EXT-X-STREAM-INF:BANDWIDTH=220000,RESOLUTION=480x270,AUDIO="audio0"\nindex-f1-v1-a2.m3u8\n'
+                '#EXT-X-STREAM-INF:BANDWIDTH=120000,RESOLUTION=320x180,AUDIO="audio0"\nindex-f2-v1-a2.m3u8\n'
+                '#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=60000,RESOLUTION=480x270,URI="iframes-f1-v1-a2.m3u8"\n'
+            )
+            return self.send(200, text, hls_type)
+        path = os.path.join(IFRAME_SEEK, name)
+        if not re.fullmatch(r"(index|iframes)-[a-z0-9-]+\.m3u8|seg-\d+-[a-z0-9-]+\.ts", name) or not os.path.isfile(path):
+            return self.send(404, "No such file.", "text/plain")
+        if name.endswith(".m3u8"):
+            with open(path, "rb") as f:
+                return self.send(200, f.read(), hls_type)
+        if slow:
+            time.sleep(min(int(slow.group(1)), 2000) / 1000)
+        return self.send_video(path, "video/mp2t")
+
+    def send_video(self, path=VIDEO, kind="video/mp4"):
         if not os.path.exists(path):
             return self.send(404, "Run the server once with ffmpeg on PATH to render the test video.", "text/plain")
         size = os.path.getsize(path)
@@ -8308,7 +8378,7 @@ class Handler(BaseHTTPRequestHandler):
         headers = [("Accept-Ranges", "bytes")]
         if status == 206:
             headers.append(("Content-Range", f"bytes {start}-{end}/{size}"))
-        self.send(status, data, "video/mp4", headers)
+        self.send(status, data, kind, headers)
 
 
 def make_video(path=VIDEO, rate=30, seconds=30):
@@ -8419,6 +8489,109 @@ def make_hls_split():
         print(f"Rendered {HLS_SPLIT}")
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"No split HLS copy ({error}); /playlist-schemes?kind=named-* will not load.", file=sys.stderr)
+
+
+def iframe_ranges(path):
+    """The key frames of an MPEG-TS file: (offset, length, PTS in seconds) for each, the range
+    running from the TS packet that starts the key frame's PES packet to the next video PES packet,
+    as a packager's I-frame playlist has it. Reads the PAT and PMT for the video's PID; a key frame
+    is a video PES start whose adaptation field sets random_access_indicator."""
+    with open(path, "rb") as f:
+        data = f.read()
+    pmt_pid = video_pid = None
+    starts = []
+    for offset in range(0, len(data) - 187, 188):
+        packet = data[offset:offset + 188]
+        if packet[0] != 0x47:
+            continue
+        unit_start = packet[1] & 0x40
+        pid = ((packet[1] & 0x1F) << 8) | packet[2]
+        adaptation = (packet[3] >> 4) & 2
+        payload = 4 + (1 + packet[4] if adaptation else 0)
+        if not unit_start or payload >= 188:
+            continue
+        if pid == 0 and pmt_pid is None:
+            section = packet[payload + 1 + packet[payload]:]
+            for at in range(8, 8 + ((((section[1] & 0x0F) << 8) | section[2]) - 9), 4):
+                if (section[at] << 8) | section[at + 1]:
+                    pmt_pid = ((section[at + 2] & 0x1F) << 8) | section[at + 3]
+                    break
+        elif pid == pmt_pid and video_pid is None:
+            section = packet[payload + 1 + packet[payload]:]
+            end = 3 + (((section[1] & 0x0F) << 8) | section[2]) - 4
+            at = 12 + (((section[10] & 0x0F) << 8) | section[11])
+            while at + 5 <= end:
+                if section[at] in (0x1B, 0x24):  # H.264, HEVC
+                    video_pid = ((section[at + 1] & 0x1F) << 8) | section[at + 2]
+                    break
+                at += 5 + (((section[at + 3] & 0x0F) << 8) | section[at + 4])
+        elif pid == video_pid:
+            key = adaptation and packet[4] > 0 and packet[5] & 0x40
+            pes = packet[payload:]
+            pts = None
+            if pes[:3] == b"\x00\x00\x01" and pes[7] & 0x80:
+                b = pes[9:14]
+                pts = (((b[0] >> 1) & 7) << 30 | b[1] << 22 | (b[2] >> 1) << 15 | b[3] << 7 | b[4] >> 1) / 90000
+            starts.append((offset, bool(key), pts))
+    frames = []
+    for i, (offset, key, pts) in enumerate(starts):
+        if key:
+            end = starts[i + 1][0] if i + 1 < len(starts) else len(data)
+            frames.append((offset, end - offset, pts))
+    return frames
+
+
+def make_iframe_seek():
+    """The film site's source B as a test stream (/iframe-seek): an hour-long master with one AUDIO
+    playlist, two video renditions that carry a second audio track (10 s .ts segments, a key frame
+    every 5 s) and an I-frame playlist whose entries are #EXT-X-BYTERANGE ranges inside the first
+    rendition's segments, named as that packager names them. Small pictures at 10 frames a second
+    keep it about 140 MB and two minutes of ffmpeg; rendered once, in the background (see main)."""
+    done = os.path.join(IFRAME_SEEK, "iframes-f1-v1-a2.m3u8")
+    if os.path.exists(done):
+        return
+    os.makedirs(IFRAME_SEEK, exist_ok=True)
+    seconds = IFRAME_SEEK_SECONDS
+    sources = [
+        "-f", "lavfi", "-i", f"testsrc=size=480x270:rate=10:duration={seconds}",
+        "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}",
+    ]
+    video = ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "50", "-keyint_min", "50",
+             "-sc_threshold", "0", "-force_key_frames", "expr:gte(t,n_forced*5)"]
+    hls = ["-f", "hls", "-hls_time", "10", "-hls_playlist_type", "vod", "-start_number", "1"]
+    outputs = [
+        ("f1-v1-a2", ["-map", "0:v", "-map", "1:a", *video, "-b:v", "120k", "-c:a", "aac", "-b:a", "32k"]),
+        ("f2-v1-a2", ["-map", "0:v", "-map", "1:a", *video, "-vf", "scale=320:180", "-b:v", "60k",
+                      "-c:a", "aac", "-b:a", "32k"]),
+        ("f1-a1", ["-map", "1:a", "-c:a", "aac", "-b:a", "32k"]),
+    ]
+    try:
+        for name, codec in outputs:
+            subprocess.run(
+                ["ffmpeg", "-loglevel", "error", "-y", *sources, *codec, *hls,
+                 "-hls_segment_filename", os.path.join(IFRAME_SEEK, f"seg-%d-{name}.ts"),
+                 os.path.join(IFRAME_SEEK, f"index-{name}.m3u8")],
+                check=True,
+            )
+        lines = ["#EXTM3U", "#EXT-X-TARGETDURATION:5", "#EXT-X-ALLOW-CACHE:YES", "#EXT-X-PLAYLIST-TYPE:VOD",
+                 "#EXT-X-VERSION:4", "#EXT-X-MEDIA-SEQUENCE:1", "#EXT-X-I-FRAMES-ONLY"]
+        frames = []
+        for number in range(1, seconds // 10 + 2):
+            segment = f"seg-{number}-f1-v1-a2.ts"
+            path = os.path.join(IFRAME_SEEK, segment)
+            if os.path.exists(path):
+                frames += [(segment, *frame) for frame in iframe_ranges(path)]
+        first = frames[0][3]
+        for i, (segment, offset, length, pts) in enumerate(frames):
+            following = frames[i + 1][3] if i + 1 < len(frames) else first + seconds
+            lines += [f"#EXTINF:{following - pts:.3f},", f"#EXT-X-BYTERANGE:{length}@{offset}", segment]
+        lines.append("#EXT-X-ENDLIST")
+        with open(done + ".part", "w") as f:
+            f.write("\n".join(lines) + "\n")
+        os.replace(done + ".part", done)
+        print(f"Rendered {IFRAME_SEEK} ({len(frames)} key frames)")
+    except (OSError, subprocess.CalledProcessError, IndexError) as error:
+        print(f"No I-frame test stream ({error}); /iframe-seek will not load.", file=sys.stderr)
 
 
 def addresses(port):
@@ -8574,6 +8747,9 @@ def main():
     make_hls_encrypted()
     make_hls_split()
     make_mkv()
+    # An hour of video takes ffmpeg about two minutes: rendered beside the serving, so the other pages
+    # do not wait for it; /iframe-seek's media answers 503 until it is done.
+    threading.Thread(target=make_iframe_seek, daemon=True).start()
     if args.now_playing_sim:
         watch_now_playing(args.now_playing_sim)
     https_port = args.port + 1 if args.https_port is None else args.https_port
@@ -8581,8 +8757,6 @@ def main():
     if https_port:
         serve_https(https_port)
     for port in args.also_port:
-        import threading
-
         extra = ThreadingHTTPServer(("0.0.0.0", port), Handler)
         threading.Thread(target=extra.serve_forever, daemon=True).start()
         print(f"Also serving at http://127.0.0.1:{port}/", flush=True)

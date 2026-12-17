@@ -1136,6 +1136,21 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the cart shows the item (it showed an empty cart or the
        provider's home page before). Note the shop in private notes, not
        here. Close the cart tab without paying.
+94. **Long seeks on the film site's source B** (2026-12-17; about twenty
+    minutes; docs/bugs/2026-12-05-film-source-stalls-after-seek.md). A
+    private tab, Check Video Streams on, the app launched with
+    `-WBMediaAddressLog YES`.
+    a. Test page 1i (`/iframe-seek`, after the server has rendered it):
+       from the phone remote, skip +600 and -300, then seek to 3000,
+       1000 and 3300. Each plays on within a few seconds, and the log has
+       no `Native player loader: the same` line.
+    b. Source B, the same seeks as in 83d, three times over. Note each
+       freeze and whether the player came back by itself. Read the log:
+       a loop now shows as `the same segment asked for more than 10 times
+       in a second`, then one line with its count. Note those lines and
+       the address log's segments around them (by name, no host).
+    c. Turn Check Video Streams off and repeat b. A freeze here leaves no
+       guard line: note it as AVFoundation's own.
 
 ## Results
 

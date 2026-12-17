@@ -167,6 +167,8 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         var isProtected = false
         /// `whenFileChanges`, until it is called.
         var onFileChanged: (@Sendable () -> Void)?
+        /// Each address and range AVFoundation asked for this second (`refusesRepeat`).
+        var repeats = RequestRepeats()
         /// Range requests open now, and those waiting for one to end (`maxStreams`).
         var streams = 0
         var waiting: [(id: ObjectIdentifier, open: @Sendable () -> Void)] = []
@@ -217,12 +219,13 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
 
     /// The player closed: every fetch stops.
     func close() {
-        let cancels = state.withLock { state in
+        let (cancels, loops) = state.withLock { state in
             state.isClosed = true
             defer { state.cancels = [:] }
-            return Array(state.cancels.values)
+            return (Array(state.cancels.values), state.repeats.ended(at: nil))
         }
         for cancel in cancels { cancel() }
+        for loop in loops { Diagnostics.log(.video, loop.logLine) }
     }
 
     // MARK: AVAssetResourceLoaderDelegate
@@ -240,6 +243,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             return true
         }
         guard !state.withLock({ $0.isClosed }) else { return false }
+        if refusesRepeat(pending, of: original, kind: kind) { return true }
         trace("\(kind) \(original.absoluteString)")
         switch kind {
         case .segment:
@@ -264,6 +268,25 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     ) {
         let cancel = state.withLock { $0.cancels.removeValue(forKey: ObjectIdentifier(loadingRequest)) }
         cancel?()
+    }
+
+    /// The same address and range asked for more than `RequestRepeats.limit` times this second: refused
+    /// with an error instead of another answer, and left out of the address log, so a loop neither
+    /// sends AVFoundation to the server dozens of times a second nor floods the diagnostics files
+    /// (docs/bugs/2026-12-05-film-source-stalls-after-seek.md). The loop is logged once as it
+    /// starts and once with its count when it ends.
+    private func refusesRepeat(_ pending: PendingLoad, of url: URL, kind: MediaLoaderAddress.Kind) -> Bool {
+        let (offset, length) = Self.range(of: pending)
+        let key = url.absoluteString + " " + (PlaybackLoading.rangeHeader(offset: offset, length: length) ?? "whole")
+        let now = ProcessInfo.processInfo.systemUptime
+        let (verdict, ended) = state.withLock { state in
+            (state.repeats.record(key, label: kind.rawValue, at: now), state.repeats.ended(at: now))
+        }
+        for loop in ended { Diagnostics.log(.video, loop.logLine) }
+        guard case .refuse(let startsLoop) = verdict else { return false }
+        if startsLoop { Diagnostics.log(.video, RequestRepeats.startLine(label: kind.rawValue)) }
+        pending.request.finishLoading(with: URLError(.resourceUnavailable))
+        return true
     }
 
     // MARK: Answers

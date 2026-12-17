@@ -2,6 +2,11 @@
 
 Status: open
 
+The loader now refuses a request loop and logs it once (`RequestRepeats`,
+[The guard](#the-guard)); the stall itself did not happen in the
+simulator, so its cause is still open. TV check pending: device checklist
+94.
+
 Found by device checklist 83d on the owner's Apple TV (tvOS 27.2.1, build
 `6702a985`, v0.2.0, 2026-12-05), in a private tab in Guest. Seeks came from
 the phone remote's media commands (`skip`, `seek`), which call the native
@@ -53,13 +58,69 @@ files in about 20 s and pushed out every earlier line. With the setting
 off the loader sees nothing, so whether AVFoundation loops the same way
 there is not known.
 
+## A stream of the same shape, in the simulator (2026-12-17)
+
+Test page 1i (`/iframe-seek`) serves an hour of generated video in the
+same layout: the same playlist and segment names, one AUDIO playlist,
+two video renditions of 10 s `.ts` segments and an I-frame playlist of
+720 `#EXT-X-BYTERANGE` entries, one every 5 s, each a range inside a
+segment of the first rendition (for example `bytes=564-9775` of
+`seg-33-f1-v1-a2.ts`). The test server counts every request by segment
+and range.
+
+Measured in a pool simulator (tvOS 27.2, Debug build, the local server
+on the same Mac), each seek or skip sent from agent access as the TV's
+were from the phone:
+
+| Run | Seeks | Result |
+|---|---|---|
+| Check Video Streams on, address log on | 3 by hand, then 16 (+600, -300, to 3000, 1000, -600, 3300, 200, 2700, twice) | Every one played on from its target within 8 s. |
+| Check Video Streams off | 8, the same | Every one played on. |
+| On, segments answered 600 ms late (`?delay=600`) | 8 with an 8 s check, then 8 watched for a minute each, with the guard in | With the 8 s check, the first three had not moved yet. Watched for a minute, every one played on from its target within 12 s, and the guard logged nothing. |
+
+With the check on, the loader answered the I-frame playlist and its
+ranges with redirects, as for any segment, and AVFoundation fetched each
+redirected range from the server itself, once. No segment and range was
+asked for more than 12 times in a whole run of 19 seeks. Nothing looped, and the diagnostics log had no
+failure or stall line.
+
+So a redirected byte-range segment does not loop by itself. The device's
+loop needs something this stream lacks: the site's server (its answers,
+headers or timing), the network, or the TV's own AVFoundation. The film
+site itself was opened in the simulator too: after a click on source B's
+player, Play Video logged "No source the player can open", so its stream
+was not tried there.
+
+## The guard
+
+Whatever starts it, a loop like the device's now ends in the loader.
+`PlaybackLoader` counts each address and range AVFoundation asks for
+(`RequestRepeats` in BrowserCore). Past 10 requests for the same one in a
+second it answers the repeats with an error instead of another redirect,
+and leaves them out of the address log, until the requests stop for 2 s.
+The first ten each second still go through, so a stream that only
+re-reads a range now and then plays on. If AVFoundation fails the item
+on the errors, the player's recovery ladder (`PlaybackRecovery`) reopens
+it at its position, as closing and opening the player did on the TV; with
+no loop to break in the simulator, that path is not seen yet. The
+diagnostics log gets two lines per loop instead of thousands:
+
+```
+Native player loader: the same segment asked for more than 10 times in a second; refusing the repeats until it slows
+Native player loader: the same segment was asked for 2200 times in 40 s; 1800 refused
+```
+
+`RequestRepeatsTests` replays the device's loop on one range, 55 requests
+a second for 40 s: 400 answered, one start line, one count line. Normal playback, ranges of one segment and a second loop after a
+pause are tested too.
+
 ## Open questions
 
-- Whether the I-frame playlist is the cause: a seek far ahead makes
-  AVFoundation read I-frames first. A test stream with an I-frame
-  playlist of byte ranges (test page 1p has none) would show whether a
-  redirected byte-range segment loops through the loader.
+- What makes AVFoundation loop on the TV. The next TV run (device
+  checklist 94) shows whether the guard's lines appear and whether the
+  player recovers by itself.
+- Whether the freeze with Check Video Streams off, where the loader sees
+  nothing, is the same loop inside AVFoundation. The guard cannot reach
+  it.
 - Whether Safari on a Mac or iPhone, or AVPlayer with no resource loader,
   stalls on the same stream.
-- Whether the request loop needs a guard in the loader (the same segment
-  asked for many times a second) regardless of the cause.
