@@ -1,6 +1,6 @@
 # Play Video found no source on the film site's source B
 
-Status: open
+Status: fixed (8ce648cd)
 
 On 2026-12-17 an agent opened the film site's film page in a pool
 simulator (tvOS 27.2, Debug build of `main`), chose source B, clicked the
