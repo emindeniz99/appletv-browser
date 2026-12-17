@@ -16,7 +16,7 @@ import { PageOnPhone, SentList } from './SendToPhone';
 
 /** The values the panel knows; Minimum Font Size and Text Size come with the state. */
 const CHOICES: Record<string, string[]> = {
-  requestAs: ['appleTV', 'iPhone', 'iPad', 'desktop'], dark: ['off', 'on', 'automatic'], pointer: ['smartFocus', 'pointer', 'clicksOnly'],
+  requestAs: ['appleTV', 'iPhone', 'iPad', 'desktop'], dark: ['off', 'on', 'automatic'], pointer: ['smartFocus', 'pointer', 'clicksOnly', 'keys'],
   autoplay: ['block'], popups: ['block', 'allow'], javaScript: ['off'], boldText: ['on', 'off'], hideStickyBars: ['on', 'off'],
   thirdParty: ['block', 'video'],
 };
@@ -25,7 +25,9 @@ const GROUPS: Record<string, Key> = { pointer: 'pageGroup', minimumFontSize: 're
 
 const word = (key: string) => (known(key) ? t(key) : key);
 /** Values whose word is not under their own name: "pointer" is also the setting's, Pointer Mode. */
-const VALUE_WORDS: Record<string, Key> = { pointer: 'pointerChoice', video: 'libValueVideoSites' };
+const VALUE_WORDS: Record<string, Key> = {
+  pointer: 'pointerChoice', keys: 'keyboardChoice', video: 'libValueVideoSites',
+};
 
 function valueLabel(key: string, value: string): string {
   if (key === 'textSize') return `${value}%`;

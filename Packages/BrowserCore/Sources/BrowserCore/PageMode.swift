@@ -54,7 +54,9 @@ public enum HeldSelect: Equatable, Sendable {
         if isDragging { return .drop }
         if voiceOver { return .nothing }
         switch mode {
-        case .smartFocus: return .showPointer(PageMode.pointer(site: site, profile: profile))
+        // Keyboard mode has no pointer or highlight of its own, so the hold is its way out to the
+        // pointer, as from smart focus.
+        case .smartFocus, .keys: return .showPointer(PageMode.pointer(site: site, profile: profile))
         case .pointer, .clicksOnly: return .grabElseSmartFocus
         }
     }

@@ -290,6 +290,7 @@ const zhHans: Record<Key, Text> = {
   "smartFocus": "智能聚焦",
   "pointerChoice": "指针",
   "clicksOnly": "仅点按",
+  "keyboardChoice": "键盘",
   "iPhone": "iPhone",
   "iPad": "iPad",
   "desktop": "桌面版",

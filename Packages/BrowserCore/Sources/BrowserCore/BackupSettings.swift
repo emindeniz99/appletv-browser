@@ -87,7 +87,7 @@ public enum BackupSettings {
         "settings.scrollSpeed": .number(pointerSpeeds),
         "settings.edgeScrolling": .flag,
         "settings.arrowButtons": .choice(appChoices["settings.arrowButtons"] ?? []),
-        "settings.pointerMode": .choice(PointerMode.allCases.map(\.rawValue)),
+        "settings.pointerMode": .choice(PointerMode.profileChoices.map(\.rawValue)),
         "settings.snapToLinks": .flag,
         "settings.tapToClick": .flag,
         "settings.defaultZoom": .number(ZoomSteps.levels),

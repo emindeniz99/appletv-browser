@@ -337,7 +337,7 @@ enum SettingsDescription {
         case .pointerMode:
             var item = choice(
                 id, String(localized: "Pointer Mode"), s, \.pointerMode,
-                PointerMode.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+                PointerMode.profileChoices.map { ($0.localizedName, $0) }, wire: \.rawValue)
             item.about = String(
                 localized:
                     "Smart Focus moves a highlight between links, buttons and fields; Pointer moves a pointer with your thumb, and Click Only with the arrows. Hold Select on a page to switch it to the pointer and back."

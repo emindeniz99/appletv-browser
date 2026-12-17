@@ -807,4 +807,42 @@ public enum PageFunctions {
           return {win: win, id: id.slice(colon + 1)};
         }
         """
+
+    /// `function(doc, key, keyCode, type, repeat) -> string`: Keyboard mode's script route
+    /// (`KeyDelivery.script`). Dispatches a `KeyboardEvent` of `type` (keydown, keypress or keyup)
+    /// at the element that has focus, followed into open shadow roots and same-origin frames, else
+    /// at the body; it bubbles and can be cancelled, as a keyboard's does. `keyCode` and `which`
+    /// are set too, which TV layouts read: through the constructor where it takes them, else as
+    /// properties of the event. Returns the target's id or tag name, for the log.
+    public static let sendKey = """
+        function(doc, key, keyCode, type, repeat) {
+          var el = doc.activeElement;
+          for (var depth = 0; el && depth < 8; depth++) {
+            var next = null;
+            if (el.shadowRoot && el.shadowRoot.activeElement) { next = el.shadowRoot.activeElement; }
+            else {
+              var inner = null;
+              try { inner = el.contentDocument; } catch (err) { inner = null; }
+              if (inner && inner.activeElement) { doc = inner; next = inner.activeElement; }
+            }
+            if (!next) { break; }
+            el = next;
+          }
+          var target = el || doc.body || doc.documentElement;
+          if (!target) { return ''; }
+          var view = (target.ownerDocument && target.ownerDocument.defaultView) || window;
+          var Make = view.KeyboardEvent || KeyboardEvent;
+          var init = {key: key, code: key, keyCode: keyCode, which: keyCode, charCode: type === 'keypress' ? keyCode : 0,
+                      repeat: repeat, bubbles: true, cancelable: true, composed: true};
+          var ev = new Make(type, init);
+          if (ev.keyCode !== keyCode) {
+            try {
+              Object.defineProperty(ev, 'keyCode', {get: function() { return keyCode; }});
+              Object.defineProperty(ev, 'which', {get: function() { return keyCode; }});
+            } catch (err) {}
+          }
+          target.dispatchEvent(ev);
+          return target.id || target.nodeName || '';
+        }
+        """
 }

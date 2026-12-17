@@ -17,14 +17,19 @@ public enum ArrowPress: Equatable, Sendable {
     case scroll
     /// Move the link ring that way (smart focus).
     case moveRing
+    /// Send the page that arrow key (Keyboard mode, `PageKey`).
+    case sendKey
 
     /// `arrowsMovePointer` is Settings > Arrow Buttons; `touchMovesPointer` is Settings > Touch
     /// Surface set to Move Pointer, `smartFocus` set to Links (or VoiceOver running). Arrow
-    /// Buttons does not apply in smart focus: there the arrows are what moves the ring.
+    /// Buttons does not apply in smart focus: there the arrows are what moves the ring. In Arrow
+    /// Keys (`keyMode`) every arrow is the page's.
     public static func action(
-        isDragging: Bool, arrowsMovePointer: Bool, touchMovesPointer: Bool, smartFocus: Bool = false
+        isDragging: Bool, arrowsMovePointer: Bool, touchMovesPointer: Bool, smartFocus: Bool = false,
+        keyMode: Bool = false
     ) -> ArrowPress {
         if isDragging { return arrowsMovePointer ? .movePointer : .scroll }
+        if keyMode { return .sendKey }
         if smartFocus { return .moveRing }
         return arrowsMovePointer && !touchMovesPointer ? .movePointer : .scroll
     }

@@ -1302,6 +1302,21 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        open the page menu. Skip Intro or Next Episode is offered when the
        site's player shows one, and pressing it skips (with Trusted
        Clicks on, then off in Settings > Siri Remote; put it back).
+102. **Pointer Mode Keyboard** (2026-12-18, simulator only; about ten
+     minutes; [remote-controls.md](remote-controls.md#keyboard-mode)).
+     Test page 52 (`/keys?focus=button`), then a site with its own TV
+     layout. This Site > Pointer Mode > Keyboard.
+     a. Each arrow lists one keydown and one keyup. Hold Down for 2 s:
+        note how fast the keydowns come and whether the page runs on
+        after the release (it must not).
+     b. Swipe slowly and quickly: each 260 touch points is one arrow. Note
+        whether that is too much or too little travel for a TV layout.
+     c. Select: an Enter that clicks the focused button. Play/Pause
+        raises the toolbar, Back works, a held Select brings the pointer
+        with a toast, and the next page of the site is in Keyboard again.
+     d. On the TV layout site: move around its grid with the arrows and
+        open an item with Select. Note the site's kind (no name) and
+        whether it needed trusted keys (Trusted Clicks on) to react.
 
 ## Results
 

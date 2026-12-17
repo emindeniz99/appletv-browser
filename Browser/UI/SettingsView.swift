@@ -678,7 +678,7 @@ struct SettingsView: View {
             .accessibilityIdentifier("settings.arrowButtons")
             ChoiceRow(
                 "Pointer Mode", selection: $settings.pointerMode,
-                choices: PointerMode.allCases.map { ($0.localizedName, $0) },
+                choices: PointerMode.profileChoices.map { ($0.localizedName, $0) },
                 about:
                     "Smart Focus moves a highlight between links, buttons and fields; Pointer moves a pointer with your thumb, and Click Only with the arrows. Hold Select on a page to switch it to the pointer and back."
             )

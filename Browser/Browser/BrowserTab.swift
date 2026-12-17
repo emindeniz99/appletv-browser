@@ -170,6 +170,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Pointer Mode; nil follows the site. A new document forgets it (DESIGN.md, "Hold Select for
     /// the pointer": a new page starts in smart focus again, unless the site says otherwise).
     @ObservationIgnored var pagePointer: PointerMode?
+    /// Keyboard mode: the last stroke sent (`sendKey`), and how many still wait for the page.
+    @ObservationIgnored private var keyStrokes: Task<Void, Never>?
+    @ObservationIgnored private var keyStrokesInFlight = 0
     /// Where smart focus's highlight was on this tab's page when another tab was shown: it comes
     /// back there when this tab does, if the page is the same (`BrowserViewController`,
     /// `displaySelectedTab`). In memory only.
@@ -1065,6 +1068,35 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Runs a pointer script that used the client world, without waiting for its result.
     func runPointer(_ script: String) {
         Task { await evaluatePointer(script, fallback: .client) }
+    }
+
+    /// Keyboard mode (`PageKey`, C7): sends one stroke of `key` to the page by `delivery`, after the
+    /// strokes before it, so a keyup never overtakes its keydown. A WebKit press that fails goes
+    /// by script instead. A repeat that comes while an earlier stroke still waits for the page is
+    /// dropped, so a busy page does not run on after the arrow is let go. False when it was dropped.
+    @discardableResult
+    func sendKey(_ key: PageKey, _ stroke: KeyStroke, delivery: KeyDelivery) -> Bool {
+        if stroke == .repeatDown, keyStrokesInFlight > 0 { return false }
+        let events = delivery.events(for: stroke, of: key)
+        guard !events.isEmpty else { return true }
+        let before = keyStrokes
+        keyStrokesInFlight += 1
+        keyStrokes = Task { [weak self] in
+            await before?.value
+            guard let self else { return }
+            defer { self.keyStrokesInFlight -= 1 }
+            guard let webView = self.webView else { return }
+            for event in events {
+                if event == .webKitPress, await webView.pressKeyAsUser(key) { continue }
+                let scripted = event == .webKitPress ? KeyDelivery.script.events(for: .tap, of: key) : [event]
+                for each in scripted {
+                    if let script = PageScripts.key(key, event: each) {
+                        _ = await webView.evaluatePointer(script, fallback: .client)
+                    }
+                }
+            }
+        }
+        return true
     }
 
     /// Runs the click at the point under the pointer and, while it lands on a frame from another

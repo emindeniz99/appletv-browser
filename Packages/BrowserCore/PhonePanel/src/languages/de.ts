@@ -297,6 +297,7 @@ const de: Record<Key, Text> = {
   "smartFocus": "Intelligenter Fokus",
   "pointerChoice": "Zeiger",
   "clicksOnly": "Nur Klicken",
+  "keyboardChoice": "Tastatur",
   "iPhone": "iPhone",
   "iPad": "iPad",
   "desktop": "Desktop",

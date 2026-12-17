@@ -118,6 +118,7 @@ def index(handler, query):
             ("/hostile-range", "The three-minute film from a server that answers byte ranges badly (?mode=cap: at most 64 KB per answer, whatever was asked; ignore: the whole file with 200 to any Range; token&uses=N: N requests, then 404; redirect&ttl=N: a redirector to a target signed for N s; drop: closes halfway through each range; nobytes: closes the first answer to each range after its headers; star: no total in Content-Range; gzip: the whole file gzipped when offered; swap: the second half from another file; slow: 64 KB a second; token&gone=1: 410; start=N starts the page at N s)"),
             ("/faults", "Streams that fail as the player's recovery ladder must handle (?mode=hang, outage&for=N, expire, expire-all, playlist-503-once, key-503-once, live&window=N, drm, eme, codec)"),
             ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
+            ("/keys", "Logs every key it gets, with isTrusted, and counts clicks on a big button in the middle (Pointer Mode Keyboard; ?focus=button|field, ?prevent=1, ?frame=1)"),
             ("/video-end", "A 6-second video for the native player's end of playback (the player closes, the page sees ended)"),
             ("/iframe-seek", "An hour-long stream with an AUDIO playlist, two renditions and an I-frame playlist of byte ranges (long seeks in the native player)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
@@ -527,6 +528,61 @@ def video(handler, query):
         '<track kind=subtitles label="English" srclang=en src="/test.vtt" default></video>'
         "<p>Expect: Play Video or a held Play/Pause opens the native player at the page's time, "
         "with the subtitle lines and a Subtitles menu.</p>" + report,
+    )
+
+
+# Key events, the page's and its frame's, for Pointer Mode > Keyboard (C7): every keydown, keyup and keypress
+# goes to /keys/report and is kept in order as /test-state "keys-events", with its key, code,
+# keyCode, repeat, isTrusted, where it landed and its place in its document's order (seq). The latest state (clicks on the big button, the
+# page's scrollY, what has focus) is /test-state "keys". The button fills the middle of the screen,
+# where the pointer starts, so its clicks show whether a Select clicked. ?focus=button or field focuses one at load; ?prevent=1 cancels every keydown, as a site with
+# its own TV layout does; ?frame=1 adds a same-origin frame with a focusable button of its own.
+KEYS_LOG = (
+    "var seq = 0; function log(ev, where) {"
+    " fetch('/keys/report?seq=' + (++seq) + '&event=' + ev.type + '&key=' + encodeURIComponent(ev.key) + '&code=' + ev.code"
+    " + '&keyCode=' + ev.keyCode + '&repeat=' + ev.repeat + '&trusted=' + ev.isTrusted + '&where=' + where"
+    " + '&target=' + (ev.target.id || ev.target.nodeName), {keepalive: true}); }"
+)
+
+
+@route("/keys")
+def keys(handler, query):
+    focus = query.get("focus", [""])[0]
+    prevent = query.get("prevent", ["0"])[0] == "1"
+    frame = (
+        '<iframe id=fr src="/keys/frame" width=500 height=160 style="position:absolute;left:40px;top:900px"></iframe>'
+        if query.get("frame", ["0"])[0] == "1"
+        else ""
+    )
+    return page(
+        "Keys",
+        '<button id=b style="position:fixed;left:50%;top:50%;width:640px;height:320px;margin:-160px 0 0 -320px;'
+        'font-size:40px">Clicks: <span id=n>0</span></button>'
+        '<input id=f placeholder="A field" style="font-size:30px"><div style="height:4000px"></div>' + frame +
+        "<script>var clicks = 0, n = document.getElementById('n');"
+        + KEYS_LOG
+        + " function state() { fetch('/keys/report?clicks=' + clicks + '&scrollY=' + Math.round(scrollY)"
+        " + '&active=' + (document.activeElement ? document.activeElement.id || document.activeElement.nodeName : ''));"
+        " }"
+        " document.getElementById('b').addEventListener('click', function () { clicks++; n.textContent = clicks;"
+        " state(); });"
+        " ['keydown', 'keyup', 'keypress'].forEach(function (t) { addEventListener(t, function (ev) { log(ev, 'page');"
+        + (" if (t === 'keydown') ev.preventDefault();" if prevent else "")
+        + " state(); }, true); });"
+        + (f" document.getElementById('{'b' if focus == 'button' else 'f'}').focus();" if focus in ("button", "field") else "")
+        + " addEventListener('scroll', state); setInterval(state, 1000); state();</script>"
+        "<p>Expect: in Pointer Mode Keyboard, each arrow and Select is listed as a key here.</p>",
+    )
+
+
+@route("/keys/frame")
+def keys_frame(handler, query):
+    return (
+        "<!doctype html><button id=fb>Frame button</button><script>"
+        + KEYS_LOG
+        + " ['keydown', 'keyup'].forEach(function (t) { addEventListener(t, function (ev) { log(ev, 'frame'); }, true); });"
+        " document.getElementById('fb').addEventListener('click', function () {"
+        " fetch('/keys/report?event=click&where=frame&target=fb'); });</script>"
     )
 
 
@@ -7836,6 +7892,7 @@ class Handler(BaseHTTPRequestHandler):
             "/iframe-seek/report",
             "/video-end/report",
             "/lazy-video/report",
+            "/keys/report",
             "/hostile-range/report",
             "/faults/report",
             "/wk-fullscreen/report",
@@ -7846,6 +7903,8 @@ class Handler(BaseHTTPRequestHandler):
             name = url.path.split("/")[1]
             if name == "visibility" and "event" in report:
                 STATE.setdefault("visibility-events", []).append(report)
+            elif name == "keys" and "event" in report:
+                STATE.setdefault("keys-events", []).append(report)
             else:
                 STATE[name] = report
             return self.send(204, "")

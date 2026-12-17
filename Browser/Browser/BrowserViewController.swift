@@ -283,6 +283,8 @@ final class BrowserViewController: UIViewController {
     private var clickCounter = ClickCounter()
     /// Holds the pointer still from a Select press until its click is sent (`PointerFreeze`).
     private var pointerFreeze = PointerFreeze()
+    /// Keyboard mode (C7): the arrow held down while it sends its key, and its repeat.
+    private var heldKey: (press: UIPress, rule: KeyRepeat)?
     private var isClickInFlight = false
     /// Arrow buttons held down while they move the pointer, when the hold began, and how far
     /// the pointer has gone since (`PointerKeys`).
@@ -1500,6 +1502,10 @@ final class BrowserViewController: UIViewController {
         case .normal:
             break
         }
+        if isKeyMode {
+            sendKey(.enter, .tap)
+            return
+        }
         if isSmartFocus {
             activateLink()
             return
@@ -1639,6 +1645,8 @@ final class BrowserViewController: UIViewController {
             String(
                 localized: "Use Click Only",
                 comment: "The link menu's row that switches this page to the pointer that only clicks")
+        // The hold never switches a page to Keyboard mode (`LinkActions.switchTarget`).
+        case .usePointerMode(.keys): PointerMode.keys.localizedName
         }
     }
 
@@ -1950,7 +1958,7 @@ final class BrowserViewController: UIViewController {
             let arrow = ArrowPress.action(
                 isDragging: mode == .drag,
                 arrowsMovePointer: settings.arrowButtons == .movePointer, touchMovesPointer: touchMovesPointer,
-                smartFocus: isSmartFocus)
+                smartFocus: isSmartFocus, keyMode: isKeyMode)
             // Over a video in full screen, Left and Right skip it 10 s, as in the TV app (C19).
             if let seconds = MediaSeek.arrowSkip(
                 Self.linkDirection(of: type), arrow: arrow, videoFullScreen: isVideoFullScreen(tab))
@@ -1965,6 +1973,11 @@ final class BrowserViewController: UIViewController {
             }
             if arrow == .moveRing, let direction = Self.linkDirection(of: type) {
                 beginLinkArrow(press, direction: direction)
+                return true
+            }
+            // Keyboard mode: the arrow is the page's; Page Up and Page Down still jump.
+            if arrow == .sendKey, let direction = Self.linkDirection(of: type) {
+                beginKey(press, key: PageKey(direction))
                 return true
             }
             // Up, with the page already at its top, raises the toolbar instead of jumping
@@ -2118,6 +2131,7 @@ final class BrowserViewController: UIViewController {
 
     private func releaseArrows(_ presses: Set<UIPress>) {
         if let held = heldLinkArrow, presses.contains(held.press) { heldLinkArrow = nil }
+        if let held = heldKey, presses.contains(held.press) { endKey() }
         if let held = heldVideoSkip, presses.contains(held.press) { heldVideoSkip = nil }
         var released = false
         for press in presses where heldArrows.ended(press) { released = true }
@@ -2188,6 +2202,52 @@ final class BrowserViewController: UIViewController {
     /// the highlight (`LinkNavigation`). Drag mode is not, whatever the page's mode.
     private var isSmartFocus: Bool { mode == .normal && pageMode == .smartFocus }
 
+    /// Keyboard mode (C7, `PageKey`): no pointer and no highlight; the arrows, the swipes and Select
+    /// are keys for the page. Play/Pause and Back stay the browser's, and a held Select switches
+    /// the page to the pointer.
+    private var isKeyMode: Bool { mode == .normal && pageMode == .keys }
+
+    /// How keys reach the page: WebKit's own presses with Trusted Clicks on, else the script.
+    private var keyDelivery: KeyDelivery {
+        KeyDelivery.route(trustedInput: settings.trustedClicks, webKitCanPress: WebKitRuntime.keyInteraction != nil)
+    }
+
+    /// Sends one stroke of `key` to the shown page (`BrowserTab.sendKey`). Enter counts as the
+    /// viewer's click, for what it starts (This Site > Autoplay).
+    private func sendKey(_ key: PageKey, _ stroke: KeyStroke) {
+        guard let tab = currentTab, !isPageCovered else { return }
+        if key == .enter { tab.noteUserClick() }
+        tab.sendKey(key, stroke, delivery: keyDelivery)
+    }
+
+    /// An arrow in Keyboard mode: its keydown now; held, `repeatHeldKey` repeats it.
+    private func beginKey(_ press: UIPress, key: PageKey) {
+        if heldKey != nil { endKey() }
+        heldKey = (press, KeyRepeat(key: key, at: CACurrentMediaTime()))
+        sendKey(key, .down)
+    }
+
+    /// The held arrow's keyup.
+    private func endKey() {
+        guard let held = heldKey else { return }
+        heldKey = nil
+        sendKey(held.rule.key, .up)
+    }
+
+    /// Repeats the held arrow's key every `KeyRepeat.interval` once held `KeyRepeat.delay`. A
+    /// release that never arrived (the press ended, a screen came up, the page left Keyboard mode)
+    /// sends its keyup, so the page never keeps a key down.
+    private func repeatHeldKey(at now: CFTimeInterval) {
+        guard let held = heldKey else { return }
+        if presentedViewController != nil || isPageCovered || !isKeyMode || held.press.phase == .ended
+            || held.press.phase == .cancelled
+        {
+            endKey()
+            return
+        }
+        if heldKey?.rule.due(at: now) == true { sendKey(held.rule.key, .repeatDown) }
+    }
+
     /// Shows or hides what smart focus draws after the mode or the setting changed: the pointer
     /// goes, and the ring comes onto the element nearest where the pointer was; leaving smart
     /// focus hides the ring and brings the pointer back where the ring was.
@@ -2195,8 +2255,10 @@ final class BrowserViewController: UIViewController {
     /// put it on yet (`needsFirstHighlight`).
     private func applySmartFocus(placeRing: Bool = true) {
         let on = isSmartFocus && !isPageCovered
+        // Keyboard mode has no pointer either.
+        let noPointer = (isSmartFocus || isKeyMode) && !isPageCovered
         UIView.animate(withDuration: 0.2) {
-            self.cursor.alpha = on ? 0 : 1
+            self.cursor.alpha = noPointer ? 0 : 1
         }
         if on {
             if placeRing, !linkRing.isShown { moveLinkFocus(nil) }
@@ -2884,11 +2946,13 @@ final class BrowserViewController: UIViewController {
         let now = CACurrentMediaTime()
         // Smart focus: a swipe of a fifth of the surface moves the ring once (`LinkSwipe`); not
         // while Select is down or an arrow holds the ring.
-        if isSmartFocus {
+        if isSmartFocus || isKeyMode {
             lastTouchPoint = point
             lastTouchTimestamp = touch.timestamp
-            guard !pointerFreeze.isFrozen(at: now), heldLinkArrow == nil else { return }
-            if let direction = linkSwipe.move(dx: Double(delta.x), dy: Double(delta.y)) { moveLinkFocus(direction) }
+            guard !pointerFreeze.isFrozen(at: now), heldLinkArrow == nil, heldKey == nil else { return }
+            guard let direction = linkSwipe.move(dx: Double(delta.x), dy: Double(delta.y)) else { return }
+            // Keyboard mode: each step of a swipe is one press of that arrow.
+            if isKeyMode { sendKey(PageKey(direction), .tap) } else { moveLinkFocus(direction) }
             return
         }
         if pointerFreeze.isFrozen(at: now) || !touchMovesPointer
@@ -2947,7 +3011,9 @@ final class BrowserViewController: UIViewController {
     /// each time the page changed, so the phone's next click landed on the highlighted element
     /// rather than where the phone had moved (the phone's e2e double click, stage 6c).
     func movePointerFromPhone(by delta: CGPoint) {
-        if isSmartFocus, !UIAccessibility.isVoiceOverRunning, let tab = currentTab { switchPage(tab, to: .pointer) }
+        if isSmartFocus || isKeyMode, !UIAccessibility.isVoiceOverRunning, let tab = currentTab {
+            switchPage(tab, to: .pointer)
+        }
         if settings.edgeScrolling {
             phoneEdgePush.move(
                 from: cursor.hotspot, by: CGVector(dx: delta.x, dy: delta.y), in: view.bounds, at: CACurrentMediaTime())
@@ -3183,6 +3249,7 @@ final class BrowserViewController: UIViewController {
         // A screen over the page gets the arrows' releases, so nothing it covers stays held.
         releaseLostArrows(all: presentedViewController != nil || isPageCovered)
         repeatHeldLinkArrow(at: link.timestamp)
+        repeatHeldKey(at: link.timestamp)
         repeatHeldVideoSkip(at: link.timestamp)
         guard presentedViewController == nil, !isPageCovered else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
@@ -3224,7 +3291,8 @@ final class BrowserViewController: UIViewController {
 
         // Snap to Links, once the pointer has come to rest after the user moved it.
         let now = link.timestamp
-        if mode == .normal, !isSmartFocus, settings.snapToLinks, !hasLookedForSnap, !isTouching, heldArrows.isEmpty,
+        if mode == .normal, !isSmartFocus, !isKeyMode, settings.snapToLinks, !hasLookedForSnap, !isTouching,
+            heldArrows.isEmpty,
             !pointerFreeze.isFrozen(at: now),
             snapTask == nil, now - lastPointerMove > PointerMagnet.restDelay
         {
@@ -3233,7 +3301,7 @@ final class BrowserViewController: UIViewController {
         }
 
         // Adaptive pointer: check what's under the cursor at up to ~8 Hz, one query at a time.
-        if mode == .normal, !isSmartFocus, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
+        if mode == .normal, !isSmartFocus, !isKeyMode, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
             hoverNeedsCheck = false
             lastHoverCheck = now
             updateHover()
@@ -3248,7 +3316,7 @@ final class BrowserViewController: UIViewController {
     /// while the ring shows, else the pointer's point on the page; nil without a page (the start
     /// page), and in smart focus with no ring on screen (Select acts only on what is highlighted).
     var sendToPhoneTarget: SendToPhone.Target? {
-        guard !isPageCovered, let tab = currentTab, let webView = tab.webView else { return nil }
+        guard !isPageCovered, !isKeyMode, let tab = currentTab, let webView = tab.webView else { return nil }
         if isSmartFocus {
             guard linkRing.isShown, let focus = linkFocus, focus.tab === tab else { return nil }
             return .ring(focus.candidate)
@@ -3317,7 +3385,7 @@ final class BrowserViewController: UIViewController {
     /// (`isMouseOnRing`). The ring moving on its own hovers nothing, so a `:hover` menu opens on
     /// Select, not under the passing ring (`selectStopsAtHover`).
     private func hoverPoint(in webView: BrowserWebView) -> CGPoint? {
-        guard canHover, !isSmartFocus || (linkRing.isShown && isMouseOnRing) else { return nil }
+        guard canHover, !isKeyMode, !isSmartFocus || (linkRing.isShown && isMouseOnRing) else { return nil }
         return convert(cursor.hotspot, from: view, to: webView)
     }
 
@@ -5921,7 +5989,13 @@ extension BrowserViewController: BrowserTabDelegate {
         let tab = currentTab
         let before = pageMode
         sitePointer = tab.flatMap { settings.sitePreferences(for: $0.url, isPrivate: $0.isPrivate).pointer }
-        if pageMode != before { applySmartFocus() }
+        if pageMode != before {
+            applySmartFocus()
+            // The way out of Keyboard mode, said once as the page enters it.
+            if isKeyMode {
+                toast.show(String(localized: "The arrows and Select go to the page. Hold Select for the pointer."))
+            }
+        }
     }
 
     func tabMediaDidChange(_ tab: BrowserTab) {

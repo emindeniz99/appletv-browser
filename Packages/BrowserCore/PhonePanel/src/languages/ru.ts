@@ -311,6 +311,7 @@ const ru: Record<Key, Text> = {
   "smartFocus": "Смарт-фокус",
   "pointerChoice": "Указатель",
   "clicksOnly": "Только нажатия",
+  "keyboardChoice": "Клавиатура",
   "iPhone": "iPhone",
   "iPad": "iPad",
   "desktop": "Компьютер",

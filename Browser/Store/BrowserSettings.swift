@@ -458,7 +458,10 @@ final class BrowserSettings {
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
         tapToClick = defaults.bool(forKey: Keys.tapToClick)
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
-        pointerMode = PointerMode(rawValue: defaults.string(forKey: Keys.pointerMode) ?? "") ?? .smartFocus
+        // Keyboard mode is a site's choice only (`PointerMode.profileChoices`).
+        pointerMode =
+            PointerMode(rawValue: defaults.string(forKey: Keys.pointerMode) ?? "")
+            .flatMap { PointerMode.profileChoices.contains($0) ? $0 : nil } ?? .smartFocus
         // A value from a build with other lists becomes the nearest choice, so no row shows blank.
         defaultZoom = ZoomSteps.defaultPageZoom(stored: defaults.object(forKey: Keys.defaultZoom))
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
@@ -853,6 +856,11 @@ extension PointerMode {
             String(
                 localized: "Click Only",
                 comment: "Pointer Mode: the pointer shows, the surface only clicks (tvOS Settings' Clickpad word)")
+        case .keys:
+            String(
+                localized: "Keyboard",
+                comment: "Pointer Mode, a site's choice: the remote's arrows and Select reach the page as keyboard keys"
+            )
         }
     }
 
@@ -861,6 +869,7 @@ extension PointerMode {
         case .smartFocus: "square.dashed"
         case .pointer: "cursorarrow"
         case .clicksOnly: "hand.tap"
+        case .keys: "keyboard"
         }
     }
 }

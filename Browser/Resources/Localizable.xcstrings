@@ -34203,7 +34203,78 @@
         }
       }
     },
+    "How the remote works on this site's pages: Smart Focus moves between links, Pointer moves with your thumb, Click Only moves it with the arrows, and Keyboard sends the arrows and Select to the page as keys." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie die Fernbedienung auf den Seiten dieser Website arbeitet: „Intelligenter Fokus“ springt zwischen Links, „Zeiger“ folgt deinem Daumen, „Nur Klicken“ bewegt ihn mit den Pfeilen, und „Tastatur“ gibt die Pfeile und „Auswählen“ als Tasten an die Seite weiter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo funciona el mando en las páginas de este sitio: “Foco inteligente” se mueve entre enlaces, “Puntero” se mueve con el pulgar, “Solo hacer clic” lo mueve con las flechas y “Teclado” envía las flechas y “Seleccionar” a la página como teclas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctionnement de la télécommande sur les pages de ce site : « Focus intelligent » passe d’un lien à l’autre, « Pointeur » suit votre pouce, « Appuyer uniquement » le déplace avec les flèches, et « Clavier » transmet les flèches et le clickpad à la page comme des touches."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Come funziona il telecomando sulle pagine di questo sito: “Focus smart” si sposta tra i link, “Puntatore” si muove con il pollice, “Solo clic” lo sposta con le frecce e “Tastiera” invia le frecce e il clickpad alla pagina come tasti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このサイトのページでのリモコンの操作方法です。“スマートフォーカス”ではリンク間を移動し、“ポインタ”では親指の動きに合わせてポインタが動き、“クリックのみ”では矢印でポインタを動かし、“キーボード”では矢印と“選択”をキーとしてページに送ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사이트의 페이지에서 리모컨이 작동하는 방식입니다. ‘스마트 포커스’는 링크 사이를 이동하고, ‘포인터’는 엄지손가락을 따라 움직이며, ‘클릭 전용’은 화살표로 포인터를 움직이고, ‘키보드’는 화살표와 ‘선택’을 키로 페이지에 보냅니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoe de afstandsbediening werkt op de pagina's van deze website: 'Slimme focus' springt tussen links, 'Aanwijzer' beweegt met je duim, 'Alleen klikken' beweegt hem met de pijlen, en 'Toetsenbord' stuurt de pijlen en het clickpad als toetsen naar de pagina."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como o controle remoto funciona nas páginas deste site: Foco Inteligente passa de um link a outro, Ponteiro se move com o seu polegar, Apenas Clicar o move com as setas, e Teclado envia as setas e o Selecionar à página como teclas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как пульт работает на страницах этого сайта: «Смарт-фокус» переходит между ссылками, «Указатель» движется вслед за пальцем, в режиме «Только нажатия» указатель двигают стрелки, а «Клавиатура» передает стрелки и нажатие странице как клавиши."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kumandanın bu sitenin sayfalarında nasıl çalıştığı: Akıllı Odak bağlantılar arasında gezer, İmleç başparmağınızla hareket eder, Yalnızca Tıklama imleci oklarla taşır, Klavye ise okları ve Seç düğmesini sayfaya tuş olarak gönderir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遥控器在此网站页面上的操作方式：“智能聚焦”在链接之间移动，“指针”随你的拇指移动，“仅点按”用方向键移动指针，“键盘”则把方向键和点按作为按键发送给页面。"
+          }
+        }
+      }
+    },
     "How the remote works on this site's pages: Smart Focus moves between links, Pointer moves with your thumb, Click Only moves it with the arrows." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36931,6 +37002,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“继续播放”可让此网站的音乐或电台在你浏览其他标签页时继续播放。"
+          }
+        }
+      }
+    },
+    "Keyboard" : {
+      "comment" : "Pointer Mode, a site's choice: the remote's arrows and Select reach the page as keyboard keys",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastatur"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teclado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clavier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastiera"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toetsenbord"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teclado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Клавиатура"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klavye"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "键盘"
           }
         }
       }
@@ -68553,6 +68695,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的选择会随列表一同保存。若要更改，请移除列表后重新添加。"
+          }
+        }
+      }
+    },
+    "The arrows and Select go to the page. Hold Select for the pointer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Pfeile und „Auswählen“ gehen an die Seite. Halte „Auswählen“ gedrückt für den Zeiger."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las flechas y “Seleccionar” van a la página. Mantén pulsado “Seleccionar” para el puntero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les flèches et le clickpad vont à la page. Maintenez le clickpad enfoncé pour le pointeur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le frecce e il clickpad vanno alla pagina. Tieni premuto il clickpad per il puntatore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "矢印と“選択”はページに送られます。ポインタを使うには“選択”を長押しします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화살표와 ‘선택’이 페이지로 전달됩니다. 포인터를 쓰려면 ‘선택’을 길게 누르세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pijlen en het clickpad gaan naar de pagina. Houd het clickpad ingedrukt voor de aanwijzer."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As setas e o Selecionar vão para a página. Mantenha o Selecionar pressionado para o ponteiro."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стрелки и нажатие передаются странице. Для указателя нажмите и удерживайте."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oklar ve Seç sayfaya gider. İmleç için Seç düğmesini basılı tutun."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方向键和点按会发送给页面。按住点按板可使用指针。"
           }
         }
       }

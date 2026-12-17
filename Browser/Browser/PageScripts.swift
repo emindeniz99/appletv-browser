@@ -886,6 +886,26 @@ enum PageScripts {
         """
     }
 
+    /// Keyboard mode's script route (`KeyDelivery.script`): a keyboard event for `key` at the element
+    /// with focus (`PageFunctions.sendKey`). Runs in the pointer world, which shares the page's DOM:
+    /// the page's listeners get the event, with `isTrusted` false.
+    static func key(_ key: PageKey, event: KeyEvent) -> String? {
+        let type: String
+        var isRepeat = false
+        switch event {
+        case .keydown(let repeats):
+            type = "keydown"
+            isRepeat = repeats
+        case .keypress: type = "keypress"
+        case .keyup: type = "keyup"
+        case .webKitPress: return nil
+        }
+        return """
+            (\(PageFunctions.sendKey))(document, \(JavaScript.stringLiteral(key.key)), \(key.keyCode), \
+            \(JavaScript.stringLiteral(type)), \(isRepeat));
+            """
+    }
+
     /// The clickable elements' boxes around page point (x, y), within about `radius` CSS pixels,
     /// as JSON `[{l, t, r, b}]` in page coordinates, for Snap to Links (`PointerMagnet`).
     static func clickableBoxes(x: Double, y: Double, radius: Double) -> String {

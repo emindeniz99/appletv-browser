@@ -119,7 +119,8 @@ public enum MediaSeek {
     /// `step`, unless the arrows are what moves the pointer (Click Only, Drag mode), where they
     /// keep that job. Up and Down keep theirs. Nil when the arrow keeps its page action.
     public static func arrowSkip(_ direction: LinkDirection?, arrow: ArrowPress, videoFullScreen: Bool) -> Double? {
-        guard videoFullScreen, arrow != .movePointer else { return nil }
+        // In Keyboard mode the site's own player takes the arrows, as it would from a keyboard.
+        guard videoFullScreen, arrow != .movePointer, arrow != .sendKey else { return nil }
         switch direction {
         case .left: return -step
         case .right: return step

@@ -27,6 +27,14 @@ public enum PointerMode: String, Codable, CaseIterable, Sendable {
     case pointer
     /// The pointer shows, the surface only clicks and the arrows move it.
     case clicksOnly
+    /// Keyboard mode (C7, `PageKey`): the arrows and swipes reach the page as arrow keys and Select
+    /// as Enter, for a site with its own TV or keyboard layout. A site's choice only: the profile's
+    /// Pointer Mode offers the other three (`profileChoices`).
+    case keys
+
+    /// The choices of the profile's Pointer Mode (Settings > Siri Remote). Keyboard mode suits only a
+    /// site built for keys, so it is offered per site (This Site, the page menu) and nowhere else.
+    public static let profileChoices: [PointerMode] = [.smartFocus, .pointer, .clicksOnly]
 }
 
 /// Pop-ups on one site, instead of the browser's rule (a window only right after a click).
