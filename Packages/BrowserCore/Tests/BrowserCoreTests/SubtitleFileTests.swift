@@ -101,6 +101,28 @@ import Testing
         #expect(cues.first?.text == "Up here now\nunder a < b {not a tag} <3")
     }
 
+    @Test(
+        "A line-break tag in any spelling is a line break, never shown as text",
+        arguments: ["<br>", "<BR>", "<br/>", "<br />", " <BR /> ", "</br>"])
+    func lineBreakTag(tag: String) throws {
+        // Kept as text before, a viewer read "<br>" between two speakers' lines.
+        let cues = try #require(Self.cues("1\n00:00:01,000 --> 00:00:02,000\n-Fine.\(tag)-Is it?\n"))
+        #expect(cues.first?.text == "-Fine.\n-Is it?")
+    }
+
+    @Test("Character references are decoded, not shown as typed; a bare & stays")
+    func entities() throws {
+        let cues = try #require(
+            Self.cues("1\n00:00:01,000 --> 00:00:02,000\nTom &amp; Jerry&nbsp;&#33; It&rsquo;s R&D\n"))
+        #expect(cues.first?.text == "Tom & Jerry\u{00A0}! It’s R&D")
+    }
+
+    @Test("A bare BR where the file lost its tag's brackets is a line break")
+    func bareBR() throws {
+        let cues = try #require(Self.cues("1\n00:00:01,000 --> 00:00:02,000\n-Fine. BR -Is it?\n"))
+        #expect(cues.first?.text == "-Fine.\n-Is it?")
+    }
+
     @Test("Overlapping cues both show, one per line, in start order")
     func overlapping() throws {
         let file = "1\n00:00:01,000 --> 00:00:05,000\nLong one\n\n2\n00:00:02,000 --> 00:00:03,000\nShort one\n"
@@ -194,6 +216,19 @@ import Testing
             SubtitleCue(start: 3600.25, end: 3601, text: "Late"),
         ]
         #expect(parsed.cues == expected)
+    }
+
+    @Test(
+        "Two speakers split by a line-break tag show on two lines in every format a file can be",
+        arguments: [
+            "1\n00:00:01,000 --> 00:00:02,000\n-Fine.<br>-Is it?\n",
+            "WEBVTT\n\n00:01.000 --> 00:02.000\n-Fine.<br>-Is it?\n",
+            "[Script Info]\n[Events]\nFormat: Layer, Start, End, Style, Text\n"
+                + "Dialogue: 0,0:00:01.00,0:00:02.00,Default,-Fine.<br>-Is it?\n",
+        ])
+    func lineBreakTagInEveryFormat(file: String) throws {
+        let cues = try SubtitleFile.read(Data(file.utf8)).get().cues
+        #expect(cues == [SubtitleCue(start: 1, end: 2, text: "-Fine.\n-Is it?")])
     }
 
     @Test("SubStation Alpha (v4, .ssa) reads the same way")

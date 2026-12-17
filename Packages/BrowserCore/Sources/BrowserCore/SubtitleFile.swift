@@ -133,7 +133,8 @@ public enum SubtitleFile {
 /// Read loosely, as players do: the numbers may be missing or wrong, blank lines may be missing
 /// between blocks or doubled inside one, the fraction may use a full stop and one to three digits,
 /// hours may run past 99. Tags (`<i>`, `<b>`, `<u>`, `<font …>`) and override blocks (`{\an8}`)
-/// go; `\N` is a line break. Overlapping cues stay: the player shows both, one per line.
+/// go; `\N` and `<br>` are line breaks; character references (`&amp;`, `&nbsp;`) are decoded.
+/// Overlapping cues stay: the player shows both, one per line.
 enum SubRip {
     static func parse(_ text: String) -> [SubtitleCue] {
         let lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
@@ -193,16 +194,17 @@ enum SubRip {
         return Double(hours) * 3600 + Double(minutes * 60 + whole) + fraction
     }
 
-    /// The cue's text without markup, its lines trimmed and empty ones dropped.
+    /// The cue's text without markup, character references decoded, its lines trimmed and empty
+    /// ones dropped (`CueText.tidy`).
     static func cleaned(_ text: String) -> String {
-        withoutMarkup(text).replacingOccurrences(of: "\\N", with: "\n").replacingOccurrences(of: "\\n", with: "\n")
-            .replacingOccurrences(of: "\\h", with: "\u{00A0}")
-            .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            .joined(separator: "\n")
+        let breaks = withoutMarkup(text).replacingOccurrences(of: "\\N", with: "\n")
+            .replacingOccurrences(of: "\\n", with: "\n").replacingOccurrences(of: "\\h", with: "\u{00A0}")
+        return CueText.tidy(WebVTT.decodeEntities(breaks))
     }
 
     /// The tags SubRip files use (`<i>`, `</b>`, `<font color="…">`) and override blocks (`{\an8}`)
-    /// removed; any other `<` or `{` is text ("a < b", "<3").
+    /// removed, and a line-break tag (`<br>`, `<BR/>`) made a line break; any other `<` or `{` is
+    /// text ("a < b", "<3").
     static func withoutMarkup(_ text: String) -> String {
         var output = ""
         var rest = Substring(text)
@@ -211,6 +213,7 @@ enum SubRip {
             let after = rest[rest.index(after: index)...]
             let close: Character = rest[index] == "<" ? ">" : "}"
             if let end = after.prefix(200).firstIndex(of: close), isMarkup(after[..<end], brace: close == "}") {
+                if close == ">", CueText.isLineBreak(after[..<end]) { output.append("\n") }
                 rest = after[after.index(after: end)...]
             } else {
                 output.append(rest[index])
@@ -225,6 +228,7 @@ enum SubRip {
         let name = inside.drop { $0 == "/" }.prefix { $0.isLetter }.lowercased()
         let rest = inside.drop { $0 == "/" }.dropFirst(name.count)
         return ["i", "b", "u", "s", "font"].contains(name) && (rest.isEmpty || rest.first?.isWhitespace == true)
+            || CueText.isLineBreak(inside)
     }
 }
 

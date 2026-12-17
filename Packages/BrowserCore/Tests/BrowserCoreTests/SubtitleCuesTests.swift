@@ -58,6 +58,14 @@ import Testing
         #expect(!track.isFromMedia, "addTextTrack gives no id: the page built it")
     }
 
+    @Test("A page track's line-break tag shows as two lines: WebKit hands over the cue's text as the file has it")
+    func pageTrackLineBreak() throws {
+        let cues = "[{startTime: 1, endTime: 6, text: '-Fine.<br>-Is it?'}, {startTime: 7, endTime: 9, text: 'A BR B'}]"
+        let track = try #require(try collect("[{label: 'Script', cues: \(cues)}]").first)
+        #expect(track.inlineTimeline?.text(at: 2) == "-Fine.\n-Is it?")
+        #expect(track.inlineTimeline?.text(at: 8) == "A\nB")
+    }
+
     @Test("A track WebKit built from the stream is marked: no <track> owns it and it has WebKit's numeric id")
     func mediaBuiltTrack() throws {
         // Measured in tvOS 27.2's simulator on /wk-fullscreen?src=hls (2026-12-14): the HLS subtitle
