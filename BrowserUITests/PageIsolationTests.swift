@@ -38,9 +38,10 @@
 //    reports every change to its DOM, its selection and its custom highlights
 //    (`/find-watch/state`).
 //  - The browser itself: no page may find a name, handler or replaced function of the browser's
-//    scripts that says which browser it runs in, beyond the video shim's few functions, nor a mark
-//    on its video while the native player shows it, and its windows still open tabs only after a
-//    click (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md,
+//    scripts that says which browser it runs in, beyond the video shim's few functions (and, in a
+//    frame with a video, the subtitle hook's four readers), nor a mark on its video while the
+//    native player shows it, and its windows still open tabs only after a click
+//    (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md,
 //    docs/bugs/2026-11-21-video-bridge-names-identify-browser.md). `/browser-names` reports what it
 //    found (`/browser-names/state`). `?prepared=1` does it in a frame it prepared before the
 //    frame's first document came, where the video shim takes the page's built-ins: what it reads
@@ -545,7 +546,11 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertEqual(found["symbols"], "0", "a script of the browser's left a symbol on window: \(found)")
         XCTAssertEqual(found["session"], "object", "the page has no media session to try: \(found)")
         XCTAssertEqual(found["events"], "[]", "the page heard the media session chain's events: \(found)")
-        return try JSONDecoder().decode([String].self, from: Data((found["replaced"] ?? "").utf8))
+        let replaced = try JSONDecoder().decode([String].self, from: Data((found["replaced"] ?? "").utf8))
+        XCTAssertEqual(
+            Set(replaced).intersection(Self.fetchedSubtitleReaders), [],
+            "a page with no video found the fetched-subtitle hook's readers replaced")
+        return replaced
     }
 
     /// What the block lists' generic scriptlets replace on every page (the privacy list's
@@ -572,17 +577,33 @@ nonisolated final class PageIsolationTests: XCTestCase {
         "MediaSession.prototype.setActionHandler",
     ]
 
+    /// What the fetched-subtitle hook replaces (`FetchedSubtitles.hook`), and only in a frame that
+    /// has a video (`FetchedSubtitles.whenVideo`): a page without one must find all four WebKit's
+    /// own. From 2026-12-16 (c6b68a9b) the shim replaced them in every frame of every page, and
+    /// the two `browserNames` cases failed (docs/bugs/2026-12-17-fetched-subtitle-hooks-on-every-page.md).
+    private static let fetchedSubtitleReaders: Set<String> = [
+        "Response.prototype.text", "Response.prototype.arrayBuffer", "XMLHttpRequest.prototype.responseText (get)",
+        "XMLHttpRequest.prototype.response (get)",
+    ]
+
     /// A page's video in the native player leaves no trace on it either. `?video=1`'s button calls
     /// the video's own `webkitEnterFullscreen`, which opens the native player: the request reached the
     /// browser's world. While the player shows, the page's `webkitDisplayingFullscreen` is true, and
     /// false again once Menu closed it: the shim asked that world. The video never has a property of
     /// its own (the bridge marked it `__wbNative` until 2026-12-01), and WebKit offers the page no
     /// Picture in Picture (`allowsPictureInPictureMediaPlayback` off, where the shim answered
-    /// before).
+    /// before). A page with a video does find the fetched-subtitle hook's four readers replaced,
+    /// beside the shim's functions, and nothing else: what such a page can still tell.
     @MainActor
     func testTheNativePlayerLeavesNoTraceOnThePagesVideo() throws {
         XCTAssertNotNil(reports("browser-names", reset: true), "No test server answers at \(server)")
         launch(page: "/browser-names?video=1", extra: [])
+        let names = try XCTUnwrap(
+            waitForReport("browser-names") { $0["kind"] == "names" }, "no report: \(reports("browser-names") ?? [])")
+        let replaced = Set(try Self.strings(names["replaced"])).subtracting(Self.listScriptlets)
+        XCTAssertEqual(
+            replaced, Self.videoShim.union(Self.fetchedSubtitleReaders),
+            "a page with a video found other functions than the shim's and the subtitle hook's")
         XCTAssertNotNil(
             waitForReport("browser-names") { $0["kind"] == "video" },
             "the page does not report its video: \(reports("browser-names") ?? [])")

@@ -37,22 +37,30 @@ public enum FetchedSubtitles {
         }
     }
 
-    /// `function(responseProto, xhrProto, decode, note)`, in the page's own world in every frame
-    /// before the page's scripts (`videoShim`): notes each subtitle file the page's script reads.
-    /// It wraps the reads, not the requests: `Response.prototype.text` and `arrayBuffer` (the
-    /// promise the page gets is WebKit's own, with one more reaction on it), and the getters of
-    /// `XMLHttpRequest.prototype.responseText` and `response`. A body whose first
-    /// `headLength` characters open a WebVTT file (`WEBVTT` after an optional byte order mark) or
-    /// a SubRip one (a number, then a `-->` timing line) is noted as `note('vtt <address>')` or
-    /// `note('srt <address>')`; the address is the response's own (`url`, `responseURL`), http(s)
-    /// only. WebVTT that names image sprites (`#xywh=`, seek previews) or carries
-    /// `X-TIMESTAMP-MAP` (an HLS stream's subtitle segment, which the stream gives the player
-    /// itself) is left out. The body decides, not the type: a file the player cannot read as
-    /// subtitles is no use whatever it is served as. `decode(buffer)` reads the first bytes of an
-    /// `ArrayBuffer` as text (null for anything else). Nothing is read that the page did not
-    /// read; a response the page never reads as text is not seen. Each replacement is a method or
-    /// getter of an object literal with WebKit's own attributes, as in `fullscreenRequests`; its
-    /// source still differs (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md).
+    /// `function(responseProto, xhrProto, decode, note) -> install`, in the page's own world in
+    /// every frame before the page's scripts (`videoShim`). Called there, it only takes what it
+    /// needs (`Reflect.apply`, `Object.defineProperty`, the string, regular expression and promise
+    /// methods, WebKit's `url`, `readyState` and `responseURL` getters), so a page that replaces
+    /// them later changes nothing. `install()` then wraps the reads, not the requests:
+    /// `Response.prototype.text` and `arrayBuffer` (the promise the page gets is the one the
+    /// method it wraps gave, with one more reaction on it), and the getters of
+    /// `XMLHttpRequest.prototype.responseText` and `response`, as they are at that moment, so a
+    /// page's own replacement keeps running under the hook. The shim installs it only once its
+    /// frame has a video (`whenVideo`): a replaced reader is a function a page can tell from
+    /// WebKit's, and a frame without a video has no use for the files
+    /// (docs/bugs/2026-12-17-fetched-subtitle-hooks-on-every-page.md).
+    /// A body whose first `headLength` characters open a WebVTT file (`WEBVTT` after an optional
+    /// byte order mark) or a SubRip one (a number, then a `-->` timing line) is noted as
+    /// `note('vtt <address>')` or `note('srt <address>')`; the address is the response's own
+    /// (`url`, `responseURL`), http(s) only. WebVTT that names image sprites (`#xywh=`, seek
+    /// previews) or carries `X-TIMESTAMP-MAP` (an HLS stream's subtitle segment, which the stream
+    /// gives the player itself) is left out. The body decides, not the type: a file the player
+    /// cannot read as subtitles is no use whatever it is served as. `decode(buffer)` reads the
+    /// first bytes of an `ArrayBuffer` as text (null for anything else). Nothing is read that the
+    /// page did not read; a response the page never reads as text is not seen, nor one it read
+    /// before `install()`. Each replacement is a method or getter of an object literal with
+    /// WebKit's own attributes, as in `fullscreenRequests`; its source still differs
+    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md).
     public static let hook = """
         function(rp, xp, decode, note) {
           var apply = Reflect.apply, define = Object.defineProperty, describe = Object.getOwnPropertyDescriptor;
@@ -63,6 +71,9 @@ public enum FetchedSubtitles {
           var vtt = pattern(/^\\uFEFF?WEBVTT(?:[ \\t\\r\\n]|$)/);
           var srt = pattern(/^\\uFEFF?\\s*\\d+[ \\t]*\\r?\\n[ \\t]*\\d{1,2}:\\d{2}:\\d{2}[,.]\\d{1,3}[ \\t]*-->/);
           var web = pattern(/^https?:/i);
+          var urlOf = rp && describe(rp, 'url');
+          var ready = xp && describe(xp, 'readyState'), responseURL = xp && describe(xp, 'responseURL');
+          var checked = new WM();
           function kindOf(text) {
             var head = apply(slice, text, [0, \(headLength)]);
             if (apply(test, vtt, [head])) {
@@ -88,44 +99,68 @@ public enum FetchedSubtitles {
             var d = o && describe(o, name);
             if (d && d.get) { try { define(o, name, describe(from, name)); } catch (err) {} }
           }
-          if (rp) {
-            var text = rp.text, buffer = rp.arrayBuffer, urlOf = describe(rp, 'url');
-            var address = function(r) { try { return apply(urlOf.get, r, []); } catch (err) { return ''; } };
-            var reads = {
-              text() {
-                var done = apply(text, this, arguments), url = address(this);
-                try { apply(then, done, [function(body) { look(body, url); }, function() {}]); } catch (err) {}
-                return done;
-              },
-              arrayBuffer() {
-                var done = apply(buffer, this, arguments), url = address(this);
-                try { apply(then, done, [function(body) { look(body, url); }, function() {}]); } catch (err) {}
-                return done;
-              }
-            };
-            method(rp, 'text', reads);
-            method(rp, 'arrayBuffer', reads);
-          }
-          if (xp) {
-            var responseText = describe(xp, 'responseText'), response = describe(xp, 'response');
-            var ready = describe(xp, 'readyState'), responseURL = describe(xp, 'responseURL');
-            var checked = new WM();
-            function check(x, body) {
-              try {
-                if (apply(ready.get, x, []) !== 4 || apply(get, checked, [x]) === body) { return; }
-                apply(set, checked, [x, body]);
-                look(body, apply(responseURL.get, x, []));
-              } catch (err) {}
+          function current(o, name, part) { var d = describe(o, name); return d ? d[part] : undefined; }
+          return function() {
+            if (rp && urlOf && urlOf.get) {
+              var text = current(rp, 'text', 'value'), buffer = current(rp, 'arrayBuffer', 'value');
+              var address = function(r) { try { return apply(urlOf.get, r, []); } catch (err) { return ''; } };
+              var reads = {
+                text() {
+                  var done = apply(text, this, arguments), url = address(this);
+                  try { apply(then, done, [function(body) { look(body, url); }, function() {}]); } catch (err) {}
+                  return done;
+                },
+                arrayBuffer() {
+                  var done = apply(buffer, this, arguments), url = address(this);
+                  try { apply(then, done, [function(body) { look(body, url); }, function() {}]); } catch (err) {}
+                  return done;
+                }
+              };
+              method(rp, 'text', reads);
+              method(rp, 'arrayBuffer', reads);
             }
-            var getters = {
-              get responseText() { var body = apply(responseText.get, this, []); check(this, body); return body; },
-              get response() { var body = apply(response.get, this, []); check(this, body); return body; }
-            };
-            if (ready && ready.get && responseURL && responseURL.get) {
+            if (xp && ready && ready.get && responseURL && responseURL.get) {
+              var responseText = current(xp, 'responseText', 'get'), response = current(xp, 'response', 'get');
+              function check(x, body) {
+                try {
+                  if (apply(ready.get, x, []) !== 4 || apply(get, checked, [x]) === body) { return; }
+                  apply(set, checked, [x, body]);
+                  look(body, apply(responseURL.get, x, []));
+                } catch (err) {}
+              }
+              var getters = {
+                get responseText() { var body = apply(responseText, this, []); check(this, body); return body; },
+                get response() { var body = apply(response, this, []); check(this, body); return body; }
+              };
               getter(xp, 'responseText', getters);
               getter(xp, 'response', getters);
             }
+          };
+        }
+        """
+
+    /// `function(doc, deepVideos, arm) -> sweep`, in the video bridge's world in every frame: calls
+    /// `arm()` once, as soon as the frame has a video, so the shim installs `hook` there and
+    /// nowhere else. A video is seen by its `loadstart`, caught on the way down at `doc` and at
+    /// each shadow root `sweep(roots)` was given (media events are not composed), or by `sweep`
+    /// finding one (`deepVideos(doc)`), which the bridge runs at `DOMContentLoaded`, at `load` and
+    /// after each click. A video loads before its player reads a subtitle file for it; a file read
+    /// earlier is not seen.
+    public static let whenVideo = """
+        function(doc, deepVideos, arm) {
+          var armed = false, watched = new WeakSet();
+          function fire() { if (armed) { return; } armed = true; try { arm(); } catch (err) {} }
+          function loaded(e) { var t = e.target; if (t && t.localName === 'video') { fire(); } }
+          function watch(root) {
+            if (armed || !root || watched.has(root)) { return; }
+            watched.add(root);
+            root.addEventListener('loadstart', loaded, true);
           }
+          watch(doc);
+          return function(roots) {
+            if (armed) { return; }
+            try { (roots || []).forEach(watch); if (deepVideos(doc).length) { fire(); } } catch (err) {}
+          };
         }
         """
 
