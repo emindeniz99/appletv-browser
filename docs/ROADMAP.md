@@ -104,6 +104,12 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
+The latest release is
+[0.7.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.7.0)
+(2026-12-17, `4be885f5`), after
+[0.6.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.6.0)
+(2026-12-14); each release's notes list what it brought. Earlier:
+
 Released as [0.5.1](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.1)
 on 2026-12-08 (`4e4f2dd4`): the Webby fixes below, with the dependency
 updates the same day's check
