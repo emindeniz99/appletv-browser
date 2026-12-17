@@ -3,6 +3,9 @@
 Area: Input. Row C7 of the candidates table in
 [`research/2026-11-08-comparison.md`](../../research/2026-11-08-comparison.md#candidates).
 
+Done on 2026-12-18 as the first option
+([`2026-12-18-keyboard-mode.md`](../done/2026-12-18-keyboard-mode.md)).
+
 **The problem.** A site built for a TV remote or a keyboard (a TV web
 app, a game, a short-video feed) reads the arrow keys and Enter, and the
 pointer or the highlight gets in its way. aiostreams-tvos turns the
