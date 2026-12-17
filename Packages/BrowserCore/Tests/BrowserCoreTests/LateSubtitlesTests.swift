@@ -6,7 +6,7 @@
 //  the site's player fetched its subtitle file, so that opening had no subtitles (Apple TV,
 //  2026-12-17). Subtitles the page fetches, or a track it adds, while the player shows the video
 //  now reach the open player: added to its menu, and turned on while nothing shows and the
-//  viewer has not picked Off.
+//  viewer has not picked Off (a track the page shows wins over a remembered Off, 2026-12-17).
 //
 
 import Foundation
@@ -96,6 +96,39 @@ import Testing
                 #"{"id":"1","tracks":[{"kind":"subtitles","label":"English","language":"en","src":"https://a.example/en.vtt"},{"kind":"subtitles","label":"Türkçe","language":"tr","src":"https://a.example/tr.vtt","showing":true}]}"#
             ), offered: [], shown: nil, viewerChose: false, remembered: nil)
         #expect(plan.turnsOn == 1)
+    }
+
+    /// 2026-12-17: the page shows a track only while its own subtitle switch is on, so a remembered
+    /// Off from some other video does not silence it; a fetched file or a track the page does not
+    /// show still respects Off (`offStays`).
+    @Test(
+        "A late track the page shows wins over the remembered choice, Off or a language",
+        arguments: [PlayerChoices.Subtitles.off, .language("en")] as [PlayerChoices.Subtitles])
+    func pageShowsOverRemembered(remembered: PlayerChoices.Subtitles) throws {
+        let plan = LateSubtitles.plan(
+            update: try video(
+                #"{"id":"1","tracks":[{"kind":"subtitles","label":"English","language":"en","src":"https://a.example/en.vtt"},{"kind":"subtitles","label":"Türkçe","language":"tr","src":"https://a.example/tr.vtt","showing":true}]}"#
+            ), offered: [], shown: nil, viewerChose: false, remembered: remembered)
+        #expect(plan.turnsOn == 1)
+    }
+
+    @Test("A late track the page does not show stays off under a remembered Off")
+    func hiddenTrackRespectsOff() throws {
+        let plan = LateSubtitles.plan(
+            update: try video(
+                #"{"id":"1","tracks":[{"kind":"subtitles","label":"Türkçe","language":"tr","src":"https://a.example/tr.vtt"}]}"#
+            ), offered: [], shown: nil, viewerChose: false, remembered: .off)
+        #expect(plan.added.count == 1)
+        #expect(plan.turnsOn == nil)
+    }
+
+    @Test("Picked Off in this player beats even a track the page shows")
+    func viewerOffBeatsPageShows() throws {
+        let plan = LateSubtitles.plan(
+            update: try video(
+                #"{"id":"1","tracks":[{"kind":"subtitles","label":"Türkçe","language":"tr","src":"https://a.example/tr.vtt","showing":true}]}"#
+            ), offered: [], shown: nil, viewerChose: true, remembered: nil)
+        #expect(plan.turnsOn == nil)
     }
 
     @Test("A track with script-built cues and no address is named by kind, label and language")

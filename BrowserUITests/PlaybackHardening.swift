@@ -1846,34 +1846,54 @@ nonisolated final class PlaybackHardening: XCTestCase {
             log.contains("arrived after it opened \(logs)"), "the log did not say \(logs): \(lines.suffix(8))")
     }
 
-    /// A remembered Off beats the track a page shows on `webkitbeginfullscreen` (the page's default,
-    /// not the viewer's choice), so the player starts without subtitles, and the log says why. On
-    /// the Apple TV (2026-12-17) a film site's play button opened the player without its Turkish
-    /// lines while Play Video after the hand-back showed them, and the log could not tell that
-    /// from a page without subtitles.
+    /// A seeded remembered Off, as a plist string: the argument domain would read a bare `{...}`
+    /// as a dictionary.
+    private static let rememberedOff = [
+        "-settings.rememberSubtitleLanguage", "YES", "-settings.playerChoices", #""{\"t\":\"off\",\"p\":[]}""#,
+    ]
+
+    /// The track a page shows on `webkitbeginfullscreen` wins over a remembered Off (2026-12-17): a
+    /// film site shows it there only while its own subtitle switch is on, so it is the viewer's
+    /// choice on that site. Before, an Off picked on some other video left a film site's Turkish
+    /// lines off on the play-button path, while Play Video after the hand-back showed them. The log
+    /// names the rule that decided.
     @MainActor
-    func testRememberedOffOverTheBeginTrackIsLogged() throws {
+    func testBeginTrackWinsOverARememberedOff() throws {
         resetState()
-        // A plist string: the argument domain would read a bare `{...}` as a dictionary.
-        let app = launch(
-            page: "/iphone-subtitles",
-            arguments: [
-                "-settings.rememberSubtitleLanguage", "YES", "-settings.playerChoices", #""{\"t\":\"off\",\"p\":[]}""#,
-            ])
+        let app = launch(page: "/iphone-subtitles", arguments: Self.rememberedOff)
         XCTAssertNotNil(waitForIPhoneReport { $0["event"] == "load" }, "the page did not report: \(iPhoneReports())")
         let container = clearAppLog()
         openNativePlayer(app)
         XCTAssertNotNil(
             waitForIPhoneReport { $0["event"] == "webkitbeginfullscreen" },
             "the page was not told its video went full screen: \(iPhoneReports())")
-        let shows = app.staticTexts["Turkish subtitle"].firstMatch.waitForExistence(timeout: 4)
+        let shows = app.staticTexts["Turkish subtitle"].firstMatch.waitForExistence(timeout: 6)
         let log = appLog(container)
         let lines = log.split(separator: "\n").filter { $0.contains("Native player") }
         pressMenu(app, until: [Self.surface])
-        XCTAssertFalse(shows, "the remembered Off did not keep the page's begin track off")
+        XCTAssertTrue(shows, "the remembered Off kept the page's begin track off")
         XCTAssertTrue(
-            log.contains("Native player: 1 page subtitle track(s), one shown on begin, remembered Off, starts off"),
-            "the log did not say why the subtitles start off: \(lines.suffix(8))")
+            log.contains(
+                "Native player: 1 page subtitle track(s), starts on one: shown on begin, over a remembered Off"),
+            "the log did not say why the subtitles start on: \(lines.suffix(8))")
+    }
+
+    /// Tracks the page does not show still respect a remembered Off, and the log says that was it,
+    /// not a page without subtitles.
+    @MainActor
+    func testRememberedOffKeepsTracksThePageDoesNotShowOff() throws {
+        resetState()
+        let app = launch(page: "/player-choices", arguments: Self.rememberedOff)
+        let container = clearAppLog()
+        openNativePlayer(app)
+        let shows = app.staticTexts["Turkish subtitle"].firstMatch.waitForExistence(timeout: 3)
+        let log = appLog(container)
+        let lines = log.split(separator: "\n").filter { $0.contains("Native player") }
+        pressMenu(app, until: [Self.surface])
+        XCTAssertFalse(shows, "subtitles showed under a remembered Off")
+        XCTAssertTrue(
+            log.contains("page subtitle track(s), starts off: remembered Off"),
+            "the log did not say the remembered Off kept them off: \(lines.suffix(8))")
     }
 
     private func iPhoneReports() -> [[String: String]] {

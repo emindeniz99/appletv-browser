@@ -60,10 +60,10 @@ public enum LateSubtitles {
 
     /// What to do with `update`, the video as the page has it now, for a player that has
     /// `offered` and shows `shown` (an index into `offered`, nil for off). A new track is turned
-    /// on only while nothing shows, the viewer has not picked anything in this player
-    /// (`viewerChose`: Off included) and the remembered choice is not Off. Which one: the
-    /// remembered language, else one the page shows, else the newest file it fetched (the one it
-    /// draws), else the first.
+    /// on only while nothing shows and the viewer has not picked anything in this player
+    /// (`viewerChose`: Off included). Which one: one the page shows (over the remembered choice,
+    /// Off included), else the remembered language, else none under a remembered Off, else the
+    /// newest file it fetched (the one it draws), else the first.
     public static func plan(
         update: PageVideo, offered: [Offered], shown: Int?, viewerChose: Bool, remembered: PlayerChoices.Subtitles?
     ) -> Plan {
@@ -77,12 +77,16 @@ public enum LateSubtitles {
         // A fetched file that showed and goes counts as nothing showing: its track takes over.
         let showsKept = shown.map { offered.indices.contains($0) && !(dropsFetched && offered[$0].isFetched) } ?? false
         guard !added.isEmpty, !showsKept, !viewerChose else { return Plan(added: added, dropsFetched: dropsFetched) }
+        // A track the page shows is the viewer's choice on that site: it wins over the remembered
+        // choice, Off included (2026-12-17), as in `PageVideo.startingSubtitles`.
+        if let showing = added.firstIndex(where: \.showing) {
+            return Plan(added: added, dropsFetched: dropsFetched, turnsOn: showing)
+        }
         let turnsOn: Int?
         switch PlayerChoices.subtitleStart(remembered: remembered, languages: added.map(\.language)) {
         case .off?: turnsOn = nil
         case .track(let index)?: turnsOn = index
-        case nil:
-            turnsOn = added.firstIndex(where: \.showing) ?? added.lastIndex(where: \.isFetched) ?? 0
+        case nil: turnsOn = added.lastIndex(where: \.isFetched) ?? 0
         }
         return Plan(added: added, dropsFetched: dropsFetched, turnsOn: turnsOn)
     }
