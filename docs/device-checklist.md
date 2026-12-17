@@ -1391,6 +1391,13 @@ Things that got in the way:
 - `crashes.sh` found no new crash report. Afterwards the app was launched
   normally, with no flags, which dropped the private tab.
 
+Later the same day Trusted Clicks became the default, and a click WebKit
+sends on a link now tells the pop-up guard whether the page cancelled it.
+Both were checked in the simulator only (`TrustedClickTests`,
+`PopupGuardTests`); 92b with the new default, and a cancelled link
+(`/popup-guard?kind=ad-cancel`) with it, were not run on the TV (owner
+away).
+
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID. From the
 2026-11-15 run: 22b with a person's thumb, 66 after a sleep and a
