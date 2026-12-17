@@ -989,6 +989,13 @@ Traps found while testing this app:
 - Fast bursts of presses can wedge the simulator's input: the window gets
   the events but nothing responds. Reboot the simulator before calling it an
   app bug.
+- On a loaded Mac an arrow can arrive as a hold. The app moves the
+  highlight again once an arrow is held 0.45 s, so one Right went past
+  YouTube's search box to the microphone (load average 30 to 385,
+  [`bugs/2026-12-17-youtube-right-skips-search-box.md`](bugs/2026-12-17-youtube-right-skips-search-box.md)).
+  `axe key 79 --duration 0.7` does the same on purpose. Read where the
+  highlight is after each press (`mise run wb -- ui --all`, the
+  `browser.linkRing` line) before calling a skip a bug.
 - Typing through `axe` drops characters now and then. Check what landed.
 - To change the app's settings from outside, edit the plist in the app's
   data container (`xcrun simctl get_app_container <udid> "$(scripts/bundle-id.sh)" data`)

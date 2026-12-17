@@ -133,6 +133,31 @@ import Testing
         #expect(LinkNavigation.focusTaken(focused: [false, true], visible: [true, false]) == nil, "not one hidden")
     }
 
+    /// YouTube's mobile home page as the simulator measured it (2026-12-17, CSS pixels of a
+    /// 1097 × 617 viewport): Explore, the wide search box and the microphone in one row under the
+    /// site's logo. The walkthrough saw Right from Explore ring the microphone; one Right moves one
+    /// step, and only a Right held past `linkRepeatDelay` walks on to the microphone
+    /// (docs/bugs/2026-12-17-youtube-right-skips-search-box.md).
+    @Test("In a row of a small button, a wide field and a small button each arrow moves one step")
+    func youTubeSearchRow() {
+        let view = CGRect(x: 0, y: 0, width: 1097, height: 617)
+        let home = CGRect(x: 80, y: 0, width: 117, height: 48)
+        let explore = CGRect(x: 103, y: 195, width: 40, height: 40)
+        let box = CGRect(x: 151, y: 195, width: 795, height: 40)
+        let voice = CGRect(x: 954, y: 195, width: 40, height: 40)
+        let row = [home, explore, box, voice]
+        func step(_ from: Int, _ direction: LinkDirection) -> LinkNavigation.Step {
+            LinkNavigation.step(from: row[from], direction: direction, candidates: row, viewport: view, skip: from)
+        }
+        #expect(step(1, .right) == .focus(2), "Right from Explore skipped the search box")
+        #expect(step(2, .right) == .focus(3))
+        #expect(step(3, .left) == .focus(2))
+        #expect(step(2, .left) == .focus(1))
+        // Down from the logo lands in the row, on Explore or the box (their scores differ by less
+        // than a pixel), never on the microphone.
+        #expect([.focus(1), .focus(2)].contains(step(0, .down)))
+    }
+
     @Test("A highlight the page moved takes Select only once it has shown for half a second")
     func movedRingSettles() {
         #expect(LinkNavigation.selectActs(movedAt: nil, now: 10))
