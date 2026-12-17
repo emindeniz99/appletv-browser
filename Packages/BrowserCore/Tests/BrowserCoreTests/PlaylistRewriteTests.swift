@@ -303,10 +303,13 @@ import Testing
     func huge() throws {
         var lines = ["#EXTM3U", "#EXT-X-TARGETDURATION:2"]
         for index in 0..<100_000 { lines += ["#EXTINF:2,", "seg\(index).ts"] }
-        let start = Date()
-        let result = try rewrite(lines.joined(separator: "\n"))
-        #expect(addresses(result.text).count == 100_000)
-        #expect(Date().timeIntervalSince(start) < 10)
+        let text = lines.joined(separator: "\n")
+        var result: PlaylistRewrite.Result?
+        // CPU time, not wall time: the parallel suites around this test can starve it of the CPU for
+        // longer than the bound, while one pass takes a fraction of it.
+        let cost = try threadCPUTime { result = try rewrite(text) }
+        #expect(addresses(try #require(result).text).count == 100_000)
+        #expect(cost < .seconds(10), "\(cost)")
     }
 
     /// The hosts a media playlist puts its segments on are what the loader may send a failed
