@@ -97,7 +97,7 @@ or Node types built in: `scripts/package.json` lists `@types/bun`,
 `bun-types`, `@types/node` and `undici-types` at exact versions, and
 `scripts/bun.lock` holds them. They are `.d.ts` files only, with no install
 scripts. The one other package is Google's `@google/design.md` linter
-(0.4.0, for `mise run lint:design`); its bundled `dist/index.js` imports
+(0.5.0, for `mise run lint:design`); its bundled `dist/index.js` imports
 only Node's built-in modules, so the nine packages installed with it are
 never loaded. `mise run deps:scripts` (a step of `mise run lint`) installs
 them all with `--frozen-lockfile` into `scripts/node_modules` (ignored by
