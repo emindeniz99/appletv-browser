@@ -14995,6 +14995,76 @@
         }
       }
     },
+    "Block Malware & Phishing Sites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malware- und Phishing-Websites blockieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear sitios de malware y phishing"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquer les sites malveillants et d’hameçonnage"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocca siti di malware e phishing"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マルウェアとフィッシングサイトをブロック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "악성 코드 및 피싱 사이트 차단"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokkeer malware- en phishingsites"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear Sites de Malware e Phishing"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Блокировать вредоносные и фишинговые сайты"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kötü Amaçlı ve Kimlik Avı Sitelerini Engelle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拦截恶意软件和钓鱼网站"
+          }
+        }
+      }
+    },
     "Block pauses audio and video the site starts by itself; what you click still plays." : {
       "localizations" : {
         "de" : {
@@ -72480,6 +72550,76 @@
         }
       }
     },
+    "This website is on a list of sites that spread malware, steal passwords or cheat people." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Website steht auf einer Liste von Websites, die Malware verbreiten, Passwörter stehlen oder Menschen betrügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sitio web está en una lista de sitios que propagan malware, roban contraseñas o estafan a la gente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce site web figure sur une liste de sites qui propagent des logiciels malveillants, volent des mots de passe ou escroquent les gens."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo sito web è in una lista di siti che diffondono malware, rubano password o truffano le persone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このウェブサイトは、マルウェアを広めたり、パスワードを盗んだり、人をだましたりするサイトのリストに載っています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 웹사이트는 악성 코드를 퍼뜨리거나, 암호를 훔치거나, 사람들을 속이는 사이트 목록에 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze website staat op een lijst van sites die malware verspreiden, wachtwoorden stelen of mensen oplichten."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este site está em uma lista de sites que espalham malware, roubam senhas ou enganam pessoas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот сайт есть в списке сайтов, которые распространяют вредоносное ПО, крадут пароли или обманывают людей."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu web sitesi, kötü amaçlı yazılım yayan, parola çalan veya insanları dolandıran sitelerin listesinde."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此网站位于传播恶意软件、窃取密码或诈骗他人的网站列表中。"
+          }
+        }
+      }
+    },
     "Three Groups" : {
       "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
       "localizations" : {
@@ -74404,6 +74544,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭攻击者会利用的功能；游戏、地图和部分播放器将无法使用。"
+          }
+        }
+      }
+    },
+    "Turns the malware and phishing lists below on or off together. Only the lists are downloaded; no address you open is sent anywhere." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet die Malware- und Phishing-Listen unten gemeinsam ein oder aus. Nur die Listen werden geladen; keine Adresse, die du öffnest, wird irgendwohin gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa o desactiva a la vez las listas de malware y phishing de abajo. Solo se descargan las listas; ninguna dirección que abras se envía a ningún sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active ou désactive ensemble les listes de logiciels malveillants et d’hameçonnage ci-dessous. Seules les listes sont téléchargées ; aucune adresse que vous ouvrez n’est envoyée nulle part."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attiva o disattiva insieme le liste di malware e phishing qui sotto. Vengono scaricate solo le liste; nessun indirizzo che apri viene inviato altrove."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下のマルウェアとフィッシングのリストをまとめてオンまたはオフにします。ダウンロードされるのはリストだけで、開いたアドレスがどこかに送信されることはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아래의 악성 코드 및 피싱 목록을 한꺼번에 켜거나 끕니다. 목록만 다운로드되며, 사용자가 여는 주소는 어디에도 전송되지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet de malware- en phishinglijsten hieronder samen aan of uit. Alleen de lijsten worden gedownload; geen adres dat je opent wordt ergens heen gestuurd."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativa ou desativa juntas as listas de malware e phishing abaixo. Só as listas são baixadas; nenhum endereço que você abre é enviado a lugar algum."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включает или выключает вместе списки вредоносных и фишинговых сайтов ниже. Загружаются только сами списки; адреса, которые Вы открываете, никуда не отправляются."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aşağıdaki kötü amaçlı yazılım ve kimlik avı listelerini birlikte açar veya kapatır. Yalnızca listeler indirilir; açtığın hiçbir adres bir yere gönderilmez."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起打开或关闭下方的恶意软件和钓鱼列表。只会下载这些列表；你打开的地址不会发送到任何地方。"
           }
         }
       }

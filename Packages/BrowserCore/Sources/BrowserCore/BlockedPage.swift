@@ -54,6 +54,14 @@ public struct PageBlocker: Equatable, Sendable {
     /// Whether My Filters blocked it.
     public var byMyFilters: Bool { groups.contains(where: \.isMyFilters) }
 
+    /// Whether a list of malware, phishing or scam sites blocked it: the group the malware lists
+    /// join (`BlocklistGrouping.group(for: .malware)`), or one it continues in. The screen then
+    /// says in a plain line why such a site is blocked before it names the lists.
+    public var isUnsafeSite: Bool {
+        let badware = BlocklistGrouping.group(for: .malware)
+        return groups.contains { $0.name == badware || $0.name.hasPrefix(badware + "-") }
+    }
+
     /// Whether Allow This Website would let it load: the site's blocking switch takes every block
     /// list and My Filters off the site, and an unknown block was most likely ours. An extension's
     /// rules follow the extension's switch, so a page only an extension blocked is not offered it.

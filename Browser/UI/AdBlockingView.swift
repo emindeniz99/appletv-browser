@@ -24,6 +24,13 @@ struct AdBlockingView: View {
             Section {
                 Toggle("Block Ads & Trackers", isOn: $settings.blockAds)
                     .disabled(!ContentBlocker.isSupported)
+                SettingToggle(
+                    "Block Malware & Phishing Sites",
+                    isOn: Binding(get: { library.blocksUnsafeSites }, set: { library.setBlocksUnsafeSites($0) }),
+                    about: About.blockUnsafeSites
+                )
+                .disabled(!ContentBlocker.isSupported || !settings.blockAds)
+                .accessibilityIdentifier("settings.blockUnsafeSites")
             } footer: {
                 FormNote {
                     if !ContentBlocker.isSupported {
