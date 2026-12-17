@@ -1,0 +1,73 @@
+diff --git a/Browser/Engine/BrowserWebView.swift b/Browser/Engine/BrowserWebView.swift
+index 9e55109e..073c17e6 100644
+--- a/Browser/Engine/BrowserWebView.swift
++++ b/Browser/Engine/BrowserWebView.swift
+@@ -906,6 +906,7 @@ final class BrowserWebView: UIView {
+         _ base: BaseScripts, page: WebKitUserScript.Type, videoWorld: WebKitContentWorld?,
+         clientWorld: WebKitContentWorld?
+     ) -> [WebKitUserScript] {
++        let base = ScratchMeasure.variant(base)
+         // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
+         var scripts = [page.init(source: base.page, injectionTime: 0, forMainFrameOnly: false)]
+         let inWorld = WebKitRuntime.clientWorldScripts?.script
+@@ -934,6 +935,7 @@ final class BrowserWebView: UIView {
+     /// Adds one add-on script in its world, with its message handler. A script whose world this
+     /// WebKit cannot make is left out, never moved to another world.
+     private func add(_ script: PageScript) {
++        ScratchMeasure.logAddOn(script)
+         switch script.world {
+         case .page:
+             guard let userScriptClass = WebKitRuntime.userScript else { return }
+@@ -1574,3 +1576,52 @@ extension SiteColor {
+         self.init(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
+     }
+ }
++
++// SCRATCH MEASUREMENT, NOT FOR COMMIT.
++enum ScratchMeasure {
++    static let args = ProcessInfo.processInfo.arguments
++    static var variantName: String {
++        if let i = args.firstIndex(of: "-XVariant"), i + 1 < args.count { return args[i + 1] }
++        return "original"
++    }
++    static let dir: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
++    nonisolated(unsafe) static var dumped = false
++
++    static func variant(_ base: BrowserWebView.BaseScripts) -> BrowserWebView.BaseScripts {
++        var all = [base.page, base.video.source] + base.client.map(\.source)
++        if !dumped {
++            dumped = true
++            let out = dir.appendingPathComponent("inject-dump")
++            try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
++            for (i, s) in all.enumerated() {
++                try? s.write(to: out.appendingPathComponent("\(i).js"), atomically: true, encoding: .utf8)
++            }
++            Diagnostics.log(
++                .engine,
++                "SCRATCH base scripts: " + all.enumerated().map { "\($0.offset)=\($0.element.count)" }.joined(separator: " ")
++                    + " total=\(all.reduce(0) { $0 + $1.count }) variant=\(variantName)")
++        }
++        switch variantName {
++        case "none":
++            all = all.map { _ in "" }
++        case "strip":
++            let src = dir.appendingPathComponent("inject-strip")
++            all = all.enumerated().map { i, s in
++                (try? String(contentsOf: src.appendingPathComponent("\(i).js"), encoding: .utf8)) ?? s
++            }
++        default:
++            return base
++        }
++        var b = base
++        b.page = all[0]
++        b.video.source = all[1]
++        for i in b.client.indices { b.client[i].source = all[2 + i] }
++        return b
++    }
++
++    static func logAddOn(_ script: PageScript) {
++        Diagnostics.log(
++            .engine,
++            "SCRATCH add-on script: chars=\(script.source.count) time=\(script.injectionTime) mainOnly=\(script.mainFrameOnly) world=\(script.world) head=\(script.source.prefix(50).replacingOccurrences(of: "\n", with: " "))")
++    }
++}
