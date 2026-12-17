@@ -108,6 +108,28 @@ import Testing
         #expect(WebVTT.plainText("{\\an8}Up here {not a tag}") == "Up here {not a tag}")
     }
 
+    @Test(
+        "A bare BR where a file lost its tag's brackets is a line break, alone or glued to the words around it",
+        arguments: [
+            ("-Fine. BR -Is it?", "-Fine.\n-Is it?"), ("-Fine.BR-Is it?", "-Fine.\n-Is it?"),
+            ("-Fine.\nBR\n-Is it?", "-Fine.\n-Is it?"), ("the long BR sentence", "the long\nsentence"),
+            ("Why? BR Because.", "Why?\nBecause."), ("Fine.BRIs it?", "Fine.\nIs it?"),
+            ("the longBRsentence", "the long\nsentence"), ("Well, BRmaybe", "Well,\nmaybe"),
+        ])
+    func bareBR(cue: String, shown: String) {
+        #expect(WebVTT.plainText(cue) == shown)
+    }
+
+    @Test(
+        "BR in a word in capitals, a name, a road number or a code is text, not a break",
+        arguments: [
+            "Sent from SITE.COM.BR", "Take the BR-116 north", "BRB", "ABR", "COBRA", "BRAVO!", "The BRCA gene", "BR9",
+            "Br is bromine", "bR",
+        ])
+    func notBareBR(cue: String) {
+        #expect(WebVTT.plainText(cue) == cue)
+    }
+
     @Test("Punctuation spelled as HTML spells it reads as the punctuation")
     func namedPunctuation() {
         #expect(

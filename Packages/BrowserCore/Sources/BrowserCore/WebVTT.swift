@@ -171,10 +171,62 @@ enum CueText {
         return rest.isEmpty || rest.first == "/" || rest.first?.isWhitespace == true
     }
 
-    /// `text` with each line trimmed and empty lines dropped.
+    /// `text` with the bare word `BR` as a line break (`bareLineBreaks`), each line trimmed and
+    /// empty lines dropped.
     static func tidy(_ text: String) -> String {
-        text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            .joined(separator: "\n")
+        bareLineBreaks(text).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    /// A line break written as the bare letters `BR`: a file whose `<BR>` tags lost their angle
+    /// brackets before it was published. A film site's WebVTT file did (2026-12-17, 80 of its
+    /// 3,384 cues), so the site's own player and the native one both drew "BR" between two lines:
+    /// on its own ("Fine. BR -Is it?"), or glued to the words around it ("Fine.BRIs it?",
+    /// "wordBRword"). The capital pair counts where no word has it: after the start, a space,
+    /// punctuation or a small letter, and before the end, a space, the next speaker's dash, a small
+    /// letter or a capitalised word. All capitals (`COBRA`, `BRAVO`, `BRB`), a name
+    /// (`SITE.COM.BR`) and a road number (`BR-116`) stay.
+    static func bareLineBreaks(_ text: String) -> String {
+        guard text.contains("BR") else { return text }
+        let characters = Array(text)
+        var output = ""
+        var index = 0
+        while index < characters.count {
+            if isBareBreak(characters, at: index) {
+                while let last = output.last, last.isWhitespace, last != "\n" { output.removeLast() }
+                output.append("\n")
+                index += 2
+                while index < characters.count, characters[index].isWhitespace, characters[index] != "\n" { index += 1 }
+            } else {
+                output.append(characters[index])
+                index += 1
+            }
+        }
+        return output
+    }
+
+    private static func isBareBreak(_ characters: [Character], at index: Int) -> Bool {
+        guard index + 1 < characters.count, characters[index] == "B", characters[index + 1] == "R" else { return false }
+        if index > 0 {
+            let before = characters[index - 1]
+            if before == "." {
+                // "SITE.COM.BR": a full stop inside a capitalised name, not a sentence's end.
+                if index > 1, characters[index - 2].isUppercase { return false }
+            } else if before.isUppercase || before.isNumber
+                || !(before.isLetter || before.isWhitespace || before.isPunctuation)
+            {
+                return false
+            }
+        }
+        let after = index + 2
+        guard after < characters.count else { return true }
+        let next = characters[after]
+        let following = after + 1 < characters.count ? characters[after + 1] : nil
+        if next.isWhitespace || next.isLowercase { return true }
+        // The next line's capitalised first word ("BRIs"), not a word in capitals ("BRAVO").
+        if next.isUppercase { return following?.isLowercase == true }
+        // The next speaker's dash, not a number's ("BR-116").
+        return next == "-" && following?.isNumber != true
     }
 }
 

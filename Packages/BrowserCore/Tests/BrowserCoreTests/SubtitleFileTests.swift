@@ -117,6 +117,12 @@ import Testing
         #expect(cues.first?.text == "Tom & Jerry\u{00A0}! It’s R&D")
     }
 
+    @Test("A bare BR where the file lost its tag's brackets is a line break")
+    func bareBR() throws {
+        let cues = try #require(Self.cues("1\n00:00:01,000 --> 00:00:02,000\n-Fine. BR -Is it?\n"))
+        #expect(cues.first?.text == "-Fine.\n-Is it?")
+    }
+
     @Test("Overlapping cues both show, one per line, in start order")
     func overlapping() throws {
         let file = "1\n00:00:01,000 --> 00:00:05,000\nLong one\n\n2\n00:00:02,000 --> 00:00:03,000\nShort one\n"
