@@ -80,14 +80,11 @@ extension BrowserViewController {
     }
 
     private func makeSidebar() -> SidebarView {
-        let profiles = Profiles.shared
-        return SidebarView(
+        SidebarView(
             tabManager: tabManager,
             library: LibraryStore.shared,
             width: sidebarWidth,
-            profile: profiles.active,
-            showsProfile: SidebarRows.showsProfile(
-                profileCount: profiles.list.profiles.count, isGuest: profiles.isGuest),
+            profiles: Profiles.shared,
             onSelect: { [weak self] tab in
                 // Showing another tab is a page chosen; the current tab closes the sidebar too.
                 self?.tabManager.select(tab)
