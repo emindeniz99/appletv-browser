@@ -27,9 +27,10 @@ struct SidebarView: View {
     let tabManager: TabManager
     let library: LibraryStore
     let width: SidebarWidth
-    /// The active profile, nil for Guest; drawn only when `showsProfile`.
-    let profile: Profile?
-    let showsProfile: Bool
+    /// Read as the panel draws, not when the sidebar opens: Settings opened from the sidebar
+    /// closes back to it, and a profile added, renamed or deleted there shows at once
+    /// (docs/bugs/2026-12-17-open-sidebar-misses-new-profile.md).
+    let profiles: Profiles
     /// Shows the tab and closes the sidebar.
     let onSelect: (BrowserTab) -> Void
     /// A new tab on the side shown: a private one on the Private side.
@@ -62,7 +63,7 @@ struct SidebarView: View {
     private let focusesOpeningRow: Bool
 
     init(
-        tabManager: TabManager, library: LibraryStore, width: SidebarWidth, profile: Profile?, showsProfile: Bool,
+        tabManager: TabManager, library: LibraryStore, width: SidebarWidth, profiles: Profiles,
         onSelect: @escaping (BrowserTab) -> Void, onNewTab: @escaping (_ isPrivate: Bool) -> Void,
         onOpen: @escaping (BrowserAction) -> Void, onSave: @escaping (String, URL) -> Void,
         onBack: @escaping () -> Void, focusesOpeningRow: Bool = true
@@ -70,8 +71,7 @@ struct SidebarView: View {
         self.tabManager = tabManager
         self.library = library
         self.width = width
-        self.profile = profile
-        self.showsProfile = showsProfile
+        self.profiles = profiles
         self.onSelect = onSelect
         self.onNewTab = onNewTab
         self.onOpen = onOpen
@@ -84,6 +84,11 @@ struct SidebarView: View {
     }
 
     private var isPrivateSide: Bool { side == .private }
+    /// The active profile, nil for Guest; drawn only when `showsProfile`.
+    private var profile: Profile? { profiles.active }
+    private var showsProfile: Bool {
+        SidebarRows.showsProfile(profileCount: profiles.list.profiles.count, isGuest: profiles.isGuest)
+    }
     /// Rows slide to their places, or are put there at once under Reduce Motion (stage 7 audit, M3).
     private var motion: MotionPolicy { MotionPolicy(reduceMotion: reduceMotion) }
     private var shown: [BrowserTab] { tabManager.tabs(on: side) }

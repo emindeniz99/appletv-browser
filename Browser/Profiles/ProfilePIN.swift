@@ -56,8 +56,15 @@ enum ProfilePIN {
     /// the profile as locked. False when `secret` is not one `kind` can be, `id` is Guest, or the
     /// Keychain refused.
     static func set(_ secret: String, kind: LockKind, for id: String) -> Bool {
-        guard id != Profile.guestID, let record = PINRecord.make(secret: secret, kind: kind), write(record, for: id)
-        else { return false }
+        guard let record = PINRecord.make(secret: secret, kind: kind) else { return false }
+        return set(record, for: id)
+    }
+
+    /// Writes `record` as the lock of profile `id` and marks the profile as locked: also the lock
+    /// Add Profile made before the profile had an id (`NewProfileLock`). False when `id` is Guest
+    /// or the Keychain refused.
+    static func set(_ record: PINRecord, for id: String) -> Bool {
+        guard id != Profile.guestID, write(record, for: id) else { return false }
         Profiles.shared.setHasPIN(true, for: id)
         return true
     }

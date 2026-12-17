@@ -8,6 +8,10 @@
 //  names what goes. Opened from the picker's long press
 //  and from Settings > Profiles.
 //
+//  Add Profile has the same lock rows (candidate C62). Its lock waits for the profile
+//  (`NewProfileLock`) and is written once the profile is added, so changing or removing it there
+//  asks for nothing.
+//
 
 import BrowserCore
 import SwiftUI
@@ -35,6 +39,12 @@ struct ProfileEditView: View {
     /// focus fell to the name at the top (first-time walkthrough, 2026-12-16).
     @FocusState private var lockFocused: Bool
     @State private var returnsToLock = false
+    /// Add Profile's lock, until the profile is added.
+    @State private var addLock = NewProfileLock()
+    /// The new profile's picture is chosen once: the page appears again after the pad.
+    @State private var avatarChosen = false
+    /// A profile added without the lock chosen for it: the Keychain refused the lock.
+    @State private var addedWithoutLock: Profile?
 
     private var profile: Profile? { profileID.flatMap(profiles.list.profile) }
 
@@ -124,9 +134,9 @@ struct ProfileEditView: View {
                 }
             }
 
-            if let profile {
+            if profile != nil || profileID == nil {
                 Section {
-                    lockButtons(for: profile)
+                    lockButtons
                 } footer: {
                     FormNote {
                         Text(
@@ -137,6 +147,8 @@ struct ProfileEditView: View {
                             ))
                     }
                 }
+            }
+            if let profile {
                 if !profile.isDefault {
                     Section {
                         Button(role: .destructive) {
@@ -176,7 +188,8 @@ struct ProfileEditView: View {
             if let profile {
                 name = profile.name
                 avatar = profile.avatar
-            } else {
+            } else if !avatarChosen {
+                avatarChosen = true
                 avatar = ProfileAvatar.next(after: profiles.list.profiles.map(\.avatar))
             }
             if returnsToLock {
@@ -199,6 +212,14 @@ struct ProfileEditView: View {
                     returnsToLock = true
                     pinPurpose = nil
                 }
+            } else if profileID == nil {
+                PinPadView(
+                    purpose: .set, profileID: "", profileName: shownName, newLock: item.newLock,
+                    keep: { addLock.set($0, kind: $1) }
+                ) { _ in
+                    returnsToLock = true
+                    pinPurpose = nil
+                }
             }
         }
         // The pattern's length before its pad: 4 steps first, the owner's pick.
@@ -216,8 +237,7 @@ struct ProfileEditView: View {
                         comment: "Edit Profile: a choice of how many steps a new pattern has; the argument is 4, 5 or 6"
                     )
                 ) {
-                    newLock = .pattern(length)
-                    pinPurpose = patternPurpose
+                    if let purpose = patternPurpose { open(purpose, .pattern(length)) }
                     patternPurpose = nil
                 }
                 .accessibilityIdentifier("profiles.pattern.length.\(length)")
@@ -246,6 +266,27 @@ struct ProfileEditView: View {
         } message: {
             Text(deleteMessage)
         }
+        .alert(
+            Text(
+                String(
+                    localized: "profiles.lock.notSaved",
+                    defaultValue:
+                        "\(addedWithoutLock?.name ?? "") was added without its lock. Set a PIN or a pattern in Settings > Profiles.",
+                    comment:
+                        "Add Profile: the Keychain refused the PIN or pattern chosen for the new profile, which was added without it; the argument is its name"
+                )),
+            isPresented: Binding(get: { addedWithoutLock != nil }, set: { if !$0 { finishAddedWithoutLock() } })
+        ) {
+            Button("OK") { finishAddedWithoutLock() }
+        }
+    }
+
+    /// The profile is added all the same: the page closes as after any add.
+    private func finishAddedWithoutLock() {
+        guard let added = addedWithoutLock else { return }
+        addedWithoutLock = nil
+        onDone(added.id)
+        dismiss()
     }
 
     /// A synced profile goes from every Apple TV (owner, 2026-11-13), and the question says so;
@@ -261,12 +302,17 @@ struct ProfileEditView: View {
         return everywhere + " " + kept
     }
 
+    /// The profile's lock, or on Add Profile the one waiting for the profile.
+    private var lockKind: LockKind? {
+        guard let profile else { return addLock.kind }
+        return profile.hasPIN ? ProfilePIN.lock(of: profile.id)?.kind : nil
+    }
+
     /// Lock With: a PIN or a pattern (owner, 2026-11-15). Set, change or swap it for the other
     /// kind, or remove it; every way but Set asks for the one the profile has first.
     @ViewBuilder
-    private func lockButtons(for profile: Profile) -> some View {
-        let lock = profile.hasPIN ? ProfilePIN.lock(of: profile.id) : nil
-        switch lock?.kind {
+    private var lockButtons: some View {
+        switch lockKind {
         case nil:
             Button(String(localized: "profiles.pin.set", defaultValue: "Set PIN")) { open(.set, .pin) }
                 .focused($lockFocused)
@@ -302,7 +348,18 @@ struct ProfileEditView: View {
 
     private func open(_ purpose: PinPadModel.Purpose, _ lock: ProfilePIN.Lock) {
         newLock = lock
-        pinPurpose = purpose
+        guard profileID == nil else {
+            pinPurpose = purpose
+            return
+        }
+        // Add Profile's lock is not stored yet, so there is none to ask for: every pad sets a new
+        // one, and Remove forgets it, with focus back on Set PIN.
+        if purpose == .remove {
+            addLock.remove()
+            DispatchQueue.main.async { lockFocused = true }
+        } else {
+            pinPurpose = .set
+        }
     }
 
     private func setAvatar(_ new: ProfileAvatar) {
@@ -322,15 +379,23 @@ struct ProfileEditView: View {
     }
 
     private func add() {
-        switch profiles.add(name: name) {
-        case .success(let added):
-            profiles.setAvatar(avatar, for: added.id)
+        let outcome = addLock.add(
+            {
+                profiles.add(name: name).map { added in
+                    profiles.setAvatar(avatar, for: added.id)
+                    return added
+                }
+            }, write: { ProfilePIN.set($0, for: $1) })
+        switch outcome {
+        case .added(let added):
             onDone(added.id)
             dismiss()
-        case .failure(.limit):
+        case .addedWithoutLock(let added):
+            addedWithoutLock = added
+        case .refused(.limit):
             problem = String(
                 localized: "profiles.limit", defaultValue: "You can have up to \(ProfileList.maxOthers + 1) profiles.")
-        case .failure(.name(let nameProblem)):
+        case .refused(.name(let nameProblem)):
             problem = Self.describe(nameProblem)
             // Focus goes where the fix is, not left on the button (focus audit, 2026-11-16).
             nameFocused = true

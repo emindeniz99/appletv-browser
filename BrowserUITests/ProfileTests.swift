@@ -165,6 +165,83 @@ nonisolated final class ProfileTests: XCTestCase {
         app.terminate()
     }
 
+    /// Settings opened from the sidebar closes back to it, and that sidebar shows a profile added
+    /// there: its profile row appears with the second profile, and goes again when that profile is
+    /// deleted. The sidebar read the profiles once, when it opened, so the row stayed away until it
+    /// was closed and opened again (docs/bugs/2026-12-17-open-sidebar-misses-new-profile.md). The
+    /// add shows it only from one profile, as on a fresh install (a simulator claimed from the
+    /// pool has one); with a second profile already, the row is there from the start.
+    @MainActor
+    func testOpenSidebarFollowsProfileChanges() {
+        let name = "Side \(Int.random(in: 1000...9999))"
+        let app = launch(profile: "default", page: "/find")
+        ToolbarPath.openSidebar(app)
+        let profileRow = app.buttons["sidebar.profile"]
+        let hadRow = profileRow.exists
+        ToolbarPath.chooseInSidebar(app, app.buttons["sidebar.settings"])
+        XCTAssertTrue(app.buttons["settings.page.general"].waitForExistence(timeout: 5), "Settings did not open")
+        openSettingsPage(app, "Profiles")
+        let addRow = NSPredicate(format: "hasFocus == true AND label == 'Add Profile'")
+        XCTAssertTrue(pressDown(app, until: addRow, presses: 60), "Add Profile is not in Settings")
+        XCUIRemote.shared.press(.select)
+        let field = app.textFields["profiles.edit.name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Add Profile has no name field")
+        XCUIRemote.shared.press(.select)
+        app.typeText(name)
+        XCUIRemote.shared.press(.menu)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(pressDown(app, until: addRow, presses: 20), "Add Profile's button is not reachable")
+        XCUIRemote.shared.press(.select)
+        let listed = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'settings.profile.' AND label CONTAINS %@", name)
+        ).firstMatch
+        XCTAssertTrue(listed.waitForExistence(timeout: 5), "the new profile is not listed")
+        closeSettingsToSidebar(app)
+        XCTAssertTrue(
+            profileRow.waitForExistence(timeout: 5),
+            "the sidebar Settings closed back to has no profile row after a second profile was added")
+
+        // Delete it from Settings opened from the same sidebar; from one profile, the row goes too.
+        ToolbarPath.chooseInSidebar(app, app.buttons["sidebar.settings"])
+        XCTAssertTrue(app.buttons["settings.page.general"].waitForExistence(timeout: 5), "Settings did not open")
+        openSettingsPage(app, "Profiles")
+        openEditProfile(app, name)
+        XCTAssertTrue(
+            pressDown(
+                app, until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"), presses: 30),
+            "Edit Profile has no Delete")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
+        focusInDialog(app, "profiles.delete.confirm.destructive")
+        XCUIRemote.shared.press(.select)
+        let gone = NSPredicate(format: "exists == false")
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: listed)], timeout: 10),
+            .completed, "the deleted profile is still listed")
+        closeSettingsToSidebar(app)
+        if !hadRow {
+            XCTAssertEqual(
+                XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: profileRow)], timeout: 5),
+                .completed, "the sidebar keeps a profile row with one profile left")
+        }
+        app.terminate()
+    }
+
+    /// From Settings > Profiles, Back to Settings' first page and Back again, which closes Settings
+    /// back to the sidebar it was opened from. Each press waits for the page before it, or the next
+    /// press is dropped.
+    @MainActor
+    func closeSettingsToSidebar(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCUIRemote.shared.press(.menu)
+        let firstPage = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Profiles'")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(firstPage).firstMatch.waitForExistence(timeout: 5),
+            "Settings' first page after Back in Profiles", file: file, line: line)
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(
+            ToolbarPath.waitForSidebar(app), "Settings did not close back to the sidebar", file: file, line: line)
+    }
+
     /// The picture and colour picked in Add Profile are the ones the new profile keeps, and a
     /// change in Edit Profile sticks too. Each choice is its own button: when a whole Form row took
     /// focus, Select ran every button in it and the last one won, so every profile got the book

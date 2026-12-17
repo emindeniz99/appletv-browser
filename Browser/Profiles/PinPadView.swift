@@ -63,6 +63,7 @@ final class PinPadModel {
     /// state again (`PhoneRemote`).
     static var onChange: (() -> Void)?
 
+    /// Empty on Add Profile, whose profile has no id yet (`keep`).
     let profileID: String
     var profileName: String
     let purpose: Purpose
@@ -89,18 +90,23 @@ final class PinPadModel {
     /// The phone session that typed every symbol of the profile's PIN when it was right, if one
     /// did; nil when the TV's remote or another phone typed any of it, or nothing was right.
     @ObservationIgnored private(set) var rightEntryPhone: Int?
+    /// Where a new lock goes in place of the profile's Keychain item: Add Profile's, which keeps
+    /// it until the profile is added (`NewProfileLock`). False when it was not kept.
+    @ObservationIgnored private let keep: ((String, LockKind) -> Bool)?
 
     /// `newLock`: what Set PIN, Set Pattern or a change makes; a PIN unless said otherwise.
+    /// `keep`: Set PIN or Set Pattern for a profile not added yet, which has no lock to read.
     init(
         purpose: Purpose, profileID: String, profileName: String, newLock: ProfilePIN.Lock = .pin,
-        onFinish: @escaping (Bool) -> Void
+        keep: ((String, LockKind) -> Bool)? = nil, onFinish: @escaping (Bool) -> Void
     ) {
         self.purpose = purpose
         self.profileID = profileID
         self.profileName = profileName
         self.onFinish = onFinish
         self.newLock = newLock
-        currentLock = ProfilePIN.lock(of: profileID) ?? .pin
+        self.keep = keep
+        currentLock = keep == nil ? ProfilePIN.lock(of: profileID) ?? .pin : newLock
         step = purpose == .set ? .new : .current
         if step == .current, let wait = ProfilePIN.waitRemaining(for: profileID) {
             message = .wait(until: Date().addingTimeInterval(wait))
@@ -186,7 +192,7 @@ final class PinPadModel {
             let first = newPIN
             newPIN = nil
             if secret == first {
-                finish(ProfilePIN.set(secret, kind: newLock.kind, for: profileID))
+                finish(keep?(secret, newLock.kind) ?? ProfilePIN.set(secret, kind: newLock.kind, for: profileID))
             } else {
                 step = .new
                 reject(.mismatch)
@@ -228,14 +234,15 @@ struct PinPadView: View {
     @State private var patternInput = PatternInput()
 
     /// `onFinish(true)`: unlocked, set or removed; `false`: cancelled. `newLock`: what a new entry
-    /// makes (Set, Change), a PIN unless said otherwise.
+    /// makes (Set, Change), a PIN unless said otherwise. `keep`: where Add Profile's new lock goes
+    /// (`PinPadModel.keep`).
     init(
         purpose: PinPadModel.Purpose, profileID: String, profileName: String, newLock: ProfilePIN.Lock = .pin,
-        onFinish: @escaping (Bool) -> Void
+        keep: ((String, LockKind) -> Bool)? = nil, onFinish: @escaping (Bool) -> Void
     ) {
         _model = State(
             initialValue: PinPadModel(
-                purpose: purpose, profileID: profileID, profileName: profileName, newLock: newLock,
+                purpose: purpose, profileID: profileID, profileName: profileName, newLock: newLock, keep: keep,
                 onFinish: onFinish)
         )
     }

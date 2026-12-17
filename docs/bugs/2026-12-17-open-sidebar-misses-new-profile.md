@@ -1,6 +1,6 @@
 # The sidebar left open behind Settings lacks the profile row after a second profile is added
 
-Status: open
+Status: fixed (a0c7ad20)
 
 Found in the new-user walkthrough
 ([`2026-12-17-new-user-walkthrough.md`](../research/2026-12-17-new-user-walkthrough.md)),
@@ -24,5 +24,34 @@ tvOS 27.2 simulator, Debug build of `037feb4a`. Seen once.
 
 The sidebar shows the profile row only with two or more profiles
 (README, Profiles and the PIN). It decides that when it opens and does
-not redraw when the profile count changes while it stays open. Cause in
-the code not checked.
+not redraw when the profile count changes while it stays open.
+
+## Cause
+
+`BrowserViewController.makeSidebar` read `Profiles.shared` once, when the
+sidebar opened, and handed `SidebarView` two values: the active profile
+and whether the row shows. `Profiles` is observable, but the view never
+read it, so SwiftUI had nothing to redraw it for. The sidebar stays in its
+hosting controller while Settings covers it, and Settings closes back to
+it. Every change made in Settings meanwhile stayed out of the row: a
+second profile added, the last other one deleted, and the open profile's
+new name or picture.
+
+## Fix
+
+`SidebarView` takes `Profiles` and reads the active profile and the
+profile count while it draws, so a change redraws the row. The other
+screens that show profiles (Settings > Profiles, Edit Profile, the picker,
+the iCloud page, the value on Settings' Profiles row) already read
+`Profiles` while they draw, and the phone's state is built again at each
+send. The sidebar was the only one with a copy.
+
+## What would have caught it
+
+`ProfileTests.testOpenSidebarFollowsProfileChanges` opens Settings from
+the sidebar, adds a profile, closes Settings back to the sidebar and wants
+the profile row; then it deletes that profile the same way and, from one
+profile, wants the row gone. On the build before the fix it failed at the
+first check. It shows the bug only from one profile, which a pool
+simulator's fresh install has; with a second profile the row is there
+from the start.
