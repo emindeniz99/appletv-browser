@@ -5,7 +5,9 @@
 //  The search screen before anything is typed (DESIGN.md, The search screen; owner, 2026-12-05):
 //  no line on dictation (tvOS's own field says it), the line on the phone remote, which must say how to pair a phone when
 //  none can type and to type on the phone when one can, and Recent Searches, which must show a
-//  search made from a normal tab the next time the screen opens.
+//  search made from a normal tab the next time the screen opens. Over a page: Edit Address, which
+//  puts the page's address in the field, and the completion of a visited site's host, first of the
+//  rows while typing (C35).
 //
 //  Each test runs in a profile of its own, with suggestions off and every load but loopback
 //  refused (`-WBLocalOnly`), so nothing typed here leaves the simulator.
@@ -62,6 +64,62 @@ nonisolated final class SearchScreenTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 5), "no Recent Searches row")
         XCTAssertTrue(first.label.contains(words), "the newest search is not first: \(first.label)")
         XCTAssertTrue(element(app, "search.clearRecentSearches").exists)
+    }
+
+    /// Typing the start of a visited site's host puts that site first, above the row that searches
+    /// for or goes to the typed text, and Down from the keyboard lands on it.
+    @MainActor
+    func testTheStartOfAVisitedHostCompletesItFirst() throws {
+        let app = launch(["-WBOpenURL", server + "/find"])
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Find on Page"), "the test page did not open")
+        let host = try XCTUnwrap(URL(string: server)?.host)
+        openSearch(app)
+        typing(app).typeText(String(host.prefix(5)))
+        let completion = element(app, "search.completion")
+        XCTAssertTrue(completion.label.contains(host), "the completion is not the visited host: \(completion.label)")
+        let typedText = NSPredicate(format: "label BEGINSWITH 'Go to' OR label BEGINSWITH 'Search'")
+        let typedRow = app.buttons.matching(typedText).firstMatch
+        XCTAssertTrue(typedRow.waitForExistence(timeout: 5), "no row for the typed text")
+        XCTAssertLessThan(
+            completion.frame.minY, typedRow.frame.minY, "the completion is not above the typed text's row")
+        XCUIRemote.shared.press(.down)
+        XCTAssertTrue(
+            ToolbarPath.waitForFocus(on: completion, timeout: 5), "Down from the keyboard missed the completion")
+    }
+
+    /// Edit Address, the first row over a page, puts the page's address in the field to change it.
+    @MainActor
+    func testEditAddressPutsThePagesAddressInTheField() {
+        let app = launch(["-WBOpenURL", server + "/find"])
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Find on Page"), "the test page did not open")
+        openSearch(app)
+        let edit = element(app, "search.editAddress")
+        XCUIRemote.shared.press(.down)
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: edit, timeout: 5), "Edit Address is not the first row")
+        XCUIRemote.shared.press(.select)
+        let field = app.searchFields.firstMatch
+        let filled = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@", server + "/find"), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [filled], timeout: 5), .completed, "the field holds \(field.value ?? "")")
+        XCTAssertFalse(edit.exists, "the screen still shows the rows for an empty field")
+        // Focus lands on the row that opens the address, and one Up reaches the keyboard to change it.
+        let goTo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Go to'")).firstMatch
+        XCTAssertTrue(goTo.waitForExistence(timeout: 5), "no Go to row for the address")
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: goTo, timeout: 5), "focus is not on the Go to row")
+        XCUIRemote.shared.press(.up)
+        let rowsTop = goTo.frame.minY
+        let deadline = Date().addingTimeInterval(5)
+        var focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        while Date() < deadline, !(focused.exists && focused.frame.midY < rowsTop) {
+            Thread.sleep(forTimeInterval: 0.3)
+            focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        }
+        XCTAssertLessThan(focused.frame.midY, rowsTop, "Up did not reach the keyboard: \(focused.label)")
+    }
+
+    /// The test server (`mise run ui:only` starts one; WB_SERVER overrides its address).
+    private var server: String {
+        ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
 
     // MARK: Helpers

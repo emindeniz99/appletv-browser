@@ -89,6 +89,9 @@ public struct SiteMatch: Identifiable, Equatable, Sendable {
 
 /// One row of the search screen while something is typed (DESIGN.md, The search screen).
 public enum SearchRow: Equatable, Sendable, Identifiable {
+    /// The address completed from the person's own sites (`AddressCompletion`): first, above the
+    /// row Return acts on, since the field cannot show it after the cursor.
+    case completion(SiteMatch)
     /// `<keyword> <words>`: the keyword's engine, for the words (Quick Website Search).
     case keywordSearch(engine: String, words: String)
     /// The text is an address: open it.
@@ -103,6 +106,7 @@ public enum SearchRow: Equatable, Sendable, Identifiable {
 
     public var id: String {
         switch self {
+        case .completion(let site): "completion|\(site.id)"
         case .keywordSearch(let engine, let words): "keyword|\(engine)|\(words)"
         case .goTo(let text): "go|\(text)"
         case .search(_, let text): "search|\(text)"
@@ -117,21 +121,27 @@ public enum SearchRow: Equatable, Sendable, Identifiable {
 extension SearchSuggestions {
     /// The rows for `text`, in the order the screen shows them (DESIGN.md, The search screen):
     ///
-    /// 1. the row Return would act on: Quick Website Search when the first word is an engine's
-    ///    keyword, else Go to for an address or a search of the default engine;
-    /// 2. the top hit, a site of the person's own;
-    /// 3. the rest of their Bookmarks and History;
-    /// 4. the engine's suggestions;
-    /// 5. Find on This Page, when a page is open.
+    /// 1. the completion, when the text starts the address of a site of the person's own
+    ///    (`AddressCompletion.best`);
+    /// 2. the row Return would act on: Quick Website Search when the first word is an engine's
+    ///    keyword, else Go to for an address or a search of the default engine. Return keeps acting
+    ///    on what the field shows, not on the completion it does not show;
+    /// 3. the top hit, a site of the person's own, when there is no completion: the completion
+    ///    is the top hit then;
+    /// 4. the rest of their Bookmarks and History;
+    /// 5. the engine's suggestions;
+    /// 6. Find on This Page, when a page is open.
     ///
     /// The person's own sites come before the engine's guesses: they are the likeliest target and
     /// need no network. Nothing typed gives no rows (the screen then shows Favorites).
     public static func rows(
-        for text: String, engines: SearchEngines, sites: [SiteMatch], suggestions: [String], pageIsOpen: Bool
+        for text: String, engines: SearchEngines, completion: SiteMatch? = nil, sites: [SiteMatch],
+        suggestions: [String], pageIsOpen: Bool
     ) -> [SearchRow] {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else { return [] }
         var rows: [SearchRow] = []
+        if let completion { rows.append(.completion(completion)) }
         if let keyword = engines.keywordSearch(typed) {
             rows.append(.keywordSearch(engine: keyword.engine.name, words: keyword.words))
         } else {
@@ -139,9 +149,11 @@ extension SearchSuggestions {
             let isAddress = URLResolver.url(from: typed, engine: engine) != engine.searchURL(for: typed)
             rows.append(isAddress ? .goTo(typed) : .search(engine: engine.name, text: typed))
         }
-        let top = topHit(for: typed, in: sites)
+        let completed = completion?.url.normalizedForComparison
+        let listed = sites.filter { $0.url.normalizedForComparison != completed }
+        let top = completion == nil ? topHit(for: typed, in: listed) : nil
         if let top { rows.append(.topHit(top)) }
-        rows += sites.filter { $0.id != top?.id }.map(SearchRow.site)
+        rows += listed.filter { $0.id != top?.id }.map(SearchRow.site)
         // The row above already searches for the typed words: the engine echoing them adds nothing.
         rows += suggestions.filter { $0.caseInsensitiveCompare(typed) != .orderedSame }.map(SearchRow.suggestion)
         if pageIsOpen { rows.append(.findOnPage) }

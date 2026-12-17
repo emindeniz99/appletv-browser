@@ -502,6 +502,20 @@ final class LibraryStore {
             .map { $0 }
     }
 
+    /// The search screen's completion for `query` (`AddressCompletion.best`), from this profile's
+    /// bookmarks and history. It only reads them: a private tab gets it as it gets Bookmarks and
+    /// History while typing, and writes nothing.
+    func completion(for query: String, now: Date = Date()) -> SiteMatch? {
+        guard let typed = AddressCompletion.typedAddress(query) else { return nil }
+        let saved = bookmarks.filter { AddressCompletion.matches(key: $0.url.normalizedForComparison, typed: typed) }
+            .map {
+                AddressCompletion.Candidate(
+                    id: $0.id, title: $0.title, url: $0.url, visitCount: 0, lastVisited: nil, isBookmark: true)
+            }
+        let visited = store.historyCompletions(typed).map(AddressCompletion.Candidate.init)
+        return AddressCompletion.best(for: query, in: saved + visited, now: now)
+    }
+
     private static func siteMatch(_ entry: HistoryEntry) -> SiteMatch {
         SiteMatch(id: entry.id, title: entry.title, url: entry.url, isBookmark: false)
     }

@@ -89,6 +89,32 @@ import Testing
         #expect(SearchSuggestions.topHit(for: "exam", in: [visited]) == visited)
     }
 
+    @Test("A completed address is the first row, above the row Return acts on, and is the top hit")
+    func completionFirst() {
+        let completed = site("", "https://example.com/")
+        let page = site("Example page", "https://example.com/page")
+        let rows = SearchSuggestions.rows(
+            for: "exam", engines: engines, completion: completed, sites: [page], suggestions: ["exam dates"],
+            pageIsOpen: false)
+        // The field cannot show the completion, so Return still acts on the text: that row stays,
+        // second. No title-prefix top hit beside it: the completion is the top hit.
+        #expect(
+            rows == [
+                .completion(completed), .search(engine: engines.defaultEngine.name, text: "exam"), .site(page),
+                .suggestion("exam dates"),
+            ])
+    }
+
+    @Test("The completed site is not listed again under Bookmarks and History")
+    func completionNotRepeated() {
+        let completed = site("", "https://example.com/")
+        let sameHome = site("Example", "https://www.example.com")
+        let rows = SearchSuggestions.rows(
+            for: "exam", engines: engines, completion: completed, sites: [sameHome], suggestions: [],
+            pageIsOpen: false)
+        #expect(rows.filter { if case .site = $0 { true } else { false } }.isEmpty)
+    }
+
     @Test("The top hit is listed once: not again among the sites")
     func topHitNotRepeated() {
         let only = site("Example", "https://example.com/")
