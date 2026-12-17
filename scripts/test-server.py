@@ -6483,6 +6483,7 @@ def iframe_seek(handler, query):
     # (make_iframe_seek). The page reports its video's time every second (/test-state
     # "iframe-seek"); /test-state's "iframe-seek-requests" counts each segment and range asked for.
     # ?delay=N (ms, at most 2000) answers each segment N ms late, as a distant CDN does.
+    start_iframe_seek()
     delay = query.get("delay", ["0"])[0]
     folder = f"slow-{int(delay)}/" if delay.isdigit() and 0 < int(delay) <= 2000 else ""
     return page(
@@ -6493,7 +6494,7 @@ def iframe_seek(handler, query):
         + "; }, 1000);</script>"
         "<p>Expect: Play Video plays; seeks far ahead and back (the phone's seek to 3000 s, skips of "
         "600 s) land and play on. The stream renders once, in the background, for about two minutes after "
-        "the server starts.</p>",
+        "this page's first load.</p>",
     )
 
 
@@ -8361,6 +8362,7 @@ class Handler(BaseHTTPRequestHandler):
         del STATE["media"][:-300]
         counts = STATE.setdefault("iframe-seek-requests", {})
         counts[f"{name} {asked}".strip()] = counts.get(f"{name} {asked}".strip(), 0) + 1
+        start_iframe_seek()
         if not os.path.exists(os.path.join(IFRAME_SEEK, "iframes-f1-v1-a2.m3u8")):
             return self.send(503, "The I-frame test stream is still rendering, or ffmpeg is missing.", "text/plain")
         hls_type = "application/vnd.apple.mpegurl"
@@ -8567,12 +8569,29 @@ def iframe_ranges(path):
     return frames
 
 
+IFRAME_SEEK_RENDER = threading.Lock()
+IFRAME_SEEK_STARTED = False
+
+
+def start_iframe_seek():
+    """Starts make_iframe_seek in the background, once per server, on the first request for
+    /iframe-seek or its media. Rendering at every server start would cost each worktree's first
+    start, the gate's and every agent's UI tests, two minutes of ffmpeg while tests run."""
+    global IFRAME_SEEK_STARTED
+    with IFRAME_SEEK_RENDER:
+        if IFRAME_SEEK_STARTED:
+            return
+        IFRAME_SEEK_STARTED = True
+    threading.Thread(target=make_iframe_seek, daemon=True).start()
+
+
 def make_iframe_seek():
     """The film site's source B as a test stream (/iframe-seek): an hour-long master with one AUDIO
     playlist, two video renditions that carry a second audio track (10 s .ts segments, a key frame
     every 5 s) and an I-frame playlist whose entries are #EXT-X-BYTERANGE ranges inside the first
     rendition's segments, named as that packager names them. Small pictures at 10 frames a second
-    keep it about 140 MB and two minutes of ffmpeg; rendered once, in the background (see main)."""
+    keep it about 140 MB and two minutes of ffmpeg on two threads; rendered once, in the background,
+    on the first request for it (start_iframe_seek)."""
     done = os.path.join(IFRAME_SEEK, "iframes-f1-v1-a2.m3u8")
     if os.path.exists(done):
         return
@@ -8594,7 +8613,7 @@ def make_iframe_seek():
     try:
         for name, codec in outputs:
             subprocess.run(
-                ["ffmpeg", "-loglevel", "error", "-y", *sources, *codec, *hls,
+                ["ffmpeg", "-loglevel", "error", "-y", *sources, *codec, "-threads", "2", *hls,
                  "-hls_segment_filename", os.path.join(IFRAME_SEEK, f"seg-%d-{name}.ts"),
                  os.path.join(IFRAME_SEEK, f"index-{name}.m3u8")],
                 check=True,
@@ -8773,9 +8792,6 @@ def main():
     make_hls_encrypted()
     make_hls_split()
     make_mkv()
-    # An hour of video takes ffmpeg about two minutes: rendered beside the serving, so the other pages
-    # do not wait for it; /iframe-seek's media answers 503 until it is done.
-    threading.Thread(target=make_iframe_seek, daemon=True).start()
     if args.now_playing_sim:
         watch_now_playing(args.now_playing_sim)
     https_port = args.port + 1 if args.https_port is None else args.https_port

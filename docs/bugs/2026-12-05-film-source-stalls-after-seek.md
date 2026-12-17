@@ -5,7 +5,7 @@ Status: open
 The loader now refuses a request loop and logs it once (`RequestRepeats`,
 [The guard](#the-guard)); the stall itself did not happen in the
 simulator, so its cause is still open. TV check pending: device checklist
-94.
+95.
 
 Found by device checklist 83d on the owner's Apple TV (tvOS 27.2.1, build
 `6702a985`, v0.2.0, 2026-12-05), in a private tab in Guest. Seeks came from
@@ -117,7 +117,7 @@ pause are tested too.
 ## Open questions
 
 - What makes AVFoundation loop on the TV. The next TV run (device
-  checklist 94) shows whether the guard's lines appear and whether the
+  checklist 95) shows whether the guard's lines appear and whether the
   player recovers by itself.
 - Whether the freeze with Check Video Streams off, where the loader sees
   nothing, is the same loop inside AVFoundation. The guard cannot reach

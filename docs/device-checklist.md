@@ -1136,11 +1136,12 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the cart shows the item (it showed an empty cart or the
        provider's home page before). Note the shop in private notes, not
        here. Close the cart tab without paying.
-94. **Long seeks on the film site's source B** (2026-12-17; about twenty
+95. **Long seeks on the film site's source B** (2026-12-17; about twenty
     minutes; docs/bugs/2026-12-05-film-source-stalls-after-seek.md). A
     private tab, Check Video Streams on, the app launched with
     `-WBMediaAddressLog YES`.
-    a. Test page 1i (`/iframe-seek`, after the server has rendered it):
+    a. Test page 1i (`/iframe-seek`; its first load starts a two-minute
+       render, so open it once and wait):
        from the phone remote, skip +600 and -300, then seek to 3000,
        1000 and 3300. Each plays on within a few seconds, and the log has
        no `Native player loader: the same` line.
