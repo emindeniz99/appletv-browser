@@ -1293,13 +1293,46 @@ and scanned the code.
 | --- | --- | --- |
 | 84 | Pass, in part | The first launch logged "Paired phones forgotten", then "Phones paired on the old shared port forgotten", then "New port base … drawn and kept" with a base inside 20000 to 44997, and "Server listening" on that base. The owner scanned the new code: "Phone paired over the home network (1 paired)", and the phone then pressed a listed control. From the Mac the new port answered 200 and 47801 gave no answer. A relaunch two minutes later (`devicectl --terminate-existing`) logged "Ports from" the same base and listened on it, with no new base drawn and no phone forgotten. Not run: `wb -- launch --device` on 47801, and adding the Open on TV Shortcut again. |
 
+Items 88 and 89 on 2026-12-17, same TV, tvOS 27.2.1, build `6831e53f`
+(main), launched with `wb launch` and `-WBTestPrivate YES`: every page in
+a private tab, opened by deep link. Presses came from `atv.py` and
+`wb press`/`wb click`. The 3-second holds went through pyatv's Companion
+button press with a 3 s delay (a scratch script; `atv.py`'s `:hold` lasts
+1 s, which also gave 2×). The test server ran on the Mac's LAN address
+and the TV reached it at once. Subtitle lines were read with `wb ui --all`
+(`player.subtitle`), since the screenshots crop the bottom of the screen.
+
+| # | Result | What was seen |
+| --- | --- | --- |
+| 88a | Pass | `/wrapped-player?decoy=1`, Full screen: the log said `Page full screen on a frame's wrapper: took the video of a frame inside`, and the native player asked the server for `test.mp4?wrapped=frame`, never the decoy's address. `1 page subtitle track(s), starts on one: the page shows it`; the player drew "First subtitle line", then "Second subtitle line, still from the WebVTT file". One Menu press went back to the page. |
+| 88b | Pass, in part | `/fetched-subtitles`, Play Video: `the page fetched 1 subtitle file(s); 1 offered beside 0 track(s) of its own`, `starts on one: the file the page drew`, and "Fetched line one" drew. `?framed=1&via=xhr&file=srt`: the same two log lines, and "Fetched SubRip line" drew. Not seen: the Subtitles menu. AVKit's transport-bar buttons sit in the cropped bottom of the screenshots and `wb ui` does not list them. |
+| 88c | Pass, in part | The film site, Full Screen Like an iPhone on (the default), started from the site's play button: `1 page subtitle track(s), starts on one: shown on begin`, no fetched file, and Turkish lines drew. The menu itself was not seen (as 88b). With This Site > Full Screen Like an iPhone > Off, the page reloaded, and the play button again opened the player: `1 subtitle track(s) arrived after it opened (1 fetched), turned on`, and Turkish lines drew from the fetched file. One of them read as two sentences with a literal `BR` between them, where a line break belongs; the file itself was not read, so whether the site's file or our reading leaves it is open. The setting was put back to Default (On). |
+| 88d | Pass | When You Start a Video was already Open the Native Player (the owner's default), so nothing changed. The site's play button opened the player 33 ms after the click (`A video that started opens in the native player (play, 33 ms after the click)`), and the log said `Native player: 1 page subtitle track(s), starts on one: shown on begin`. No `, over a remembered Off`: the TV had no Off remembered for this site. Turkish lines drew within the first minute without the Subtitles menu being opened. |
+| 89a | Pass | `/video`, Play Video, transport bar gone, Select held 3 s: `wb ui` listed `player.speedBadge` "2×" in the top-right corner for the whole hold and not after; the log said `Native player: 2× while Select is held`, then `Select let go, back to 1×`. A 1 s hold gave the same two lines. |
+| 89b | Pass | A short click paused with the transport bar up (the elapsed time stayed at 00:19). A 3 s hold while paused: no badge, no log line, still paused at 00:19. Select to play again, then at once a 3 s hold while the bar showed: no badge, no log line, and the time ran at normal speed (19, 21, 22 s over three seconds). |
+| 89c | Not run | The speed menu is one of AVKit's transport-bar buttons, which the screenshots crop and `wb ui` does not list, so 1.5× could not be picked; no other way sets the rate in a private tab. |
+| 89d | Pass | Right held 3 s on a playing video with the bar hidden: AVKit scanned forward (the elapsed time went from 14 to 24 s within a second), with no badge and no `2×` line. Left held 3 s at the end of the video: it scanned back from 24 to 1 s, again with no `2×` line. Held through the Companion arrow commands, the remote's clickpad edges. |
+
+Things that got in the way:
+
+- AVKit's own controls (the Subtitles and speed menus, the transport-bar
+  buttons) are neither in `wb ui` nor in the cropped screenshots, so a
+  check that reads one of those menus needs a person or a screenshot that
+  is not cropped.
+- `key:home` from the browser opened the TV app's splash screen, not the
+  Home screen, and a second press left it there; the TV was then put to
+  sleep from that screen.
+- `crashes.sh` found no new crash report. Afterwards the app was launched
+  normally, with no flags, which dropped the private tabs.
+
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID. From the
 2026-11-15 run: 22b with a person's thumb, 66 after a sleep and a
 restart, 67, the swipe-after-click rule in 68, and 69's five-minute
 default. From item 83: 83a's presses (clickpad, scrubbing, subtitle menu,
 Picture in Picture), 83b, and source B's stall. From item 84: the test
-launch on 47801, and the Shortcut.
+launch on 47801, and the Shortcut. From items 88 and 89: the Subtitles
+menu in 88b and 88c, where 88c's `BR` comes from, and 89c.
 
 ## Not on this TV
 
