@@ -1168,7 +1168,11 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   under VoiceOver each move also posts it as an announcement. It follows
   its element when the page reports a change (`PageScripts.pageChanges`),
   goes when the element does, and hides when the element is
-  scrolled off screen.
+  scrolled off screen. A new address takes it away with the page, but
+  only a new path or query counts: a new fragment is the same page
+  (`samePage`, after `PopupGuard.sameAddress`). A page that writes its
+  reading place into the fragment every few seconds lost the ring each
+  time until 2026-12-17.
 - **Select** acts only on a ring the viewer can see. With no ring on
   screen, or when the ring's element has scrolled off screen since, it only
   shows the ring on the element nearest the hidden pointer. An arrow with

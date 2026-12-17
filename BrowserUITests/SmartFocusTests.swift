@@ -434,6 +434,28 @@ nonisolated final class SmartFocusTests: XCTestCase {
             app.textFields.firstMatch.waitForExistence(timeout: 5), "the Select after the change opened no prompt")
     }
 
+    /// A new fragment keeps the page, and the ring with it: a script that writes the reading place
+    /// into the address every 1.5 s, and a link that only sets #settings. A new path is another
+    /// page, and the ring goes. Before, any change of address took the ring away, so the ticking
+    /// script left a page without one.
+    @MainActor
+    func testFragmentChangeKeepsTheRingAndAPathChangeDoesNot() {
+        let app = launch(page: "/links?kind=hash")
+        XCTAssertTrue(press(.down, app, until: ["Open the settings tab"]), "Down did not reach the link")
+        Thread.sleep(forTimeInterval: 3.5)
+        expectRing(app, "Open the settings tab", "the script rewrote the fragment twice")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        expectRing(app, "Open the settings tab", "Select on a link that only sets #settings")
+        XCTAssertTrue(press(.right, app, until: ["Show page two"]), "Right did not reach the button")
+        XCUIRemote.shared.press(.select)
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: ring)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [gone], timeout: 3), .completed,
+            "a new path is another page, yet the ring stayed on '\(ringLabel(app))'")
+    }
+
     /// Held Select on a highlighted link opens the link menu (C5), which shows where the link goes,
     /// and Open in New Tab opens that address in a new tab after this one: the relative link's
     /// address is the one WebKit resolved, and Back on the new tab's first page returns to the page

@@ -1114,7 +1114,7 @@ final class BrowserViewController: UIViewController {
                     $0.tab === left ? (url: $0.url, candidate: $0.candidate) : nil
                 }
             }
-            let kept = tab.leftLinkFocus.flatMap { $0.url == tab.url ? $0 : nil }
+            let kept = tab.leftLinkFocus.flatMap { Self.samePage($0.url, tab.url) ? $0 : nil }
             tab.leftLinkFocus = nil
             // The shown tab was closed from the open sidebar (Close Tab on the current tab's row): the
             // tab after it is shown, but nothing was chosen, and the sidebar stays open with focus on
@@ -2576,7 +2576,7 @@ final class BrowserViewController: UIViewController {
             for wait in [0.4, 0.8, 1.6] {
                 try? await Task.sleep(for: .seconds(wait))
                 // A new fragment is the same page: YouTube's search box adds #searching.
-                guard tab === currentTab, PopupGuard.sameAddress(tab.url, url), isSmartFocus, !isPageCovered,
+                guard tab === currentTab, Self.samePage(tab.url, url), isSmartFocus, !isPageCovered,
                     presentedViewController == nil
                 else { return }
                 // An arrow moved the ring on: nothing to follow.
@@ -2784,6 +2784,14 @@ final class BrowserViewController: UIViewController {
 
     private func scheduleLinkRefresh(after delay: TimeInterval) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.refreshLinkRing() }
+    }
+
+    /// Whether the ring's page is still the one shown: the same address, the fragment aside
+    /// (`PopupGuard.sameAddress`). YouTube's search box adds #searching, and a page that writes its
+    /// reading place into the fragment does so every few seconds; each took the ring away
+    /// (2026-12-17). A new path or query is another page, `pushState` included.
+    private static func samePage(_ a: URL?, _ b: URL?) -> Bool {
+        a == b || PopupGuard.sameAddress(a, b)
     }
 
     private func clearLinkFocus() {
@@ -5672,8 +5680,8 @@ extension BrowserViewController: BrowserTabDelegate {
         // The page under the pointer may have changed, so refresh its hover state.
         hoverNeedsCheck = true
         hoverPacer.forget()
-        // Another page: the ring's element is gone with the old one.
-        if let focus = linkFocus, focus.tab === tab, focus.url != tab.url { clearLinkFocus() }
+        // Another page: the ring's element is gone with the old one. A new fragment is not one.
+        if let focus = linkFocus, focus.tab === tab, !Self.samePage(focus.url, tab.url) { clearLinkFocus() }
         syncContent()
     }
 

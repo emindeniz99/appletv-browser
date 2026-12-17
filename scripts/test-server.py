@@ -3562,7 +3562,10 @@ def links(handler, query):
     # hides, putting a search field far wider than the button where it was, as a video site's
     # header does (first-time walkthrough, 2026-12-16). search-bar: a row of Explore, a wide search
     # box and Voice; a click on the box hides the row, opens a search bar fixed at the top with
-    # its field focused and adds #searching to the address, as YouTube's mobile site does (new-user walkthrough, 2026-12-17).
+    # its field focused and adds #searching to the address, as YouTube's mobile site does (new-user
+    # walkthrough, 2026-12-17). hash: a link that only sets #settings, a script that rewrites the
+    # fragment every 1.5 s and a button that moves the address to another path; only the path
+    # change leaves the page for the ring.
     kind = query.get("kind", ["grid"])[0]
     if kind == "late-modal":
         cards = "".join(f'<a href="#" data-id="card-{i}">Card {i}</a>' for i in range(1, 7))
@@ -3617,6 +3620,18 @@ def links(handler, query):
             "i.setAttribute('data-id','search-field');i.setAttribute('aria-label','Search the site');"
             "i.style.cssText='position:absolute;left:40px;right:40px;top:10px;height:70px';"
             "document.getElementById('head').appendChild(i)},50)})</script>"
+        )
+    elif kind == "hash":
+        # Same page or another one, by address: a link that only sets #settings, a script that
+        # writes the reading place into the address every 1.5 s (history.replaceState, as reading
+        # progress does), and a button that moves the address to another path (history.pushState).
+        body = (
+            '<p style="margin-top:160px"><a href="#settings" data-id="hash-link">Open the settings tab</a> '
+            '<button data-id="path-button" style="margin-left:80px">Show page two</button></p>'
+            "<script>var n=0;setInterval(function(){n++;history.replaceState(null,'',"
+            "location.pathname+location.search+'#place-'+n)},1500);"
+            "document.querySelector('[data-id=path-button]').addEventListener('click',function(){"
+            "history.pushState(null,'','/links/page-two')})</script>"
         )
     elif kind == "search-bar":
         # YouTube's mobile home page (new-user walkthrough, 2026-12-17): a click on the search box
