@@ -157,6 +157,40 @@ import Testing
         #expect(session.handsBack)
     }
 
+    @Test("A video that plays to its end closes the player and hands the end back (C60)")
+    func playedToEndCloses() {
+        // AVKit on tvOS leaves the player open on a black screen at the end; the session ends,
+        // so the player closes, the page gets its video at the end and the position is forgotten.
+        var session = NativePlayerSession(isPrivate: false)
+        let ends = session.handle(.playedToEnd)
+        #expect(ends)
+        #expect(session.hasEnded)
+        #expect(session.handsBack)
+        // Reported once: Menu or AVKit's dismissal afterwards finds the session over.
+        let dismissalEnds = session.playerDismissed()
+        #expect(!dismissalEnds)
+    }
+
+    @Test("At the end in Picture in Picture the small window closes too, and the page gets the end")
+    func playedToEndInPictureInPicture() {
+        var session = NativePlayerSession(isPrivate: false)
+        session.pictureInPictureWillStart()
+        _ = session.playerDismissed()
+        let ends = session.handle(.playedToEnd)
+        #expect(ends)
+        #expect(!session.isInPictureInPicture)
+        #expect(session.handsBack)
+    }
+
+    @Test("A video whose page is gone still closes at its end, with nothing handed back")
+    func playedToEndAfterThePageLeft() {
+        var session = NativePlayerSession(isPrivate: false)
+        _ = session.handle(.ownerNavigated)
+        let ends = session.handle(.playedToEnd)
+        #expect(ends)
+        #expect(!session.handsBack)
+    }
+
     @Test("An ended session ignores everything after: the player stops and reports once")
     func endedIgnoresEvents() {
         var session = NativePlayerSession(isPrivate: false)

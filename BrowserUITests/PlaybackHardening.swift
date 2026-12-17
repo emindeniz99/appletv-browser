@@ -1474,6 +1474,31 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue((11...19).contains(seconds), "the page did not get the skipped position back: \(title)")
     }
 
+    // MARK: The video's end (C60)
+
+    /// AVKit on tvOS leaves the player open at the video's end on a black screen with no controls,
+    /// until a press (docs/research/2026-12-17-new-user-walkthrough.md, finding 5). The 6 s video
+    /// plays to its end with nothing pressed: the player closes by itself, and the page gets its
+    /// video back at the end and sees it end, as a site's next-episode or replay screen needs.
+    @MainActor
+    func testPlayerClosesAtTheVideosEnd() throws {
+        let app = launch(page: "/video-end")
+        XCTAssertNotNil(
+            waitForReport("video-end") { (Double($0["d"] ?? "") ?? 0) > 5 }, "the page's video did not load")
+        openNativePlayer(app)
+        // The page reports nothing while the player covers it (WebKit suspends it), so a report
+        // with the end in it comes only once the player has gone.
+        let back = waitForReport("video-end", timeout: 30) { $0["ended"] == "1" }
+        let report = try XCTUnwrap(
+            back, "the player did not close at the video's end: \(state()?["video-end"] ?? "nothing")")
+        XCTAssertEqual(report["t"], "6.0", "the page's video is not at its end")
+        XCTAssertEqual(report["paused"], "true", "the page's video plays again after its end")
+        // Back on the browser: the toolbar the player was opened from, or the page.
+        FocusLook.wait(app, "the browser after the video's end", timeout: 5) {
+            $0 == Self.surface || $0.hasPrefix("toolbar.")
+        }
+    }
+
     // MARK: Remembered player choices (C15)
 
     /// Turkish subtitles chosen in the player come back by themselves when the next video opens,
