@@ -24,8 +24,10 @@ was built.
   costs only at the first frame of a navigation: about 2 ms on the Mac to
   parse all nine scripts, which stripping cuts by 0.1 to 0.25 ms.
 - The cost per frame is running the scripts, not reading them. Two thirds of
-  it is autoconsent, which every frame runs even when Answer Cookie Banners
-  is Off.
+  it is autoconsent, which every frame ran even when Answer Cookie Banners
+  was Off. Since 2026-12-17 a page gets it only where it answers: with the
+  setting Off every frame gets 60,615 characters, and the cost is close to
+  nothing injected ([After](#after-autoconsent-only-where-it-answers)).
 
 **Recommendation:** don't build it. If the owner wants it anyway, the
 runner-up is under [If it is built anyway](#if-it-is-built-anyway).
@@ -193,6 +195,50 @@ never comes. Leaving it out of the base scripts when the setting is Off
 frame and 18 ms per page for those users. With Reject, the default, the cost
 is the feature's.
 
+## After: autoconsent only where it answers
+
+Built on 2026-12-17: the script is now a page add-on, decided at each
+main-frame load by the rule that answers its `init` (setting not Off, site
+not switched off), and its handler stays a base one
+([`engine.md`](../engine.md#cookie-banners)). Measured the same way, on
+WB-Pool-tv1 with the same Debug build and `measure-hook.patch`, launched with
+`-settings.cookieBanners reject` (On) or `off` (Off), and the hook's `none`
+with the setting Off (Nothing). Three interleaved rounds of four runs each,
+load average 8 to 34. What the hook logged:
+
+| Injected per frame | Characters |
+| --- | ---: |
+| Base scripts (the media bridge is 19 characters shorter than on `69fdd60a`; three handler placeholders now) | 60,615 |
+| With the setting On, the add-on `CookieBanners.script` | 205,797 more |
+| With the setting Off | none more |
+
+Frames loaded one after another:
+
+| Injected | Frame's first script | 30 frames loaded | Main frame's first script |
+| --- | ---: | ---: | ---: |
+| On | 11.0 ms | 823 ms (742 to 1012) | 65.5 ms |
+| Off | 10.0 ms | 692 ms (644 to 777) | 42.0 ms |
+| Nothing | 9.0 ms | 638 ms (623 to 670) | 40.5 ms |
+
+All 30 frames at once:
+
+| Injected | Frame's first script | 30 frames loaded | Main frame's first script |
+| --- | ---: | ---: | ---: |
+| On | 125.5 ms | 562 ms (544 to 622) | 69.5 ms |
+| Off | 107.0 ms | 504 ms (472 to 529) | 44.5 ms |
+| Nothing | 95.0 ms | 466 ms (439 to 499) | 42.5 ms |
+
+With the setting Off a page now saves about 4 ms a frame one after another
+(131 ms over 30 frames), 2 ms at once (58 ms), and 24 ms in the main frame,
+against On. What is left costs about 2 ms a frame one after another, 1 ms at
+once and 2 ms in the main frame over nothing at all. The On rows are the cost every page paid before, Off or
+not. The all-at-once rows have a fourth round (16 runs for Off and Nothing):
+the first launch after installing the build ran far faster than any other
+(30 frames in 206 to 293 ms, the main frame's script at 9.5 ms); a guess,
+not checked, is that the block lists were not compiled yet. It is in `results.jsonl` as
+`cbon-s0-1st` and not in the table, and one more round of all three replaced
+it.
+
 ## How to repeat it
 
 From the repository root, with a simulator claimed from the pool and the
@@ -204,5 +250,7 @@ SEQ=1 docs/research/2026-12-17-injected-script-size/run-variant.sh <sim-udid> 84
 # the dump of the injected scripts is in the app's Library/Caches/inject-dump; make the forms:
 mise exec -- bun docs/research/2026-12-17-injected-script-size/compare-forms.mts dump/8.js v-strip/8.js v-bun/8.js
 SEQ=1 docs/research/2026-12-17-injected-script-size/run-variant.sh <sim-udid> 8417 bun-s1 strip v-bun results.jsonl 30 4
+# the setting Off (the "After" tables): the same build, the setting as a launch argument
+SEQ=1 EXTRA="-settings.cookieBanners off" docs/research/2026-12-17-injected-script-size/run-variant.sh <sim-udid> 8417 cboff-s1 original "" results.jsonl 30 4
 /usr/bin/python3 -I docs/research/2026-12-17-injected-script-size/summarize.py results.jsonl
 ```
