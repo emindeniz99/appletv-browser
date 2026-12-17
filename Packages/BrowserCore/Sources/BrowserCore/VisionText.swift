@@ -130,9 +130,13 @@ public enum VisionText {
         }
 
         /// Whether the boxes are still where the text was on screen: the same tab, page, scroll
-        /// position and zoom. The ring on a drawn label stays and clicks while this holds.
+        /// position and zoom. The ring on a drawn label stays and clicks while this holds. The page
+        /// is the ring's rule (`BrowserViewController.samePage`): a new fragment is the same page,
+        /// so a page that writes its place into the fragment keeps its reading; a scroll it causes
+        /// still ends it through the offset.
         public func shows(tab: UUID, url: URL?, offset: CGPoint, zoom: CGFloat) -> Bool {
-            tab == self.tab && url == self.url && abs(offset.x - self.offset.x) < 1 && abs(offset.y - self.offset.y) < 1
+            tab == self.tab && (url == self.url || PopupGuard.sameAddress(url, self.url))
+                && abs(offset.x - self.offset.x) < 1 && abs(offset.y - self.offset.y) < 1
                 && abs(zoom - self.zoom) < 0.001
         }
 
