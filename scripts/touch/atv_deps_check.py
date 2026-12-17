@@ -45,6 +45,18 @@ class Imports(unittest.TestCase):
         ):
             importlib.import_module(name)
 
+    def test_the_timed_hold_still_finds_its_companion_calls(self):
+        # atv_keys.py holds a button for a set time through CompanionAPI.hid_command and the
+        # HidCommand names in its KEYS, outside pyatv's documented interface; a pyatv that
+        # renames either would fail key:<button>:hold:<s> only on the TV.
+        from atv_keys import KEYS
+        from pyatv.protocols.companion.api import CompanionAPI, HidCommand
+
+        for key, command in KEYS.items():
+            with self.subTest(key=key):
+                self.assertIn(command, HidCommand.__members__)
+        self.assertTrue(callable(getattr(CompanionAPI, "hid_command", None)))
+
 
 class Protobuf(unittest.TestCase):
     """pyatv's MRP messages are generated code, and `import pyatv` loads all of it, so a protobuf
