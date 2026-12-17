@@ -21,12 +21,17 @@ from those lists and keep their licences. The app's own code is under
 | AdGuard DNS filter | AdGuard, <https://github.com/AdguardTeam/AdGuardSDNSFilter> | GNU General Public License v3.0 |
 | EasyList Cookie List | The EasyList authors, <https://easylist.to/> | Creative Commons Attribution 3.0 Unported (as its header states) |
 | Peter Lowe's ad and tracking server list | Peter Lowe, <https://pgl.yoyo.org/adservers/> | No licence stated |
+| Online Malicious URL Blocklist (malware-filter's URLhaus list, online hosts) | Ming Di Leom, <https://gitlab.com/malware-filter/urlhaus-filter>, from abuse.ch's URLhaus data (CC0 1.0) | Creative Commons Zero v1.0 Universal and MIT License |
+| Phishing URL Blocklist (malware-filter's phishing list) | Ming Di Leom, <https://gitlab.com/malware-filter/phishing-filter>, from OpenPhish, IPThreat and PhishTank data | Creative Commons Attribution-ShareAlike 4.0 International |
 
 The full texts:
 
 - GNU GPL v3.0: <https://www.gnu.org/licenses/gpl-3.0.html>
 - CC BY-SA 3.0: <https://creativecommons.org/licenses/by-sa/3.0/>
 - CC BY 3.0: <https://creativecommons.org/licenses/by/3.0/>
+- CC BY-SA 4.0: <https://creativecommons.org/licenses/by-sa/4.0/>
+- CC0 1.0: <https://creativecommons.org/publicdomain/zero/1.0/>
+- MIT: <https://opensource.org/license/mit>
 
 ## Catalogs
 

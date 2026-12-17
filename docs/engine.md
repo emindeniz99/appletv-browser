@@ -3138,7 +3138,7 @@ from the default lists the owner chose:
 | `ads` | uBlock filters (with its 10 `!#include` files), uBlock quick fixes, EasyList, AdGuard Turkish, AdGuard Mobile Ads, AdGuard Base, uBlock Unbreak | 117,654 | 16.2 MB | 22,740 (2.7 MB) |
 | `privacy` | EasyPrivacy, uBlock privacy, Peter Lowe's list, uBlock Unbreak | 62,355 | 6.6 MB | 785 |
 | `privacy-2` | AdGuard Tracking Protection, uBlock Unbreak | 114,558 | 12.2 MB | 966 |
-| `badware` | uBlock badware risks, uBlock Unbreak | 6,209 | 0.8 MB | 453 |
+| `badware` | uBlock badware risks, malware-filter's URLhaus (online hosts) and phishing lists, uBlock Unbreak | 72,566 | 9.1 MB | 439 |
 | `annoyances` | AdGuard Social Media, EasyList Cookie List, uBlock Unbreak | 19,400 | 3.5 MB | 3,970 (0.4 MB) |
 | `hosts` | AdGuard DNS filter without the hosts the other groups block, uBlock Unbreak | 33,940 | 3.5 MB | 414 |
 
@@ -3152,7 +3152,10 @@ List hides cookie notices that have nothing to reject, such as NTV's
 accepts nothing. AdGuard's Cookie Notices filter was not used: 2,781 of its
 rules are scriptlets that click banner buttons or write consent cookies.
 
-Measured 2026-11-07 with SafariConverterLib v4.3.1 for Safari 26. The
+Measured 2026-11-07 with SafariConverterLib v4.3.1 for Safari 26, the
+`badware` row on 2026-12-17 with v4.3.3, when malware-filter's two lists
+joined it behind Block Malware & Phishing Sites
+([Choosing lists](#choosing-lists)). The
 converter is vendored in `Vendor/SafariConverterLib` and linked into both
 the builder and the app (`SafariListConverter` in BrowserBlocking), so a
 group converted on the TV equals the bundled one for the same text. What
@@ -3365,7 +3368,7 @@ their rule counts and this TV's compile times, and a switch for every list
 (all three the active profile's: see
 [Block lists and profiles](#block-lists-and-profiles))
 in uBlock Origin's `assets.json` and AdGuard's Safari `filters.json`,
-grouped by kind (`BlocklistCatalog`). The owner's fifteen lists are on by
+grouped by kind (`BlocklistCatalog`). The owner's seventeen lists are on by
 default and exist even without a catalog. A list both catalogs name appears
 once: uBlock's copy of an AdGuard list gives way to AdGuard's Safari build,
 and the same address in both catalogs keeps uBlock's entry. The app bundles
@@ -3386,12 +3389,42 @@ advanced rules in 2.3 s; turning it back on went back to the bundled group
 (compiled again in 6.6 s, since the swap had removed it from the store). A
 group whose lists are all off goes at once.
 
+#### Block Malware & Phishing Sites
+
+Under Block Ads & Trackers, one switch turns three lists on or off
+together: uBlock filters – Badware risks, malware-filter's Online
+Malicious URL Blocklist and its Phishing URL Blocklist (`UnsafeSites`;
+the comparison of lists is in
+[`2026-12-17-malware-phishing-lists.md`](research/2026-12-17-malware-phishing-lists.md)).
+All three are defaults, so it starts on. It stores nothing of its own:
+it shows on when every one of its lists is on, and pressing it sets each
+list's choice (`BlocklistChoices.setBlocksUnsafeSites`), one change and one
+compile, as one list's switch does. A list turned off by hand below shows
+the switch off; pressing it then turns all three on. No other list
+changes, CERT Polska's and the other Malware and Scams lists included.
+The phone remote shows the switch in its Ad Blocking section
+(`SettingID.blockUnsafeSites`, the one id `BrowserSettings` does not store).
+
+The two malware-filter lists keep uBlock's ids (`urlhaus-1`,
+`curben-phishing`), so a profile that had turned either on keeps that
+choice, but come from fixed addresses, as EasyList's does. uBlock's
+catalog points URLhaus at a 25 MB build of full addresses, past the 10 MB
+cap, so turning it on only ever logged a failed fetch; ours is the build
+of the 2,162 hosts that are malicious whole. uBlock's phishing build writes bare host
+names, which the converter turns into text matched anywhere in an address;
+ours is the AdGuard build, `||host^$all`, anchored on the host.
+
 ### Refreshing
 
 At launch and whenever the app comes back to the front, `BlocklistLibrary`
 fetches what is past its interval: a list's own `! Expires:` line (kept
 between 1 hour and 14 days), else the catalog's interval, else 4 days;
-7 days for the catalogs. A list never fetched on the TV counts from the
+7 days for the catalogs. A list of Block Malware & Phishing Sites with no
+`Expires` line is fetched daily (`UnsafeSites.refreshInterval`, as its
+`updateInterval`), since phishing sites come and go within days; the
+three say 5 days, 12 hours and 12 hours today, so their own lines
+decide. The phishing list's 12 hours make the `badware` group convert
+and compile again up to twice a day. A list never fetched on the TV counts from the
 build that bundled it. After a failed fetch the next try waits an hour.
 Requests go over the app's ephemeral session with `If-None-Match` and
 `If-Modified-Since` when a cached copy exists, and refuse bodies over
@@ -4066,7 +4099,8 @@ the list inside it (`PageBlocker.named`):
 
 | Group | The sentence |
 | --- | --- |
-| One list that blocks (badware, hosts, a list added by address) | "Blocked by the list uBlock filters – Badware risks." |
+| One list that blocks (hosts, a list added by address) | "Blocked by the list AdGuard DNS filter." |
+| The malware lists (badware) | "This website is on a list of sites that spread malware, steal passwords or cheat people." and then, as for several lists, "Blocked by one of the Malware and Scams lists: uBlock filters – Badware risks, Online Malicious URL Blocklist, or Phishing URL Blocklist." |
 | Several lists (ads, privacy) | "Blocked by one of the Privacy lists: EasyPrivacy, uBlock filters – Privacy, or Peter Lowe’s Ad and tracking server list." |
 | My Filters | "Blocked by your rule “/landing/*$document” in My Filters." |
 | An extension's network rules | "Blocked by the extension WB Extras. Its own settings decide what it blocks." |

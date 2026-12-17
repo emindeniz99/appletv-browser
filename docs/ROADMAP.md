@@ -1456,6 +1456,13 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   view from the configuration WebKit passes and gives it back, with the
   pop-up rules unchanged; check a Google sign-in pop-up on a site that
   offers one. No sign-in item on the roadmap covers it yet.
+- **Block Malware & Phishing Sites on the Apple TV** (device checklist 90):
+  the `badware` group now holds 72,566 rules and converts and compiles
+  again up to twice a day, when the phishing list's 12-hour `Expires`
+  passes. If the TV's compile is much over the 2.9 to 4.0 s estimate, use
+  the phishing list's domain-only build (`phishing-filter-agh.txt`, 15,718
+  rules), the comparison's runner-up
+  ([note](research/2026-12-17-malware-phishing-lists.md)).
 
 ### Parked by the owner (2026-11-22)
 

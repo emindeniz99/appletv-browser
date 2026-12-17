@@ -58,6 +58,8 @@ any other list in the two catalogs. Each list keeps its own licence;
 | AdGuard Mobile Ads filter | `https://filters.adtidy.org/extension/safari/filters/11_optimized.txt` | GPL-3.0 |
 | EasyList Cookie List | `https://secure.fanboy.co.nz/fanboy-cookiemonster.txt` | CC BY 3.0 |
 | AdGuard DNS filter (the "hosts" group, without the hosts other groups block) | `https://filters.adtidy.org/extension/safari/filters/15_optimized.txt` | GPL-3.0 |
+| Online Malicious URL Blocklist (`urlhaus-1`, Block Malware & Phishing Sites) | `https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh-online.txt` | CC0 1.0 and MIT; URLhaus data CC0 |
+| Phishing URL Blocklist (`curben-phishing`, Block Malware & Phishing Sites) | `https://malware-filter.gitlab.io/malware-filter/phishing-filter-ag.txt` | CC BY-SA 4.0 |
 | uBlock Origin's catalog | `https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json` | GPL-3.0 (uBlock Origin) |
 | AdGuard's Safari catalog | `https://filters.adtidy.org/extension/safari/filters.json` | AdGuard's filter metadata, no licence stated |
 
