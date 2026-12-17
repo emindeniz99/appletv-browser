@@ -180,6 +180,61 @@ import Testing
         #expect(try run(twice) == "film:play")
     }
 
+    /// Now Playing's media report (`PageFunctions.mediaEvents`, in `mediaState`), with the bridge's
+    /// sweeps handing it each shadow root as they hand them to `startedVideos`.
+    private let media = """
+        var heard = [];
+        var watchMedia = (\(PageFunctions.mediaEvents))(d, ['play', 'pause'], function(m, type) { heard.push(m.name + ':' + type); });
+        """
+
+    @Test("Now Playing hears a film in an open or a closed shadow root once the bridge hands it the root")
+    func nowPlayingHearsTheShadowFilm() throws {
+        // Until 2026-12-18 Now Playing listened at the document only, and a web component's film
+        // never showed there (docs/bugs/2026-12-18-now-playing-misses-shadow-root-videos.md).
+        let unheard = archive + media + "fire('play', film); fire('play', trailer); heard.join()"
+        #expect(try run(unheard) == "trailer:play", "the stand-in events cross the root")
+        let sweep = "shadowRoots(d).forEach(watchMedia); shadowRoots(d).forEach(watchMedia);"
+        let heard = archive + media + sweep + "fire('play', film); fire('pause', film); heard.join()"
+        #expect(try run(heard) == "film:play,film:pause")
+        let closed = """
+            var inner = el('VIDEO', 'inner');
+            var shell = el('X-FILM', 'shell', [], {mode: 'closed', children: [inner]});
+            var d = doc([el('BODY', 'body', [shell])]);
+            """
+        #expect(try run(closed + media + sweep + "fire('play', inner); heard.join()") == "inner:play")
+    }
+
+    @Test("Now Playing reports a light-DOM video slotted into a component once, at the document")
+    func nowPlayingSlottedOnce() throws {
+        let page = """
+            var film = el('VIDEO', 'film');
+            var slot = el('SLOT', 'slot');
+            var player = el('X-PLAYER', 'player', [film], {mode: 'open', children: [slot]});
+            film.slottedInto = player.shadowRoot;
+            var d = doc([el('BODY', 'body', [player])]);
+            """
+        let played = page + media + "shadowRoots(d).forEach(watchMedia); fire('play', film); heard.join()"
+        #expect(try run(played) == "film:play")
+    }
+
+    @Test("The phone's Now Playing finds and plays the film in a web component, as the native player does")
+    func phoneFindsTheShadowFilm() throws {
+        // The phone's script asked `document.querySelectorAll('video')` until 2026-12-18: it found the
+        // paused trailer, or nothing, and Play on the phone missed the film.
+        let videos = """
+            [film, trailer].forEach(function(v, i) {
+              v.paused = true; v.ended = false; v.readyState = 4; v.currentTime = i ? 3 : 42; v.duration = 600;
+              v.playbackRate = 1; v.seekable = {length: 0};
+              v.getBoundingClientRect = function() { return i ? {width: 320, height: 180} : {width: 960, height: 540}; };
+              v.play = function() { this.paused = false; }; v.pause = function() { this.paused = true; };
+            });
+            var document = d;
+            """
+        let state = try run(archive + videos + PhoneMediaScript.state)
+        #expect(MediaSeek.State(json: state)?.time == 42, "the phone chose another video: \(state)")
+        #expect(try run(archive + videos + PhoneMediaScript.toggle + "\nString(film.paused)") == "false")
+    }
+
     @Test("A light-DOM video slotted into a component is reported once, at the document")
     func slottedVideoOnce() throws {
         let page = """

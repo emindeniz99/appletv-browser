@@ -45,7 +45,7 @@ import Testing
         #expect(try value(context, "dp.exitFullscreen()").toString() == "exit")
     }
 
-    @Test("The getters look like WebKit's attributes but for their source")
+    @Test("The getters look like WebKit's attributes and show no source")
     func shapes() throws {
         let context = try context()
         for name in ["fullscreenEnabled", "webkitFullscreenEnabled"] {
@@ -55,6 +55,9 @@ import Testing
                     .toBool())
             #expect(try value(context, "\(descriptor).get.name").toString() == "get \(name)")
             #expect(try !value(context, "'prototype' in \(descriptor).get").toBool())
+            #expect(
+                try value(context, "Function.prototype.toString.call(\(descriptor).get).indexOf('[native code]') > 0")
+                    .toBool())
         }
     }
 

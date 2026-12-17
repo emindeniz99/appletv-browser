@@ -76,6 +76,14 @@ enum PageScripts {
     /// (`PageFunctions.fullscreenEvent`, which keeps the end event away from the media element's
     /// own dispatch: in tvOS 27.2 that stops WebKit drawing the video); otherwise, and for the
     /// in-page enlarging, it gets neither. `channel` is the shim's (`videoShim`).
+    ///
+    /// Building on the bridge: a frame script that needs the page's videos runs in this world
+    /// after the bridge (`BrowserWebView.BaseScripts.videoClient`, as `mediaState` does) and uses
+    /// what the bridge already has, never a walk of its own: `PageFunctions.deepVideos` for the
+    /// videos, and `__wbVideo.watchRoots(watch)`, which hands `watch` every shadow root the bridge's
+    /// sweeps find (at `DOMContentLoaded`, `load` and after each click), for listening to what
+    /// happens inside them. Nothing of either reaches the page's world; a script that must catch a
+    /// call of the page's own goes into the shim through `PageFunctions.replaceBuiltIn`.
     static func videoBridge(channel: String) -> String {
         #"""
         (function(){
@@ -161,6 +169,10 @@ enum PageScripts {
             }
             return null;
           }
+          // The other scripts of this world that listen inside the shadow roots the sweeps find
+          // (`watchRoots`): media events are not composed, so at the document they hear nothing of a
+          // web component's video.
+          var rootWatchers = [];
           var restoreEnlarged = \#(PageFunctions.restoreEnlarged), fullscreenEvent = \#(PageFunctions.fullscreenEvent);
           var reattachStep = \#(HandbackReattach.step), collectTracks = \#(PageTextTrack.collect);
           // The videos of `win` and of its same-origin frames, shadow roots included
@@ -363,6 +375,12 @@ enum PageScripts {
               return how;
             },
             enlargeFrame: function(el) { enlarge(el); },
+            // Hands `watch` each shadow root of this document the sweeps find, those found already
+            // and every one after; `watch` gets a root again at each sweep and keeps its own count.
+            watchRoots: function(watch) {
+              rootWatchers.push(watch);
+              try { shadowRoots(document).forEach(watch); } catch (err) {}
+            },
             // Undoes `fill` here and in every same-origin frame, leaving the video paused.
             unfill: function() {
               restoreEnlarged(enlarged);
@@ -427,7 +445,12 @@ enum PageScripts {
           // the page's `play()` queues its event) and 0.3, 1 and 3 s later, within the 5 s a start
           // counts after the browser's click (`NativePlayback.pageRequestWindow`).
           function sweep() {
-            try { var roots = shadowRoots(document); roots.forEach(watchStarts); subtitleSweep(roots); } catch (err) {}
+            try {
+              var roots = shadowRoots(document);
+              roots.forEach(watchStarts);
+              rootWatchers.forEach(function(watch) { roots.forEach(watch); });
+              subtitleSweep(roots);
+            } catch (err) {}
           }
           var lastSweep = 0;
           function sweepSoon() {
@@ -529,13 +552,19 @@ enum PageScripts {
     /// The script message handler the media state script posts to; only the client world has it.
     static let mediaBridgeName = "__wbMedia"
 
-    /// Runs at document start in every frame, in the default client world, where the page can
-    /// neither see it nor post to its handler. It reports what each `<audio>` and `<video>` does
-    /// (`PageMediaReport` in BrowserCore): play, pause, end, seek, rate, volume and duration
-    /// events, caught on the document since media events do not bubble, and "unload" when the
-    /// document goes. `window.__wbMediaCommand(id, command, value)` plays, pauses, toggles, skips
-    /// or seeks one element, for Now Playing's remote commands; it lives in the client world too,
-    /// so only the app can call it. `channel` is the video shim's (`videoShim`).
+    /// Runs at document start in every frame, in the video bridge's world after the bridge
+    /// (`BrowserWebView.BaseScripts.videoClient`), where the page can neither see it nor post to its
+    /// handler. It reports what each `<audio>` and `<video>` does (`PageMediaReport` in
+    /// BrowserCore): play, pause, end, seek, rate, volume and duration events
+    /// (`PageFunctions.mediaEvents`), caught on the document since media events do not bubble, and
+    /// on each shadow root the bridge finds (`__wbVideo.watchRoots`), since they are not composed
+    /// either; and "unload" when the document goes. So Now Playing hears the videos the native
+    /// player's finder finds, closed shadow roots included where that world reads them (tvOS 27).
+    /// Until 2026-12-18 it ran in the default client world and listened on the document only
+    /// (docs/bugs/2026-12-18-now-playing-misses-shadow-root-videos.md).
+    /// `window.__wbMediaCommand(id, command, value)` plays, pauses, toggles, skips or seeks one
+    /// element, for Now Playing's remote commands; it lives in that world too, so only the app can
+    /// call it (`BrowserWebView.evaluateVideo`). `channel` is the video shim's (`videoShim`).
     static func mediaState(channel: String) -> String {
         #"""
         (function(){
@@ -543,7 +572,7 @@ enum PageScripts {
           var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.__wbMedia;
           if (!handler) { return; }
           var frame = Math.random().toString(36).slice(2) + Date.now().toString(36);
-          var ids = new WeakMap(), elements = {}, next = 1;
+          var ids = new WeakMap(), elements = {}, next = 1, lastPlayed = null;
           function idOf(m) {
             var id = ids.get(m);
             if (!id) { id = String(next++); ids.set(m, id); elements[id] = new WeakRef(m); }
@@ -556,13 +585,12 @@ enum PageScripts {
                 video: m.tagName === 'VIDEO', muted: m.muted || m.volume === 0, loop: !!m.loop});
             } catch (err) {}
           }
-          ['play', 'playing', 'pause', 'ended', 'seeked', 'ratechange', 'volumechange', 'durationchange', 'emptied']
-            .forEach(function(type) {
-              document.addEventListener(type, function(e) {
-                var m = e.target;
-                if (m && (m.tagName === 'VIDEO' || m.tagName === 'AUDIO')) { report(m, type); }
-              }, true);
-            });
+          var types = ['play', 'playing', 'pause', 'ended', 'seeked', 'ratechange', 'volumechange', 'durationchange', 'emptied'];
+          var watchMedia = (\#(PageFunctions.mediaEvents))(document, types, function(m, type) {
+            if (type === 'play') { lastPlayed = new WeakRef(m); }
+            report(m, type);
+          });
+          if (window.__wbVideo && window.__wbVideo.watchRoots) { window.__wbVideo.watchRoots(watchMedia); }
           window.addEventListener('pagehide', function() {
             try { handler.postMessage({frame: frame, event: 'unload'}); } catch (err) {}
           });
@@ -596,11 +624,7 @@ enum PageScripts {
           // (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
           // `window.__wbMediaUndo(action)` does `action` the browser's way, to put back a press the
           // app saw second.
-          var session = navigator.mediaSession, lastPlayed = null, pausedByCommand = [];
-          document.addEventListener('play', function(e) {
-            var m = e.target;
-            if (m && (m.tagName === 'VIDEO' || m.tagName === 'AUDIO')) { lastPlayed = new WeakRef(m); }
-          }, true);
+          var session = navigator.mediaSession, pausedByCommand = [];
           function act(action) {
             if (action === 'pause') {
               pausedByCommand = [];

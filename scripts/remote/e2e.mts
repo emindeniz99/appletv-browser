@@ -373,6 +373,13 @@ try {
 const videoPage = `<!doctype html><html><head><meta charset="utf-8"><title>video</title></head>
 <body style="margin:0;background:#000"><video src="/clip.mp4" muted playsinline preload="auto"
 style="width:100vw;height:100vh"></video></body></html>`;
+// The same clip inside a web component's shadow root, open or closed, as players built as web
+// components hold their video (docs/bugs/2026-12-18-now-playing-misses-shadow-root-videos.md).
+const shadowVideoPage = (mode: 'open' | 'closed') => `<!doctype html><html><head><meta charset="utf-8">
+<title>shadow ${mode}</title></head><body style="margin:0;background:#000"><x-clip></x-clip><script>
+customElements.define('x-clip', class extends HTMLElement { constructor() { super();
+this.attachShadow({mode: '${mode}'}).innerHTML = '<video src="/clip.mp4" muted playsinline preload="auto"'
++ ' style="width:100vw;height:100vh"></video>'; } });</script></body></html>`;
 // A page for a private tab: its title must never reach a paired phone.
 const secretTitle = 'Secret ' + randomBytes(4).toString('hex');
 const secretPage = `<!doctype html><html><head><meta charset="utf-8"><title>${secretTitle}</title></head><body></body></html>`;
@@ -389,6 +396,8 @@ const pageServer = createServer((req, res) => {
   }
   res.writeHead(200, { 'Content-Type': 'text/html' });
   if (url.startsWith('/secret')) { res.end(secretPage); return; }
+  const shadow = /^\/video-shadow\?mode=(open|closed)$/.exec(url);
+  if (shadow) { res.end(shadowVideoPage(shadow[1] as 'open' | 'closed')); return; }
   res.end(url.startsWith('/video') ? videoPage : page);
 });
 await new Promise<void>((resolve) => pageServer.listen(0, '0.0.0.0', resolve));
@@ -575,6 +584,21 @@ if (video) {
   phone.send({ t: 'media', op: 'toggle' });
   state = await phone.until((s) => s.media?.playing === false);
   check('pause from the phone pauses it', !!state, JSON.stringify(phone.state?.media));
+  // A video in a web component's shadow root: the phone finds it as the native player does
+  // (PageFunctions.deepVideos, closed roots where the bridge's world reads them). Until
+  // 2026-12-18 the phone asked the document only and had no video here.
+  for (const mode of ['open', 'closed'] as const) {
+    phone.send({ t: 'open', text: pageURL.replace('/test', `/video-shadow?mode=${mode}`), newTab: false });
+    // The media's own title, not the page's: the page's comes first, with the last page's media.
+    state = await phone.until((s) => s.media?.title === `shadow ${mode}`, 15000);
+    check(`a video in a ${mode} shadow root appears in Now Playing`, !!state, JSON.stringify(phone.state?.media));
+    phone.send({ t: 'media', op: 'toggle' });
+    state = await phone.until((s) => s.media?.title === `shadow ${mode}` && s.media?.playing === true);
+    check(`play from the phone plays the ${mode} shadow root's video`, !!state, JSON.stringify(phone.state?.media));
+    phone.send({ t: 'media', op: 'toggle' });
+    state = await phone.until((s) => s.media?.title === `shadow ${mode}` && s.media?.playing === false);
+    check(`pause from the phone pauses the ${mode} shadow root's video`, !!state, JSON.stringify(phone.state?.media));
+  }
 } else {
   check('Now Playing (needs ffmpeg for the test clip)', false, 'skipped: no ffmpeg');
 }

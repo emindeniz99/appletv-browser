@@ -1,6 +1,6 @@
 # Every page can tell it is in this browser from the video bridge's names
 
-Status: open
+Status: fixed (07ee67d3, 59d540e0)
 
 Found on 2026-11-21 by the agent fixing
 [`bootstrap-names-identify-browser`](2026-11-21-bootstrap-names-identify-browser.md),
@@ -150,24 +150,63 @@ the chain (`FullScreenRequestScriptTests`, `MediaSessionChainScriptTests`,
 `StartedVideoScriptTests`) check each kind of request and answer, that the
 page's side hears none of them, and the replacements' shapes.
 
+## The source (2026-12-18)
+
+What 07ee67d3 left: the shim's eight functions and the subtitle hook's four
+readers read as their own source through `Function.prototype.toString`,
+and that text names this browser once the repository is public. A call
+WebKit refuses threw through a `user-script:` frame named after the
+method. One more surfaced: the chain ran a page's media session handler
+from a sloppy-mode function, so the handler's `caller` was that function,
+source and all. The ways compared, measured in the Mac's JavaScriptCore
+(macOS 27.2, `jsc`), the same engine as tvOS 27's WebKit:
+
+| Way | What `toString` gives a page | A refused call's stack | Receiver | Verdict |
+| --- | --- | --- | --- | --- |
+| Methods of an object literal (07ee67d3) | the source | `webkitEnterFullscreen@user-script:…` | yes | the tell this bug is about |
+| `Function.prototype.toString` replaced | `[native code]` here, the source in any frame the page makes | a `toString@user-script:` frame | yes | rejected on 2026-12-01 (table above) |
+| A bound function | `function webkitEnterFullscreen() { [native code] }`, WebKit's own text | WebKit's | no: a bound function ignores `this`, so it cannot tell which video asked | unusable |
+| **A `Proxy` of the literal's method, its trap and every function under it strict, forwarding in tail position (chosen)** | `function ProxyObject() { [native code] }` in every frame, as for any proxy: no source | WebKit's frame, then one unnamed `@[native code]` frame for the proxy, then the page's | yes, the trap gets it | the source is gone; the page can still tell the function is not WebKit's |
+| Random names per launch or navigation | the source is code, not a name: nothing to randomise | | | does not apply (the channel already is random) |
+| A content world of the browser's | the eight must catch the page's own calls, which only its own world sees | | | does not apply (the bridge already moved there) |
+
+Strict mode does the rest: a strict function that calls in tail position
+leaves no frame behind (measured: the handler's stack held only its own
+frame, and `caller` was null; from the sloppy chain, `caller` was the
+chain's function). So the chain now runs a page's handler that way, and a
+call WebKit would refuse (a receiver that fails a brand check: a video's
+`videoWidth`, an element's `tagName`, the reader's `url` or `readyState`)
+goes to WebKit's own in tail position and throws WebKit's own error.
+
+Fixed in `PageFunctions.replaceBuiltIn`, which every page-world
+replacement now goes through. `PageWorldScriptsTests` holds it: every
+replacement must read as native code (`noSource`), a refused call must
+throw with no `user-script` frame (`refusedCalls`), and a page's handler
+must find no frame of the browser's and a null `caller`
+(`handlerSeesNoCaller`). A replacement written any other way fails them.
+`/browser-names` now counts a proxy as replaced and lists, as `source`,
+what it could read the source of: `PageIsolationTests` expects the same
+twelve functions replaced and `source=[]`.
+
 ## What is left
 
-- **The shim's eight functions**, which must stay in the page's world to
-  catch the page's own calls: `webkitEnterFullscreen`, `webkitEnterFullScreen`
-  and the getters `webkitSupportsFullscreen` and `webkitDisplayingFullscreen`
-  of `HTMLVideoElement.prototype`, `requestFullscreen`,
-  `webkitRequestFullscreen` and `webkitRequestFullScreen` of
-  `Element.prototype`, and `MediaSession.prototype.setActionHandler`.
-  `Function.prototype.toString` gives their source, which names this
-  browser once the repository is public, and an error thrown through one
-  names a `user-script:` frame. The comparison above says why each stays.
-  The bug stays open for them.
-- **The subtitle hook's four readers** (since 2026-12-16):
-  `Response.prototype.text` and `arrayBuffer`, and the getters
-  `responseText` and `response` of `XMLHttpRequest.prototype`
-  (`FetchedSubtitles.hook`), the same shape and the same tell. Only in a
-  frame that has a video, from when it has one
-  ([`2026-12-17-fetched-subtitle-hooks-on-every-page.md`](2026-12-17-fetched-subtitle-hooks-on-every-page.md)).
+- **That the functions are replaced.** The eight, the four readers with a
+  video, and Full Screen Like an iPhone's two getters must stay in the
+  page's world to catch the page's own calls. A page that knows
+  JavaScriptCore's text for a proxy, or compares a function's `name` with
+  its `toString`, still finds them, and that set of functions marks a
+  browser that catches full-screen calls this way. No name, handler or
+  source of the browser's is left in the page's world.
+- **A page's own replacement under the subtitle hook.** A page that
+  replaced `Response.prototype.text` before the hook went in runs under
+  it, and an error it makes there shows one unnamed `user-script:` frame.
+- **Without element full screen** (not tvOS 27), the stand-in
+  `requestFullscreen` rejects with a `TypeError` made in the browser's
+  script, whose stack names a `user-script:` frame.
+- **In a frame the page prepared** before its first document, the page
+  holds `Proxy`, `Object.defineProperty` and the rest before the shim
+  runs, so it reads what the shim hands them, source included
+  ([`2026-12-03-prepared-frame-reads-launch-names.md`](2026-12-03-prepared-frame-reads-launch-names.md)).
 - **On tvOS 26**, which has no world that reads closed shadow roots, a
   video inside a closed shadow root that asks for full screen does not
   reach the native player: the default client world sees only its host.
@@ -176,4 +215,5 @@ page's side hears none of them, and the replacements' shapes.
   reaches no window (from how events travel; not tried, and WebKit shows
   no such video full screen either).
 - The TV must confirm that WebKit refuses Picture in Picture with the
-  setting off (docs/device-checklist.md, item 26).
+  setting off (docs/device-checklist.md, item 26), and that its proxies
+  read as in the simulator (the device checklist).

@@ -1171,10 +1171,15 @@ the browser's own scripts leave among the page's scripts can say more:
   `HTMLVideoElement`, `requestFullscreen`, `webkitRequestFullscreen` and
   `webkitRequestFullScreen` of `Element`, and
   `MediaSession.prototype.setActionHandler`. Their names, lengths and
-  attributes answer as WebKit's do, but `Function.prototype.toString` gives
-  their source, and an error thrown through one names a `user-script:`
-  frame in its stack. They are the same for every user and launch, so they
-  link no visits, but any page that looks can tell it runs in this browser.
+  attributes answer as WebKit's do. Since 2026-12-18 each is a proxy
+  (`PageFunctions.replaceBuiltIn`): `Function.prototype.toString` gives
+  JavaScriptCore's text for any proxy, not the browser's source, and an
+  error thrown through one shows an unnamed native frame where it named a
+  `user-script:` frame. A page that looks can still tell these functions
+  are not WebKit's, and that set marks a browser that catches full-screen
+  calls; it reads no name or code of this one. They are the same for every
+  user and launch, so they link no visits
+  ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
 - **Nothing of the error status check, since it came on 2026-12-05.** A
   main-frame answer with a status of 400 or more is looked at once or twice
   after its load, to see whether it shows anything

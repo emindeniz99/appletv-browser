@@ -1275,14 +1275,14 @@ final class PhoneRemote {
         Task {
             let json: String?
             switch media {
-            case .toggle: json = await tab.evaluateIsolated(PhoneMediaScript.toggle)
-            case .seek(let seconds): json = await tab.evaluateIsolated(PhoneMediaScript.seek(to: seconds))
+            case .toggle: json = await tab.evaluateVideo(PhoneMediaScript.toggle)
+            case .seek(let seconds): json = await tab.evaluateVideo(PhoneMediaScript.seek(to: seconds))
             case .skip(let seconds):
                 // The TV's skip rule (`MediaSeek.target`): to the end at most, inside a live
                 // stream's seekable range, and no seek at all when the video cannot go that way.
-                let state = await tab.evaluateIsolated(PhoneMediaScript.state)
+                let state = await tab.evaluateVideo(PhoneMediaScript.state)
                 if let target = PhoneMediaScript.skipTarget(state, by: seconds) {
-                    json = await tab.evaluateIsolated(PhoneMediaScript.seek(to: target))
+                    json = await tab.evaluateVideo(PhoneMediaScript.seek(to: target))
                 } else {
                     json = state
                 }
@@ -1329,7 +1329,7 @@ final class PhoneRemote {
         }
         isReadingPageMedia = true
         Task {
-            let json = await tab.evaluateIsolated(PhoneMediaScript.state)
+            let json = await tab.evaluateVideo(PhoneMediaScript.state)
             self.isReadingPageMedia = false
             guard tab === self.browser?.mediaTab else { return }
             self.pageMedia = PhoneRemoteScripts.decode(json, title: tab.displayTitle)
@@ -1458,7 +1458,7 @@ extension PhoneRemote {
     }
 }
 
-/// The answer of the page's Now Playing scripts (`PhoneMediaScript`, run in the isolated world)
+/// The answer of the page's Now Playing scripts (`PhoneMediaScript`, run in the video bridge's world)
 /// as the phone's state carries it.
 enum PhoneRemoteScripts {
     static func decode(_ json: String?, title: String) -> RemoteState.Media? {

@@ -34,6 +34,7 @@ public enum PageWorldScripts {
     public static func videoShim(channel: String, sessionChain: Bool, webKitFullscreen: Bool) -> String {
         """
         (function(){
+          'use strict';
           var apply = Reflect.apply, target = EventTarget.prototype, dispatch = target.dispatchEvent;
           var add = target.addEventListener, E = Event, stop = E.prototype.stopImmediatePropagation;
           var queue = window.queueMicrotask;
@@ -77,5 +78,5 @@ public enum PageWorldScripts {
     /// (`PageFunctions.iPhoneFullScreen`). Added per page load with the page's site's choice
     /// (`PageAddOns`).
     public static let iPhoneFullScreen =
-        "(function(){ (\(PageFunctions.iPhoneFullScreen))(window.Document && Document.prototype); })();"
+        "(function(){ 'use strict'; (\(PageFunctions.iPhoneFullScreen))(window.Document && Document.prototype); })();"
 }

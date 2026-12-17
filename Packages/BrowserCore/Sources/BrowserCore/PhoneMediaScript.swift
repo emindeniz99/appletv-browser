@@ -3,9 +3,14 @@
 //  BrowserCore
 //
 //  The page's main video for the phone remote's Now Playing (`PhoneRemote` in the app): the
-//  largest playing one, else the largest one with data. The app runs these in the isolated world,
-//  so the page's own scripts cannot answer for it. Each answers where the video then stands, as
-//  `MediaSeek.State(json:)` reads it, plus whether it plays and at what rate.
+//  largest playing one, else the largest one with data, among the videos the native player's
+//  finder finds (`PageFunctions.deepVideos`: the document's and those in its shadow roots). The
+//  app runs these in the video bridge's world (`BrowserTab.evaluateVideo`), so the page's own
+//  scripts cannot answer for it, and a closed shadow root counts where that world reads one (tvOS
+//  27). Until 2026-12-18 they asked the document only, in the client world, and a player built as
+//  a web component had no video on the phone
+//  (docs/bugs/2026-12-18-now-playing-misses-shadow-root-videos.md). Each answers where the video
+//  then stands, as `MediaSeek.State(json:)` reads it, plus whether it plays and at what rate.
 //
 //  The phone's skip follows the TV's own rule (`MediaSeek.target`): it reads where the video
 //  stands, then seeks to what the rule gives, so it stops at the video's end and stays inside a
@@ -16,7 +21,7 @@ public enum PhoneMediaScript {
     private static func script(_ command: String) -> String {
         """
         (function(){
-          var all = Array.prototype.slice.call(document.querySelectorAll('video'));
+          var all = (\(PageFunctions.deepVideos))(document);
           function area(v) { var r = v.getBoundingClientRect(); return r.width * r.height; }
           var playing = all.filter(function (v) { return !v.paused && !v.ended; });
           var pool = playing.length ? playing : all.filter(function (v) { return v.readyState > 0 && area(v) > 0; });
