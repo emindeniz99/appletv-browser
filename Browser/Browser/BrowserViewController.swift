@@ -92,6 +92,8 @@ final class BrowserViewController: UIViewController {
     private weak var installSheet: UIViewController?
     /// The Remote Controls Guide while it is presented (`presentControlsGuide`).
     private weak var controlsGuide: UIViewController?
+    /// The first launch's guide to the remote while it is presented (`showFirstLaunchGuideIfDue`).
+    private weak var firstLaunchGuide: UIViewController?
     private var isShowingInstallSheet: Bool { installSheet?.presentingViewController != nil }
     /// The last install sheet's address and when it closed.
     private var lastInstallRequest: (url: URL, closed: Date)?
@@ -643,12 +645,30 @@ final class BrowserViewController: UIViewController {
         super.viewDidAppear(animated)
         if !BrowserWebView.isEngineAvailable {
             presentEngineUnavailableAlert()
-        } else {
-            // Code waiting for the TV's yes comes first (restored add-ons, trusted rules). A new
-            // profile no longer opens on the Remote Controls Guide: its first page teaches
-            // Play/Pause instead (`showFirstPageHintIfDue`), and the guide is in Settings.
-            _ = TVQuestions.shared.ask(in: self)
+        } else if !TVQuestions.shared.ask(in: self) {
+            // Code waiting for the TV's yes comes first (restored add-ons, trusted rules); the
+            // guide to the remote, if due, waits for the next launch.
+            showFirstLaunchGuideIfDue()
         }
+    }
+
+    /// The first launch's guide to the remote (C58), once per install: the device's
+    /// `remoteGuide.shown` (`FirstLaunchGuide`). Marked when it shows, so closing it any way, or
+    /// leaving the app with it open, is the one time. Not under the profile lock, and never in a
+    /// test launch (`TestMode.noRemoteGuide`).
+    private func showFirstLaunchGuideIfDue() {
+        let device = ProfileStorage.device
+        guard
+            FirstLaunchGuide.isDue(
+                shown: device.bool(forKey: FirstLaunchGuide.shownKey), skippedForTests: TestMode.noRemoteGuide,
+                isCovered: presentedViewController != nil, isLocked: ProfileLockState.isLocked)
+        else { return }
+        device.set(true, forKey: FirstLaunchGuide.shownKey)
+        PressLog.note("First launch: the guide to the remote")
+        firstLaunchGuide = presentPanel(
+            FirstLaunchGuideView(
+                dismiss: { [weak self] in self?.dismiss(animated: true) },
+                onPlayPause: { [weak self] in self?.handlePlayPause() }))
     }
 
     /// Every dismissal that takes the native player off screen ends its session, whoever asked:
@@ -1666,6 +1686,16 @@ final class BrowserViewController: UIViewController {
     /// Guide it closes the guide, as if the guide were not there (owner, 2026-11-12: before this
     /// Play/Pause did nothing until the guide was closed); Settings, under it, takes no Play/Pause.
     @objc func handlePlayPause() {
+        if let guide = firstLaunchGuide, isShowingControlsGuide {
+            // Over the browser: the guide goes and the press takes its step (the guide's first row).
+            PressLog.note("Play/Pause tap: closes the first launch's guide, then the toolbar")
+            cancelGrab()
+            // The start page came up under the guide, so its close would send focus from the
+            // toolbar back to the shelves (`focusShownTabIfLeftInToolbar`) and undo the step.
+            focusShownTabAfterScreen = false
+            guide.presentingViewController?.dismiss(animated: true) { [weak self] in self?.stepPlayPauseCycle() }
+            return
+        }
         if isShowingControlsGuide {
             PressLog.note("Play/Pause tap: closes the controls guide, back to Settings")
             cancelGrab()
@@ -1725,12 +1755,12 @@ final class BrowserViewController: UIViewController {
         applyToolbar(toolbar.handle(.playPause(focusInToolbar: isToolbarFocused), now: now))
     }
 
-    /// The Remote Controls Guide is the topmost screen, with nothing over it.
+    /// The Remote Controls Guide, or the first launch's guide, is the topmost screen, with nothing
+    /// over it. The phone's Menu then presses Play/Pause, as the Siri Remote's does (`PhoneRemote`).
     var isShowingControlsGuide: Bool {
-        guard let guide = controlsGuide else { return false }
         var top: UIViewController = self
         while let next = top.presentedViewController { top = next }
-        return top === guide
+        return (controlsGuide != nil && top === controlsGuide) || (firstLaunchGuide != nil && top === firstLaunchGuide)
     }
 
     /// The Remote Controls Guide, from Settings > Siri Remote, over Settings: Done and Back come back

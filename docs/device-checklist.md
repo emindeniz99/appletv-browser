@@ -730,7 +730,10 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     test profile, open a page: "Press Play/Pause for the toolbar" shows at
     the foot for 6 s and reads from the couch; a second page and a relaunch
     show it no more. No Remote Controls Guide opens at the profile's first
-    launch. Settings > Siri Remote > Remote Controls Guide fits the screen
+    launch. After a fresh install the first launch opens the short guide
+    to the remote (C58) once: it reads from the couch, OK closes it, and a
+    relaunch or a new profile does not show it again. Settings > Siri
+    Remote > Remote Controls Guide is that page's first row, fits the screen
     in English and Turkish, and Play/Pause on it raises the toolbar.
     Settings > Phone Remote > Pair a Phone shows the code; Share > Send to
     Phone with no phone connected opens the same screen. Delete the test

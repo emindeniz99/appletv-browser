@@ -145,8 +145,9 @@ def main():
     # The start page: its dark backdrop shows any white. `--page` opens a page under it instead.
     page = ["-WBOpenURL", args.page] if args.page else []
     subprocess.run(
-        # Suggestions off, as every test launch (scripts/test-launch.mts).
-        ["xcrun", "simctl", "launch", args.udid, BUNDLE, "-settings.searchSuggestions", "NO", "-settings.showHints", "NO",
+        # Suggestions off and no first-launch guide, as every test launch (scripts/test-launch.mts).
+        ["xcrun", "simctl", "launch", args.udid, BUNDLE, "-settings.searchSuggestions", "NO", "-WBTestNoRemoteGuide", "YES",
+         "-settings.showHints", "NO",
          "-settings.restoreTabs", "NO"] + page, check=True, capture_output=True)
     time.sleep(5)
     # Play/Pause raises the toolbar on its address.

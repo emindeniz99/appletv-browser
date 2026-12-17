@@ -1384,6 +1384,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBPhoneRemoteAutoShare once,day,reject,remove` | with that secret: answers each "Open a link from…?" five seconds after it opens, in order |
 | `-WBUpdateFeedURL <address>` | replaces the build's update feed (`UPDATE_FEED_URL`) for that launch; an empty one turns the check off ([The GitHub mock](#the-github-mock)) |
 | `-WBTestFreshUpdates YES` | the update check starts the launch from an empty state: nothing asked, shown or skipped (`UpdateCheckTests`) |
+| `-WBTestNoRemoteGuide YES` | the first launch's guide to the remote does not show and is not marked shown; part of every test launch's arguments (`TestLaunch.arguments`, `testLaunchArgs`), so no suite meets it. `NO` after them shows it on a fresh install (`FirstLaunchGuideUITests`) |
 | `-WBOpenOnTVShortcutURL <https address>` | replaces the build's Open on TV Shortcut link (`OPEN_ON_TV_SHORTCUT_URL`) for that launch |
 | `-WBTestTimeScale <factor>` | with that secret, a factor in (0, 1]: the remote's and the profiles' waits at that fraction of their length (the code's rotation and graces, a shared link's question and queue, the typed code's approval, the PIN pad's waits, Lock After, the auto-answers; `TestTimeScale` in BrowserCore) |
 | `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |

@@ -6,6 +6,7 @@
 // Search suggestions are on by default since 2026-12-05 and send what is typed to the chosen
 // engine, Google unless a test changes it. A run that types words would then depend on the
 // network and on Google's rate limits, and the app's back-off (`SuggestionThrottle`) would start
-// partway through it. These are launch arguments: they hold for that launch only, and nothing is
-// written to the profile.
-export const testLaunchArgs = ['-settings.searchSuggestions', 'NO'];
+// partway through it. A fresh install also opens on a short guide to the remote, which would take
+// the run's first press: `-WBTestNoRemoteGuide YES` keeps it away. These are launch arguments: they
+// hold for that launch only, and nothing is written to the profile or the device.
+export const testLaunchArgs = ['-settings.searchSuggestions', 'NO', '-WBTestNoRemoteGuide', 'YES'];

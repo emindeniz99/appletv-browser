@@ -391,11 +391,13 @@ const screenLine = (s: State | null) => {
 };
 
 /** A profile's first launch opened on the Remote Controls Guide until design stage 6d, and over it
- *  the first press after pairing was lost (docs/bugs/2026-11-08-e2e-failed-under-load.md). Now the
- *  guide is in Settings only, and the first page teaches Play/Pause with a toast. */
+ *  the first press after pairing was lost (docs/bugs/2026-11-08-e2e-failed-under-load.md). Since
+ *  C58 a fresh install opens on a short guide to the remote (`FirstLaunchGuideView`), which
+ *  `testLaunchArgs` keeps away (`-WBTestNoRemoteGuide`); this checks that neither shows. */
 async function expectNoGuide() {
   const top = (await act({ t: 'ui' })).text.split('\n')[0];
-  check('the app opens on the browser, not on the Remote Controls Guide', !top.includes('ControlsGuideView'), top);
+  check('the app opens on the browser, not on a guide to the remote',
+    !top.includes('ControlsGuideView') && !top.includes('FirstLaunchGuideView'), top);
 }
 
 /** Presses Menu in the panel and checks the TV's toolbar took focus (the watcher sees it), then

@@ -1940,7 +1940,11 @@ with it. `MenuFocusMemory` is the page menu's alone.
 The site's colour (`SiteColor`) tinted the menu's header; the status capsule
 and the pill still take it.
 
-A new profile no longer opens on the Remote Controls Guide: the first web
+A new profile no longer opens on the Remote Controls Guide. The install's
+first launch opens a short guide over the start page instead, once per
+install (`FirstLaunchGuide`, the device's `remoteGuide.shown`; C58): four
+of the guide's rows, drawn by the same code. Test launches skip it with
+`-WBTestNoRemoteGuide YES`. In each profile, the first web
 page that finishes loading shows "Press Play/Pause for the toolbar" once,
 as a 6 s toast (`TeachingHint.playPauseForToolbar`, `FirstPageHint` in
 BrowserCore; not in Guest, not behind the profile lock, not under a screen,

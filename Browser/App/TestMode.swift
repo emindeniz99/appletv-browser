@@ -82,6 +82,12 @@ enum TestMode {
     /// (`UpdateCheckTests`).
     static let freshUpdates = LaunchArguments.current.bool("WBTestFreshUpdates")
 
+    /// `-WBTestNoRemoteGuide YES`: the first launch's guide to the remote (`FirstLaunchGuide`) does
+    /// not show and is not marked shown. Every test launch passes it (BrowserUITests/TestLaunch.swift,
+    /// scripts/test-launch.mts), since the guide would take a fresh install's first press; the test
+    /// of the guide passes `NO` after them, and the last value wins.
+    static let noRemoteGuide = LaunchArguments.current.bool("WBTestNoRemoteGuide")
+
     /// `-WBWebGPU YES`: WebKit's WebGPU feature on in every web view of this launch, a probe of
     /// whether pages can draw with it on tvOS (C53; docs/engine.md, WebGPU).
     static let webGPU = LaunchArguments.current.bool("WBWebGPU")

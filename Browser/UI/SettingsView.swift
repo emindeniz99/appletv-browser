@@ -653,6 +653,12 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var siriRemotePage: some View {
+        // The guide first, where the first launch's guide says it is (C58): as the last row, below
+        // ten switches, both new-user walkthroughs missed it.
+        Section {
+            Button("Remote Controls Guide", action: onShowControls)
+                .accessibilityIdentifier("settings.controlsGuide")
+        }
         Section {
             ChoiceRow("Pointer Speed", selection: $settings.cursorSpeed, choices: Self.speeds)
                 .accessibilityIdentifier("settings.cursorSpeed")
@@ -712,10 +718,6 @@ struct SettingsView: View {
                     "Where Smart Focus finds nothing to move to, it reads the text in the page's canvases, pictures and players, so buttons drawn there can be highlighted. The text is read on the Apple TV and nothing is kept. The first move on such a page takes about a second."
             )
             .accessibilityIdentifier("settings.pictureText")
-        }
-        Section {
-            Button("Remote Controls Guide", action: onShowControls)
-                .accessibilityIdentifier("settings.controlsGuide")
         }
     }
 
@@ -1331,78 +1333,121 @@ struct ControlsGuideView: View {
     /// held Play/Pause's text is built from `ControlsGuide`, so it follows `HeldSelect`,
     /// `ToolbarMachine` and `PlayPauseHold` (docs/bugs/2026-11-12-remote-controls-guide-out-of-date.md).
     private var rows: [(symbol: String, name: String, text: String)] {
-        ControlsGuide.Row.allCases.map { row in
-            switch row {
-            case .swipe:
-                (
-                    "hand.draw.fill",
-                    String(localized: "Swipe or Arrows", comment: "Remote Controls Guide: an input"),
-                    String(
-                        localized:
-                            "Move the highlight to the next link, button or field that way; where there is none, scroll the page. With the pointer, a swipe moves it and an edge scrolls.",
-                        comment: "Remote Controls Guide: what a swipe or a click on the clickpad's edge does")
+        ControlsGuide.Row.allCases.map { Self.entry($0) }
+    }
+
+    /// A row's symbol, name and text. `brief`: the first launch's shorter words for its four rows
+    /// (`FirstLaunchGuideView`), each a line or two. `FirstLaunchGuideTests` holds them to
+    /// `ToolbarMachine`, `LinkActions`, `PlayPauseHold` and `BackPress`.
+    static func entry(_ row: ControlsGuide.Row, brief: Bool = false) -> (symbol: String, name: String, text: String) {
+        let full = fullEntry(row)
+        guard brief else { return full }
+        switch row {
+        case .playPause:
+            return (
+                full.symbol, full.name,
+                String(
+                    localized: "The toolbar; again, the sidebar with your tabs and Settings; again, the page.",
+                    comment: "The first launch's guide to the remote: the Play/Pause cycle, press by press")
+            )
+        case .holdPlayPause:
+            return (
+                full.symbol, full.name,
+                String(
+                    localized: "Play the video full screen. While something plays, show the toolbar.",
+                    comment: "The first launch's guide to the remote: what a held Play/Pause does")
+            )
+        case .holdSelect:
+            return (
+                full.symbol, full.name,
+                String(
+                    localized: "On a link, its choices: open it in a new tab, bookmark it and more.",
+                    comment: "The first launch's guide to the remote: what a held Select does on a link")
+            )
+        case .back:
+            return (
+                full.symbol, full.name,
+                String(
+                    localized:
+                        "Go back a page. On a tab's first page, the toolbar comes up; Back again leaves the app.",
+                    comment: "The first launch's guide to the remote: what Back does")
+            )
+        default:
+            return full
+        }
+    }
+
+    private static func fullEntry(_ row: ControlsGuide.Row) -> (symbol: String, name: String, text: String) {
+        switch row {
+        case .swipe:
+            (
+                "hand.draw.fill",
+                String(localized: "Swipe or Arrows", comment: "Remote Controls Guide: an input"),
+                String(
+                    localized:
+                        "Move the highlight to the next link, button or field that way; where there is none, scroll the page. With the pointer, a swipe moves it and an edge scrolls.",
+                    comment: "Remote Controls Guide: what a swipe or a click on the clickpad's edge does")
+            )
+        case .click:
+            (
+                "hand.tap.fill",
+                String(
+                    localized: "controlsGuide.select", defaultValue: "Select",
+                    comment: "Remote Controls Guide: an input, the Siri Remote's Select (the clickpad's press)"),
+                String(
+                    localized: "Click the highlighted link, button or text field, or the one under the pointer.",
+                    comment: "Remote Controls Guide: what a click does")
+            )
+        case .holdSelect:
+            (
+                "hand.point.up.left.fill",
+                String(
+                    localized: "controlsGuide.holdSelect", defaultValue: "Hold Select",
+                    comment: "Remote Controls Guide: an input, Select held"),
+                String(
+                    localized:
+                        "On a link, its choices: open it in a new tab, bookmark it, send it to a phone. Elsewhere, switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices.",
+                    comment:
+                        "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”. On a link it opens the link menu"
                 )
-            case .click:
-                (
-                    "hand.tap.fill",
-                    String(
-                        localized: "controlsGuide.select", defaultValue: "Select",
-                        comment: "Remote Controls Guide: an input, the Siri Remote's Select (the clickpad's press)"),
-                    String(
-                        localized: "Click the highlighted link, button or text field, or the one under the pointer.",
-                        comment: "Remote Controls Guide: what a click does")
-                )
-            case .holdSelect:
-                (
-                    "hand.point.up.left.fill",
-                    String(
-                        localized: "controlsGuide.holdSelect", defaultValue: "Hold Select",
-                        comment: "Remote Controls Guide: an input, Select held"),
-                    String(
-                        localized:
-                            "On a link, its choices: open it in a new tab, bookmark it, send it to a phone. Elsewhere, switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices.",
-                        comment:
-                            "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”. On a link it opens the link menu"
-                    )
-                )
-            case .playPause:
-                (
-                    "playpause.fill", String(localized: "Play / Pause", comment: "Remote Controls Guide: an input"),
-                    ControlsGuide.playPauseCycle.map(Self.playPauseStep).joined(separator: " ")
-                )
-            case .holdPlayPause:
-                (
-                    "play.rectangle.fill",
-                    String(localized: "Hold Play / Pause", comment: "Remote Controls Guide: an input"),
-                    ControlsGuide.holdPlayPause.map(Self.holdPlayPause).joined(separator: " ")
-                )
-            case .back:
-                (
-                    "arrow.uturn.backward",
-                    String(localized: "Back", comment: "Remote Controls Guide: an input"),
-                    String(
-                        localized:
-                            "Close the sidebar, then the toolbar, else go back a page. On a tab's first page: the tab that opened it, or the toolbar; again, leave the app.",
-                        comment: "Remote Controls Guide: what Back does")
-                )
-            case .upAtTop:
-                (
-                    "arrow.up.to.line",
-                    String(localized: "Up at the Top", comment: "Remote Controls Guide: an input"),
-                    String(
-                        localized: "Swipe or click up once the page is at its top to show the toolbar.",
-                        comment: "Remote Controls Guide: what Up does at the top of a page")
-                )
-            case .leftAtEdge:
-                (
-                    "sidebar.left",
-                    String(localized: "Left at the Edge", comment: "Remote Controls Guide: an input"),
-                    String(
-                        localized:
-                            "Swipe or click left once nothing lies further left to open the sidebar with your tabs.",
-                        comment: "Remote Controls Guide: what Left does at the leading edge of a page")
-                )
-            }
+            )
+        case .playPause:
+            (
+                "playpause.fill", String(localized: "Play / Pause", comment: "Remote Controls Guide: an input"),
+                ControlsGuide.playPauseCycle.map(Self.playPauseStep).joined(separator: " ")
+            )
+        case .holdPlayPause:
+            (
+                "play.rectangle.fill",
+                String(localized: "Hold Play / Pause", comment: "Remote Controls Guide: an input"),
+                ControlsGuide.holdPlayPause.map(Self.holdPlayPause).joined(separator: " ")
+            )
+        case .back:
+            (
+                "arrow.uturn.backward",
+                String(localized: "Back", comment: "Remote Controls Guide: an input"),
+                String(
+                    localized:
+                        "Close the sidebar, then the toolbar, else go back a page. On a tab's first page: the tab that opened it, or the toolbar; again, leave the app.",
+                    comment: "Remote Controls Guide: what Back does")
+            )
+        case .upAtTop:
+            (
+                "arrow.up.to.line",
+                String(localized: "Up at the Top", comment: "Remote Controls Guide: an input"),
+                String(
+                    localized: "Swipe or click up once the page is at its top to show the toolbar.",
+                    comment: "Remote Controls Guide: what Up does at the top of a page")
+            )
+        case .leftAtEdge:
+            (
+                "sidebar.left",
+                String(localized: "Left at the Edge", comment: "Remote Controls Guide: an input"),
+                String(
+                    localized:
+                        "Swipe or click left once nothing lies further left to open the sidebar with your tabs.",
+                    comment: "Remote Controls Guide: what Left does at the leading edge of a page")
+            )
         }
     }
 
@@ -1448,21 +1493,7 @@ struct ControlsGuideView: View {
             // rows instead of being pushed to the bottom edge, where its focus lift crossed it.
             VStack(alignment: .leading, spacing: CGFloat(SpacingToken.md.value)) {
                 ForEach(rows.indices, id: \.self) { index in
-                    let row = rows[index]
-                    HStack(alignment: .firstTextBaseline, spacing: 36) {
-                        Image(systemName: row.symbol)
-                            .font(.title3)
-                            // The accent marks on and current only (DESIGN.md); these are labels.
-                            .foregroundStyle(Theme.color(.secondary))
-                            .frame(width: 80)
-                            .accessibilityHidden(true)
-                        // A name wraps, never cut with an ellipsis (DESIGN.md).
-                        Text(verbatim: row.name).font(.headline).fixedSize(horizontal: false, vertical: true)
-                            .frame(width: 340, alignment: .leading)
-                        Text(verbatim: row.text).font(.callout).foregroundStyle(Theme.color(.secondary))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .combine)
+                    ControlsGuideRow(entry: rows[index])
                 }
                 HStack {
                     Spacer()
@@ -1474,6 +1505,82 @@ struct ControlsGuideView: View {
                 .padding(.top, CGFloat(SpacingToken.gutter.value))
             }
         }
+        .onPlayPauseCommand(perform: onPlayPause)
+    }
+}
+
+/// One row of a guide to the remote: the input's symbol, its name and what it does.
+private struct ControlsGuideRow: View {
+    let entry: (symbol: String, name: String, text: String)
+    /// The text under the name, not beside it: the first launch's guide sits in a list panel's
+    /// 780 pt column, where three columns took twice the height and pushed OK off the screen.
+    var stacked = false
+
+    var body: some View {
+        // Stacked, the symbol column is narrower, so Russian and German lines wrap less.
+        HStack(alignment: .firstTextBaseline, spacing: stacked ? 24 : 36) {
+            Image(systemName: entry.symbol)
+                .font(.title3)
+                // The accent marks on and current only (DESIGN.md); these are labels.
+                .foregroundStyle(Theme.color(.secondary))
+                .frame(width: stacked ? 60 : 80)
+                .accessibilityHidden(true)
+            if stacked {
+                VStack(alignment: .leading, spacing: CGFloat(SpacingToken.xs.value)) {
+                    Text(verbatim: entry.name).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    text
+                }
+            } else {
+                // A name wraps, never cut with an ellipsis (DESIGN.md).
+                Text(verbatim: entry.name).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 340, alignment: .leading)
+                text
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var text: some View {
+        Text(verbatim: entry.text).font(.callout).foregroundStyle(Theme.color(.secondary))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The first launch's guide to the remote (C58; DESIGN.md, Teaching): once per install, over the
+/// start page, the four inputs a new user could not find (`ControlsGuide.firstLaunchRows`), drawn
+/// as Settings > Siri Remote draws its page, with the remote's symbol on the leading half. OK is
+/// focused, so one Select closes it; Back closes it too; Play/Pause closes it and takes its usual
+/// step, as if the guide were not there. The last line says where the full guide is.
+struct FirstLaunchGuideView: View {
+    let dismiss: () -> Void
+    let onPlayPause: () -> Void
+
+    var body: some View {
+        ZStack {
+            PanelBackground()
+            ListPanelLayout(title: Text("Siri Remote"), picture: .symbol("appletvremote.gen4.fill")) {
+                VStack(alignment: .leading, spacing: CGFloat(SpacingToken.md.value)) {
+                    ForEach(ControlsGuide.firstLaunchRows, id: \.self) { row in
+                        ControlsGuideRow(entry: ControlsGuideView.entry(row, brief: true), stacked: true)
+                    }
+                    Text(
+                        "Every control is in Settings > Siri Remote > Remote Controls Guide.",
+                        comment: "The first launch's guide to the remote: where the full guide is"
+                    )
+                    .font(.callout)
+                    .foregroundStyle(Theme.color(.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, CGFloat(SpacingToken.sm.value))
+                    Button(String(localized: "OK"), action: dismiss)
+                        .font(.callout)
+                        .accessibilityIdentifier("remoteGuide.ok")
+                        .padding(.top, CGFloat(SpacingToken.lg.value))
+                }
+                // No Form's 35 pt top inset here (`ListPanelLayout`): in Russian, the longest
+                // language, OK needs that room at the bottom of the screen.
+            }
+        }
+        .onExitCommand(perform: dismiss)
         .onPlayPauseCommand(perform: onPlayPause)
     }
 }

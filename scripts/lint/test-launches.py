@@ -8,10 +8,16 @@ limits, and the app's back-off starts partway through it. So every launch carrie
 - UI tests: every `launchArguments =` starts with `TestLaunch.arguments`, and a file that calls
   `.launch()` sets them at least once.
 - Scripts (TypeScript, Python, shell under scripts/): every `simctl launch` or `devicectl ...
-  process launch` of the app names `testLaunchArgs` or `-settings.searchSuggestions` in the call,
-  or spreads a variable whose definition in the same file does. A launch of one of tvOS's own apps
+  process launch` of the app names `testLaunchArgs`, or every flag in it, in the call, or spreads
+  a variable whose definition in the same file does. A launch of one of tvOS's own apps
   (`com.apple.…`, the pool's `settingsBundle`) is not the app's. scripts/device/ is left out: it
   installs and opens builds for people, not tests.
+
+Since 2026-12-17 the arguments also keep the first launch's guide to the remote away
+(`-WBTestNoRemoteGuide YES`): a fresh install opens on it, and it would take a test's first press.
+A script that spelled out only the suggestions flag passed this lint and would meet the guide, so
+a launch that spells them out must name both. The two lists, TestLaunch.swift's and
+test-launch.mts's, must hold both flags too.
 
     python -I scripts/lint/test-launches.py      (mise run lint:test-launches)
 """
@@ -25,7 +31,10 @@ UI_TESTS = "BrowserUITests"
 SCRIPTS = "scripts"
 SKIPPED = ("scripts/lint/", "scripts/device/")
 SUFFIXES = {".mts", ".ts", ".py", ".sh"}
-MARKERS = ("testLaunchArgs", "-settings.searchSuggestions")
+# A launch carries the arguments when it names the list, or spells out every flag in it.
+LIST = "testLaunchArgs"
+FLAGS = ("-settings.searchSuggestions", "-WBTestNoRemoteGuide")
+LISTS = ("BrowserUITests/TestLaunch.swift", "scripts/test-launch.mts")
 SYSTEM_APPS = ("com.apple.", "settingsBundle")
 
 ASSIGN = re.compile(r"launchArguments =\s*")
@@ -48,9 +57,12 @@ def statement(lines: list[str], start: int, limit: int = 8) -> str:
 def defines_marker(lines: list[str], name: str) -> bool:
     """Whether `const name = …` or `let name = …` in the file names the arguments."""
     pattern = re.compile(rf"\b(const|let|var)\s+{re.escape(name)}\b[^=]*=")
-    return any(
-        pattern.search(line) and any(m in statement(lines, i) for m in MARKERS) for i, line in enumerate(lines)
-    )
+    return any(pattern.search(line) and carries_arguments(statement(lines, i)) for i, line in enumerate(lines))
+
+
+def carries_arguments(text: str) -> bool:
+    """Whether `text` names the arguments' list or every flag in it."""
+    return LIST in text or all(flag in text for flag in FLAGS)
 
 
 def ui_test_findings(root: pathlib.Path) -> list[str]:
@@ -81,7 +93,7 @@ def script_findings(root: pathlib.Path) -> list[str]:
             if line.lstrip().startswith(("//", "#", "*")) or not LAUNCH.search(line):
                 continue
             call = statement(lines, index)
-            if any(m in call for m in MARKERS) or any(app in call for app in SYSTEM_APPS):
+            if carries_arguments(call) or any(app in call for app in SYSTEM_APPS):
                 continue
             if any(defines_marker(lines, name) for name in SPREAD.findall(call)):
                 continue
@@ -89,8 +101,20 @@ def script_findings(root: pathlib.Path) -> list[str]:
     return found
 
 
+def list_findings(root: pathlib.Path) -> list[str]:
+    """The two lists each hold every flag, so neither side's launches leave one out."""
+    found = []
+    for relative in LISTS:
+        path = root / relative
+        if not path.exists():
+            continue
+        text = path.read_text()
+        found += [f"{relative}: the test launch arguments lack {flag}" for flag in FLAGS if flag not in text]
+    return found
+
+
 def findings(root: pathlib.Path) -> list[str]:
-    return ui_test_findings(root) + script_findings(root)
+    return ui_test_findings(root) + script_findings(root) + list_findings(root)
 
 
 def main() -> int:

@@ -48,8 +48,9 @@ or off moves the app to another container, so the data seems gone.
 Device-wide, in the device's suite (`<bundle id>.device`): the profiles
 list (`profiles.list`, `profiles.last`, `profiles.askAtLaunch`,
 `profiles.lockAfter`, `profiles.pendingDelete`, `profiles.deleted`), the paired phones' details
-and the phone remote's switches, and the block lists' fetch state
-(`blocking.listState`). The install marker and the store format numbers stay
+and the phone remote's switches, the block lists' fetch state
+(`blocking.listState`), and whether the first launch's guide to the
+remote has shown (`remoteGuide.shown`). The install marker and the store format numbers stay
 in the standard suite ([Files](#files)). The compiled block lists, catalogs
 and fetched lists in Caches are shared by every profile
 ([`engine.md`](engine.md#block-lists-and-profiles)).
