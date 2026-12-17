@@ -85,6 +85,7 @@ const en = {
   fit: 'Fit to Width',
   // Type
   tvAsks: 'The TV asks for',
+  tvAsksSearch: 'The TV asks for a search or website',
   text: 'text',
   fill: 'Fill',
   go: 'Fill and Go',

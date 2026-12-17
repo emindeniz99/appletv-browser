@@ -657,6 +657,33 @@ async function checkProfiles(page: Page) {
   check('a state without pin closes the PIN sheet', (await page.until(closed('pinSheet'), 5000)) !== null);
 }
 
+/** The TV's search screen asks for text on the phone as a page's field does (C61; new-user
+ *  walkthrough, 2026-12-17, finding 7): Type shows the prompt card, saying it is the search or a
+ *  website and naming no field, and Go from the phone opens what was typed. Read by ids: the panel
+ *  follows the Mac's language. */
+async function checkSearchPrompt(page: Page) {
+  const inToolbar = (text: string) => text.includes('focus: [toolbar.');
+  const inSearch = (text: string) => text.includes('AddressSearchController');
+  const now = await act({ t: 'ui' });
+  if (!inToolbar(now.text) && !inSearch(now.text)) await act({ t: 'key', key: 'playpause' }, inToolbar);
+  const opened = await act({ t: 'press', id: 'toolbar.address' }, inSearch);
+  await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-keyboard')).click(); return true;");
+  const card = await page.until("document.getElementById('prompt') && document.getElementById('promptText')", 8000);
+  check('the TV\'s search screen shows the prompt card on the phone, naming no field',
+    inSearch(opened.text) && card !== null && (await page.run("return !document.querySelector('#prompt b');")) === true,
+    opened.error || opened.text.split('\n')[0]);
+  const searched = `${loaderOrigin}/?searched-${Date.now()}`;
+  await page.run(`const input = document.getElementById('promptText');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(searched)});
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((done) => setTimeout(done, 100));
+    input.form.querySelector('button[type=submit]').click(); return true;`);
+  const loaded = await watcher.until((s) => s.page?.url === searched && !s.prompt, 10000);
+  check('Go from the phone opens it on the TV and the card goes', !!loaded
+    && (await page.until("!document.getElementById('prompt')", 5000)) !== null, watcher.state?.page?.url ?? 'no page');
+  await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-layers')).click(); return true;");
+}
+
 /** Favorites and bookmark files in the panel (docs/remote.md, Bookmarks on the phone), from Tabs >
  *  Favorites: Add the Page on the TV; a bookmark file in three parts (a comment pads it past one
  *  message, and a 40 KB icon the phone must strip) whose preview counts two new favourites, one
@@ -849,6 +876,8 @@ timing.section('secure transport');
     timing.section('the address from the phone');
     await phoneGroup('the address from the phone', () => checkEditAddress({ page, watcher, check, origin: loaderOrigin }));
     await phoneGroup('site CSS that loads an address', () => checkSiteCSSRefusal({ watcher, check }));
+    timing.section('the search screen from the phone');
+    await phoneGroup('the search screen from the phone', () => checkSearchPrompt(page));
     if (!quick) {
       timing.section('the Library');
       await phoneGroup('the Library', () => checkLibrary({ page, watcher, check, origin: loaderOrigin }));

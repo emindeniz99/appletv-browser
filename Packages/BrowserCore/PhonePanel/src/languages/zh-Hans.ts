@@ -68,6 +68,7 @@ const zhHans: Record<Key, Text> = {
   "zoomReset": "缩放{0}，轻点恢复100%",
   "fit": "适合宽度",
   "tvAsks": "Apple TV请求输入",
+  "tvAsksSearch": "Apple TV请求输入搜索内容或网站",
   "text": "文本",
   "fill": "填写",
   "go": "填写并前往",

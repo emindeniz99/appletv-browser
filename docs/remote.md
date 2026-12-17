@@ -659,7 +659,14 @@ three directions of the
   Width (with its label beside the icon, owner 2026-11-08).
 - **Type:** the TV's prompt when it asks (a password field for a secure
   one; Fill and Fill and Go), an address or search with Open and Open in
-  New Tab, and the favorites.
+  New Tab, and the favorites. The TV's search screen counts as a prompt
+  ("The TV asks for a search or website"): Fill puts the text in its
+  field, where the TV's suggestions follow it, and Fill and Go searches
+  or opens it as Return on the TV would. The state marks it `search`, with
+  no title and never what the field holds. Before 2026-12-18 the screen
+  said to type on the phone while the phone showed only its own address
+  box
+  ([C61](roadmap/candidates/c61-phone-types-into-tv-search.md)).
 - **The favorites are the start page's:** the ones its shelf shows (the
   first two rows, `StartPageShelf.shownFavorites`), in its order, each with
   the tile's title and the tile the TV draws without an icon: the letter
@@ -844,7 +851,7 @@ Phone to TV (`t`), over either transport:
 | `d` | | the second click of a double click (`detail` 2) |
 | `open` | `text`, `newTab` | an address or a search, in the tab on screen or a new one; the TV's sidebar and toolbar close over it, as for a page chosen on the TV |
 | `open` | `share: true`, `text`, `newTab` (default true) | a link from Open on TV: only an `http` or `https` address; answered with a notice ([Shared links](#shared-links)) |
-| `type` | `text`, `submit` | fills the TV's open text prompt; `submit` presses its Go button |
+| `type` | `text`, `submit` | fills the TV's open text prompt or search screen; `submit` presses its Go button, or Return on the search screen |
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |
 | `fav` | `id` | opens a favorite in the tab on screen |
 | `fav` | `op`: `add`; `rename` with `id` and `title` (1 to 200 characters once white space is collapsed); `move` with `id` and `to` (0 to 10,000, a place among the favourites); `delete` with `id` | changes the active profile's favourites ([Bookmarks on the phone](#bookmarks-on-the-phone)); the panel sends `add` and `move`, the Library's Edit and Delete replaced `rename` and `delete` |

@@ -68,6 +68,7 @@ const ptBR: Record<Key, Text> = {
   "zoomReset": "Zoom {0}, toque para 100%",
   "fit": "Ajustar à Largura",
   "tvAsks": "A Apple TV pede",
+  "tvAsksSearch": "A Apple TV pede uma busca ou um site",
   "text": "texto",
   "fill": "Preencher",
   "go": "Preencher e Ir",

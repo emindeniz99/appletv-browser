@@ -68,6 +68,7 @@ const nl: Record<Key, Text> = {
   "zoomReset": "Zoom {0}, tik voor 100%",
   "fit": "Maak schermbreed",
   "tvAsks": "De Apple TV vraagt om",
+  "tvAsksSearch": "De Apple TV vraagt om een zoekopdracht of website",
   "text": "tekst",
   "fill": "Vul in",
   "go": "Vul in en ga",

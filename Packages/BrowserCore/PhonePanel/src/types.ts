@@ -94,6 +94,8 @@ export interface Favorite {
 export interface Prompt {
   title?: string | null;
   secure: boolean;
+  /** The TV's search screen: what is filled in goes into its field, and Fill and Go searches or opens it. */
+  search?: boolean;
 }
 
 export interface Media {

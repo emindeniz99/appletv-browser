@@ -32,7 +32,7 @@ export interface State extends Message {
   tabs: Tab[];
   /** The start page's favourites (StartPageShelf.shownFavorites), each with the tile the TV draws. */
   favorites: { id: string; title: string; url: string; letter?: string; color: string; darkInk: boolean }[];
-  prompt?: { title?: string; secure: boolean };
+  prompt?: { title?: string; secure: boolean; search?: boolean };
   media?: { title?: string; playing: boolean; time: number; duration?: number; rate: number; native: boolean };
   site?: { name?: string; isPrivate: boolean; zoom: number; settings: SiteSetting[]; actions: Record<string, boolean> };
   screen?: Screen;

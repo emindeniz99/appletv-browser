@@ -68,6 +68,7 @@ const tr: Record<Key, Text> = {
   "zoomReset": "Yakınlaştırma {0}, %100 için dokunun",
   "fit": "Genişliğe Sığdır",
   "tvAsks": "TV şunu istiyor:",
+  "tvAsksSearch": "TV bir arama veya web sitesi istiyor",
   "text": "metin",
   "fill": "Doldur",
   "go": "Doldur ve Git",

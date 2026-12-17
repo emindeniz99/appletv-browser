@@ -914,10 +914,14 @@ final class PhoneRemote {
                 browser.pageChosen()
             }
         case .type(let text, let submit):
-            guard let entry = browser.presentedViewController as? PageEntryViewController else {
-                return notice("no-prompt", to: client)
+            // A page's field asks, or the search screen is open (C61).
+            if let entry = browser.presentedViewController as? PageEntryViewController {
+                entry.fillFromRemote(text, submit: submit)
+            } else if let search = browser.presentedViewController as? AddressSearchController {
+                search.fillFromRemote(text, submit: submit)
+            } else {
+                notice("no-prompt", to: client)
             }
-            entry.fillFromRemote(text, submit: submit)
         case .selectTab(let id):
             guard let tab = normalTab(id, in: browser) else { return notice("tab-gone", to: client) }
             browser.tabManager.select(tab)
@@ -1403,6 +1407,11 @@ final class PhoneRemote {
         guard phones > 0, let server, let browser else { return }
         let manager = browser.tabManager
         let entry = browser.presentedViewController as? PageEntryViewController
+        // The search screen asks for text as a page's field does; only that it is open goes out.
+        let prompt: RemoteState.Prompt? =
+            entry.map { RemoteState.Prompt(title: $0.remoteDescription.title, secure: $0.remoteDescription.secure) }
+            ?? (browser.presentedViewController is AddressSearchController
+                ? RemoteState.Prompt(title: nil, secure: false, search: true) : nil)
         var state = RemoteState.make(
             tabs: manager.tabs.map { tab in
                 // The tile the TV draws for the tab's site, as for a favourite; none on the start page.
@@ -1418,7 +1427,7 @@ final class PhoneRemote {
                     id: $0.id, title: $0.tileTitle, url: $0.url, letter: tile.letter, color: tile.color,
                     darkInk: tile.darkInk)
             },
-            prompt: entry?.remoteDescription, media: currentMedia(browser), site: PhonePage.state(browser),
+            prompt: prompt, media: currentMedia(browser), site: PhonePage.state(browser),
             screen: screen.current, profile: Self.activeProfile, profiles: Self.switchableProfiles,
             pin: Self.pinPad, locked: ProfileLockState.isLocked)
         state.network = network.rawValue

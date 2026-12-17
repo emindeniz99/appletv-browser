@@ -924,6 +924,29 @@ check('press on something not on screen says so', /^nothing on screen/.test(repl
 reply = await act({ t: 'key', key: 'menu' }, onPage);
 check('key menu closes the panel', onPage(reply.text), reply.text.split('\n')[0]);
 
+timing.section('search screen');
+// The TV's search screen takes the phone's text as a page's field does (C61; new-user walkthrough,
+// 2026-12-17, finding 7). It said "Type on your phone" while the phone had no prompt and its text
+// reached the field only through Open, which closed the screen. Now the state calls it a search
+// prompt, Fill puts the text in its field, and Fill and Go opens it as Return on the TV would.
+const inSearch = (text: string) => text.includes('AddressSearchController');
+await raiseToolbar();
+reply = await act({ t: 'press', id: 'toolbar.address' }, inSearch);
+state = await agent.until((s) => !!s.prompt?.search, 5000);
+check('the search screen reaches the phone as a search prompt, with no title',
+  inSearch(reply.text) && !!state && !state.prompt?.title && !state.prompt?.secure,
+  `${reply.error || reply.text.split('\n')[0]}; ${JSON.stringify(agent.state?.prompt)}`);
+const searched = `${pageURL}#searched`;
+agent.send({ t: 'type', text: searched, submit: false });
+reply = await act({ t: 'ui', all: true }, (text) => text.includes(searched));
+check('Fill from the phone puts its text in the search field, and the screen stays open',
+  inSearch(reply.text) && reply.text.includes(searched), reply.error || reply.text.split('\n')[0]);
+agent.send({ t: 'type', text: searched, submit: true });
+state = await agent.until((s) => s.page?.url === searched && !s.prompt, 10000);
+reply = await act({ t: 'ui' }, onPage);
+check('Fill and Go from the phone opens it and closes the search screen', !!state && onPage(reply.text),
+  `${agent.state?.page?.url}; ${reply.text.split('\n')[0]}`);
+
 timing.section('held menu');
 // All Tabs closes a tab through a held Select's menu, which a phone cannot do: it lists each card's
 // actions as rows under it (docs/remote.md, The screen list) and presses one by its place. With 20

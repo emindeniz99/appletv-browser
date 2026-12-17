@@ -14,7 +14,9 @@
 //  (seen with a breakpoint on -[UISearchBar setText:], 2026-11-07). A local keyboard hides that,
 //  but the iPhone's Apple TV keyboard edits the field through a remote text session: each write
 //  pushed the older text to the phone, deleting what had just been typed there, and keystrokes
-//  still in flight were lost (docs/bugs/2026-11-07-iphone-typing-loses-characters.md).
+//  still in flight were lost (docs/bugs/2026-11-07-iphone-typing-loses-characters.md). The one
+//  write left is the phone remote's Fill (`fillFromRemote`): once, when the user sends it, never
+//  on an update.
 //
 
 import BrowserCore
@@ -85,6 +87,14 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
         let trimmed = (searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { onSubmit(trimmed) }
+    }
+
+    /// The phone remote's text (docs/remote.md, The panel; C61): it replaces the field's text, so
+    /// the results follow it, and with `submit` it is searched or opened as Return would.
+    func fillFromRemote(_ text: String, submit: Bool) {
+        searchController.searchBar.text = text
+        if query.text != text { query.text = text }
+        if submit { searchBarSearchButtonClicked(searchController.searchBar) }
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
