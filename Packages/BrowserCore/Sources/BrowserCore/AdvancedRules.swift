@@ -49,8 +49,10 @@ public struct AdvancedRules: Equatable, Sendable {
 /// AdGuard's scriptlet library as its `scriptlets.corelibs.json` ships it: each scriptlet's
 /// function source under all of its names (`json-prune`, `ubo-json-prune.js`, …).
 public struct ScriptletLibrary: Sendable {
-    /// Scriptlets the app leaves out: `google-ima3-dai` fetches from Google's ad hosts by itself.
-    public static let excluded: Set<String> = ["google-ima3-dai"]
+    /// Scriptlets the app leaves out because they fetch by themselves: `google-ima3-dai` from
+    /// Google's ad hosts, `cxense` from cxense.com and the image hosts of its recommendations
+    /// (docs/audits/2026-12-16-scriptlets-3.0.0.md). `ScriptletNetworkTests` fails on the next one.
+    public static let excluded: Set<String> = ["google-ima3-dai", "cxense"]
 
     public let version: String
     private let functions: [String: String]
