@@ -1,0 +1,8 @@
+# The merge gate's UI smoke cases (scripts/merge-gate.sh --ui-smoke, docs/testing.md#merging-a-branch).
+# One per line: <Class>/<test>, then `#` and why it is here. The gate reads this file from the
+# merged tree, so a branch that renames a case renames it here too. Keep the whole run under about
+# 3 minutes; a long case belongs in the milestone check. scripts/gate/ui-smoke-step.test.mts
+# checks that every case exists and has a reason.
+PageIsolationTests/testThePageFindsNoNameOfTheBrowsersStartScript # no name, handler or replaced built-in of the browser's in the page's world, blocking off
+PageIsolationTests/testThePageFindsNoNameOfTheBrowsersStartScriptWithBlockingOn # the same with the block lists' scriptlets; it failed on main for a day from 2026-12-16
+PageIsolationTests/testTheNativePlayerLeavesNoTraceOnThePagesVideo # the video shim and the native player leave nothing on a page's video

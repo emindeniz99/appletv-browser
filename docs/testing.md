@@ -53,7 +53,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
 | `mise run smoke -- --sim <udid>` | the site smoke corpus in your own simulator ([Site smoke corpus](#site-smoke-corpus)) |
-| `mise run gate -- <branch> [--install] [--e2e]` | merges a branch into main only after lint, a Release device build and every package test pass, with `--e2e` also the phone remote's quick tier in a simulator ([Merging a branch](#merging-a-branch)) |
+| `mise run gate -- <branch> [--install] [--e2e] [--ui-smoke]` | merges a branch into main only after lint, a Release device build and every package test pass, with `--e2e` also the phone remote's quick tier in a simulator, with `--ui-smoke` the UI test cases in `scripts/gate/ui-smoke.txt` ([Merging a branch](#merging-a-branch)) |
 
 Tasks run from the repository root, so relative paths in their arguments
 start there.
@@ -364,14 +364,51 @@ the first errors. With `--e2e` the Release simulator build is a
 `build-for-testing` instead, which compiles the UI tests as well, and the
 Debug job is skipped.
 
-Since the UI tests do not run there, what the browser's scripts replace in
-the page's world is checked by a package test the gate does run:
+Without `--ui-smoke` (below) the UI tests do not run there, so what the
+browser's scripts replace in the page's world is also checked by a package
+test the gate always runs:
 `PageWorldScriptsTests` runs the page-world scripts as the app injects them
 (`PageWorldScripts`) against stand-ins of WebKit's prototypes and fails on
 any built-in they replace that is not on its allowed list, each entry with
 its reason. On 2026-12-16 the subtitle hook's four readers reached main
 past the gate, and only `PageIsolationTests` noticed
 ([`2026-12-17-fetched-subtitle-hooks-on-every-page.md`](bugs/2026-12-17-fetched-subtitle-hooks-on-every-page.md)).
+
+**`--ui-smoke` runs a few UI tests.** Add it for a branch that touches the
+page-world scripts (`PageWorldScripts`, userscripts), a page's windows
+(`window.open`, pop-ups) or the video shim. After the builds, and before
+the e2e checks when `--e2e` is given too, the gate claims a simulator from
+[the pool](#the-simulator-pool) and runs the cases in
+`scripts/gate/ui-smoke.txt`, one per line with its reason. They run on
+the gate's own UI test build, the Debug one or with `--e2e` the Release
+simulator build, so nothing is built twice: the merged tree's
+`scripts/ui/only.sh --derived-data <dir>` runs them with
+`test-without-building`, each class on a fresh install with the merged
+tree's test server. A case counts only on its own `passed` line, so a
+renamed case that runs nothing stops the gate (`these cases did not
+run`), and `scripts/gate/ui-smoke-step.test.mts` checks that every listed
+case exists. The step is `scripts/gate/ui-smoke-step.sh`, this checkout's
+copy; the list comes from the merged tree, so a branch that renames a case
+renames it there too. The pool needs devlock, so without it the gate
+stops before it merges. A docs-only merge skips the smoke. Log:
+`merge-logs/ui-smoke.log`.
+
+A failure is judged as the e2e step's is, by the load during the run
+(below). With the load under the limit throughout it stops the gate
+before the push. While the load reached the limit, the step keeps the log,
+releases the simulator, waits for a quiet Mac (at most 15 minutes), and
+runs the failed cases once more. A pass then lets the merge through, and
+the gate prints `UI smoke passed on the second run` with the cases that
+failed the first time, so a flaky pass stays visible. A second failure
+stops the gate.
+
+Measured on 2026-12-17, three cases, no quiet Mac that day: in a gate run
+(throwaway clone, local origin) the step took 229 s at a load of 350 to
+511. Of that, the claim took about 90 s to slim and boot a shut-down pool
+simulator, xcodebuild's run 136 s, the tests 39 s. Run alone again on the
+same build with the simulator still booted, it took 103 s at a load
+falling from 155 to 48 (tests 26 s). Expect about 2 minutes when a pool
+simulator is booted, and a minute or two more when one has to boot.
 
 Measured on 2026-11-15 (load average 45 to 140, other agents building), in
 a throwaway clone with a local origin and its own `WB_WORK_ROOT` sharing

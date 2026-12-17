@@ -1,9 +1,10 @@
 #!/bin/bash
 # Only the named UI test classes or tests, in your simulator (docs/testing.md#iterating-on-a-change):
-#   mise run ui:only -- --sim <udid> [--build] [--release] <Class>[/<test>] ...
+#   mise run ui:only -- --sim <udid> [--build] [--release] [--derived-data <dir>] <Class>[/<test>] ...
 # The first run in a checkout, and every run with --build, builds the app and the UI tests for that
 # one simulator (Debug unless --release) through scripts/xcodebuild.sh under the xcode-build lock,
-# into $WB_WORK_ROOT/DerivedData/<checkout folder>. Other runs only run the tests
+# into $WB_WORK_ROOT/DerivedData/<checkout folder>, or <dir> with --derived-data (the merge gate's
+# --ui-smoke runs on the gate's own UI test build that way). Other runs only run the tests
 # (test-without-building, under the native-tests lock): pass --build after changing the app or
 # the tests. The script starts this checkout's test server on a free port for the run, passes it
 # as TEST_RUNNER_WB_SERVER, and stops it afterwards (unless TEST_RUNNER_WB_SERVER is already set).
@@ -21,7 +22,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=${WB_WORK_ROOT:-$root/build}
 derived="$work/DerivedData/$(basename "$root")"
-usage="usage: mise run ui:only -- --sim <udid> [--build] [--release] [--keep-install] <Class>[/<test>] ..."
+usage="usage: mise run ui:only -- --sim <udid> [--build] [--release] [--keep-install] [--derived-data <dir>] <Class>[/<test>] ..."
 
 sim=""
 build=0
@@ -35,6 +36,7 @@ while [ $# -gt 0 ]; do
     --build) build=1 ;;
     --release) config=Release ;;
     --keep-install) fresh=0 ;;
+    --derived-data) derived=$2; shift ;;
     -*) echo "unknown option: $1" >&2; echo "$usage" >&2; exit 2 ;;
     *)
         only+=("$1")
