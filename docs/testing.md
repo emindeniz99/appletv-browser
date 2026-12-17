@@ -358,6 +358,15 @@ the first errors. With `--e2e` the Release simulator build is a
 `build-for-testing` instead, which compiles the UI tests as well, and the
 Debug job is skipped.
 
+Since the UI tests do not run there, what the browser's scripts replace in
+the page's world is checked by a package test the gate does run:
+`PageWorldScriptsTests` runs the page-world scripts as the app injects them
+(`PageWorldScripts`) against stand-ins of WebKit's prototypes and fails on
+any built-in they replace that is not on its allowed list, each entry with
+its reason. On 2026-12-16 the subtitle hook's four readers reached main
+past the gate, and only `PageIsolationTests` noticed
+([`2026-12-17-fetched-subtitle-hooks-on-every-page.md`](bugs/2026-12-17-fetched-subtitle-hooks-on-every-page.md)).
+
 Measured on 2026-11-15 (load average 45 to 140, other agents building), in
 a throwaway clone with a local origin and its own `WB_WORK_ROOT` sharing
 the compile cache: a branch that put the broken call back failed after
