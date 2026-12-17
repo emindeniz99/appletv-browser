@@ -62,26 +62,33 @@ nonisolated final class SmartFocusTests: XCTestCase {
     /// screen's middle band, and the page scrolls just enough to bring the ring into it. At 100%
     /// the page fits the screen and cannot scroll at all, so a check that it stayed at 0 tested
     /// nothing there and only failed at a larger zoom.
+    ///
+    /// Each move asks the page for its elements, one move at a time, and the app keeps at most two
+    /// arrows that come meanwhile (`moveLinkFocus`). So the test waits for each press's move
+    /// before the next, and judges the hold by how far it went, not how fast: fourteen presses
+    /// 0.4 s apart, then "past Item 18 after two seconds of holding", passed alone and failed once
+    /// in a full UI run on a loaded Mac (2026-12-17).
     @MainActor
     func testLongListInAPanelScrollsWithTheRing() {
         let app = launch(page: "/links?kind=list")
         XCTAssertTrue(press(.up, app, until: ["Item 1"], presses: 30), "Up never reached Item 1")
-        for _ in 0..<14 {
+        for item in 2...15 {
             XCUIRemote.shared.press(.down)
-            Thread.sleep(forTimeInterval: 0.4)
+            expectRing(app, "Item \(item)", "Down from Item \(item - 1)", timeout: 20)
         }
-        expectRing(app, "Item 15", "fourteen presses down from Item 1")
         expectRingInMiddleBand(app, "on Item 15")
         let state = pageState(app)
         XCTAssertGreaterThan(state.list, 0, "the panel did not scroll with the ring (the page scrolled \(state.page))")
         expectPageFocus(app)
-        XCUIRemote.shared.press(.down, forDuration: 2)
-        Thread.sleep(forTimeInterval: 1)
-        let held = itemNumber(ringLabel(app))
-        XCTAssertGreaterThan(held, 18, "holding Down for two seconds moved the ring too little: Item \(held)")
+        // A press moves one item; held, Down moves on after `linkRepeatDelay`, as often as the page
+        // answers. A busy Mac gets fewer moves; only a first move slower than the hold gets one.
+        XCUIRemote.shared.press(.down, forDuration: 3)
+        let held = itemNumber(settledRingLabel(app))
+        XCTAssertGreaterThan(held, 16, "holding Down moved the ring no further than one press: Item \(held)")
         XCUIRemote.shared.press(.select)
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertEqual(pageState(app).clicked, "item-\(held)", "Select did not click the ringed item")
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "clicked=item-\(held) ", timeout: 20),
+            "Select did not click the ringed item (Item \(held)): \(ToolbarPath.pageTitle(app))")
     }
 
     /// A text field opens the TV keyboard's prompt, as a click with the pointer does, and the
@@ -592,13 +599,32 @@ nonisolated final class SmartFocusTests: XCTestCase {
         return false
     }
 
+    /// The ring's label once it has stopped moving: the same for a second, read every quarter
+    /// second, for at most 20 s (a held arrow's last move can still be on its way after the release).
+    @MainActor
+    private func settledRingLabel(_ app: XCUIApplication) -> String {
+        var label = ringLabel(app)
+        var since = Date()
+        let deadline = Date().addingTimeInterval(20)
+        while Date() < deadline && Date().timeIntervalSince(since) < 1 {
+            Thread.sleep(forTimeInterval: 0.25)
+            let now = ringLabel(app)
+            if now != label {
+                label = now
+                since = Date()
+            }
+        }
+        return label
+    }
+
     @MainActor
     private func expectRing(
-        _ app: XCUIApplication, _ label: String, _ what: String, file: StaticString = #filePath, line: UInt = #line
+        _ app: XCUIApplication, _ label: String, _ what: String, timeout: TimeInterval = 3,
+        file: StaticString = #filePath, line: UInt = #line
     ) {
         let ring = app.descendants(matching: .any)["browser.linkRing"]
         let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: ring)
-        let result = XCTWaiter().wait(for: [match], timeout: 3)
+        let result = XCTWaiter().wait(for: [match], timeout: timeout)
         XCTAssertEqual(
             result, .completed, "\(what): the ring is on '\(ringLabel(app))', not '\(label)'", file: file, line: line)
     }
