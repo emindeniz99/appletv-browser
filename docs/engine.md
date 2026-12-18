@@ -4075,10 +4075,13 @@ the engine's host is on the list; search suggestions are off while it is
 not (`BrowserSettings.allowsSearch`).
 
 **The lock.** Turning the switch on asks nothing. While it is on,
-turning it off and opening the list ask for the profile's PIN, or the
-owner profile's when the profile has none (`AllowedSitesGate`), on the
-profile PIN pad ("Change Allowed Websites"). Without either PIN nothing
-is asked: the lock is only as strong as the PINs. The phone asks for the
+turning it off and opening the list ask for the owner profile's PIN
+whenever the owner has one, so a child who knows their own profile's PIN
+cannot take the fence down. Only while the owner has no PIN do they ask
+for the profile's own (`AllowedSitesGate`). Both go through the profile
+PIN pad ("Change Allowed Websites"), and the setting's footer names the
+profile whose PIN it asks for. Without either PIN nothing is asked: the
+lock is only as strong as the PINs. The phone asks for the
 same PIN through the profiles' round trip
 ([`remote.md`](remote.md#settings-on-the-phone)).
 

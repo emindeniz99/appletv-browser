@@ -817,8 +817,9 @@ It is a household control, as a PIN is a household lock:
   writes it: scheme, host and path, never the query, and nothing in a
   private tab.
 - While the switch is on, turning it off or changing the list asks for
-  the profile's PIN, or the owner profile's when the profile has none.
-  Without a PIN on either, anyone at the TV can change it.
+  the owner profile's PIN, and for the profile's own only while the owner
+  has none. The footer names whose PIN it asks for. Without a PIN on
+  either, anyone at the TV can change it.
 - Guest is outside the fence: it has its own settings, no PIN, and the
   picker always offers it.
 - The list is a setting of the profile, stored and synced with its other

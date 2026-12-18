@@ -37,7 +37,7 @@ a fourth list costs.
 - `ThirdPartyRulesTests`, `VideoHostInferenceTests`,
   `SitePreferencesThirdPartyTests`, `ThirdPartyBlockedLoadsTests` and the
   updated `WebsiteKindTests` in BrowserCore, with the rest of the filter
-  below: 96 tests passed.
+  below: 97 tests passed.
   `mise run test:only -- 'SiteRules|AllowedSites|NavigationRules|ThirdParty|VideoHost|SitePreferences|WebsiteSettings|WebsiteKind|LibraryEdits|SettingsCatalog|SiteSetting|RemoteCommand|SettingsCommand|PanelStrings|SettingsNotice'`.
 - UI tests in the tvOS 27.2 simulator (`SiteRulesTests`): Block stops the
   picture, script, fetch and playlist that `/third-party` loads from the

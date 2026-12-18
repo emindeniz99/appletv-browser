@@ -20,38 +20,47 @@ the check won.
 - **Search** opens only when its engine's host is on the list;
   suggestions are off while it is not.
 - **The lock.** Turning it on asks nothing. While it is on, turning it
-  off and opening the list ask for the profile's PIN, or the owner
-  profile's when the profile has none, on the profile PIN pad ("Change
-  Allowed Websites"). With no PIN on either, nothing is asked.
+  off and opening the list ask for the owner profile's PIN whenever the
+  owner has one, and for the profile's own only while the owner has none,
+  on the profile PIN pad ("Change Allowed Websites"). The footer names
+  whose PIN it asks for. With no PIN on either, nothing is asked.
 - **The phone** has both on its Settings page, under Privacy. A change
   that needs the lock asks for the PIN on the phone through the profiles'
   round trip, then goes through and answers "Saved".
-- Fifteen new strings on the TV and one on the phone, in all twelve
+- Eighteen new strings on the TV and one on the phone, in all twelve
   languages.
 
-Known gaps, written in the docs: Guest is outside the fence (it has its
-own settings, no PIN, and the picker always offers it), and a child who
-knows their own profile's PIN can change its list.
+Known gap, written in the docs: Guest is outside the fence (it has its
+own settings, no PIN, and the picker always offers it). The first build
+asked for the profile's own PIN before the owner's, so a child who knew
+their own PIN could change the list; the owner's PIN now comes first.
 
 ## Checked
 
 - `AllowedSitesTests`, `NavigationRulesTests`, `AllowedSitesGateTests`
   and `SettingsCatalogTests` in BrowserCore (host, subdomain, look-alike
-  hosts, scheme, port, `www.`, refused entries; which PIN locks it), in
-  the run of 96 tests listed in
+  hosts, scheme, port, `www.`, refused entries; the owner's PIN before
+  the profile's own), in the run of 97 tests listed in
   [the C26 note](2026-12-18-third-party-requests.md#checked).
 - UI tests in the tvOS 27.2 simulator (`SiteRulesTests`): with only
   127.0.0.1 listed, `/allowed-sites` opens and its link to the server's
   other name shows the blocked screen with Go Back and Edit Address,
   without Reload or Allow, and the server never gets the request; with
-  the switch off the same link opens.
+  the switch off the same link opens. `ProfileTests`'
+  `testAllowedWebsitesAsksForTheOwnersPINOverTheProfilesOwn`: with a PIN
+  on the owner and on a test profile, the pad names the owner, the test
+  profile's own PIN is refused, and the owner's turns the switch off.
+  tvOS leaves the footer's text out of the accessibility tree, so the
+  footer ("asks for the PIN of Me, the owner profile") was checked on the
+  test's screen recording, not by the test.
 - `mise run e2e:quick`: the phone turns the switch on with a list, opens a
   listed page, and its Open of another site never reaches the server and
   is logged as refused; the phone turns it off again.
 - `mise run lint` and a Debug `build:sim`.
 
-Not checked: the PIN pad on the TV and the phone's PIN round trip by
-hand, and anything on the Apple TV (device checklist 103).
+Not checked: the phone's PIN round trip asking for the owner's PIN (it
+calls the same `AllowedSitesGate`, untested from the phone), and anything
+on the Apple TV (device checklist 103).
 
 Commits:
 

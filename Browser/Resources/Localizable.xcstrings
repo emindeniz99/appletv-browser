@@ -41244,6 +41244,77 @@
         }
       }
     },
+    "No PIN guards it yet: give %@, the owner profile, a PIN, and turning it off will ask for it." : {
+      "comment" : "Allowed Websites Only: no profile has a PIN. The name is the owner profile's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch schützt keine PIN diese Einstellung: Gib %@, dem Eigentümerprofil, eine PIN, dann fragt das Ausschalten danach."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no lo protege ningún PIN: pon un PIN a %@, el perfil del propietario, y desactivarlo lo pedirá."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun code ne le protège encore : donnez un code à %@, le profil du propriétaire, et le désactiver le demandera."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun PIN lo protegge ancora: assegna un PIN a %@, il profilo del proprietario, e disattivarlo lo chiederà."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだPINで保護されていません：所有者のプロファイルである%@にPINを設定すると、オフにするときにPINが求められます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 PIN으로 보호되지 않습니다. 소유자 프로필인 %@에 PIN을 설정하면 끌 때 PIN을 요청합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen pincode beschermt dit: geef %@, het profiel van de eigenaar, een pincode, dan vraagt uitschakelen erom."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum PIN protege isso ainda: defina um PIN para %@, o perfil do proprietário, e desativar vai pedi-lo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока его не защищает ни один PIN-код: задайте PIN-код для %@, профиля владельца, и выключение будет его запрашивать."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz bir PIN korumuyor: sahip profili olan %@ için bir PIN belirleyin, kapatırken PIN sorulsun."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前没有 PIN 保护：为所有者个人资料“%@”设置 PIN 后，关闭时会要求输入该 PIN。"
+          }
+        }
+      }
+    },
     "No Saved Pages" : {
       "localizations" : {
         "de" : {
@@ -74244,72 +74315,72 @@
         }
       }
     },
-    "This profile's tabs open only the websites on the list, private tabs too. While it is on, the profile's PIN, or the owner's, is needed to change it." : {
+    "This profile's tabs open only the websites on the list, private tabs too." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Tabs dieses Profils öffnen nur die Websites auf der Liste, auch private Tabs. Solange es an ist, braucht eine Änderung die PIN des Profils oder die des Besitzers."
+            "value" : "Die Tabs dieses Profils öffnen nur die Websites auf der Liste, auch private Tabs."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las pestañas de este perfil abren solo los sitios web de la lista, también las privadas. Mientras esté activado, cambiarlo pide el PIN del perfil o el del propietario."
+            "value" : "Las pestañas de este perfil solo abren los sitios web de la lista, también las privadas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les onglets de ce profil n'ouvrent que les sites web de la liste, onglets privés compris. Tant que c'est activé, le PIN du profil, ou celui du propriétaire, est requis pour le modifier."
+            "value" : "Les onglets de ce profil n’ouvrent que les sites web de la liste, onglets privés compris."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I pannelli di questo profilo aprono solo i siti web dell'elenco, anche quelli privati. Finché è attivo, per cambiarlo serve il PIN del profilo o quello del proprietario."
+            "value" : "I pannelli di questo profilo aprono solo i siti web dell’elenco, anche quelli privati."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このプロフィールのタブは、プライベートタブも含め、リストにあるウェブサイトだけを開きます。オンの間は、変更にプロフィールまたはオーナーのPINが必要です。"
+            "value" : "このプロファイルのタブは、プライベートタブも含め、リストにあるWebサイトだけを開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 프로필의 탭은 개인정보 보호 탭을 포함해 목록에 있는 웹사이트만 엽니다. 켜져 있는 동안 변경하려면 프로필 또는 소유자의 PIN이 필요합니다."
+            "value" : "이 프로필의 탭은 개인 정보 보호 탭을 포함해 목록에 있는 웹 사이트만 엽니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De tabbladen van dit profiel openen alleen de websites op de lijst, ook privétabbladen. Zolang het aan staat, is de pincode van het profiel of die van de eigenaar nodig om het te wijzigen."
+            "value" : "De tabbladen van dit profiel openen alleen de websites op de lijst, ook privétabbladen."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As abas deste perfil abrem só os sites da lista, inclusive as privadas. Enquanto estiver ativado, alterar pede o PIN do perfil ou o do dono."
+            "value" : "As abas deste perfil abrem apenas os sites da lista, inclusive as abas privadas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вкладки этого профиля, и частные тоже, открывают только сайты из списка. Пока параметр включён, для изменения нужен PIN профиля или владельца."
+            "value" : "Вкладки этого профиля открывают только веб-сайты из списка, частные вкладки тоже."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu profilin sekmeleri, özel sekmeler de, yalnızca listedeki web sitelerini açar. Açıkken değiştirmek için profilin PIN'i ya da sahibinin PIN'i gerekir."
+            "value" : "Bu profilin sekmeleri, özel sekmeler de, yalnızca listedeki web sitelerini açar."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此个人资料的标签页（包括无痕浏览标签页）只打开列表中的网站。打开期间，更改需要此个人资料或所有者的 PIN。"
+            "value" : "此个人资料的标签页（包括无痕浏览标签页）只打开列表中的网站。"
           }
         }
       }
@@ -81505,6 +81576,148 @@
         }
       }
     },
+    "While it is on, turning it off or changing the list asks for the PIN of %@, the owner profile." : {
+      "comment" : "Allowed Websites Only: whose PIN guards it. The name is the owner profile's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange sie aktiv ist, fragen Ausschalten und Ändern der Liste nach der PIN von %@, dem Eigentümerprofil."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras está activado, desactivarlo o cambiar la lista pide el PIN de %@, el perfil del propietario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant qu’il est activé, le désactiver ou modifier la liste demande le code de %@, le profil du propriétaire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché è attivo, disattivarlo o modificare l’elenco chiede il PIN di %@, il profilo del proprietario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンの間は、オフにするときやリストを変更するときに、所有者のプロファイルである%@のPINが求められます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜져 있는 동안 끄거나 목록을 변경하려면 소유자 프로필인 %@의 PIN이 필요합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zolang het aan staat, vragen uitschakelen en de lijst wijzigen om de pincode van %@, het profiel van de eigenaar."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto estiver ativado, desativar ou alterar a lista pede o PIN de %@, o perfil do proprietário."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока функция включена, для выключения или изменения списка нужен PIN-код %@, профиля владельца."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açıkken kapatmak ya da listeyi değiştirmek, sahip profili olan %@ adlı profilin PIN'ini ister."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开期间，关闭此功能或更改列表需要所有者个人资料“%@”的 PIN。"
+          }
+        }
+      }
+    },
+    "While it is on, turning it off or changing the list asks for this profile's PIN, because %@, the owner profile, has none." : {
+      "comment" : "Allowed Websites Only: whose PIN guards it. The name is the owner profile's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange sie aktiv ist, fragen Ausschalten und Ändern der Liste nach der PIN dieses Profils, da %@, das Eigentümerprofil, keine hat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras está activado, desactivarlo o cambiar la lista pide el PIN de este perfil, porque %@, el perfil del propietario, no tiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant qu’il est activé, le désactiver ou modifier la liste demande le code de ce profil, car %@, le profil du propriétaire, n’en a pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché è attivo, disattivarlo o modificare l’elenco chiede il PIN di questo profilo, perché %@, il profilo del proprietario, non ne ha uno."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンの間は、オフにするときやリストを変更するときに、このプロファイルのPINが求められます。所有者のプロファイルである%@にPINがないためです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜져 있는 동안 끄거나 목록을 변경하려면 이 프로필의 PIN이 필요합니다. 소유자 프로필인 %@에 PIN이 없기 때문입니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zolang het aan staat, vragen uitschakelen en de lijst wijzigen om de pincode van dit profiel, omdat %@, het profiel van de eigenaar, er geen heeft."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto estiver ativado, desativar ou alterar a lista pede o PIN deste perfil, porque %@, o perfil do proprietário, não tem um."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока функция включена, для выключения или изменения списка нужен PIN-код этого профиля, потому что у %@, профиля владельца, его нет."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açıkken kapatmak ya da listeyi değiştirmek bu profilin PIN'ini ister, çünkü sahip profili olan %@ adlı profilin PIN'i yok."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开期间，关闭此功能或更改列表需要此个人资料的 PIN，因为所有者个人资料“%@”没有 PIN。"
+          }
+        }
+      }
+    },
     "While something plays, show the toolbar; it plays on." : {
       "comment" : "Remote Controls Guide: a held Play/Pause while media plays",
       "localizations" : {
@@ -81857,72 +82070,72 @@
         }
       }
     },
-    "With it on, this profile's tabs open only the websites on the list, private tabs too, and search works only when its engine is on the list. While it is on, the profile's PIN, or the owner's, is needed to change it." : {
+    "With it on, this profile's tabs open only the websites on the list, private tabs too, and search works only when its engine is on the list." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ist es an, öffnen die Tabs dieses Profils nur die Websites auf der Liste, auch private Tabs, und die Suche geht nur, wenn ihre Suchmaschine auf der Liste steht. Solange es an ist, braucht eine Änderung die PIN des Profils oder die des Besitzers."
+            "value" : "Wenn aktiv, öffnen die Tabs dieses Profils nur die Websites auf der Liste, auch private Tabs, und die Suche funktioniert nur, wenn ihre Suchmaschine auf der Liste steht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activado, las pestañas de este perfil abren solo los sitios web de la lista, también las privadas, y la búsqueda solo funciona si su buscador está en la lista. Mientras esté activado, cambiarlo pide el PIN del perfil o el del propietario."
+            "value" : "Con esto activado, las pestañas de este perfil solo abren los sitios web de la lista, también las privadas, y la búsqueda solo funciona si su buscador está en la lista."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activé, les onglets de ce profil n'ouvrent que les sites web de la liste, onglets privés compris, et la recherche ne marche que si son moteur est dans la liste. Tant que c'est activé, le PIN du profil, ou celui du propriétaire, est requis pour le modifier."
+            "value" : "Activé, les onglets de ce profil n’ouvrent que les sites web de la liste, onglets privés compris, et la recherche ne fonctionne que si son moteur est dans la liste."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se attivo, i pannelli di questo profilo aprono solo i siti web dell'elenco, anche quelli privati, e la ricerca funziona solo se il suo motore è nell'elenco. Finché è attivo, per cambiarlo serve il PIN del profilo o quello del proprietario."
+            "value" : "Se attivo, i pannelli di questo profilo aprono solo i siti web dell’elenco, anche quelli privati, e la ricerca funziona solo se il suo motore è nell’elenco."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オンにすると、このプロフィールのタブは、プライベートタブも含め、リストにあるウェブサイトだけを開き、検索は検索エンジンがリストにあるときだけ使えます。オンの間は、変更にプロフィールまたはオーナーのPINが必要です。"
+            "value" : "オンにすると、このプロファイルのタブは、プライベートタブも含め、リストにあるWebサイトだけを開きます。検索は、その検索エンジンがリストにある場合にのみ使えます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "켜면 이 프로필의 탭은 개인정보 보호 탭을 포함해 목록에 있는 웹사이트만 열고, 검색은 검색 엔진이 목록에 있을 때만 작동합니다. 켜져 있는 동안 변경하려면 프로필 또는 소유자의 PIN이 필요합니다."
+            "value" : "켜면 이 프로필의 탭은 개인 정보 보호 탭을 포함해 목록에 있는 웹 사이트만 열고, 검색은 해당 검색 엔진이 목록에 있을 때만 작동합니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Staat het aan, dan openen de tabbladen van dit profiel alleen de websites op de lijst, ook privétabbladen, en werkt zoeken alleen als de zoekmachine op de lijst staat. Zolang het aan staat, is de pincode van het profiel of die van de eigenaar nodig om het te wijzigen."
+            "value" : "Als dit aan staat, openen de tabbladen van dit profiel alleen de websites op de lijst, ook privétabbladen, en werkt zoeken alleen als de zoekmachine op de lijst staat."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ativado, as abas deste perfil abrem só os sites da lista, inclusive as privadas, e a busca só funciona se o buscador estiver na lista. Enquanto estiver ativado, alterar pede o PIN do perfil ou o do dono."
+            "value" : "Com isso ativado, as abas deste perfil abrem apenas os sites da lista, inclusive as abas privadas, e a busca só funciona se o buscador estiver na lista."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Когда параметр включён, вкладки этого профиля, и частные тоже, открывают только сайты из списка, а поиск работает, только если его поисковая система в списке. Пока параметр включён, для изменения нужен PIN профиля или владельца."
+            "value" : "Когда функция включена, вкладки этого профиля открывают только веб-сайты из списка, частные вкладки тоже, а поиск работает, только если его поисковая система есть в списке."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Açıkken bu profilin sekmeleri, özel sekmeler de, yalnızca listedeki web sitelerini açar ve arama yalnızca motoru listedeyse çalışır. Açıkken değiştirmek için profilin PIN'i ya da sahibinin PIN'i gerekir."
+            "value" : "Açıkken bu profilin sekmeleri, özel sekmeler de, yalnızca listedeki web sitelerini açar ve arama yalnızca motoru listedeyse çalışır."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开后，此个人资料的标签页（包括无痕浏览标签页）只打开列表中的网站，且仅当搜索引擎在列表中时搜索才可用。打开期间，更改需要此个人资料或所有者的 PIN。"
+            "value" : "打开后，此个人资料的标签页（包括无痕浏览标签页）只打开列表中的网站，且仅当搜索引擎在列表中时搜索才可用。"
           }
         }
       }

@@ -522,11 +522,12 @@ setting of the profile, keeps its tabs, private ones included, on a list
 of sites ([`engine.md`](../engine.md#allowed-websites)). It reuses the
 PIN: while it is on, turning it off or changing the list shows the
 profile's pad with the title "Change Allowed Websites" (`PinPadModel`
-purpose `confirm`), for the profile's own PIN, or the owner profile's
-when the profile has none; the phone asks for the same PIN. So a child's
-profile without a PIN of its own is fenced by the owner's. A child who
-knows their own profile's PIN can change the list; give the profile no
-PIN of its own to keep the owner's lock. Guest is outside the fence.
+purpose `confirm`), for the owner profile's PIN whenever the owner has
+one, and for the profile's own only while the owner has none; the phone
+asks for the same PIN, and the setting's footer names whose. A child's
+profile is fenced by the owner's PIN, with or without a PIN of its own,
+so a child who knows their own PIN cannot change the list. Guest is
+outside the fence.
 
 ## Guest
 

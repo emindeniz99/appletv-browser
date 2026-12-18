@@ -99,7 +99,8 @@ public enum SettingID: String, Sendable, CaseIterable {
     }
 
     /// Allowed Websites Only and its list: while the switch is on, a change that loosens them asks
-    /// the phone for the profile's PIN, or the owner's (`AllowedSitesGate`), as the TV asks.
+    /// the phone for the owner profile's PIN, or the profile's own when the owner has none
+    /// (`AllowedSitesGate`), as the TV asks.
     public var isLocked: Bool { self == .allowedSitesOnly || self == .allowedSites }
 
     /// The Settings screen's row for it: its accessibility identifier after `settings.`.

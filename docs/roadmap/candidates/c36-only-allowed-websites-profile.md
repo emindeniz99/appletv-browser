@@ -47,13 +47,13 @@ subdomains; `https://example.com` admits only `https`;
 `blob:` and the app's own schemes load no website and pass.
 
 **The lock.** The profile PIN pad, with a new purpose `confirm` that
-only checks the PIN (title "Change Allowed Websites"). The profile's own
-PIN when it has one, the owner profile's otherwise
-(`AllowedSitesGate.lockProfile`). The other reading of the request,
-accepting either PIN, gives a child with a PIN of their own the same
-power, so it was not taken; neither keeps out a child who knows their own
-profile's PIN. A profile meant for a child gets no PIN of its own, and the
-owner's PIN guards its list. The phone goes through the profiles' PIN
+only checks the PIN (title "Change Allowed Websites"). The owner
+profile's PIN whenever the owner has one, the profile's own only while
+the owner has none (`AllowedSitesGate.lockProfile`); the footer names
+whose. The first build asked for the profile's own PIN first, which let a
+child who knew their own PIN take the fence down, the case the setting
+exists for; the order was turned round before merge. Accepting either
+PIN has the same hole, so it was not taken either. The phone goes through the profiles' PIN
 round trip and its five-minute grant ([`remote.md`](../../remote.md#settings-on-the-phone)).
 
 **Left open.** Guest has its own settings and no PIN, and the picker

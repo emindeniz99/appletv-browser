@@ -87,15 +87,24 @@ private func url(_ string: String) -> URL { URL(string: string)! }
     }
 }
 
-/// The list's lock: the profile's own, else the owner's, so a child's profile without a PIN is
-/// still guarded by the parent's. Turning the fence on never asks; loosening it while on does.
+/// The list's lock is the owner's whenever the owner has one: a parent fences a child's profile,
+/// and a child who knows their own PIN must not be able to take the fence down. The profile's own
+/// lock guards it only while the owner has none. Turning the fence on never asks; loosening it
+/// while on does.
 @Suite struct AllowedSitesGateTests {
-    @Test func theProfilesOwnLockComesFirstThenTheOwners() {
-        let locked: Set<String> = ["default", "kid"]
-        #expect(AllowedSitesGate.lockProfile(current: "kid", ownerID: "default", hasLock: locked.contains) == "kid")
+    @Test func theOwnersLockComesFirstEvenOverTheProfilesOwn() {
+        let both: Set<String> = ["default", "kid"]
+        #expect(AllowedSitesGate.lockProfile(current: "kid", ownerID: "default", hasLock: both.contains) == "default")
         #expect(
-            AllowedSitesGate.lockProfile(current: "teen", ownerID: "default", hasLock: locked.contains) == "default")
-        #expect(AllowedSitesGate.lockProfile(current: "teen", ownerID: "default", hasLock: { _ in false }) == nil)
+            AllowedSitesGate.lockProfile(current: "teen", ownerID: "default", hasLock: both.contains) == "default")
+        #expect(
+            AllowedSitesGate.lockProfile(current: "default", ownerID: "default", hasLock: both.contains) == "default")
+    }
+
+    @Test func theProfilesOwnLockOnlyWhileTheOwnerHasNone() {
+        let kidOnly: Set<String> = ["kid"]
+        #expect(AllowedSitesGate.lockProfile(current: "kid", ownerID: "default", hasLock: kidOnly.contains) == "kid")
+        #expect(AllowedSitesGate.lockProfile(current: "teen", ownerID: "default", hasLock: kidOnly.contains) == nil)
         #expect(AllowedSitesGate.lockProfile(current: "default", ownerID: "default", hasLock: { _ in false }) == nil)
     }
 

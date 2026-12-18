@@ -3,8 +3,8 @@
 //  Browser
 //
 //  Settings > Privacy > Allowed Websites Only (C36): the switch, the list's row, and the list's
-//  page. While the switch is on, turning it off or changing the list asks for the profile's PIN,
-//  or the owner's when the profile has none (`AllowedSitesGate`), on the same pad as a profile's
+//  page. While the switch is on, turning it off or changing the list asks for the owner profile's
+//  PIN, or the profile's own when the owner has none (`AllowedSitesGate`), on the same pad as a profile's
 //  (`PinPadView`, purpose `confirm`). Turning it on asks nothing. Rules in docs/privacy.md
 //  (Allowed websites).
 //
@@ -35,10 +35,37 @@ enum AllowedSitesLock {
             AllowedSitesGate.needsLock(
                 isOn: settings.allowedSitesOnly, turningOff: turningOff, changingList: changingList)
         else { return nil }
+        return guardingProfile()
+    }
+
+    /// The profile whose lock guards the list while it is on, whatever the change.
+    private static func guardingProfile() -> String? {
         let profiles = Profiles.shared
         return AllowedSitesGate.lockProfile(
             current: profiles.activeID, ownerID: Profile.defaultID,
             hasLock: { id in profiles.list.profile(id)?.hasPIN == true })
+    }
+
+    /// Whose PIN a change asks for, for the setting's footer and the phone's note.
+    static func note() -> String {
+        let owner = name(of: Profile.defaultID)
+        switch guardingProfile() {
+        case Profile.defaultID:
+            return String(
+                localized:
+                    "While it is on, turning it off or changing the list asks for the PIN of \(owner), the owner profile.",
+                comment: "Allowed Websites Only: whose PIN guards it. The name is the owner profile's.")
+        case .some:
+            return String(
+                localized:
+                    "While it is on, turning it off or changing the list asks for this profile's PIN, because \(owner), the owner profile, has none.",
+                comment: "Allowed Websites Only: whose PIN guards it. The name is the owner profile's.")
+        case nil:
+            return String(
+                localized:
+                    "No PIN guards it yet: give \(owner), the owner profile, a PIN, and turning it off will ask for it.",
+                comment: "Allowed Websites Only: no profile has a PIN. The name is the owner profile's.")
+        }
     }
 
     /// The name the pad shows: the profile whose lock it asks for.
@@ -88,9 +115,12 @@ struct AllowedSitesSection: View {
             .accessibilityIdentifier("settings.allowedSites")
         } footer: {
             FormNote {
-                Text(
-                    "With it on, this profile's tabs open only the websites on the list, private tabs too, and search works only when its engine is on the list. While it is on, the profile's PIN, or the owner's, is needed to change it."
-                )
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(
+                        "With it on, this profile's tabs open only the websites on the list, private tabs too, and search works only when its engine is on the list."
+                    )
+                    Text(verbatim: AllowedSitesLock.note())
+                }
             }
         }
     }

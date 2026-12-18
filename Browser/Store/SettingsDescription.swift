@@ -421,9 +421,8 @@ enum SettingsDescription {
             return toggle(
                 id, String(localized: "Allowed Websites Only"), s, \.allowedSitesOnly,
                 about: String(
-                    localized:
-                        "This profile's tabs open only the websites on the list, private tabs too. While it is on, the profile's PIN, or the owner's, is needed to change it."
-                ))
+                    localized: "This profile's tabs open only the websites on the list, private tabs too.")
+                    + " " + AllowedSitesLock.note())
         case .allowedSites:
             return Item(
                 id: id.rawValue, kind: .text, title: String(localized: "Allowed Websites"),

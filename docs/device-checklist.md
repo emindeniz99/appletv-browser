@@ -1262,15 +1262,17 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         notes, not here.
 103. **Allowed Websites Only** (2026-12-18, simulator only; about ten
      minutes; [engine.md](engine.md#allowed-websites)). In a test profile
-     with a PIN.
+     with a PIN, with a PIN on the owner profile too.
      a. Settings > Privacy: add `example.com` to Allowed Websites, turn the
         switch on. A favourite on another site shows "This Website Isn't
         Allowed" with Go Back and Edit Address; `www.example.com` opens.
      b. Typing a search shows the same screen; with the engine's host on
         the list it searches.
      c. A private tab follows the same list.
-     d. Turn the switch off: the profile's PIN pad asks, titled "Change
-        Allowed Websites". A wrong PIN leaves it on.
+     d. The footer names the owner profile. Turn the switch off: the
+        owner's PIN pad asks, titled "Change Allowed Websites". The test
+        profile's own PIN is refused and leaves it on; the owner's turns
+        it off.
      e. From the phone, Open of a site not on the list: the TV shows the
         blocked screen. On the phone's Settings page, turning the switch
         off asks for the PIN on the phone. Turn it off and delete the

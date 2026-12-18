@@ -169,3 +169,49 @@ nonisolated final class SiteRulesTests: XCTestCase {
         return nil
     }
 }
+
+extension ProfileTests {
+    /// Allowed Websites Only (C36) is how a parent fences a child's profile, so the owner's PIN
+    /// guards it even when the child's profile has a PIN of its own: turning it off refuses the
+    /// child's PIN and takes the owner's, and the pad names the owner's profile. With the
+    /// profile's own PIN first, a child who knew it could take the fence down.
+    @MainActor
+    func testAllowedWebsitesAsksForTheOwnersPINOverTheProfilesOwn() {
+        // A launch first: the first launch after an install deletes the Keychain items of profiles.
+        launch(profile: "default").terminate()
+        launch(profile: "default", arguments: ["-WBProfilePIN", "2468"]).terminate()
+        addTeardownBlock { @MainActor in
+            self.launch(profile: Self.beta, arguments: ["-WBProfilePIN", "none"]).terminate()
+            self.launch(profile: "default", arguments: ["-WBProfilePIN", "none"]).terminate()
+        }
+        let app = launch(
+            profile: Self.beta, page: "/find",
+            arguments: [
+                "-WBProfilePIN", "1357", "-settings.allowedSitesOnly", "YES", "-settings.allowedSites",
+                "(\"127.0.0.1\")",
+            ])
+        expectFocus(app, on: Self.surface, "the child's page", timeout: 15)
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "Privacy")
+        let onSwitch = NSPredicate(format: "hasFocus == true AND label == 'Allowed Websites Only'")
+        XCTAssertTrue(pressDown(app, until: onSwitch, presses: 40), "Privacy has no Allowed Websites Only")
+        // The footer names the owner too ("asks for the PIN of …, the owner profile"), but tvOS
+        // leaves this footer's text out of the accessibility tree; the pad's prompt is checked.
+        XCUIRemote.shared.press(.select)
+        let prompt = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Enter the PIN for'")).firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5), "turning it off asked for no PIN")
+        XCTAssertFalse(prompt.label.contains(Self.beta), "the pad asks for the child's own PIN: \(prompt.label)")
+        typePIN(app, "1357")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["pin.message"].waitForExistence(timeout: 5),
+            "the child's own PIN took the fence down")
+        typePIN(app, "2468")
+        let fence = app.switches["settings.allowedSitesOnly"]
+        XCTAssertTrue(fence.waitForExistence(timeout: 5), "the pad did not go back to Privacy")
+        XCTAssertTrue(
+            XCTWaiter().wait(
+                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: fence)],
+                timeout: 5) == .completed, "the owner's PIN did not turn Allowed Websites Only off")
+        app.terminate()
+    }
+}

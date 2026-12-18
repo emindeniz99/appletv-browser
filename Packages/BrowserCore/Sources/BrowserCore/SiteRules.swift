@@ -235,11 +235,12 @@ public struct AllowedSites: Equatable, Sendable {
 
 /// Who may change Allowed Websites while it is on (docs/design/profiles.md, Allowed websites).
 public enum AllowedSitesGate {
-    /// The profile whose lock guards the list: the profile's own lock, else the owner's (the
-    /// default profile's), else nil, when anyone may change it.
+    /// The profile whose lock guards the list: the owner's (the default profile's) whenever it
+    /// has one, so a child who knows their own profile's PIN cannot take the fence down; the
+    /// profile's own lock only while the owner has none; else nil, when anyone may change it.
     public static func lockProfile(current: String, ownerID: String, hasLock: (String) -> Bool) -> String? {
+        if hasLock(ownerID) { return ownerID }
         if hasLock(current) { return current }
-        if current != ownerID, hasLock(ownerID) { return ownerID }
         return nil
     }
 

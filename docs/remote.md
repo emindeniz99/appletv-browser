@@ -1519,8 +1519,8 @@ and answers a refusal with `engine-<reason>`; Add answers `engine-added`.
 **Behind a PIN.** Allowed Websites Only and Allowed Websites (Privacy,
 2026-12-18, [`engine.md`](engine.md#allowed-websites)) carry
 `"locked": true`. While the switch is on, a `set` that turns it off or
-changes the list needs the profile's PIN, or the owner profile's when the
-profile has none, as on the TV. A phone without a grant for that profile
+changes the list needs the owner profile's PIN, or the profile's own
+while the owner has none, as on the TV; the item's note names whose. A phone without a grant for that profile
 gets `{"t":"prof","op":"pin","id"}` instead of the change, and the panel
 sends the change again once the PIN is right, the same round trip as a
 profile edit ([Profiles on the phone](#profiles-on-the-phone)); the
