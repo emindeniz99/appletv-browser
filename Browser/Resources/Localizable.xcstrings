@@ -65831,73 +65831,73 @@
         }
       }
     },
-    "Skipped %@. Undo" : {
-      "comment" : "Native player: the notice after a SponsorBlock skip; choosing it plays the part skipped",
+    "Skipped: %@" : {
+      "comment" : "Native player: what a SponsorBlock skip left out, shown beside Undo Skip",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ übersprungen. Widerrufen"
+            "value" : "Übersprungen: %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ omitido. Deshacer"
+            "value" : "Omitido: %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ignoré. Annuler"
+            "value" : "Ignoré : %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ saltato. Annulla"
+            "value" : "Saltato: %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@をスキップしました。元に戻す"
+            "value" : "スキップ：%@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 건너뜀. 실행 취소"
+            "value" : "건너뜀: %@"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ overgeslagen. Ongedaan maken"
+            "value" : "Overgeslagen: %@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ pulado. Desfazer"
+            "value" : "Pulado: %@"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пропущено: %@. Отменить"
+            "value" : "Пропущено: %@"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ atlandı. Geri al"
+            "value" : "Atlandı: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已跳过%@。撤销"
+            "value" : "已跳过：%@"
           }
         }
       }
@@ -80322,6 +80322,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "因法律原因不可用"
+          }
+        }
+      }
+    },
+    "Undo Skip" : {
+      "comment" : "Native player: the button after a SponsorBlock skip; choosing it plays the part skipped",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rückgängig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer salto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler le saut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulla salto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキップ取消"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "건너뛰기 취소"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herstel"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desfazer pulo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri Al"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销跳过"
           }
         }
       }
