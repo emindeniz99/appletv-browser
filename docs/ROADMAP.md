@@ -1550,8 +1550,9 @@ candidates table in
 (`c01-…` for C1), which gives where it came from, effort, risk and licence.
 `mise run roadmap -- candidates` lists them. The ranking of 2026-12-17
 ([`research/2026-12-17-candidate-ranking.md`](research/2026-12-17-candidate-ranking.md#top-10))
-puts these ten first: C14, C23, C22, C20, C3, C24, C7, C35, C26 and C36. It
-also lists the candidates that are done or overtaken.
+put ten first: C14, C23, C22, C20, C3, C24, C7, C35, C26 and C36, all done
+in 0.8.0 (2026-12-18). It also lists the candidates that are done or
+overtaken, and the rest in ranked order.
 
 ### From the blocker comparison (2026-11-21)
 
