@@ -437,21 +437,24 @@ nonisolated final class PageIsolationTests: XCTestCase {
         let profile = ["-WBProfile", "5a5a0044"]
         installUserscript("/userscripts/fullscreen.user.js", extra: profile)
 
-        let app = launch(page: "/fullscreen?anyclick=1", extra: profile)
+        // The pointer, which starts in the middle of the page, clicks; smart focus would not.
+        let app = launch(page: "/fullscreen?anyclick=1", extra: profile + ["-settings.pointerMode", "pointer"])
+        func events() -> [String] {
+            (reports("userscripts/hooks") ?? []).filter { $0["kind"] == "fullscreen" }.compactMap { $0["event"] }
+        }
         func heard(_ event: String) -> Bool {
-            waitForReport("userscripts/hooks") { $0["kind"] == "fullscreen" && $0["event"] == event } != nil
+            waitForReport("userscripts/hooks", timeout: 15) { $0["kind"] == "fullscreen" && $0["event"] == event }
+                != nil
         }
         XCTAssertTrue(heard("started"), "the script did not run on the page")
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(heard("player-true"), "the script did not hear the native player open")
-        XCTAssertTrue(heard("page-true"), "the script did not hear the page go full screen")
+        XCTAssertTrue(heard("player-true"), "the script did not hear the native player open: \(events())")
+        XCTAssertTrue(heard("page-true"), "the script did not hear the page go full screen: \(events())")
         Thread.sleep(forTimeInterval: 2)
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(heard("player-false"), "the script did not hear the native player close")
-        XCTAssertTrue(heard("page-false"), "the script did not hear the page leave full screen")
-        let events = (reports("userscripts/hooks") ?? []).filter { $0["kind"] == "fullscreen" }.compactMap {
-            $0["event"]
-        }
+        XCTAssertTrue(heard("player-false"), "the script did not hear the native player close: \(events())")
+        XCTAssertTrue(heard("page-false"), "the script did not hear the page leave full screen: \(events())")
+        let events = events()
         // Each change once: WebKit's standard and prefixed events make one page change.
         XCTAssertEqual(events.filter { $0 == "page-true" }.count, 1, "\(events)")
         XCTAssertEqual(events.filter { $0 == "player-true" }.count, 1, "\(events)")
