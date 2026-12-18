@@ -45,3 +45,48 @@ public enum DiagnosticsLog {
         return kept.string ?? "-"
     }
 }
+
+extension DiagnosticsLog {
+    /// A path segment longer than this (its extension apart) is written as "…": a stream's path
+    /// carries signed tokens and film titles as often as `master.m3u8`.
+    public static let maxStreamSegment = 16
+    /// How many captured streams a line names, newest first, so it stays under
+    /// `maxMessageLength`.
+    public static let streamsNamed = 3
+
+    /// A media address as the log may keep it: scheme, host and path, as `page` cuts a page, with
+    /// every path segment that could be a token written as "…": one whose name is longer than
+    /// `maxStreamSegment`, or with a character other than a letter, digit, `.`, `-` or `_` (`=`,
+    /// `;`, `,`, `%`, `~`, `+`). A short plain extension stays, so the kind still shows:
+    /// `https://cdn.example/hls/…/master.m3u8`.
+    public static func stream(_ url: URL) -> String {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "-" }
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        let segments = components.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false).map {
+            segment -> String in
+            let text = String(segment)
+            let dot = text.lastIndex(of: ".")
+            let name = dot.map { String(text[..<$0]) } ?? text
+            let ext = dot.map { String(text[$0...]) } ?? ""
+            let extKept = ext.count <= 6 && ext.unicodeScalars.allSatisfy(allowed.contains)
+            let nameKept = name.count <= maxStreamSegment && name.unicodeScalars.allSatisfy(allowed.contains)
+            return nameKept && extKept ? text : "…" + (extKept ? ext : "")
+        }
+        var kept = URLComponents()
+        kept.scheme = components.scheme
+        kept.host = components.host
+        kept.port = components.port
+        return (kept.string ?? "-") + segments.joined(separator: "/")
+    }
+
+    /// The tab's captured streams for a line of the log: how many, and the newest
+    /// `streamsNamed` by kind and `stream` address, newest first; "(private tab)" for a private
+    /// tab, which names none. `Captured streams: 4, newest first manifest https://a.example/…`.
+    public static func streams(_ capture: StreamCapture, isPrivate: Bool) -> String {
+        if isPrivate { return "Captured streams: (private tab)" }
+        let named = capture.recent(streamsNamed)
+        guard !named.isEmpty else { return "Captured streams: none" }
+        let list = named.map { "\($0.kind.rawValue) \(stream($0.url))" }.joined(separator: ", ")
+        return "Captured streams: \(capture.entries.count), newest first \(list)"
+    }
+}

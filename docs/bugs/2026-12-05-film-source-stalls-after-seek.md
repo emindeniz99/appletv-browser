@@ -89,7 +89,12 @@ loop needs something this stream lacks: the site's server (its answers,
 headers or timing), the network, or the TV's own AVFoundation. The film
 site itself was opened in the simulator too: after a click on source B's
 player, Play Video logged "No source the player can open", so its stream
-was not tried there.
+was not tried there. That was Play Video clicking the wrong element of
+JW Player
+([`2026-12-18-play-video-clicks-the-icon-container.md`](2026-12-18-play-video-clicks-the-icon-container.md)),
+and by then the site had moved source B to another stream: a `.txt`
+master on one of source A's numbered media hosts, which the 1i page does
+not copy.
 
 ## The guard
 

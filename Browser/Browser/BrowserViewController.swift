@@ -698,7 +698,9 @@ final class BrowserViewController: UIViewController {
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         Diagnostics.log(
-            .memory, "Memory warning with \(tabManager.tabs.count) tabs; background tabs suspended, thumbnails dropped")
+            .memory,
+            "Memory warning with \(tabManager.tabs.count) tabs at \(ContentBlocker.memoryFootprint()) MB; "
+                + "background tabs suspended, thumbnails dropped")
         // Tabs have no limit, and each thumbnail is a bitmap of 1 to 4 MB (640 points wide), so
         // with many tabs they add up. The tab overview shows the site icon until the tab is left again.
         for tab in tabManager.tabs where tab !== currentTab {
@@ -4887,12 +4889,14 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Enlarges the page's own video to the screen (`PageScripts.fillVideo`), for a video only the
-    /// page can play: a `blob:` source, or protected content.
-    private func fillInPage(_ video: PageVideo, in tab: BrowserTab) async {
+    /// page can play: a `blob:` source, or protected content. The toast names `reason` when given:
+    /// not after Can't Play This Video, which said why already.
+    private func fillInPage(_ video: PageVideo, in tab: BrowserTab, because reason: VideoReason? = nil) async {
         tab.webView?.reachesScreenEdges = true
         if await tab.evaluateVideo(PageScripts.fillVideo(id: video.id)) == "1" {
             inPageVideoTab = tab
-            toast.show(String(localized: "Playing in the page. Press Back to return."))
+            let back = String(localized: "Playing in the page. Press Back to return.")
+            toast.show(reason.map { "\($0.text)\n\(back)" } ?? back)
         } else {
             Diagnostics.log(.video, "The page's video could not be enlarged")
             tab.webView?.reachesScreenEdges = false
@@ -4943,14 +4947,28 @@ final class BrowserViewController: UIViewController {
         return NativeVideoPlayer.FreshSource(url: found.url, headers: headers, cookies: cookies, loader: loader)
     }
 
+    /// Play Stream Address from the phone (C22): `url` plays in the native player as if the page on
+    /// screen had `<video src>` with it, so the same Referer and cookie rules and Check Video
+    /// Streams' loader apply (`startNativePlayback`). A `notice` code for the phone when it cannot
+    /// open now: something covers the browser, or the player is already open.
+    func playStreamAddress(_ url: URL) -> String? {
+        guard let tab = currentTab, presentedViewController == nil, nativePlayer == nil else { return "busy" }
+        let stream = CapturedStream(url: url, kind: StreamCapture.requestKind(url) ?? .element, date: Date())
+        Task { await startNativePlayback(of: nil, in: tab, frame: nil, trigger: .userRequest, stream: stream) }
+        return nil
+    }
+
     /// Pauses the page's video, plays its source in AVPlayerViewController from the page's
     /// position, and writes the position back when the player closes. A video whose source
     /// AVPlayer cannot open (`blob:`, or none yet), or no video at all, plays the stream the page
     /// loaded instead, when one was captured (`StreamCapture.source`). Only the user's own
     /// request, a page's request right after a click (`NativePlayback`), or a video the viewer
-    /// started on a site whose videos open here (`NativeOnPlay`) gets here.
+    /// started on a site whose videos open here (`NativeOnPlay`) gets here. `stream`, when given,
+    /// is played instead of what the page has: a stream address from the phone, or one the viewer
+    /// chose of those the page loaded.
     private func startNativePlayback(
-        of video: PageVideo?, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
+        of video: PageVideo?, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger,
+        stream chosen: CapturedStream? = nil
     ) async {
         let requestedAt = ContinuousClock.now
         // A session whose player left the screen without ending it would block every later one.
@@ -4960,6 +4978,12 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(.video, "Play Video skipped: the tab changed or something is on screen")
             return
         }
+        // What the page loaded and how much memory the app holds, for a report of a video that
+        // would not open (C48): addresses cut by `DiagnosticsLog.stream`, none for a private tab.
+        Diagnostics.log(
+            .video,
+            "Native player asked (\(trigger)); app memory \(ContentBlocker.memoryFootprint()) MB. "
+                + DiagnosticsLog.streams(tab.streams, isPrivate: tab.isPrivate))
         // With element full screen the page's own request also made the page full screen; the
         // player opens over it and ends it on closing. What the player cannot open stays there.
         let pageGoesFullscreen = trigger == .pageFullScreen && tab.webView?.hasElementFullscreen == true
@@ -4971,7 +4995,7 @@ final class BrowserViewController: UIViewController {
         let videoFrameURL = frame.flatMap { $0.isMainFrame ? nil : $0.documentURL }
         let url: URL
         let mediaFrameURL: URL?
-        switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
+        switch chosen.map(PlaybackSource.stream) ?? StreamCapture.source(for: video, captured: tab.streams.preferred) {
         case .video(let playable):
             url = playable
             mediaFrameURL = videoFrameURL
@@ -4980,28 +5004,39 @@ final class BrowserViewController: UIViewController {
             // and cookies below.
             url = stream.url
             mediaFrameURL = stream.frameURL
-            Diagnostics.log(.video, "Playing the \(stream.kind.rawValue) the page loaded; its video has no address")
+            Diagnostics.log(
+                .video,
+                chosen == nil
+                    ? "Playing the \(stream.kind.rawValue) the page loaded; its video has no address"
+                    : "Playing a \(stream.kind.rawValue) address chosen for the player")
         case .inPage:
-            // A video that opens because it started stays in the page as it is, playing.
-            guard let video, !pageGoesFullscreen, trigger != .pagePlay else { return }
+            // A video that opens because it started stays in the page as it is, playing. In the
+            // page's own full screen the viewer sees the site's player where they asked for a
+            // full-screen video, so one line says why (C22).
+            guard let video, !pageGoesFullscreen, trigger != .pagePlay else {
+                if pageGoesFullscreen, let reason = VideoReason.staying(.inPage, video: video) {
+                    toast.show(reason.text)
+                }
+                return
+            }
             // A blob: source exists only inside the page, so the page's own video is enlarged
             // instead (after Nebula's CSS full-screen fallback). A frame from another origin
             // cannot enlarge itself on the page, so only its button's request is refused there.
             guard frame == nil || frame?.isMainFrame == true else {
-                toast.show(String(localized: "This video plays only in its frame on the page"))
+                toast.show(VideoReason.otherFrame.text)
                 return
             }
             if video.isEncrypted {
                 Diagnostics.log(.video, "The page's video is protected (EME); it plays in the page's own player")
             }
-            await fillInPage(video, in: tab)
+            await fillInPage(video, in: tab, because: VideoReason.staying(.inPage, video: video))
             return
         case .unavailable:
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
             Diagnostics.log(
                 .video, "No source the player can open (\(video.flatMap { URL(string: $0.src)?.scheme } ?? "empty"))")
-            if pageGoesFullscreen || trigger == .pagePlay { return }
-            toast.show(String(localized: "This video has no source the player can open"))
+            if trigger == .pagePlay { return }
+            toast.show((VideoReason.staying(.unavailable, video: video) ?? .noSource).text)
             return
         }
         // The page on screen, not a load it started and still waits for (`ShownPage`): its

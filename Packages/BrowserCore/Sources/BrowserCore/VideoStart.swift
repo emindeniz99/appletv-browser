@@ -173,8 +173,8 @@ public enum NativeOnPlay {
     }
 
     /// Whether the native player can play `source`. A `blob:` video with no captured stream, or
-    /// a video with no source yet, stays in the page without a word, as a full-screen request
-    /// with the site's player does: the viewer asked for nothing, so nothing failed.
+    /// a video with no source yet, stays in the page: the viewer asked for nothing, so nothing
+    /// failed. Only in the page's full screen does one line say why (`VideoReason`, C22).
     public static func opens(_ source: PlaybackSource) -> Bool {
         switch source {
         case .video, .stream: true

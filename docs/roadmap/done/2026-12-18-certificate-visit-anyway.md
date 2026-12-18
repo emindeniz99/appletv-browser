@@ -58,7 +58,7 @@ alerts fit the remote.
   `testClearHistoryAndWebsiteDataEndsTheException`.
 - `mise run lint` and a Debug simulator build (`mise run build:sim`).
 
-Not checked: the Apple TV (device checklist 96), the profile switch
+Not checked: the Apple TV (device checklist 99), the profile switch
 with an exception in use (the package test covers the store, the switch
 calls the same `CertificateSession.end`), and an HSTS host refused on
 screen (no test host can be on the preload list).

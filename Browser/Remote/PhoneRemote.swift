@@ -1308,12 +1308,18 @@ final class PhoneRemote {
     // MARK: Media
 
     private func control(_ media: RemoteCommand.Media, in browser: BrowserViewController, client: Int) {
+        // Play Stream Address: the TV's player opens it, or the phone hears why not.
+        if case .play(let url) = media {
+            if let code = browser.playStreamAddress(url) { notice(code, to: client) }
+            return
+        }
         if let player = browser.nativePlayer?.controller.player {
             switch media {
             case .toggle: if player.rate == 0 { player.play() } else { player.pause() }
             // Within what the item can reach, as the native player's own skip buttons.
             case .skip(let seconds): browser.nativePlayer?.skip(by: seconds)
             case .seek(let seconds): seek(player, to: seconds)
+            case .play: break
             }
             return
         }
@@ -1324,6 +1330,7 @@ final class PhoneRemote {
             switch media {
             case .toggle: json = await tab.evaluateVideo(PhoneMediaScript.toggle)
             case .seek(let seconds): json = await tab.evaluateVideo(PhoneMediaScript.seek(to: seconds))
+            case .play: return
             case .skip(let seconds):
                 // The TV's skip rule (`MediaSeek.target`): to the end at most, inside a live
                 // stream's seekable range, and no seek at all when the video cannot go that way.

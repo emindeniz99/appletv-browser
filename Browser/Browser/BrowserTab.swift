@@ -2734,7 +2734,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// or a short clip holds the click's window open in its frame for the film after it
     /// (`PrerollHold`). The click is used up only once the video has a source the player can
     /// open, so a `blob:` player's `play` can wait for its `playing`, by when the stream it loaded
-    /// may have been captured. A video the player cannot open stays in the page without a word.
+    /// may have been captured. A video the player cannot open stays in the page, with one line
+    /// saying why when the page is full screen (`VideoReason`, C22).
     private func videoStarted(_ started: StartedVideo, in webView: BrowserWebView, frame: WebKitFrameInfo) {
         let choice = settings.videoStart(for: committedPage, isPrivate: isPrivate)
         let now = Date()
@@ -2748,6 +2749,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             // The setting and the page's own starts are every play on every page: not logged.
             if skip != .setting, skip != .noClick {
                 Diagnostics.log(.video, "A video that started stays in the page: \(skip.rawValue)")
+            }
+            if webView.fullscreenState != 0, let reason = VideoReason.staying(skip) {
+                delegate?.tab(self, showsNotice: reason.text)
             }
             if skip == .waiting, let click = lastPageClick {
                 awaitedStart = AwaitedStart(frame: key, id: started.id, click: click)
@@ -2768,8 +2772,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             else { return }
             // Another start (`play`, then `playing`) or a request opened the player meanwhile.
             guard serial == nativeOpenSerial, held || (click != nil && lastPageClick == click) else { return }
-            guard NativeOnPlay.opens(StreamCapture.source(for: video, captured: streams.preferred)) else {
-                Diagnostics.log(.video, "A video that started stays in the page: no source the player can open")
+            let source = StreamCapture.source(for: video, captured: streams.preferred)
+            guard NativeOnPlay.opens(source) else {
+                Diagnostics.log(
+                    .video,
+                    "A video that started stays in the page: no source the player can open. "
+                        + DiagnosticsLog.streams(streams, isPrivate: isPrivate))
+                // In the page's full screen the viewer sees the site's player and is told why.
+                if webView.fullscreenState != 0, let reason = VideoReason.staying(source, video: video) {
+                    delegate?.tab(self, showsNotice: reason.text)
+                }
                 return
             }
             forgetPageClick()

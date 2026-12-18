@@ -151,7 +151,9 @@ enum PageScripts {
           var selectedVideo = \#(PageFunctions.selectedVideo), isAd = \#(PageFunctions.looksLikeAdVideo);
           // The play control drawn over or next to video `v`: within its nearest ancestors, the
           // element that looks like one (`looksLikePlay`), is drawn, and sits nearest the video's
-          // middle. Null for none.
+          // middle; of one inside another, the inner one. A click there is where a person's lands,
+          // and it bubbles to the outer one too, while a click on the outer one never reaches a
+          // listener on the inner one (JW Player's icon in its icon container). Null for none.
           function playControl(v) {
             var vr = v.getBoundingClientRect(), mx = (vr.left + vr.right) / 2, my = (vr.top + vr.bottom) / 2;
             for (var node = composedParent(v), depth = 0; node && depth < 4; node = composedParent(node), depth++) {
@@ -163,7 +165,7 @@ enum PageScripts {
                 var r = el.getBoundingClientRect();
                 if (r.width <= 0 || r.height <= 0) { continue; }
                 var d = Math.abs((r.left + r.right) / 2 - mx) + Math.abs((r.top + r.bottom) / 2 - my);
-                if (d < bestDistance) { bestDistance = d; best = el; }
+                if (d < bestDistance || (best && best.contains(el))) { bestDistance = d; best = el; }
               }
               if (best) { return best; }
             }

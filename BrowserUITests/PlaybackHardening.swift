@@ -228,6 +228,25 @@ nonisolated final class PlaybackHardening: XCTestCase {
         pressMenu(app, until: [Self.surface])
     }
 
+    // MARK: A video without a source until its play button
+
+    /// JW Player draws its play icon inside an icon container, and only the icon listens. Play
+    /// Video clicked the container, so the film site's player never started, its video had no
+    /// address and Play Video said there was no source
+    /// (docs/bugs/2026-12-18-play-video-clicks-the-icon-container.md). It now clicks the inner
+    /// icon, and the native player opens on the video the click gave a source.
+    @MainActor
+    func testPlayVideoClicksThePlayIconInsideItsContainer() throws {
+        resetState()
+        let app = launch(page: "/lazy-video?kind=nested")
+        openNativePlayer(app)
+        XCTAssertNotNil(
+            waitForReport("lazy-video") { $0["clicked"] == "inner" },
+            "Play Video did not click the icon inside its container: \(state()?["lazy-video"] ?? "nothing")")
+        Thread.sleep(forTimeInterval: 1)
+        pressMenu(app, until: [Self.surface])
+    }
+
     // MARK: Videos in shadow roots
 
     // A player built as a web component keeps its video in its shadow root, where the document's

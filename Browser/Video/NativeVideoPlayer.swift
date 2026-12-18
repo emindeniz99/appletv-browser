@@ -660,21 +660,14 @@ final class NativeVideoPlayer: NSObject {
         }
         let failingHost = answer.url.flatMap { MediaLoaderAddress.original(of: $0)?.url ?? $0 }?.host()
         // AVFoundation's own texts for these say nothing a viewer can use ("Cannot Open", "The
-        // operation could not be completed"): what happened, in plain words.
+        // operation could not be completed"): what happened, in plain words, as the line for a
+        // video that stays with the site says it (`VideoReason`).
         let kind = formatFailed && kind != .network ? .format : kind
         let reason =
             switch kind {
-            case .format:
-                String(
-                    localized: "Apple TV can't play this video's format.",
-                    comment: "Can't Play This Video: the video's container or codec is one Apple TV cannot decode")
-            case .network:
-                String(
-                    localized: "The network or the video's server stopped answering.",
-                    comment:
-                        "Can't Play This Video: the connection dropped and did not come back while the player waited")
-            default:
-                nsError.localizedDescription
+            case .format: VideoReason.format.text
+            case .network: VideoReason.network.text
+            default: nsError.localizedDescription
             }
         offersPage = kind == .format && onPlayInPage != nil
         guard !hasFinished,

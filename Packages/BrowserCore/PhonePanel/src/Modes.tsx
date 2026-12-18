@@ -334,7 +334,12 @@ export function MediaMode() {
     setSeeking(null);
   };
   if (!media || playhead == null) {
-    return <div className="card glass center-card" id="media"><Play aria-hidden /><span className="muted">{t('nothingPlaying')}</span></div>;
+    return (
+      <div className="media-wrap">
+        <div className="card glass center-card" id="media"><Play aria-hidden /><span className="muted">{t('nothingPlaying')}</span></div>
+        <StreamCard />
+      </div>
+    );
   }
   const live = media.duration == null;
   const shown = seeking ?? playhead;
@@ -375,6 +380,35 @@ export function MediaMode() {
         <p className="tiny muted centered">{t('holdMenuHint')}</p>
       </div>
       <SubtitlesCard />
+      <StreamCard />
     </div>
+  );
+}
+
+/** Play Stream Address (C22): an address pasted here plays in the TV's player, with the Referer
+ *  and cookies the page on the TV would send for it. The TV checks it again; this only keeps the
+ *  button off until the field holds a web address. */
+function StreamCard() {
+  const [text, setText] = useState('');
+  const address = text.trim();
+  const valid = /^https?:\/\/[^\s/]+\S*$/i.test(address);
+  const play = () => {
+    if (!valid) return;
+    if (send({ t: 'media', op: 'play', url: address })) {
+      setText('');
+      toast(t('streamSent'));
+    }
+  };
+  return (
+    // Not type="url" for the same reason as Open's field: the URL keyboard comes from inputMode.
+    <Form className="card glass stack" id="stream" validationBehavior="aria" onSubmit={(event) => { event.preventDefault(); play(); }}>
+      <b>{t('streamTitle')}</b>
+      <TextField aria-label={t('streamField')} value={text} onChange={setText}>
+        <Input id="streamText" className="field" placeholder="https://" inputMode="url"
+          autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+      </TextField>
+      <Button className="btn primary" id="streamPlay" type="submit" isDisabled={!valid}>{t('streamPlay')}</Button>
+      <p className="tiny muted">{t('streamHint')}</p>
+    </Form>
   );
 }

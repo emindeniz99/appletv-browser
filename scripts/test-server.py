@@ -135,7 +135,7 @@ def index(handler, query):
             ("/session-storage", "Counts visits in sessionStorage and moves on to /find (tab history after a relaunch)"),
             ("/page-fullscreen", "A box without a video that goes full screen, with a button to click inside it"),
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
-            ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play)"),
+            ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play; ?kind=nested: from the icon inside an icon container)"),
             ("/site-captions", "A player that draws its own captions: its captions button is on, no track shows"),
             ("/broken-video", "A video whose file is not a video (the native player's failure alert)"),
             ("/embeds", "A YouTube and a Vimeo embed that report play and pause (pausing cross-origin embeds)"),
@@ -960,9 +960,29 @@ def multi_video(handler, query):
 def lazy_video(handler, query):
     # Players that give their video a source only when asked to play. ?kind=overlay: a play
     # overlay sets the source 0.3 s after it is clicked. ?kind=preload: a preload=none video that
-    # sets its source on its own play event. Without help, Play Video finds no source in either.
+    # sets its source on its own play event. ?kind=nested: a play icon inside an icon container
+    # (JW Player's markup, docs/bugs/2026-12-18-play-video-clicks-the-icon-container.md); only the
+    # inner icon listens, and reports `clicked=inner` (/test-state "lazy-video"). Without help, Play
+    # Video finds no source in any of them.
     kind = query.get("kind", ["overlay"])[0]
-    if kind == "preload":
+    if kind == "nested":
+        body = (
+            '<div style="position:relative; width:640px; height:360px; background:#000">'
+            "<video id=v playsinline width=640 height=360></video>"
+            '<div class="player-display-icon-container" style="position:absolute; left:220px; top:120px; '
+            'width:200px; height:120px">'
+            '<div class=player-icon role=button aria-label="Play" tabindex=0 style="position:absolute; left:40px; '
+            'top:20px; width:120px; height:80px; background:#fff; font-size:40px; text-align:center">&#9654;</div>'
+            "</div></div>"
+            "<script>var v = document.getElementById('v'), icon = document.querySelector('.player-icon');"
+            "icon.addEventListener('click', function() { "
+            + pack_report("lazy-video", "clicked=inner")
+            + "; v.src = '/test.mp4?lazy=nested'; v.play(); icon.parentNode.style.display = 'none'; });"
+            "</script>"
+            "<p>Expect: Play Video clicks the inner icon and plays the video (/test-state "
+            "<code>lazy-video</code> says <code>clicked=inner</code>).</p>"
+        )
+    elif kind == "preload":
         body = (
             "<video id=v playsinline preload=none width=640 height=360 style=background:#000></video>"
             "<script>var v = document.getElementById('v');"
@@ -7540,6 +7560,7 @@ class Handler(BaseHTTPRequestHandler):
             "/mirrors/report",
             "/iframe-seek/report",
             "/video-end/report",
+            "/lazy-video/report",
             "/hostile-range/report",
             "/faults/report",
             "/wk-fullscreen/report",

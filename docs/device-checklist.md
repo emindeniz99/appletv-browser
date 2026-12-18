@@ -1168,7 +1168,48 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the address log's segments around them (by name, no host).
     c. Turn Check Video Streams off and repeat b. A freeze here leaves no
        guard line: note it as AVFoundation's own.
-96. **Visit This Website Anyway** (2026-12-18, simulator only; about ten
+    Since 2026-12-18 source B's stream is a `.txt` master on one of
+    source A's numbered media hosts, with `.jpg` segments over five hosts
+    ([bug](bugs/2026-12-18-play-video-clicks-the-icon-container.md)): page
+    1i still copies the old shape, so b says more about the site than a.
+96. **The page-world proxies and a web component's film in Now Playing**
+    (2026-12-18, simulator only; about ten minutes;
+    docs/bugs/2026-11-21-video-bridge-names-identify-browser.md,
+    docs/bugs/2026-12-18-now-playing-misses-shadow-root-videos.md).
+    a. Test page 12h (`/browser-names?video=1`): `source=[]`, and
+       `replaced` lists the shim's eight functions as before. Select on its
+       video opens the native player; Menu brings the page back.
+    b. Test page `/shadow-video?kind=closed`: Select plays the film in the
+       native player; Menu, then Play/Pause on the remote pauses and plays
+       the film in the page, and Control Center's Now Playing shows the
+       page while it plays. The phone remote's Now Playing shows the film
+       and its Play/Pause works. The TV stays awake through a minute of it.
+97. **Play Video on the film site's source B, film not started**
+    (2026-12-18, simulator only; about five minutes;
+    [bug](bugs/2026-12-18-play-video-clicks-the-icon-container.md)). A
+    private tab.
+    a. Open the film page, choose source B and Select on the cover, so
+       the player shows its big play icon. Without starting the film,
+       Play Video in the toolbar. The native player opens on the film
+       within ten seconds; the log has `Clicked the video's play control
+       for a source`, then `Native player request`.
+    b. Test page 2c with `?kind=nested`: Play Video opens the clip in the
+       native player.
+98. **Why a video stays with the site, and Play Stream Address**
+    (2026-12-18, simulator only; about ten minutes; C22).
+    a. On a page whose video is protected (a streaming service's free
+       trailer page, signed out), make the page's player full screen
+       with its own button. A toast says `This video is protected, so
+       only the site's player can play it.`, readable from the couch,
+       and the site's player keeps playing.
+    b. On the test server's index page, from the phone's Media tab,
+       paste the server's `/test.mp4` address into Play Stream Address and
+       Play in the TV's Player. The TV's player opens it within a few
+       seconds; Back closes it and the page is as it was.
+    c. The same with an address that is not one (`hello`): the button
+       stays off. Note how long the paste takes with the phone's
+       keyboard on the TV's network.
+99. **Visit This Website Anyway** (2026-12-18, simulator only; about ten
     minutes; [engine.md](engine.md#visit-this-website-anyway)). Start the
     test server on the Mac (its self-signed port is one above the http
     one). Never use a real device of the home network for this.
@@ -1185,19 +1226,6 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        instead.
     d. Quit the app from the app switcher and open the address again: the
        screen asks again.
-
-96. **The page-world proxies and a web component's film in Now Playing**
-    (2026-12-18, simulator only; about ten minutes;
-    docs/bugs/2026-11-21-video-bridge-names-identify-browser.md,
-    docs/bugs/2026-12-18-now-playing-misses-shadow-root-videos.md).
-    a. Test page 12h (`/browser-names?video=1`): `source=[]`, and
-       `replaced` lists the shim's eight functions as before. Select on its
-       video opens the native player; Menu brings the page back.
-    b. Test page `/shadow-video?kind=closed`: Select plays the film in the
-       native player; Menu, then Play/Pause on the remote pauses and plays
-       the film in the page, and Control Center's Now Playing shows the
-       page while it plays. The phone remote's Now Playing shows the film
-       and its Play/Pause works. The TV stays awake through a minute of it.
 
 ## Results
 

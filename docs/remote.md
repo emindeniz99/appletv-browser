@@ -868,7 +868,7 @@ Phone to TV (`t`), over either transport:
 | `backup` | `op`: `make`, `id`, `sections` (1 to 16 names) | a backup file of those sections, for this phone only, in parts |
 | `restore` | `id`, `seq` (from 0), `data`, `last` | one part of a backup file to restore; the server puts the parts together |
 | `restore` | `id`, `op`: `apply` with `sections` and `mode` (`merge` or `replace`), or `cancel` | restores those sections of the previewed file, or forgets it |
-| `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to` | the native player, or else the page's main video |
+| `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to`; `play` with `url` | the native player, or else the page's main video; `play` opens `url` in the native player ([Play Stream Address](#play-stream-address)) |
 | `diag` | `op`: `get` with `id`; `clear` | the diagnostics log for this phone only, or Clear Log ([Diagnostics on the phone](#diagnostics-on-the-phone)) |
 | `btn` | `b`: `back`, `menu`, `home`, `select`, `history`, `menuhold` | the Siri Remote's buttons, held Back and held Play/Pause (below) |
 | `zoom` | `op`: `out`, `in`, `reset` | Smaller, Larger and the zoom level of the page menu's Zoom row |
@@ -1784,6 +1784,28 @@ file's name. `SubtitleRemoteTests` covers the messages, the locks and the
 limit; `e2e-secure.mts` sends a UTF-8 and a Windows-1254 file to the
 simulator's player and reads the line back off its screen
 (`e2e-subtitles.mts`).
+
+## Play Stream Address
+
+C22 of the comparison. Media > Play Stream Address takes an address
+pasted on the phone, a video file or an HLS playlist, and plays it in the
+TV's native player. Its button stays off until the field holds an http
+or https address. The TV checks it again as it checks a shared link
+(`SharedLink.url`: http or https, a host, no spaces, at most 2,048
+characters); anything else never reaches the app, and the phone hears
+`stream-invalid`. The message is `{"t":"media","op":"play","url":…}`.
+
+The player asks for the address as the page on screen would ask for a
+`<video src>` with it: the page's address as the Referer (its origin
+alone for another site), its cookies only for its own site, and Check
+Video Streams' loader when that is on (`playStreamAddress`, then
+`startNativePlayback`). So a stream that needs the page's Referer plays,
+and the phone cannot make the TV send one site's cookies to another. It
+opens only with nothing covering the browser and no player open; the
+phone hears `busy` otherwise.
+
+Two designs were compared ([C22](roadmap/candidates/c22-say-why-video-site.md)):
+a card in Media, chosen, and a second button on Type's Open card.
 
 ## Send to Phone
 
