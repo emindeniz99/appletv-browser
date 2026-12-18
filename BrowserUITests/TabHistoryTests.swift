@@ -66,6 +66,31 @@ nonisolated final class TabHistoryTests: XCTestCase {
             app.descendants(matching: .any).matching(identifier: "tabHistory.pill").count, 0, "the pill is still there")
     }
 
+    /// C9: a single-page site adds an entry for every view, so Back walks its views one by one.
+    /// Leave This Site, beside the search field, goes to the page before the site in one press:
+    /// /spa starts on localhost and pushes four views on 127.0.0.1, another site.
+    @MainActor
+    func testLeaveThisSite() {
+        let app = launch(page: "/spa?views=4", host: "localhost")
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "SPA view 4", timeout: 20), "the site did not push 4 views")
+        openTabHistory(app)
+        let leave = app.buttons["tabHistory.leaveSite"].firstMatch
+        XCTAssertTrue(
+            leave.waitForExistence(timeout: 5), "Tab History shows no Leave This Site on a site of five pages")
+        XCUIRemote.shared.press(.up)
+        for _ in 0..<2 where !leave.hasFocus {
+            XCUIRemote.shared.press(.right)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(leave.hasFocus, "Up then Right did not reach Leave This Site")
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: Self.surface, "the page after Leave This Site")
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "SPA start"),
+            "Leave This Site did not go to the page before the site")
+    }
+
     /// The owner's rule (2026-11-09): after choosing a page on another branch, Back goes to that
     /// page's parent in the tree (a), not to the page it was chosen from (c), which is where
     /// WebKit's own Back would go.
@@ -191,12 +216,14 @@ nonisolated final class TabHistoryTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(page: String, arguments: [String] = []) -> XCUIApplication {
+    private func launch(page: String, host: String? = nil, arguments: [String] = []) -> XCUIApplication {
         expectServer()
+        // Another host name for the same server, as another site.
+        let base = host.map { server.replacingOccurrences(of: "127.0.0.1", with: $0) } ?? server
         let app = XCUIApplication()
         app.launchArguments =
             TestLaunch.arguments + [
-                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page,
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", base + page,
             ] + arguments
         let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""
         app.launchArguments += extra.split(separator: " ").map(String.init)

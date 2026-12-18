@@ -193,6 +193,7 @@ def index(handler, query):
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/branch?step=a", "Moves on to step b, and to step c once you come back to it (Tab History's branches)"),
             ("/hop?p=a&plan=b,~,c", "Walks a plan of pages and Backs, one a second, then stops (Tab History's tree map)"),
+            ("/spa?views=4", "From localhost: goes on to 127.0.0.1, which pushes four views (Tab History's Leave This Site)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
@@ -2073,6 +2074,28 @@ def hop(handler, query):
         "</script>"
     )
     return page(f"Hop {name}", f"<p>Page {name}.</p>{script}")
+
+
+@route("/spa")
+def spa(handler, query):
+    # Leave This Site (C9): a single-page site adds a history entry for every view, so Back walks
+    # them one by one. Opened on `localhost`, the page is the site before it and goes on to the same
+    # page on 127.0.0.1, another site; there it pushes `views` views (at most 9), one every 0.4 s,
+    # each titled "SPA view n". /spa?views=4 from localhost leaves five entries on 127.0.0.1.
+    views = query.get("views", ["4"])[0]
+    count = int(views) if re.fullmatch(r"[1-9]", views) else 4
+    script = (
+        "<script>window.addEventListener('load', function() {"
+        "if (location.hostname === 'localhost') {"
+        "setTimeout(function() { location.href = location.protocol + '//127.0.0.1:' + location.port"
+        f" + '/spa?views={count}'; }}, 900); return; }}"
+        "document.title = 'SPA view 0'; var n = 0;"
+        "var timer = setInterval(function() { n += 1;"
+        f"history.pushState({{view: n}}, '', '/spa?views={count}&view=' + n); document.title = 'SPA view ' + n;"
+        f"if (n >= {count}) clearInterval(timer); }}, 400); }});"
+        "</script>"
+    )
+    return page("SPA start", f"<p>A single-page site.</p>{script}")
 
 
 @route("/next")
