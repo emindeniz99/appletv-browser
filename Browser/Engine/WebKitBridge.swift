@@ -236,6 +236,9 @@ enum WebKitRuntime {
         .init(
             className: "WKWebViewConfiguration", proto: WebKitConfigurationProcessPool.self, isRequired: false,
             feature: "a new GPU process for the next profile (the old one's shaders stay until it ends)"),
+        .init(
+            className: "WKWebsiteDataStore", proto: WebKitNetworkProcessEnd.self, isRequired: false,
+            feature: "Visit This Website Anyway (a kept connection could outlive the exception)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -527,6 +530,12 @@ enum WebKitRuntime {
     /// does not import: it is `(void *)-2` in dlfcn.h).
     nonisolated private static func isExported(_ name: String) -> Bool {
         dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) != nil
+    }
+
+    /// Whether a data store can end the app's network process (`WebKitNetworkProcessEnd`), which
+    /// Visit This Website Anyway needs to end its exceptions at once.
+    static var canEndNetworkProcess: Bool {
+        websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitNetworkProcessEnd.self)
     }
 
     /// Whether a data store can list its records and remove some of them (Clear Site Data).
@@ -1039,6 +1048,17 @@ enum WebKitRuntime {
     func fetchDataRecords(ofTypes types: Set<String>, completionHandler: @escaping ([AnyObject]) -> Void)
     @objc(removeDataOfTypes:forDataRecords:completionHandler:)
     func removeData(ofTypes types: Set<String>, for records: [AnyObject], completionHandler: @escaping () -> Void)
+}
+
+/// `WKWebsiteDataStore`'s private `_terminateNetworkProcess` (WKWebsiteDataStorePrivate.h in
+/// WebKit's open source): ends the app's one network process, and with it every connection it
+/// keeps open; WebKit starts a new one for the next load. A certificate exception is asked about
+/// only when a connection opens, so without this a page of the host kept loading over the
+/// connection the exception had opened after Clear History & Website Data ended it (tvOS 27.2
+/// simulator, 2026-12-18: the test server, which keeps connections alive, served four more
+/// loads in eight seconds).
+@objc protocol WebKitNetworkProcessEnd: NSObjectProtocol {
+    @objc(_terminateNetworkProcess) func terminateNetworkProcess()
 }
 
 /// `WKWebsiteDataRecord` (WKWebsiteDataRecord.h): one site's data, named by its registrable

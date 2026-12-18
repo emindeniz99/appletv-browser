@@ -72,6 +72,10 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// `HTTPSignIn`). `answer` takes the credential, or nil to go on without one, so the
     /// server's 401 page shows; one released unanswered replies nil.
     func webView(_ webView: BrowserWebView, asksSignIn prompt: HTTPSignIn.Prompt, answer: OnceReply<URLCredential?>)
+    /// A server shows `trust` for `host` and `port` (0 when WebKit names none): true accepts it
+    /// without WebKit's check, because the user chose Visit This Website Anyway for that
+    /// certificate there (`CertificateExceptions.allows`).
+    func webView(_ webView: BrowserWebView, acceptsServerTrust trust: SecTrust, host: String, port: Int) -> Bool
     /// A main-frame response is a PDF, or a file WebKit cannot show whose bytes may be one
     /// (`PDFResponse`). True turns it into a download for the reader; false leaves it to WebKit.
     func webView(_ webView: BrowserWebView, takesDocument response: URLResponse) -> Bool
@@ -1499,9 +1503,10 @@ final class BrowserWebView: UIView {
         }
 
         /// HTTP sign-in: the tab asks for a user name and password when the page's own host
-        /// sends a Basic or Digest challenge (`HTTPSignIn.decision`). Everything else, the
-        /// certificate check first, gets WebKit's own handling, which refuses a certificate it
-        /// does not trust; the tab then explains the failure (`CertificateProblem`). The
+        /// sends a Basic or Digest challenge (`HTTPSignIn.decision`). A certificate the user
+        /// accepted with Visit This Website Anyway passes for its host and port. Everything
+        /// else, the certificate check first, gets WebKit's own handling, which refuses a
+        /// certificate it does not trust; the tab then explains the failure (`CertificateProblem`). The
         /// credential lasts for the data store's session: the app's for a normal tab, the
         /// private store's (memory only) for a private one. Nothing is written or logged.
         func webView(
@@ -1509,6 +1514,15 @@ final class BrowserWebView: UIView {
             completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
         ) {
             let space = challenge.protectionSpace
+            // Visit This Website Anyway: the certificate the user accepted for this host and port.
+            // Every other certificate, and this one in a private tab or under HTTPS-Only, gets
+            // WebKit's own check below.
+            if space.authenticationMethod == NSURLAuthenticationMethodServerTrust, let trust = space.serverTrust,
+                let owner, let delegate = owner.delegate,
+                delegate.webView(owner, acceptsServerTrust: trust, host: space.host, port: space.port)
+            {
+                return completionHandler(.useCredential, URLCredential(trust: trust))
+            }
             // The page being loaded, not the one on screen: the challenge may be its own document's
             // request, which must be able to ask. The prompt names the host that asks, and the
             // answer goes only there (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).

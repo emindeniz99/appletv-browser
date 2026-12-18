@@ -261,6 +261,37 @@ enum WebsiteData {
         }
     }
 
+    /// Ends the app's network process, which closes every connection WebKit keeps open, for
+    /// every store: private tabs lose their sign-ins, as their cookies live in that process.
+    /// False when this WebKit cannot, or there is no store to ask.
+    static func endNetworkProcess() -> Bool {
+        guard WebKitRuntime.canEndNetworkProcess,
+            let store = ((persistentStore ?? privateStore) as AnyObject?) as? WebKitNetworkProcessEnd
+        else { return false }
+        store.terminateNetworkProcess()
+        return true
+    }
+
+    /// Whether the profile's store holds an HSTS record for `host`'s site (WebKit names its records
+    /// by registrable domain, `SiteDataMatch`), for Visit This Website Anyway
+    /// (`CertificateSession.knownHSTS`). Nil when this WebKit cannot list records or lacks the
+    /// HSTS type (`WebKitRuntime.privateDataTypes`), or there is no store: the caller refuses.
+    static func hasHSTSRecord(forHost host: String) async -> Bool? {
+        let type = "_WKWebsiteDataTypeHSTSCache"
+        guard WebKitRuntime.canClearSiteData, WebKitRuntime.privateDataTypes.contains(type),
+            let store = persistentStore, let records = (store as AnyObject) as? WebKitWebsiteDataRecords
+        else { return nil }
+        return await withCheckedContinuation { continuation in
+            records.fetchDataRecords(ofTypes: [type]) { all in
+                continuation.resume(
+                    returning: all.contains { record in
+                        guard let record = record as? WebKitWebsiteDataRecord else { return false }
+                        return SiteDataMatch.matches(displayName: record.displayName, site: host)
+                    })
+            }
+        }
+    }
+
     /// Settings > Clear Cache: only WebKit's caches (`WebsiteCaches`) from the persistent store.
     /// Cookies, site storage and the tabs' saved session storage stay, so sites stay signed in,
     /// and so does the Keychain copy of the cookies. The private store is left to its tabs.

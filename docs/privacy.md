@@ -591,6 +591,29 @@ first and fall back to http by themselves
 ([`engine.md`](engine.md#https-first)). Local hosts (localhost, IP
 addresses, `.local` names) keep http either way.
 
+Visit This Website Anyway, behind Show Details on the screen for a
+certificate WebKit refused, opens a page whose certificate failed, such
+as a router's or a NAS's own
+([`engine.md`](engine.md#visit-this-website-anyway)). Its limits:
+
+- It covers one host and port, and only the certificate the server
+  showed then (its SHA-256). Another host, another port or a changed
+  certificate asks again.
+- It lives in memory. It ends when the app quits, at a profile switch,
+  and with Clear Cookies & Website Data or Clear History & Website Data.
+  Ending it also ends WebKit's network process, so no connection the
+  exception opened stays in use; private tabs lose their sign-ins then
+  too. Nothing about it is stored; the log names the host and port of a
+  normal tab's exception, as it names the pages a normal tab opens.
+- Never in a private tab: a private tab neither offers it nor uses an
+  exception granted in a normal one.
+- Never with HTTPS-Only on, which also stops exceptions granted before.
+- Never for a host on the HSTS preload list or one whose site sent
+  Strict-Transport-Security to the profile, and never when this tvOS
+  lacks either check.
+- While a host and port have an exception, the toolbar, the pointer's
+  pill and the autofill prompt call its pages Not Secure.
+
 Settings > Privacy > Global Privacy Control (on by default, tvOS 27 and
 later; the row is absent on tvOS 26, whose WebKit lacks it): every
 navigation's requests carry `Sec-GPC: 1` and pages read

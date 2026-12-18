@@ -410,19 +410,19 @@ final class ReadingPillView: UIView {
         progressWidth?.constant = max(0, bounds.width - 2 * CGFloat(SpacingToken.lg.value)) * progress
     }
 
+    /// `secure`: an https page opened without a certificate exception (the toolbar's own test).
     /// `siteColor`: the page's colour (`SiteColor.tint`), worn only where a label reads on it
     /// (`PillInk`); a private tab never gets one. `progress` is the load's share done, or nil when it
     /// is not loading. `stalled`: the load made no progress for 15 s, and the pill says so. `spokenMode`
     /// is the page's mode for VoiceOver only, empty for smart focus; the pill shows none.
     func update(
-        url: URL?, isPrivate: Bool, progress: Double?, stalled: Bool = false, siteColor: SiteColor?,
-        spokenMode: String
+        url: URL?, isSecure secure: Bool, isPrivate: Bool, progress: Double?, stalled: Bool = false,
+        siteColor: SiteColor?, spokenMode: String
     ) {
         privateIcon.isHidden = !isPrivate
         privateLabel.isHidden = !isPrivate
         self.isPrivate = isPrivate
         self.siteColor = siteColor
-        let secure = url?.scheme == "https"
         isSecure = secure
         lockIcon.image = UIImage(systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill")
         lockIcon.isHidden = url == nil

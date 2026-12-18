@@ -3586,13 +3586,16 @@ final class BrowserViewController: UIViewController {
         if context != toolbarModel.context { toolbarModel.context = context }
         let host = shown.map { URLResolver.displayHost($0) }
         if host != toolbarModel.host { toolbarModel.host = host }
-        let isSecure = shown?.scheme == "https"
+        // A page of a host and port the user opened with Visit This Website Anyway is not secure,
+        // whatever its scheme (`CertificateExceptions.covers`).
+        let overridden = CertificateSession.exceptions.covers(shown, isPrivate: tab.isPrivate)
+        let isSecure = shown?.scheme == "https" && !overridden
         if isSecure != toolbarModel.isSecure { toolbarModel.isSecure = isSecure }
         if tab.isPrivate != toolbarModel.isPrivate { toolbarModel.isPrivate = tab.isPrivate }
         if tab.isLoading != toolbarModel.isLoading { toolbarModel.isLoading = tab.isLoading }
         if tab.progress != toolbarModel.progress { toolbarModel.progress = tab.progress }
         pill.update(
-            url: shown, isPrivate: tab.isPrivate,
+            url: shown, isSecure: isSecure, isPrivate: tab.isPrivate,
             progress: tab.isLoading ? tab.progress : nil, stalled: isLoadStalled(tab),
             siteColor: tab.isStartPage ? nil : tab.siteColor, spokenMode: modeName)
         applyToolbar(focus)

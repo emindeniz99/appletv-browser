@@ -131,6 +131,7 @@ These need no decision. Each has its evidence.
 | C18 | done; TV check open | [Siri seek](../roadmap/done/2026-11-16-siri-seek-page.md) |
 | C19 | done | [seeking](../roadmap/done/2026-11-15-seeking.md) |
 | C21 | done as far as it goes: Infuse; VLC for Apple TV has no play link | [video site pack](../roadmap/done/2026-11-15-video-site-pack.md) |
+| C24 | done on 2026-12-18 (Visit This Website Anyway); TV check open | [certificate exception](../roadmap/done/2026-12-18-certificate-visit-anyway.md) |
 | C25 | done | [blocked page](../roadmap/done/2026-11-15-blocked-page.md), `ae0a617` |
 | C27 | done (Let Clicks Through) | [playback hardening](../roadmap/done/2026-11-09-playback-hardening.md) |
 | C28, C29 | done | [idle tabs and crash reloads](../roadmap/done/2026-11-15-idle-tabs-crash-reloads.md) |
