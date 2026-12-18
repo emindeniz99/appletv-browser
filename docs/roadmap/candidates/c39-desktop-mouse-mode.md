@@ -3,6 +3,8 @@
 Area: Phone remote. Row C39 of the candidates table in
 [`research/2026-11-08-comparison.md`](../../research/2026-11-08-comparison.md#candidates).
 
+Done on 2026-12-18 ([`2026-12-18-desktop-mouse-mode.md`](../done/2026-12-18-desktop-mouse-mode.md)).
+
 ## Approaches compared
 
 The comparison of hover with mouse events, Pointer Lock only and Pointer

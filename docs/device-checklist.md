@@ -1326,6 +1326,46 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         blocked screen. On the phone's Settings page, turning the switch
         off asks for the PIN on the phone. Turn it off and delete the
         test profile.
+107. **Leave This Site** (2026-12-18, simulator only; about five minutes;
+     [engine.md](engine.md#tab-history)). A fresh profile, a page on one
+     site, then a single-page site the owner uses (a video site's views).
+     a. Open four or five views on the single-page site, then press Back
+        once: the hint "To leave this site at once, hold Select on Back in
+        the toolbar, then Leave This Site" shows once; Back again does not
+        show it.
+     b. Hold Select on the toolbar's Back: Tab History shows Leave This
+        Site beside its search field. Select it: the page from the first
+        site opens, and Back from there leaves the tab's history as Tab
+        History drew it.
+     c. On a site where one Back already leaves, Tab History shows no
+        Leave This Site. From the phone, a held Back opens Tab History and
+        the screen list names Leave This Site without the site.
+108. **Links into the app** (2026-12-18, simulator only; about five
+     minutes; [README](../README.md#links-into-the-app)). From the Mac,
+     `xcrun devicectl device process launch --device <the TV>
+     --payload-url "<link>" "$(scripts/bundle-id.sh)"`, or a launcher that
+     opens URLs.
+     a. `appletvbrowser://search?q=weather%20today`: a search with the
+        profile's engine, in the start page's tab or a new tab.
+     b. `appletvbrowser://open?url=https%3A%2F%2Fexample.com%2F`: the page
+        opens. With the profile picker up, both wait for the profile chosen
+        and its PIN.
+     c. `appletvbrowser://search?q=` opens nothing.
+109. **Mouse mode and the round trip** (2026-12-18, simulator only; about
+     ten minutes; [remote.md](remote.md#the-panel)). The panel in Safari,
+     Chrome and Firefox on a Mac, and on a phone, on the home network.
+     a. On the Mac, the pad's hint names the mouse. Moving over the pad
+        moves the TV's pointer; a click clicks; the wheel scrolls a page;
+        a trackpad's two-finger scroll does too.
+     b. Capture Mouse: the browser's own lock notice shows, the Mac's
+        pointer stops, long moves reach the screen's far edge. Esc lets
+        go and Capture Mouse comes back. Note any browser that refuses.
+     c. Move the mouse in fast circles for ten seconds: the pointer
+        follows with no jumps, and the TV's log has no `message rate`.
+     d. This phone > Connection: "Home network · N ms" over the TV's own
+        page, "Protected connection · N ms" over the Home Screen copy.
+        Note N for both, near the router and two rooms away; the row
+        shows no address.
 
 ## Results
 

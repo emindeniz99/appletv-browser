@@ -3,6 +3,8 @@
 Area: Other. Row C51 of the candidates table in
 [`research/2026-11-08-comparison.md`](../../research/2026-11-08-comparison.md#candidates).
 
+Done on 2026-12-18 ([`2026-12-18-url-scheme-search.md`](../done/2026-12-18-url-scheme-search.md)).
+
 **What the code had.** `SceneDelegate` took one form,
 `appletvbrowser://open?url=<address>` with an optional `resume=1`
 (`ShelfLink.target(of:)`, built for the Top Shelf). The row asks for
