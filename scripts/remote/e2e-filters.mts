@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recordScreens } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
-import { click as panelClick } from './e2e-panel.mts';
+import { click as panelClick, defineLive } from './e2e-panel.mts';
 
 interface Filters {
   text: string; on: boolean; status: string; failure?: { code: string; line?: number }; waiting?: number;
@@ -39,6 +39,7 @@ export async function checkFilters({ page, watcher, check, sim }: {
   page: LibraryPage; watcher: LibraryWatcher; sim: string;
   check: (name: string, ok: boolean, detail?: string | number) => void;
 }): Promise<void> {
+  await defineLive(page);
   const port = await freePort();
   const server = spawn('/usr/bin/python3', ['-I', join(root, 'scripts/test-server.py'), '--port', String(port)], { stdio: 'ignore' });
   const base = `http://127.0.0.1:${port}`;

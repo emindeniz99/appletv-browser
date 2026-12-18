@@ -15,13 +15,14 @@
 
 import { fixedWait, type Message, type State } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
+import { LIVE } from './e2e-panel.mts';
 
 type Check = (name: string, ok: boolean, detail?: string | number) => void;
 
 /** A closed dialog stays in the page while its exit animation waits, which never runs in a window
  *  nobody sees: $live skips it. A sheet opened again while it waits keeps its data-exiting mark
  *  (seen with Profiles after checkProfiles), so $open, for pressing things, takes it then. */
-const LIVE = `window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null;
+const LIVE_OPEN = `${LIVE}
   window.$open = (s) => window.$live(s) || document.querySelector(s); return true;`;
 
 /** Sets a React Aria text field's value as typing would. */
@@ -69,7 +70,7 @@ export async function checkManage({ page, watcher, check }: { page: LibraryPage;
   await fresh();
   // Room for the profile it adds: a run stopped halfway leaves its own, and the UI tests theirs.
   await makeRoom(watcher, 1, ['e2e5ec00', 'e2eb4c00']);
-  await page.run(LIVE);
+  await page.run(LIVE_OPEN);
   const before = profiles().map((profile) => profile.id);
   const name = `E2E ${String(Date.now()).slice(-6)}`;
 
@@ -155,7 +156,7 @@ export async function checkManage({ page, watcher, check }: { page: LibraryPage;
 export async function checkManagePIN({ page, watcher, check, id, pin }: {
   page: LibraryPage; watcher: LibraryWatcher; check: Check; id: string; pin: string;
 }) {
-  await page.run(LIVE);
+  await page.run(LIVE_OPEN);
   const nameOf = () => (watcher.state?.profiles ?? []).find((p) => p.id === id)?.name ?? watcher.state?.profile?.name;
   const original = nameOf() ?? '';
   const edit = async (name: string) => {
@@ -200,7 +201,7 @@ export async function checkManagePIN({ page, watcher, check, id, pin }: {
 /** Deletes profile `id` from the panel: its row's "…", Delete…, and the question's Delete. True
  *  when the question came up and was answered. */
 export async function deleteFromPhone(page: LibraryPage, id: string): Promise<boolean> {
-  await page.run(LIVE);
+  await page.run(LIVE_OPEN);
   await rowItem(page, id, 'delete');
   const asked = await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
   await page.run("$live('[role=alertdialog] .btn.danger')?.click(); return true;");

@@ -8,7 +8,7 @@
 
 import type { Message, State } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
-import { click as panelClick, typeInto as panelType } from './e2e-panel.mts';
+import { click as panelClick, defineLive, typeInto as panelType } from './e2e-panel.mts';
 
 interface Item { id: string; kind: string; value: boolean | string; choices?: { v: string }[]; hidden?: boolean }
 interface Engine { id: string; name: string; keyword?: string; url?: string; builtIn: boolean }
@@ -45,9 +45,8 @@ export async function checkSettings({ page, watcher, check, origin }: {
   const type = (selector: string, text: string) => panelType(page, selector, text);
   const shown = () => page.run("return [...document.querySelectorAll('[data-setting]')].map((row) => row.dataset.setting);") as Promise<string[]>;
 
-  // The page: Tabs > Library > Settings, drawn from the TV's description. `$live` as the Library's
-  // check defines it, so `--only "settings on the phone"` runs without that group before it.
-  await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
+  // The page: Tabs > Library > Settings, drawn from the TV's description.
+  await defineLive(page);
   const before = await read();
   const ids = before?.sections.flatMap((section) => section.items.filter((entry) => !entry.hidden).map((entry) => entry.id)) ?? [];
   if (await page.run("return !!$live('#librarySheetBack');")) {

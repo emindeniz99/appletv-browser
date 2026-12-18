@@ -12,8 +12,15 @@ export interface PanelPage {
 export type Check = (name: string, ok: boolean, detail?: string | number) => void;
 
 /** The element `s` outside a closing dialog (a closed dialog stays in the page while its exit
- *  animation waits, marked `data-exiting`), defined in the page when a check has not done it. */
-const LIVE = "window.$live = window.$live || ((s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null);";
+ *  animation waits, marked `data-exiting`), defined in the page when a check has not done it. The
+ *  one definition: every group that calls `$live(` runs `defineLive` first, so `--only` can run any
+ *  group without the one that used to define it (e2e-live.test.mts holds every script to it). */
+export const LIVE = "window.$live = window.$live || ((s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null);";
+
+/** Defines `$live` in the panel page (see LIVE). */
+export async function defineLive(page: PanelPage): Promise<void> {
+  await page.run(`${LIVE} return true;`);
+}
 
 /** Clicks `selector` once it is in the page and enabled, waiting up to `ms`. A button the panel
  *  enables on a state change (Install once the address field has text) ignores a click that comes

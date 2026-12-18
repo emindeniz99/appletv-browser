@@ -64,7 +64,7 @@ import { checkRoundTrip } from './e2e-round-trip.mts';
 import { checkMouseMode } from './e2e-mouse.mts';
 import { pickLanguage } from '../../Packages/BrowserCore/Loader/src/language.ts';
 import { installFakeTV, type FakeTVScenario } from './fake-tv.mts';
-import { group } from './e2e-panel.mts';
+import { defineLive, group } from './e2e-panel.mts';
 import { bundleID } from '../bundle-id.mts';
 import { cleanUp } from './e2e-secure-cleanup.mts';
 
@@ -788,7 +788,7 @@ async function checkBookmarks(page: Page) {
 
   // Each row's "…" menu holds its edits (Library > Favorites). A closed dialog stays in the page while
   // its exit animation waits, which never runs in a window nobody sees: $live skips it.
-  await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
+  await defineLive(page);
   await libraryPage('favorites');
   const id = (url: string) => library.find((f) => f.url === url)?.id ?? '';
   const press = async (url: string, item: string) => {

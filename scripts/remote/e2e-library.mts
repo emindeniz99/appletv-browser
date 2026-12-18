@@ -6,7 +6,7 @@
 // What a check adds it deletes again, and Delete All puts the favourites back afterwards.
 
 import type { Channel, Message, State } from './channel.mts';
-import { click as panelClick, typeInto as panelType } from './e2e-panel.mts';
+import { click as panelClick, defineLive, typeInto as panelType } from './e2e-panel.mts';
 
 export interface LibraryPage {
   run(js: string): Promise<any>;
@@ -70,7 +70,7 @@ export async function checkLibrary({ page, watcher, check, origin }: {
 
   // The first element for a selector outside a dialog on its way out: a closed dialog stays in the
   // page while its exit animation waits, which never runs in a window nobody sees.
-  await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
+  await defineLive(page);
   // The sheet: Tabs > Library, its root rows, and Favorites.
   await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-layers')).click(); return true;");
   await page.until("$live('#libraryButton')", 5000);
