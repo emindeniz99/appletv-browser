@@ -61,7 +61,8 @@ import Testing
     func searchLink(link: String, words: String) throws {
         let url = try #require(URL(string: link))
         #expect(ShelfLink.query(of: url) == words)
-        #expect(ShelfLink.target(of: url, engine: SearchEngine.duckDuckGo) == SearchEngine.duckDuckGo.searchURL(for: words))
+        let engine = SearchEngine.duckDuckGo
+        #expect(ShelfLink.target(of: url, engine: engine) == engine.searchURL(for: words))
     }
 
     @Test(
