@@ -16,7 +16,9 @@ The approaches compared are in
 [`c09-hints-remote-gestures.md`](../candidates/c09-hints-remote-gestures.md).
 
 Checks: `NavigationTreeTests` (`siteExitSkipsPushedViews`, `noSiteExit`,
-`siteExitFollowsTree`), `TeachingHintsTests.leaveSiteHint`, and device
-checklist item 107.
+`siteExitFollowsTree`), `TeachingHintsTests.leaveSiteHint`,
+`TabHistoryTests.testLeaveThisSite` (the test server's `/spa`), and
+device checklist item 107.
 
-Commit: `1d070703`.
+Commits: `1d070703`, `df3aa940` (swift-format) and the UI test
+`c8feafdc`.

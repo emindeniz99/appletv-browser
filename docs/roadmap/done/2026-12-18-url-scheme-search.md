@@ -20,4 +20,4 @@ Checks: `ShelfLinkTests` (`searchLink`, `emptySearchOpensNothing`,
 `openLinkIgnoresEngine`), a search link opened with `simctl openurl` in
 the simulator, and device checklist item 108.
 
-Commit: `1e1d3da8`.
+Commits: `1e1d3da8` and `5ccd46c2` (swift-format).
