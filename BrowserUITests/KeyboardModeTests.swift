@@ -107,6 +107,15 @@ nonisolated final class KeyboardModeTests: XCTestCase {
         choose(app, "toolbar.pageMenu")
         choose(app, "page.pointerMode")
         choose(app, "page.sitePointerMode.keys")
+        // The site keeps Keyboard after a relaunch, so the next test on `/keys` (PointerFadeTests)
+        // would get keys where it expects the pointer. Choosing what Default gives forgets the
+        // site's choice; a teardown block runs after a failed test too.
+        addTeardownBlock { @MainActor in
+            ToolbarPath.raise(app)
+            self.choose(app, "toolbar.pageMenu")
+            self.choose(app, "page.pointerMode")
+            self.choose(app, "page.sitePointerMode.smartFocus")
+        }
         // The menu closes onto the toolbar; Back takes it down to the page.
         Thread.sleep(forTimeInterval: 1)
         if FocusLook.focused(app)?.identifier != KeysPage.surface { XCUIRemote.shared.press(.menu) }
