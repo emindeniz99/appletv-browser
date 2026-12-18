@@ -45,5 +45,5 @@ Not checked: the toast on the TV, over a real protected player
 
 Commits:
 
-- `7c89611a` feat(video): say why a video stays with the site's player
-- `0d81d3e3` feat(remote): play a stream address from the phone
+- `21f537cb` feat(video): say why a video stays with the site's player
+- `0bec7c04` feat(remote): play a stream address from the phone

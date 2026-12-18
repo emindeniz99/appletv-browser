@@ -37,4 +37,4 @@ Not checked: the TV itself (the lines read the same there).
 
 Commits:
 
-- `74d7e7b2` feat(video): log captured streams and the app's memory
+- `577e0faf` feat(video): log captured streams and the app's memory
