@@ -5,7 +5,7 @@
 //  What the page on screen offers right now, as rows at the top of the page menu above Zoom:
 //  the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode control (C23), a redirect the
 //  browser stopped (C55), Allow This Website over a page a block list stopped (C25), and the
-//  site's feed in Reader (C49). Each acts on the page itself. They come and go with the page; the menu's own eleven rows keep their places
+//  site's feed in Reader (C49). Each acts on the page itself. They come and go with the page; the menu's own twelve rows keep their places
 //  under them. Opening the page in another app (Infuse, YouTube) is Share's Open In group
 //  (`ShareMenu`), not an offer.
 //

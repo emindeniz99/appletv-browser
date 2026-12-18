@@ -1443,6 +1443,24 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         replaced".
      e. Clear History and Website Data on the phone, scan again: the TV
         lists it twice now (the cookie went too). Remove the old row.
+114. **Magnifier** (2026-12-18, simulator only; about ten minutes;
+     [remote-controls.md](remote-controls.md#magnifier), C6). In a private
+     tab, on a page with small links (Hacker News' vote arrows, row 44 of
+     the test pages), with Pointer Mode Pointer.
+     a. Page menu > Magnifier: the lens shows above the pointer, the page
+        at 2× and legible from the sofa, the ring in its middle. Note
+        whether the text in it is sharp or blurred on this TV, and the
+        TV's resolution (Settings > Video and Audio).
+     b. Swipe: the pointer moves at half speed and the lens follows
+        without lag or flicker. Move it to each corner and edge: the lens
+        stays on screen and never covers the target.
+     c. Put the ring on a vote arrow and Select: that arrow is pressed,
+        not its neighbour.
+     d. Back closes the lens and stays on the page; the pointer is back
+        at full speed. Turn it on again and close it from the page menu.
+     e. With a video playing in the page, the lens shows it moving, about
+        ten times a second. Afterwards, the diagnostics log's "Magnifier
+        off" line: note the snapshots' average and slowest times.
 
 ## Results
 

@@ -119,6 +119,7 @@ def index(handler, query):
             ("/faults", "Streams that fail as the player's recovery ladder must handle (?mode=hang, outage&for=N, expire, expire-all, playlist-503-once, key-503-once, live&window=N, drm, eme, codec)"),
             ("/mirrors", "A stream whose segments alternate between two hosts holding the same files, one of which refuses (?bad=429, 404, later: refuses only after it served a segment; single: every segment on the refusing host; 429-once, 503-once: one host that refuses one segment for 2 s; start=N starts the page at N s)"),
             ("/keys", "Logs every key it gets, with isTrusted, and counts clicks on a big button in the middle (Hide Pointer When Idle, Pointer Mode Keyboard; ?focus=button|field, ?prevent=1, ?frame=1)"),
+            ("/small-targets", "Eleven small buttons in a row across the middle of the screen, 14 points wide and 27 apart, that report which one a click hit (the Magnifier)"),
             ("/video-end", "A 6-second video for the native player's end of playback (the player closes, the page sees ended)"),
             ("/iframe-seek", "An hour-long stream with an AUDIO playlist, two renditions and an I-frame playlist of byte ranges (long seeks in the native player)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
@@ -586,6 +587,37 @@ def keys_frame(handler, query):
         + " ['keydown', 'keyup'].forEach(function (t) { addEventListener(t, function (ev) { log(ev, 'frame'); }, true); });"
         " document.getElementById('fb').addEventListener('click', function () {"
         " fetch('/keys/report?event=click&where=frame&target=fb'); });</script>"
+    )
+
+
+# The page menu's Magnifier (C6): eleven small buttons in a row across the middle of the screen,
+# where the pointer starts, each 14 points wide, their middles 27 points apart (t-5 to t5, t0 under
+# the pointer). Sizes are in screen points whatever the page zoom: the page is the screen's width,
+# so a point is 100vw / 1920. Each click reports what it hit (`hit=t1`, or `page` between them) and
+# a count to /test-state "small-targets". At half speed three of Click Only's arrow steps reach t1,
+# at full speed t2.
+@route("/small-targets")
+def small_targets(handler, query):
+    def vw(points):
+        return f"{points * 100 / 1920:.4f}vw"
+
+    buttons = "".join(
+        f'<button id=t{k} aria-label="Target {k}" style="position:fixed;left:calc(50% + {vw(27 * k - 7)});'
+        f'top:calc(50% - {vw(7)});width:{vw(14)};height:{vw(14)};margin:0;padding:0;border:0;'
+        f'background:{"#1a7f37" if k == 0 else "#c33"}"></button>'
+        for k in range(-5, 6)
+    )
+    return page(
+        "Small targets",
+        buttons
+        + "<script>var n = 0;"
+        " addEventListener('click', function (ev) { n++; "
+        + pack_report("small-targets", "hit=' + (ev.target.id || 'page') + '&n=' + n + '&x=' + Math.round(ev.clientX) + '&y=' + Math.round(ev.clientY) + '")
+        + "; }); "
+        + pack_report("small-targets", "hit=none&n=0")
+        + ";</script>"
+        "<p>Expect: with the page menu's Magnifier on, the lens shows these buttons twice their size beside "
+        "the pointer, and three steps of the arrows in Click Only reach the next button.</p>",
     )
 
 
@@ -7996,6 +8028,7 @@ class Handler(BaseHTTPRequestHandler):
             "/mirrors/report",
             "/iframe-seek/report",
             "/video-end/report",
+            "/small-targets/report",
             "/lazy-video/report",
             "/keys/report",
             "/hostile-range/report",

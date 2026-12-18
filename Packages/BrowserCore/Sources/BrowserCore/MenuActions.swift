@@ -35,6 +35,8 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case siteRequestDesktop
     /// The page menu's Pointer Mode: one of the three for the site (`SiteSwitches.chosen`).
     case sitePointerMode(PointerMode)
+    /// The page menu's Magnifier: the lens beside the pointer, on or off (`Magnifier`).
+    case magnifier
     /// The page menu's Dark: Default (nil), Off, On or Automatic for the site.
     case siteDarkPages(DarkPages?)
     /// The current tab's history as a tree (`NavigationTree`).
@@ -96,8 +98,9 @@ extension BrowserAction {
         case .back, .forward, .reload, .stop, .home, .search, .newTab, .closeTab, .reopenTab, .tabs, .find,
             .scrollToTop, .scrollToBottom, .showQRCode, .clearOverlays, .toggleBookmark, .bookmarks, .history,
             .savedForLater, .settings, .playVideo, .sendEnter, .newPrivateTab, .siteSettings, .tabHistory, .phoneRemote,
-            .sendToPhone, .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .siteDarkPages, .offer,
-            .readAloud,
+            .sendToPhone, .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .magnifier,
+            .siteDarkPages,
+            .offer, .readAloud,
             .readerTheme, .readerFont:
             .closes
         }

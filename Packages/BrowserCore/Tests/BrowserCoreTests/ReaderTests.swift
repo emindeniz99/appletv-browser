@@ -258,7 +258,7 @@ import Testing
     func menuRows() {
         let page = PageMenu.rows(inReader: false)
         let reader = PageMenu.rows(inReader: true)
-        #expect(page.count == 11)
+        #expect(page.count == 12)
         #expect(!page.contains(.readAloud) && !page.contains(.readerTheme))
         #expect(Array(reader.prefix(4)) == [.zoom, .reader, .readAloud, .readerTheme])
         #expect(page.filter { $0 != .dark } == reader.filter { $0 != .readAloud && $0 != .readerTheme })

@@ -895,7 +895,8 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 8. Block Ads on This Site, with the page's blocked count
 9. Request Desktop Website
 10. Pointer Mode for this site: Smart Focus, Pointer, Click Only
-11. Website Settings (opens the full panel: pop-ups, autoplay,
+11. Magnifier: the lens beside the pointer, on or off (C6)
+12. Website Settings (opens the full panel: pop-ups, autoplay,
     JavaScript, the players, site data)
 
 - **What the page offers sits above Zoom** (2026-11-15, the video-site
@@ -905,7 +906,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   Site), and Allow This Website over a page a block list stopped, under a
   divider, only while they apply. The area holds only actions on the page itself;
   opening the page in another app is Share's Open In group (owner,
-  2026-11-15). The eleven rows keep their order under them and the menu
+  2026-11-15). The twelve rows keep their order under them and the menu
   still opens on Zoom. Turkish: Girişi Atla, Özeti Atla, Reklamı Atla,
   Sonraki Bölüm. To confirm with the owner: these rows appear and go with
   the page, the one place the menu's rows move.
@@ -921,6 +922,12 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   site's other pages open at 175%. A site whose zoom the owner set is
   left alone. The fit never goes below 100%: a page that needs less stays
   at 100% and scrolls sideways.
+- **Magnifier sits under Pointer Mode** (C6, 2026-12-18): both are about
+  the pointer. Checked while the lens shows; it closes the menu and puts
+  focus on the page, so the lens appears at once. A page in smart focus or
+  Keyboard switches to the pointer for that page. Dimmed under VoiceOver.
+  Every hold on a page was taken, so the row is the way in
+  ([`docs/remote-controls.md`](docs/remote-controls.md#magnifier)).
 - **Pointer Mode is the site's lasting choice** (owner, 2026-11-13), kept
   per site as the per-site Pointer Mode is today. For one page, hold
   Select.
@@ -1677,6 +1684,13 @@ gets.
   Reason for off by default: each reading costs about a second and 65 to
   130 MB, and the TV has not been measured
   ([research](docs/research/2026-11-16-vision-smart-focus.md)).
+- **The Magnifier's lens** (C6) is a 480 by 300 pt rounded rectangle
+  (`md` corner) with the link ring's 6 pt accent edge and dark outline and
+  a soft dark shadow. It shows the page at 2× and holds a ring the pointer
+  disc's size in its middle, in the accent, where Select clicks. Past the
+  page's edge it is `chrome-opaque`. It sits above the area it shows,
+  below near the screen's top, inside the safe area, and never over that
+  area.
 - **The pointer disc and the link ring** keep their
   drawing. Their sizes are the `pointer` group of the front matter and
   their colours `pointer-disc`, `pointer-edge`, `link-ring-outline` and
