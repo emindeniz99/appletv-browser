@@ -1,6 +1,6 @@
 # A new web view's first page was parsed at 100% under the default 175% zoom
 
-Status: open
+Status: fixed (f0d3c8d7)
 
 Found on 2026-12-18 while chasing a missed click in `MagnifierUITests`. The
 missed click turned out to be the test's own timing; the zoom bug sits
