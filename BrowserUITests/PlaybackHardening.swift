@@ -543,6 +543,56 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(playlist["session"], "", "AVFoundation loaded the subtitle playlist itself: \(playlist)")
     }
 
+    /// A stream laid out as a DASH on-demand packager stores it, one fMP4 file per track whose
+    /// segments are byte ranges (`#EXT-X-BYTERANGE`, `#EXT-X-MAP` with `BYTERANGE`), plays
+    /// through the loader with every range intact. AVFoundation takes a segment from the loader
+    /// only as a redirect; if the redirect lost the segment's range, AVFoundation would fetch the
+    /// whole file for each segment, and a DASH-to-HLS converter could not name segments as ranges
+    /// of one file (docs/research/2026-12-18-videos-the-native-player-cannot-take.md).
+    @MainActor
+    func testByteRangeSegmentsKeepTheirRangesThroughTheRedirect() throws {
+        var maps: [String: String] = [:]
+        var segments: [String: [String]] = [:]
+        for (track, file) in [("v", "/schemes/br/v.mp4"), ("a", "/schemes/br/a.mp4")] {
+            let url = try XCTUnwrap(URL(string: server + "/schemes/br/\(track).m3u8"))
+            let playlist = try String(contentsOf: url, encoding: .utf8)
+            maps[file] = Self.rangeHeader(playlist.firstMatch(of: /BYTERANGE="(\d+)@(\d+)"/)?.output)
+            segments[file] = playlist.matches(of: /#EXT-X-BYTERANGE:(\d+)@(\d+)/).map { Self.rangeHeader($0.output) }
+            XCTAssertGreaterThan(segments[file]?.count ?? 0, 1, "\(track).m3u8 has no byte-range segments: \(playlist)")
+        }
+        let app = launch(page: "/playlist-schemes?kind=byterange")
+        resetState()
+        openNativePlayer(app)
+        // AVFoundation's own requests carry its session header; the loader's do not.
+        let seen = try waitForMedia(timeout: 30) { requests in
+            segments.allSatisfy { file, ranges in
+                ranges.allSatisfy { range in
+                    requests.contains { $0["path"] == file && $0["range"] == range && $0["session"] != "" }
+                }
+            }
+        }
+        Thread.sleep(forTimeInterval: 4)
+        pressMenu(app, until: [Self.surface])
+        for (file, map) in maps {
+            XCTAssertTrue(
+                seen.contains { $0["path"] == file && $0["range"] == map && $0["session"] == "" },
+                "the loader did not fetch \(file)'s initialization range \(map): \(seen)")
+        }
+        let whole = seen.filter { request in
+            let path = request["path"] ?? ""
+            return path.hasPrefix("/schemes/br/") && path.hasSuffix(".mp4") && request["range"] == ""
+        }
+        XCTAssertEqual(whole, [], "a segment was fetched without its range")
+        let back = waitForReport("playlist-schemes") { (Double($0["t"] ?? "") ?? 0) >= 2 }
+        XCTAssertNotNil(back, "the byte-range stream did not play: \(state()?["playlist-schemes"] ?? "nothing")")
+    }
+
+    /// `bytes=<first>-<last>` for an HLS byte range's length and offset.
+    private static func rangeHeader(_ match: (Substring, Substring, Substring)?) -> String {
+        guard let match, let length = Int(match.1), let offset = Int(match.2) else { return "" }
+        return "bytes=\(offset)-\(offset + length - 1)"
+    }
+
     /// A live playlist grows: the player loads it again and again, each time through the browser,
     /// and moves on to newer segments.
     @MainActor

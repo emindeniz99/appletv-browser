@@ -1,10 +1,12 @@
 # Videos the native player cannot take
 
 Date: 2026-12-18. Status: research for the roadmap item "Videos the native
-player can't take". No app code changed and nothing ran on the TV or a
-simulator. The device facts come from the repository's own measurements,
-which this note links. Every outside source was read on 2026-12-18; the
-list is at the end.
+player can't take". Parts 1 to 3 changed no app code and ran nothing on
+the TV or a simulator; their device facts come from the repository's own
+measurements, which this note links. Part 4, "Measured 2026-12-18",
+answers the two open questions in a tvOS 27.2 simulator and changes the
+recommendation to the VOD phase alone. Every outside source was read on
+2026-12-18; the list is at the end.
 
 ## Answer
 
@@ -27,11 +29,12 @@ list is at the end.
 - Encrypted DASH stays out. The app has no Widevine or PlayReady CDM, and
   Apple forbids AES-CTR (`cenc`) on its devices [A1]. VP9, AV1, Opus,
   WebM and `hev1` HEVC stay out too.
-- Two unknowns decide whether to build it: whether a page whose
-  dash.js or Shaka player fails without MSE still fetches its `.mpd`
-  (if not, Stream Capture never sees an address to convert), and whether
-  AVFoundation keeps a byte range when the loader redirects a segment.
-  Measure both first (half a day).
+- Two unknowns decided whether to build it, and part 4 measured both.
+  AVFoundation keeps a segment's byte range across the loader's
+  redirect, so the segment path needs no change. Shaka Player hands its
+  `.mpd` to the `<video>` element when Media Source is missing, so Play
+  Video gets the address; dash.js stops before it requests anything.
+  Build the VOD phase alone (part 4).
 
 ## 1. What the missing Media Source leaves out
 
@@ -160,8 +163,9 @@ The total comes to about 2,000 lines of Swift, against 375 for
 
 The converter needs a `.mpd` address, and Stream Capture records only
 what the page loaded. dash.js and Shaka check for Media Source before
-playback; whether they fetch the manifest before they give up is not
-measured. Three sources remain if they do not:
+playback. Part 4 measured what they do then: dash.js gives up before it
+requests the manifest, and Shaka hands it to the `<video>` element. Three
+sources remain for a page whose player never requests it:
 
 1. Play Stream Address from the phone ([`remote.md`](../remote.md#play-stream-address)),
    where the viewer pastes a `.mpd` address.
@@ -199,7 +203,8 @@ Referer, cookie, redirect and mixed-content rules a DASH stream needs.
 ## 3. Recommendation
 
 Build the Swift converter inside the loader, in phases, after a half-day
-measurement says the gate is open.
+measurement says the gate is open. Part 4 is that measurement, and its
+updated recommendation replaces this one: Phase 1 alone.
 
 | Phase | Work | Size | Proof |
 | --- | --- | --- | --- |
@@ -244,10 +249,137 @@ The DASH-IF reference player lists these public test streams [D1]:
 The list has no `SegmentList` stream. The test server can make every
 addressing mode from its own test film with ffmpeg 9.1's `dash` muxer, so
 UI tests run without the network: `-use_template 0` writes a
-`SegmentList`, `-single_file 1` a `SegmentBase` with a `sidx`,
+`SegmentList`, `-single_file 1` a `SegmentList` of `mediaRange`s in one
+file with a `sidx` (measured in part 4; the note said `SegmentBase`),
 `-use_timeline 1` a `SegmentTimeline`, and `-media_seg_name` with
 `$Time$` the time form. A UI test in `PlaybackHardening` per mode checks
 that the native player starts, seeks and reports the expected length.
+
+## 4. Measured 2026-12-18
+
+In the pool simulator WB-Pool-tv2 (Apple TV, tvOS 27.2), with a Debug
+build of `cc44dafd` and Check Video Streams on. The probe pages, the
+player libraries and the DASH media came from a probe server on the Mac
+(`127.0.0.1`), which logged every request with its `Range` and whether it
+carried AVFoundation's `X-Playback-Session-Id`. The libraries are the
+published npm builds of dash.js 5.3.0 (2026-11-04) and Shaka Player 5.3.8
+(2026-12-11), both checked against the registry's SHA-512 and kept out of
+the repository. The DASH copy of the test video came from ffmpeg 9.1's
+`dash` muxer (`-use_template 1`, video and audio as two adaptation sets).
+The pages ran with the app's default agent for a local address (desktop
+Safari), and none of them sniffed it.
+
+### Does a DASH player fetch its manifest without Media Source?
+
+Before running them we read how each library loads:
+
+- dash.js 5.3.0: `MediaPlayer.initialize` calls `supportsMediaSource()`
+  first and returns when `MediaSource`, `ManagedMediaSource` and
+  `WebKitMediaSource` are all missing. The manifest load sits in
+  `attachSource`, which then throws "MediaPlayer not initialized!".
+- Shaka 5.3.8: `Player.isBrowserSupported()` answers true without Media
+  Source when the element plays `application/x-mpegurl`, as WebKit does.
+  `load()` takes the type from the `.mpd` extension, and
+  `shouldUseSrcEquals_` picks src= mode whenever Media Source is missing,
+  so Shaka sets the element's `src` to the manifest.
+
+Each page set up its player the documented way and reported what it saw.
+Each row is one page load; "Play Video" is the toolbar's offer pressed
+through agent access.
+
+| Page | Requests for the `.mpd` | What the page saw | Play Video |
+| --- | --- | --- | --- |
+| dash.js: `MediaPlayer().create()`, `initialize(video, mpd, true)` | none | `supportsMediaSource()` false; error event `{"code":23,"message":"mediasource is not supported"}`; `attachSource` threw "MediaPlayer not initialized!"; the element stayed empty | no offer in the toolbar or the page menu |
+| Shaka: `isBrowserSupported()`, `attach`, `load(mpd)` | three: `bytes=0-1` and `bytes=0-1777` with AVFoundation's session header (WebKit's media player), and `bytes=0-1445` without it | `isBrowserSupported()` true; `currentSrc` the `.mpd`; media error 4; Shaka error 3016 (`VIDEO_ERROR`); `load()` rejected | offered; through the loader `AVFoundationErrorDomain -11829`, then once without it `-11828`; Can't Play This Video, "Apple TV can't play this video's format." |
+| `<video src="….mpd">` | the same three | media error 4; `currentSrc` the `.mpd` | offered; the same failure |
+| `<source src="….mpd" type="application/dash+xml">` | none from WebKit: `canPlayType` answers "" and WebKit skips the source | `networkState` 3 (no source), `currentSrc` empty | offered: Play Video reads the source's `src`, the loader fetches the manifest, and the same failure follows |
+
+Play Stream Address, sent over the phone channel with DASH-IF's
+`https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd`: the log says
+`Playing a dash address chosen for the player`; the loader read the first
+1 KB (the server answered 200 with the whole manifest), took it for a
+file, and AVFoundation failed with `-11829`. The recovery ladder played it
+once without the loader (`-11850` twice) and gave up with Can't Play This
+Video, "Apple TV can't play this video's format. dash.akamaized.net".
+
+So the converter reaches a page when its player is Shaka (src= mode),
+when the page names the `.mpd` in a `<video>` or `<source>`, and through
+Play Stream Address. A page on dash.js never requests the manifest, and
+Stream Capture sees nothing. Only the Media Source stand-in from "Finding
+the manifest" could reach it, and that stays a separate experiment. The
+converter must also recognise DASH from the first bytes (`<MPD`), since
+the loader read the manifest above as a file; Shaka sends a `HEAD` first
+for an address without `.mpd` (read in its source, not measured).
+
+### Does AVFoundation keep a byte range when the loader redirects a segment?
+
+Yes. Three streams, each an HLS master played with Play Video through the
+loader. Each segment came to the loader as a `wbmedia-` request, the loader
+answered with a redirect to its http(s) address
+(`PlaybackLoader.redirect`), and AVFoundation then asked that server for
+exactly the playlist's range. No app code changed.
+
+| Stream | Ranges in the playlists | Server log | Played |
+| --- | --- | --- | --- |
+| ffmpeg single-file fMP4 HLS, picture and sound in one file (`-hls_segment_type fmp4 -hls_flags single_file`) | `#EXT-X-MAP` `1375@0`, four segments such as `191097@1375` | the loader asked for `bytes=0-1374` (no session header); AVFoundation asked for `bytes=1375-192471`, `192472-383323`, `383324-575515`, `575516-693363`, each with its session header | first picture after 1,255 ms; the page got 16.3 s back |
+| ffmpeg's DASH `-single_file 1` (a `SegmentList` of `mediaRange`s in one file per track), written as HLS from each segment's `sidx` | video: map `836@0` and four ranges; audio: map `765@0` and eight | run 1: both maps through the loader, all eight audio ranges and three of the four video ranges, each exact; run 2 (`-WBMediaAddressLog YES`): every range | run 1: first picture after 4,326 ms, 22.2 s back; run 2: played to the end (30.0 s) |
+| DASH-IF's `SNE_DASH_SD_CASE1A_REVISED.mpd` (on-demand profile, no `SegmentBase`, hierarchical `sidx`), written as HLS with absolute https addresses on the CDN | video 121 ranges, audio 198, from the child `sidx` boxes | the loader fetched both maps (`bytes=0-758` of a 74,762,442-byte file, `bytes=0-625` of 4,757,045) | first picture after 5,192 ms; played 26.5 s; a seek to 300 s from the phone played on to 316.5 s |
+
+In run 1 of the second stream the log has no request for the second video
+range (`bytes=118405-235933`), yet the page got 22.2 s back, past that
+segment. Run 2 asked for it. We did not find the cause. With the address
+log on, the loader's trace shows one `segment` line per range and no
+refusal.
+
+A lost range would have shown as a request without `Range` for the whole
+file, and the CDN file is 75 MB. Neither stream had one. So the loader
+needs no byte serving of its own; the alternative the brief named was not
+measured because nothing called for it. The `-12881` limit from
+[`2026-12-04-playlist-schemes-probe/`](2026-12-04-playlist-schemes-probe/)
+still applies: the loader cannot answer a segment with data, so the
+converter names each segment as a range of the representation's file and
+lets AVFoundation fetch it.
+
+The time to the first picture grew with separate audio, from 1.3 s to
+4.3 and 5.2 s. In those runs AVFoundation waited 2 to 7 s between its
+requests for the master, the video playlist and the audio playlist; the
+loader logged each answer in the second it was asked. We did not find the
+cause, and the TV may differ, so measure it there before counting it as
+the converter's cost.
+
+### Kept in the repository
+
+- `/playlist-schemes?kind=byterange` on the test server: the test video
+  as single-file fMP4 HLS, picture and sound apart, the shape a converter
+  writes for a DASH on-demand stream (`make_hls_byterange`).
+- `PlaybackHardening.testByteRangeSegmentsKeepTheirRangesThroughTheRedirect`
+  reads the two playlists' ranges and checks that the loader fetched each
+  map range and AVFoundation each segment range, that no `.mp4` request
+  came without a range, and that the page got its time back.
+
+The dash.js and Shaka pages, the probe server and the `sidx` reader that
+wrote the playlists stayed out: they depend on downloaded libraries and
+public test vectors, and the table above records what they showed.
+
+### Updated recommendation
+
+Build Phase 1 alone, the VOD converter, and park Phases 2 to 4.
+
+- The segment path works as the loader stands. Phase 1 needs no loader
+  change for segments: the `#EXT-X-MAP` range goes through the loader's
+  resource path and each segment range through its redirect, as measured.
+  What it adds is a DASH kind for the root (by `.mpd` or by `<MPD` in the
+  first bytes), the converter, and the wiring. 3 to 4 days stands.
+- The converter reaches Shaka pages, pages that name a `.mpd` in their
+  markup, and Play Stream Address. Today each of those ends in "Apple TV
+  can't play this video's format", so Phase 1 turns a visible failure
+  into playback.
+- dash.js pages stay out of reach without a Media Source stand-in. Live,
+  multi-period and text (Phases 2 to 4, about 5 days) wait until a site
+  the owner uses needs them, or until the stand-in experiment shows
+  dash.js pages can be reached.
+- The cheaper check still comes first: on a DASH-first site, try the
+  iPhone agent per site, which may already get an HLS or MP4 copy.
 
 ## Sources
 

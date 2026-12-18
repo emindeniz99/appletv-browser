@@ -6620,7 +6620,12 @@ own AVPlayerViewController
     own redirects are AVFoundation's: it refuses one to `file:` (-1102),
     and one to another host keeps the Referer, as a segment did before. An
     initialization section is fetched by the loader (AVFoundation takes it
-    as data).
+    as data). A segment named as a byte range (`#EXT-X-BYTERANGE`) keeps
+    its range across the redirect: AVFoundation asks the target for exactly
+    that range, and the loader fetches an `#EXT-X-MAP` range as a resource
+    (simulator, tvOS 27.2, 2026-12-18,
+    `PlaybackHardening.testByteRangeSegmentsKeepTheirRangesThroughTheRedirect`;
+    [research](research/2026-12-18-videos-the-native-player-cannot-take.md#4-measured-2026-12-18)).
   - **Segments on several hosts** (2026-12-13,
     [bug](bugs/2026-12-13-segment-mirror-rate-limited.md)). A film site's
     embedded player spreads one media playlist's segments over nine hosts
