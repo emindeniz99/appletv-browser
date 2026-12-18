@@ -11,7 +11,8 @@ import {
 } from 'react-aria-components';
 import { Check, ChevronDown, ChevronRight, Minus, Plus } from 'lucide-react';
 import { fold, RowMenu, Search, type PageProps } from './LibraryParts';
-import { setValue, useSettings, useSettingsList, type Engine, type Engines, type SettingItem } from './settingsData';
+import { changed } from './edits';
+import { editEngine, setValue, useSettings, useSettingsList, type Engine, type Engines, type SettingItem } from './settingsData';
 import { send } from './store';
 import { t } from './strings';
 import { Confirm } from './ui';
@@ -145,9 +146,12 @@ function EngineDialog({ editing, onClose }: { editing: Editing | null; onClose: 
           {builtIn && <p className="small">{engine?.name}</p>}
           <Form className="lib-form" validationBehavior="aria" onSubmit={(event) => {
             event.preventDefault();
-            if (builtIn && engine) send({ t: 'engine', op: 'edit', id: engine.id, keyword: keyword.trim() });
-            else if (engine) send({ t: 'engine', op: 'edit', id: engine.id, name: name.trim(), url: url.trim(), keyword: keyword.trim() });
-            else send({ t: 'engine', op: 'add', name: name.trim(), url: url.trim(), keyword: keyword.trim() });
+            // Only what changed since the dialog opened: its fields come from the phone's copy,
+            // which can be older than the TV's (edits.ts). A built-in engine has its keyword only.
+            if (engine) {
+              const base = { keyword: engine.keyword ?? '', ...(builtIn ? {} : { name: engine.name, url: engine.url ?? '' }) };
+              editEngine(engine, changed(base, { keyword: keyword.trim(), ...(builtIn ? {} : { name: name.trim(), url: url.trim() }) }));
+            } else send({ t: 'engine', op: 'add', name: name.trim(), url: url.trim(), keyword: keyword.trim() });
             onClose();
           }}>
             {!builtIn && (

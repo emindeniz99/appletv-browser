@@ -10,6 +10,7 @@ import { Copy } from 'lucide-react';
 import { effectLines, partsLine, SECTION_NAMES } from './Backup';
 import { SECTIONS, type SectionId } from './backupStore';
 import { Avatar, COLORS, PinPadBody, SYMBOLS } from './Profiles';
+import { changed } from './edits';
 import { act, DONE, padCancel, padDelete, padDigit, padStep, resetManage, useManage } from './profilesData';
 import { useStore } from './store';
 import { known, t } from './strings';
@@ -41,13 +42,21 @@ export function ProfileEditSheet({ id, isOpen, onClose }: { id: string | null; i
   const [symbol, setSymbol] = useState(Object.keys(SYMBOLS)[0]);
   const [color, setColor] = useState(COLORS[0]);
   const [ask, setAsk] = useState<{ title: string; text: string; run: () => void } | null>(null);
+  // The fields as the sheet opened with them: a save sends what differs from these.
+  const [opened, setOpened] = useState({ name: '', symbol: '', color: '' });
   useEffect(() => {
     if (!isOpen) return;
     resetManage();
-    setName(profile?.name ?? '');
-    // A new profile gets the first colour no profile has yet, as on the TV.
-    setSymbol(profile?.symbol ?? Object.keys(SYMBOLS)[profiles.length % Object.keys(SYMBOLS).length]);
-    setColor(profile?.color?.toUpperCase() ?? COLORS.find((c) => !profiles.some((p) => p.color?.toUpperCase() === c)) ?? COLORS[0]);
+    const start = {
+      name: profile?.name ?? '',
+      symbol: profile?.symbol ?? Object.keys(SYMBOLS)[profiles.length % Object.keys(SYMBOLS).length],
+      // A new profile gets the first colour no profile has yet, as on the TV.
+      color: profile?.color?.toUpperCase() ?? COLORS.find((c) => !profiles.some((p) => p.color?.toUpperCase() === c)) ?? COLORS[0],
+    };
+    setOpened(start);
+    setName(start.name);
+    setSymbol(start.symbol);
+    setColor(start.color);
   }, [isOpen, id]);
   // Done: the TV's state shows the change at once; the sheet closes.
   useEffect(() => {
@@ -82,8 +91,13 @@ export function ProfileEditSheet({ id, isOpen, onClose }: { id: string | null; i
           ))}
         </div>
       </RadioGroup>
-      <Button className="btn primary wide" id="profileSave" isDisabled={!!waiting}
-        onPress={() => act(id ? { t: 'prof', op: 'edit', id, name, symbol, color } : { t: 'prof', op: 'add', name, symbol, color })}>
+      <Button className="btn primary wide" id="profileSave" isDisabled={!!waiting} onPress={() => {
+        if (!id) return act({ t: 'prof', op: 'add', name, symbol, color });
+        // Only what changed since the sheet opened: its fields come from the last state, which can
+        // be older than the TV's profiles (edits.ts). Nothing changed: nothing to send.
+        const fields = changed(opened, { name, symbol, color });
+        if (Object.keys(fields).length) act({ t: 'prof', op: 'edit', id, ...fields }); else onClose();
+      }}>
         {id ? t('profileSave') : t('profileCreate')}
       </Button>
       <Result id="profileStatus" />

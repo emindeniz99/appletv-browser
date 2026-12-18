@@ -70,6 +70,22 @@ import Testing
         #expect(list.keywordSearch("film Noir")?.words == "Noir")
     }
 
+    @Test("An edit changes only the fields it names: a phone's older copy cannot undo another change")
+    func editKeepsWhatItDoesNotName() throws {
+        var list = SearchEngines()
+        let id = try list.add(name: "Films", template: "https://films.example/?q=%s", keyword: "f").get()
+        // Another phone renamed it after this phone read the list; this phone changes the keyword.
+        #expect(list.edit(id: id, name: "Cinema", template: nil, keyword: nil) == nil)
+        #expect(list.edit(id: id, name: nil, template: nil, keyword: "fm") == nil)
+        let entry = try #require(list.entry(id: id))
+        #expect(entry.name == "Cinema" && entry.keyword == "fm" && entry.template == "https://films.example/?q=%s")
+        // A new address alone is still checked, and a built-in engine's keyword left out changes nothing.
+        #expect(list.edit(id: id, name: nil, template: "ftp://films.example/%s", keyword: nil) == .scheme)
+        #expect(list.edit(id: "google", name: nil, template: nil, keyword: nil) == nil)
+        #expect(list.entry(id: "google")?.keyword == "g")
+        #expect(list.edit(id: "custom-ffffffff", name: "X", template: nil, keyword: nil) == .gone)
+    }
+
     @Test("Built-in engines have keywords the user can change, clear and put back")
     func builtInKeywords() {
         var list = SearchEngines()

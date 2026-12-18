@@ -32,9 +32,11 @@ public enum LibraryCommand: Sendable, Equatable {
     /// A typed address as a bookmark, or a favourite (`bm` with `op: add`); the TV reads the
     /// address as the address bar does, and an empty title becomes the site's name.
     case addBookmark(address: String, title: String, favorite: Bool)
-    /// A bookmark's new title and address (`bm` with `op: edit`), and a favourite's Open as App
-    /// when the message has `app` (C32); without it Open as App stays as it is.
-    case editBookmark(UUID, title: String, address: String, opensAsApp: Bool?)
+    /// What the phone changed of a bookmark (`bm` with `op: edit`): its title, its address, a
+    /// favourite's Open as App (C32), one or more of them. A field the message leaves out stays as
+    /// the TV has it, so a phone whose copy of the list is older than the TV's sends back nothing
+    /// it did not change (docs/bugs/2026-12-18-phone-edit-sends-stale-bookmark.md).
+    case editBookmark(UUID, title: String?, address: String?, opensAsApp: Bool?)
     case deleteBookmarks([UUID])
     /// Make Favorite (`on`) or Remove from Favorites (`bm` with `op: favorite`).
     case favorite([UUID], on: Bool)
@@ -100,15 +102,25 @@ public enum LibraryCommand: Sendable, Equatable {
                 else { return nil }
                 self = .addBookmark(address: Self.oneLine(address), title: title, favorite: Self.isTrue(message["fav"]))
             case "edit":
-                guard let id = Self.uuid(message["id"]), let address = RemoteCommand.text(message["url"]),
-                    !address.isEmpty, let title = Self.optionalTitle(message["title"])
-                else { return nil }
+                guard let id = Self.uuid(message["id"]) else { return nil }
+                // A field that is there must be well formed, and one must be there.
+                var title: String?
+                if message["title"] != nil {
+                    guard let text = Self.optionalTitle(message["title"]) else { return nil }
+                    title = text
+                }
+                var address: String?
+                if let url = message["url"] {
+                    guard let text = RemoteCommand.text(url), !text.isEmpty else { return nil }
+                    address = Self.oneLine(text)
+                }
                 var opensAsApp: Bool?
                 if let app = message["app"] {
                     guard let on = Self.bool(app) else { return nil }
                     opensAsApp = on
                 }
-                self = .editBookmark(id, title: title, address: Self.oneLine(address), opensAsApp: opensAsApp)
+                guard title != nil || address != nil || opensAsApp != nil else { return nil }
+                self = .editBookmark(id, title: title, address: address, opensAsApp: opensAsApp)
             case "delete":
                 guard let ids = Self.ids(message["ids"]) else { return nil }
                 self = .deleteBookmarks(ids)

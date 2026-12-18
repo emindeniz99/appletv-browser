@@ -52,3 +52,62 @@ Every phone editor that starts from the phone's copy had the same shape:
 The other editors send one value or a list of ids (settings rows, My
 Filters, Website Settings' resets, Select's many-item edits), or ask the
 TV for the record when they open (a userscript's code).
+
+## Fix
+
+Three ways were compared:
+
+- **(a) The phone applies its own edit to its copy at once.** It fixes the
+  dialog opened again on this phone. Alone it does nothing for a second
+  phone or the TV changing the record between the open and the save, and
+  an answer the TV sent before it read the edit can still arrive after the
+  edit and bring the old record back.
+- **(b) An edit sends only the fields the user changed**; the TV keeps the
+  others. An old copy then never reaches the TV for a field nobody
+  touched, from this phone, a second one or an editor left open while the
+  TV changed the record. Two people changing the same field: the later
+  save wins, as two saves on the TV do.
+- **(c) A revision per record that the TV checks**, refusing a stale write.
+  It is the only one that also catches two changes of the same field, but
+  it refuses the whole edit for a change to any field, so the user retypes
+  what the refusal threw away. It needs a revision kept with every record
+  (a stored-format change for bookmarks, engines and profiles) or a hash of
+  the record sent both ways, and on its own the dialog opened again on
+  this phone would still start old and be refused.
+
+Chosen: (b), with (a) so the phone shows its own edit at once. (b) is the
+fix for the data: no field the user did not change goes back to the TV.
+(a) makes the dialog opened again start from what was just saved.
+(c) was left out: on a TV shared by one household, two people editing the
+same field of the same bookmark within a second is rare, and when it
+happens the later save winning is what the TV's own editors do.
+
+- `edits.ts` in the panel: `changed` gives the fields that differ from
+  what the editor opened with; `OwnEdits` lays this phone's edits over the
+  TV's copy until that copy shows them. A field is the TV's again once its
+  value there is none of the values from before the edit (the TV applied
+  it, perhaps tidied, or another edit came first), once the record is
+  gone, after 5 s, or at once when the TV refuses something.
+- Bookmark Edit… and search engine Edit send only what changed and show it
+  at once; the TV takes `bm edit` and `engine edit` with any of their
+  fields (`LibraryCommand`, `SettingsCommand`, `BookmarkBatch.editing`,
+  `SearchEngines.edit`), keeping the ones left out.
+- Profile Edit sends only what changed; `prof edit` took that already.
+  The sheet still starts from the last state, which can come a moment
+  after the TV's answer, but an untouched field is no longer sent.
+- A site's CSS is one text: it shows at once in the phone's copy, also for
+  a site the TV does not list yet, so the page opened again starts from
+  it.
+
+## What would have caught it
+
+- `e2e-library.mts`: Edit opened right after a save wants the values just
+  saved, with no reopening, and a second phone's change made while Edit is
+  open must survive the save.
+- `e2e-settings.mts`: an engine edited while a second phone renames it
+  keeps that name, and Edit opened again shows the new keyword.
+- `e2e-addons.mts`: the site's CSS page opened again right after Save
+  shows the CSS just saved.
+- `scripts/remote/edits.test.mts`, `BookmarkBatchTests`,
+  `SearchEnginesTests`, `LibraryCommandTests` and `SettingsCommandTests`:
+  an edit names and changes only the fields it carries.

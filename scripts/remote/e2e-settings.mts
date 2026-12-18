@@ -162,15 +162,40 @@ export async function checkSettings({ page, watcher, check, origin }: {
   await click('[role=menu] [data-item=default]');
   const made = await until(read, (description) => description?.engines.default === engine?.id);
   check('Make Default makes the phone\'s engine the TV\'s default', made?.engines.default === engine?.id);
+  // Edit while another phone renames the engine: the new keyword alone goes to the TV, so the other
+  // phone's name stays, and Edit opened again at once shows the keyword just saved
+  // (docs/bugs/2026-12-18-phone-edit-sends-stale-bookmark.md).
+  const editEngine = async () => {
+    await page.until("!$live('#setEngineDialog')", 3000);
+    await page.until(`$live('[data-engine="${engine?.id}"] [data-action=menu]')`, 5000);
+    await click(`[data-engine="${engine?.id}"] [data-action=menu]`);
+    await page.until("$live('[role=menu] [data-item=edit]')", 3000);
+    await click('[role=menu] [data-item=edit]');
+    await page.until("$live('#setEngineKeyword')", 3000);
+  };
+  await editEngine();
+  watcher.send({ t: 'engine', op: 'edit', id: engine?.id, name: 'E2E Renamed' });
+  await until(read, (description) => !!description?.engines.list.some((entry) => entry.id === engine?.id && entry.name === 'E2E Renamed'));
+  const newKeyword = `${keyword}k`;
+  await type('#setEngineKeyword', newKeyword);
+  await click('#setEngineSave');
+  await editEngine();
+  const reopened = await page.run("return $live('#setEngineKeyword').value;");
+  await click('#setEngineDialog .btns .btn:not(.primary)');
+  const edited = await until(read, (description) => !!description?.engines.list.some((entry) => entry.keyword === newKeyword));
+  const both = edited?.engines.list.find((entry) => entry.id === engine?.id);
+  check('Edit sends only what changed: the new keyword reaches the TV, another phone\'s new name stays, and Edit opened again shows it',
+    both?.name === 'E2E Renamed' && both.keyword === newKeyword && both.url === template && reopened === newKeyword,
+    `${JSON.stringify(both)}, reopened with ${reopened}`);
   await page.until(`$live('[data-engine="${engine?.id}"][data-default]')`, 5000);
   await click(`[data-engine="${engine?.id}"] [data-action=menu]`);
   await page.until("$live('[role=menu] [data-item=delete]')", 3000);
   await click('[role=menu] [data-item=delete]');
   await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
   await click('[role=alertdialog] .btn.danger');
-  const deleted = await until(read, (description) => !description?.engines.list.some((entry) => entry.keyword === keyword));
+  const deleted = await until(read, (description) => !description?.engines.list.some((entry) => entry.id === engine?.id));
   check('Delete, after its question, takes the engine off the TV and Google is the default again',
-    !deleted?.engines.list.some((entry) => entry.keyword === keyword) && deleted?.engines.default === 'google', deleted?.engines.default);
+    !deleted?.engines.list.some((entry) => entry.id === engine?.id) && deleted?.engines.default === 'google', deleted?.engines.default);
   if (defaultBefore && defaultBefore !== 'google') watcher.send({ t: 'set', op: 'set', id: 'searchEngine', value: defaultBefore });
   await click('#librarySheetBack');
 

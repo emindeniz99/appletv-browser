@@ -18,8 +18,10 @@ public enum SettingsCommand: Sendable, Equatable {
     case change(id: String, value: Value)
     /// An engine of the user's: a name, an address with `%s`, a keyword (may be empty).
     case addEngine(name: String, template: String, keyword: String)
-    /// A custom engine's name, address and keyword, or (both nil) a built-in engine's keyword.
-    case editEngine(id: String, name: String?, template: String?, keyword: String)
+    /// What the phone changed of an engine: a custom engine's name, address or keyword, a built-in
+    /// engine's keyword, one or more of them. Nil stays as the TV has it, so a phone whose copy is
+    /// older than the TV's sends back nothing it did not change.
+    case editEngine(id: String, name: String?, template: String?, keyword: String?)
     case deleteEngine(id: String)
 
     public enum Value: Sendable, Equatable {
@@ -53,17 +55,15 @@ public enum SettingsCommand: Sendable, Equatable {
                 else { return nil }
                 self = .addEngine(name: name, template: template, keyword: keyword)
             case "edit":
-                guard let id = Self.id(message["id"], max: Self.maxEngineID), let keyword else { return nil }
-                // A custom engine's edit names both; a built-in engine's neither.
-                switch (message["name"], message["url"]) {
-                case (nil, nil):
-                    self = .editEngine(id: id, name: nil, template: nil, keyword: keyword)
-                case (let name?, let url?):
-                    guard let name = Self.line(name), let template = Self.line(url) else { return nil }
-                    self = .editEngine(id: id, name: name, template: template, keyword: keyword)
-                default:
-                    return nil
-                }
+                guard let id = Self.id(message["id"], max: Self.maxEngineID) else { return nil }
+                // A field that is there must be well formed, and one must be there.
+                let name = message["name"].map(Self.line)
+                let template = message["url"].map(Self.line)
+                let keyword = message["keyword"].map(Self.line)
+                guard name != .some(nil), template != .some(nil), keyword != .some(nil),
+                    name != nil || template != nil || keyword != nil
+                else { return nil }
+                self = .editEngine(id: id, name: name ?? nil, template: template ?? nil, keyword: keyword ?? nil)
             case "delete":
                 guard let id = Self.id(message["id"], max: Self.maxEngineID) else { return nil }
                 self = .deleteEngine(id: id)

@@ -13,7 +13,8 @@ import {
 import { ArrowDownAZ, GripVertical, ListChecks, Plus, Star, Trash2 } from 'lucide-react';
 import { BookmarkFiles } from './Bookmarks';
 import { fold, RowMenu, Search, SelectBar, SelectBox, type PageProps } from './LibraryParts';
-import { loadBookmarks, sendIds, useLibrary, useList, type LibraryBookmark } from './libraryData';
+import { changed } from './edits';
+import { editBookmark, loadBookmarks, sendIds, useLibrary, useList, type LibraryBookmark } from './libraryData';
 import { send, toast, useStore } from './store';
 import { t } from './strings';
 import { Confirm, host } from './ui';
@@ -44,9 +45,12 @@ function EditDialog({ editing, favorite, onClose }: {
             event.preventDefault();
             const address = url.trim();
             if (!address) return;
-            // `app` only for a favourite: the TV leaves the switch alone when the message has none.
-            if (bookmark) send({ t: 'bm', op: 'edit', id: bookmark.id, title: title.trim(), url: address, ...(bookmark.fav ? { app } : {}) });
-            else send({ t: 'bm', op: 'add', url: address, title: title.trim(), fav: favorite });
+            // Only what changed since the dialog opened: its fields come from the phone's copy, which
+            // can be older than the TV's (edits.ts). `app` only for a favourite.
+            if (bookmark) {
+              const base = { title: bookmark.title, url: bookmark.url, ...(bookmark.fav ? { app: bookmark.app ?? false } : {}) };
+              editBookmark(bookmark, changed(base, { title: title.trim(), url: address, ...(bookmark.fav ? { app } : {}) }));
+            } else send({ t: 'bm', op: 'add', url: address, title: title.trim(), fav: favorite });
             onClose();
           }}>
             <TextField className="lib-field" value={url} onChange={setUrl} maxLength={2048} autoFocus isRequired>

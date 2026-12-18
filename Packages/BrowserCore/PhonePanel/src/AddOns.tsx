@@ -202,7 +202,7 @@ function SitePage({ site }: { site: string }) {
       <div className="row between">
         <span className="tiny muted">{t('addOnCSSSize', size)}</span>
         <Button className="btn primary" id="addOnCSSSave" isDisabled={css === null || css === (entry?.css ?? '')}
-          onPress={() => saveCSS(site, css ?? '')}>{t('nameSave')}</Button>
+          onPress={() => saveCSS(entry ?? { site, css: '', hidden: [] }, css ?? '')}>{t('nameSave')}</Button>
       </div>
       <h3 className="section-h">{t('addOnHidden')}</h3>
       {!entry?.hidden.length ? <p className="small muted" id="addOnNoHidden">{t('addOnNoHidden')}</p> : (
