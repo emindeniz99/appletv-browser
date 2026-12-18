@@ -2,7 +2,7 @@
 # Merges a branch into main the one checked way, so main only ever holds merges that passed:
 #   1. a real merge commit (--no-ff) of the branch onto origin/main, in a scratch worktree, so
 #      this checkout and its uncommitted work are never touched;
-#   2. `mise run lint`; `mise run build:tools` when the merge touches scripts/blocklists/ or
+#   2. `mise run lint` and `mise run test:scripts`; `mise run build:tools` when the merge touches scripts/blocklists/ or
 #      Packages/BrowserCore/; then a Release build for the Apple TV, the BrowserCore package
 #      tests and a compile of the UI tests (a Debug build-for-testing for the simulator) at the
 #      same time, stopping all when one fails (only the lint when the merge changes nothing but
@@ -131,6 +131,16 @@ if ! mise -C "$tree" run lint >"$logs/lint.log" 2>&1; then
     tail -30 "$logs/lint.log"; echo "LINT FAILED (log: $(kept lint))"; exit 1
 fi
 echo "lint ok ($(($(date +%s) - started)) s)"
+
+# The scripts' own tests run in CI's "Scripts' tests" step and nowhere in the gate, so a merge
+# that broke one reached main with every gate step green: test_alerts.py counted the app's
+# marked lists, Video Streams added a third, and main's CI failed for four merges (2026-12-18).
+started=$(date +%s)
+if ! mise -C "$tree" run test:scripts >"$logs/test-scripts.log" 2>&1; then
+    grep -E 'FAIL|Error|\(fail\)' "$logs/test-scripts.log" | head -20 || true
+    echo "SCRIPTS' TESTS FAILED (log: $(kept test-scripts))"; exit 1
+fi
+echo "scripts' tests ok ($(($(date +%s) - started)) s)"
 
 # The block list tools link BrowserBlocking but are a package of their own, so neither the app
 # build nor the package tests compile them: a change to either side could break the next

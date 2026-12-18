@@ -90,13 +90,19 @@ class AlertsTests(unittest.TestCase):
         self.assertEqual(alerts.problems(sources, alerts.ALLOW.read_text(encoding="utf-8")), [])
 
     def test_the_app_without_its_marks_fails(self):
-        # Proves the rule reaches the app's real <select> lists, not only the samples above.
-        sources = {
-            str(path.relative_to(alerts.ROOT)): path.read_text(encoding="utf-8").replace(alerts.MARK, "_(")
+        # Proves the rule reaches the app's real <select> lists, not only the samples above: each
+        # mark the app carries guards one list, so taking the marks out finds one problem per mark.
+        # Counted from the sources, not written down, so a new marked list (Video Streams,
+        # 2026-12-18) does not fail this test on main while every gate passed.
+        originals = {
+            str(path.relative_to(alerts.ROOT)): path.read_text(encoding="utf-8")
             for path in sorted((alerts.ROOT / "Browser").rglob("*.swift"))
         }
+        marks = sum(text.count(alerts.MARK) for text in originals.values())
+        self.assertGreater(marks, 0)
+        sources = {path: text.replace(alerts.MARK, "_(") for path, text in originals.items()}
         found = alerts.problems(sources, alerts.ALLOW.read_text(encoding="utf-8"))
-        self.assertEqual(len(found), 2, found)
+        self.assertEqual(len(found), marks, found)
 
 
 if __name__ == "__main__":

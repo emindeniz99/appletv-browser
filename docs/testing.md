@@ -345,7 +345,10 @@ carries `// wall-time-ok: <why>` on its line or the line above.
 reaches main. In a scratch worktree (`$WB_WORK_ROOT/merge-worktree`) it
 makes a real merge commit of the branch onto `origin/main`, copies in what
 git ignores but a build needs (`Config/Local.xcconfig`, `mise.local.toml`,
-the bundled block lists), and runs `mise run lint`, then a Release build for
+the bundled block lists), and runs `mise run lint` and `mise run test:scripts`
+(CI's "Scripts' tests" step, which the gate skipped until 2026-12-18, when
+a test counting the app's marked alert lists failed main's CI for four
+merges in a row while every gate passed), then a Release build for
 the Apple TV and every package test at the same time, each under its own
 lock (`xcode-build`, `native-tests`). When one of the two fails, the gate
 stops the other (devlock ends what it started) and says which failed. When
