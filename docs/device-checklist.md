@@ -1209,6 +1209,22 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     c. The same with an address that is not one (`hello`): the button
        stays off. Note how long the paste takes with the phone's
        keyboard on the TV's network.
+99. **Video Streams** (2026-12-18, simulator only; about ten minutes;
+    C20). A private tab.
+    a. Test page `/stream-choice` from the Mac's test server: once it
+       says `ready=1`, open the page menu. Video Streams is above Zoom;
+       its sheet opens within four seconds and lists the film
+       (`1:30:00 · 720p`) above the trailer (`2:00`), with no 30-second
+       pre-roll. The rows read from the couch. Pick the film: the
+       native player plays it.
+    b. On the same page, Play Video: the pre-roll plays. Pause and open
+       Video Streams in the transport bar: the pre-roll's row says
+       `Playing now`. Pick the film: the player closes and opens again on
+       the film, with no sound from the page in between.
+    c. On the film site, a film with an ad before it: Video Streams in
+       the page menu while the ad plays. Note whether the film is the
+       first row, how long the sheet takes, and whether the film plays
+       from its start.
 
 ## Results
 
