@@ -19,13 +19,14 @@ const KIND_NAMES: Record<string, Key> = {
   zoom: 'libKindZoom', strict: 'libKindStrict', referrer: 'libKindReferrer', tabSwitch: 'libKindTabSwitch',
   fullScreen: 'libKindFullScreen', videoStart: 'libKindVideoStart', likeIPhone: 'libKindLikeIPhone',
   clickThrough: 'libKindClickThrough', redirects: 'libKindRedirects', reader: 'libKindReader',
-  blockingOff: 'libKindBlockingOff', bannersOff: 'libKindBannersOff', parametersKept: 'libKindParametersKept',
+  thirdParty: 'libKindThirdParty', blockingOff: 'libKindBlockingOff', bannersOff: 'libKindBannersOff', parametersKept: 'libKindParametersKept',
   siteRules: 'libKindSiteRules',
 };
 /** Values whose word differs from This Site's. */
 const VALUE_NAMES: Record<string, Key> = {
   keepPlaying: 'libValueKeepPlaying', pause: 'libValuePause', native: 'libValueNative', site: 'libValueSitePlayer',
   page: 'libValuePage', origin: 'libValueOrigin', none: 'libValueNone', pointer: 'pointerChoice',
+  video: 'libValueVideoSites',
 };
 
 export function kindName(kind: string): string {

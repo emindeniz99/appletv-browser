@@ -34,7 +34,9 @@ struct LoadFailureView: View {
     /// is; Allow This Website is one press away.
     @FocusState private var focus: Field?
 
-    private var isBlocked: Bool { failure.reason == .blocked }
+    /// A block list's page or a page outside the profile's Allowed Websites: Reload would only be
+    /// refused again, so Go Back takes its place.
+    private var isBlocked: Bool { failure.reason == .blocked || failure.reason == .notAllowed }
 
     var body: some View {
         ZStack {
@@ -209,6 +211,7 @@ extension PageFailure.Reason {
         case .stopped: "This Page Stopped Working"
         case .blocked: "This Website Was Blocked"
         case .httpError: "The Server Answered with an Error"
+        case .notAllowed: "This Website Isn't Allowed"
         case .other: "Can't Open the Page"
         }
     }
@@ -227,6 +230,8 @@ extension PageFailure.Reason {
         case .stopped: "It stopped several times in a row. Reload to try once more."
         case .blocked: nil
         case .httpError: "The website sent this error and no page to show. Reload to try again, or check the address."
+        case .notAllowed:
+            "This profile opens only the websites on its list. Search is off unless its engine is on the list."
         case .other: "Something went wrong while the page loaded. Reload to try again."
         }
     }
@@ -239,7 +244,7 @@ extension PageFailure.Reason {
         case .timedOut: "clock"
         case .connectionLost: "wifi.exclamationmark"
         case .secureConnection: "lock.slash"
-        case .blocked: "hand.raised"
+        case .blocked, .notAllowed: "hand.raised"
         case .httpError: "server.rack"
         case .badAddress, .stopped, .other: "exclamationmark.triangle"
         }

@@ -82,6 +82,15 @@ final class BrowserSettings {
     var clearHistoryOnExit: Bool {
         didSet { defaults.set(clearHistoryOnExit, forKey: Keys.clearHistoryOnExit) }
     }
+    /// Settings > Privacy > Allowed Websites Only (C36): this profile's tabs open only the sites
+    /// on `allowedSites`; changing either while it is on asks for the lock (`AllowedSitesGate`).
+    var allowedSitesOnly: Bool {
+        didSet { defaults.set(allowedSitesOnly, forKey: Keys.allowedSitesOnly) }
+    }
+    /// The sites as typed and cleaned (`AllowedSites.lines`): "example.com", "https://example.com:8443".
+    var allowedSites: [String] {
+        didSet { defaults.set(allowedSites, forKey: Keys.allowedSites) }
+    }
     /// Settings > Privacy > Remove History Items: pages and Continue Watching's videos older than
     /// this go (`HistoryLimit`, `BrowserStore.historyLimit`). One Year until the profile chooses.
     var historyLimit: HistoryLimit {
@@ -307,6 +316,8 @@ final class BrowserSettings {
         static let restoreTabs = "settings.restoreTabs"
         static let popups = "settings.popups"
         static let clearHistoryOnExit = "settings.clearHistoryOnExit"
+        static let allowedSitesOnly = "settings.allowedSitesOnly"
+        static let allowedSites = "settings.allowedSites"
         static let historyLimit = "settings.historyLimit"
         static let httpsOnly = "settings.httpsOnly"
         static let globalPrivacyControl = "settings.globalPrivacyControl"
@@ -379,6 +390,7 @@ final class BrowserSettings {
             Keys.restoreTabs: OnLaunch.default.restoresSession,
             Keys.popups: true,
             Keys.clearHistoryOnExit: false,
+            Keys.allowedSitesOnly: false,
             Keys.historyLimit: HistoryLimit.default.rawValue,
             Keys.httpsOnly: false,
             Keys.globalPrivacyControl: true,
@@ -435,6 +447,8 @@ final class BrowserSettings {
         restoreTabs = defaults.bool(forKey: Keys.restoreTabs)
         openPopupsInNewTab = defaults.bool(forKey: Keys.popups)
         clearHistoryOnExit = defaults.bool(forKey: Keys.clearHistoryOnExit)
+        allowedSitesOnly = defaults.bool(forKey: Keys.allowedSitesOnly)
+        allowedSites = defaults.stringArray(forKey: Keys.allowedSites) ?? []
         historyLimit = HistoryLimit(stored: defaults.string(forKey: Keys.historyLimit))
         httpsOnly = defaults.bool(forKey: Keys.httpsOnly)
         globalPrivacyControl = defaults.bool(forKey: Keys.globalPrivacyControl)
@@ -547,6 +561,8 @@ final class BrowserSettings {
         take(\.httpsOnly)
         take(\.globalPrivacyControl)
         take(\.clearHistoryOnExit)
+        take(\.allowedSitesOnly)
+        take(\.allowedSites)
         take(\.historyLimit)
         take(\.openPopupsInNewTab)
         take(\.cursorSpeed)
@@ -638,6 +654,18 @@ final class BrowserSettings {
     }
 
     /// What This Site chose for the page at `url`, its parent sites' choices included.
+    /// The site rules every navigation passes (`NavigationRules`): the profile's Allowed Websites
+    /// while Allowed Websites Only is on.
+    var navigationRules: NavigationRules {
+        NavigationRules(allowed: allowedSitesOnly ? AllowedSites(allowedSites) : nil)
+    }
+
+    /// Whether search, and its suggestions, stay on: off while Allowed Websites Only is on and the
+    /// engine's results are not on the list.
+    var allowsSearch: Bool {
+        navigationRules.allowsSearch(with: searchEngine.searchURL(for: "search"))
+    }
+
     func sitePreferences(for url: URL?, isPrivate: Bool) -> SitePreferences {
         PrivateSession.choices.resolved(for: url, saved: sitePreferences, isPrivate: isPrivate)
     }

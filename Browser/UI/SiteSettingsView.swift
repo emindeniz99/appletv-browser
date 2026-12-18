@@ -31,6 +31,9 @@ struct SiteSettingsForm: View {
     @State private var confirmClear = false
     @State private var confirmReset = false
     @State private var showPrivacy = false
+    @State private var showThirdParty = false
+    @State private var addingHost = false
+    @State private var typedHost = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var status: String?
 
@@ -109,6 +112,14 @@ struct SiteSettingsForm: View {
             .disabled(!model.canBlock)
             .accessibilityIdentifier("site.blocking")
             ChoiceRow(
+                "Third-Party Requests", selection: Binding(get: { model.preferences.thirdParty }, set: setThirdParty),
+                choices: thirdPartyChoices,
+                about:
+                    "Block stops what the site's pages load from other sites. Block, Allow Video lets a player's video through."
+            )
+            .accessibilityIdentifier("site.thirdParty")
+            if model.preferences.thirdParty != nil { thirdPartyHosts }
+            ChoiceRow(
                 "Dark Pages", selection: preference(\.dark), choices: darkChoices,
                 about: SettingsView.darkPagesAbout
             )
@@ -129,6 +140,96 @@ struct SiteSettingsForm: View {
         } footer: {
             FormNote {
                 if isPrivate { Text("In private tabs, changes here last until the private tabs are closed.") }
+            }
+        }
+    }
+
+    // MARK: Third-party requests (C26)
+
+    private var thirdPartyChoices: [(String, ThirdPartyMode?)] {
+        let fallback =
+            switch inherited.thirdParty {
+            case .block: String(localized: "Default (Block)")
+            case .video:
+                String(
+                    localized: "Default (Block, Allow Video)",
+                    comment: "Third-Party Requests: a parent site blocks them but lets video through")
+            case nil: String(localized: "Default (Allow)")
+            }
+        return [
+            (fallback, nil), (String(localized: "Block"), .block),
+            (
+                String(localized: "Block, Allow Video", comment: "Third-Party Requests choice: the video sites preset"),
+                .video
+            ),
+        ]
+    }
+
+    /// Writes the mode; the video preset over a page adds the hosts its player used. The list
+    /// compiles while the panel is open, and the page reloads when it closes.
+    private func setThirdParty(_ mode: ThirdPartyMode?) {
+        guard model.set(\.thirdParty, to: mode) else { return }
+        needsReload = true
+        Task {
+            if mode == .video, let page {
+                let found = await page.videoHosts()
+                setAllowedHosts((model.preferences.allowedHosts ?? []) + found)
+            }
+            await ThirdPartyBlocker.prepare(for: url, isPrivate: isPrivate)
+        }
+    }
+
+    private func setAllowedHosts(_ hosts: [String]) {
+        let cleaned = Array(Set(hosts.compactMap(ThirdPartyRules.host(from:)))).sorted()
+        if model.set(\.allowedHosts, to: cleaned.isEmpty ? nil : cleaned) { needsReload = true }
+    }
+
+    /// The hosts the page's list blocked and the ones it allows, each a switch, folded under one row.
+    @ViewBuilder private var thirdPartyHosts: some View {
+        let allowed = model.preferences.allowedHosts ?? []
+        let hosts = (page?.thirdPartyBlocked ?? []).filter { !allowed.contains($0) } + allowed
+        Button {
+            withAnimation(MotionPolicy(reduceMotion: reduceMotion).animation(.default)) { showThirdParty.toggle() }
+        } label: {
+            HStack {
+                Text("Hosts")
+                Spacer()
+                Text("\(allowed.count) Allowed").foregroundStyle(Theme.color(.secondary))
+                Image(systemName: showThirdParty ? "chevron.up" : "chevron.down")
+                    .foregroundStyle(Theme.color(.secondary)).accessibilityHidden(true)
+            }
+        }
+        .accessibilityValue(showThirdParty ? Text("Shown") : Text("Hidden"))
+        .accessibilityIdentifier("site.thirdPartyHosts")
+        if showThirdParty {
+            ForEach(hosts, id: \.self) { host in
+                Toggle(
+                    isOn: Binding(
+                        get: { allowed.contains(host) },
+                        set: { on in
+                            setAllowedHosts(on ? allowed + [host] : allowed.filter { $0 != host })
+                            Task { await ThirdPartyBlocker.prepare(for: url, isPrivate: isPrivate) }
+                        })
+                ) { Text(verbatim: host) }
+                .accessibilityIdentifier("site.thirdPartyHost")
+            }
+            Button {
+                typedHost = ""
+                addingHost = true
+            } label: {
+                Label("Allow a Host", systemImage: "plus")
+            }
+            .accessibilityIdentifier("site.thirdPartyAddHost")
+            .alert("Allow a Host", isPresented: $addingHost) {
+                FormTextField("cdn.example.com", text: $typedHost)
+                    .keyboardType(.URL)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                Button("Allow") {
+                    setAllowedHosts(allowed + [typedHost])
+                    Task { await ThirdPartyBlocker.prepare(for: url, isPrivate: isPrivate) }
+                }
+                Button("Cancel", role: .cancel) {}
             }
         }
     }
@@ -619,6 +720,7 @@ struct WebsiteSettingsView: View {
         case .clickThrough: String(localized: "Let Clicks Through")
         case .redirects: String(localized: "Automatic Redirects")
         case .reader: String(localized: "Use Reader Automatically")
+        case .thirdParty: String(localized: "Third-Party Requests")
         case .blockingOff: String(localized: "Blocking Off")
         case .bannersOff: String(localized: "Cookie Banners")
         case .parametersKept: String(localized: "Tracking Parameters")

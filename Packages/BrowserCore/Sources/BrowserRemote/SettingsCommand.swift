@@ -110,6 +110,8 @@ public enum SettingsNotice {
     public static let guest = "guest-settings"
     /// Done: the engine is in the list.
     public static let engineAdded = "engine-added"
+    /// Done: a setting behind the profile's PIN (Allowed Websites) changed, after the phone's PIN.
+    public static let saved = "setting-saved"
 
     /// BrowserCore's `SearchEngines.Refusal` raw values, which this library does not link (a test
     /// holds the two lists together); each is answered as `engine-<value>`.
@@ -120,6 +122,6 @@ public enum SettingsNotice {
 
     public static func engine(_ refusal: String) -> String { "engine-" + refusal }
 
-    public static let done: Set<String> = [engineAdded]
-    public static let all = [gone, invalid, guest, engineAdded] + engineRefusals.map(engine)
+    public static let done: Set<String> = [engineAdded, saved]
+    public static let all = [gone, invalid, guest, engineAdded, saved] + engineRefusals.map(engine)
 }

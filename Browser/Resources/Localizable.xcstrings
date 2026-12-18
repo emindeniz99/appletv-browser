@@ -3109,6 +3109,76 @@
         }
       }
     },
+    "%lld Allowed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld permitidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld autorisés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld consentiti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld件許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 허용"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld toegestaan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Permitidos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешено: %lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld İzinli"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已允许 %lld 个"
+          }
+        }
+      }
+    },
     "%lld Changed" : {
       "localizations" : {
         "de" : {
@@ -8671,6 +8741,76 @@
         }
       }
     },
+    "A website opens with its subdomains: example.com opens news.example.com. Type https:// first to allow only its secure pages." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Website öffnet sich mit ihren Subdomains: example.com öffnet auch news.example.com. Mit https:// davor sind nur ihre sicheren Seiten erlaubt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un sitio web se abre con sus subdominios: example.com abre news.example.com. Escribe https:// delante para permitir solo sus páginas seguras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un site web s'ouvre avec ses sous-domaines : example.com ouvre news.example.com. Tapez https:// devant pour n'autoriser que ses pages sécurisées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un sito web si apre con i suoi sottodomini: example.com apre news.example.com. Scrivi https:// davanti per consentire solo le sue pagine sicure."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェブサイトはサブドメインも開きます。example.comでnews.example.comも開きます。安全なページだけを許可するには、先頭にhttps://を入力します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "웹사이트는 하위 도메인과 함께 열립니다. example.com은 news.example.com도 엽니다. 보안 페이지만 허용하려면 앞에 https://를 입력하십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een website opent met zijn subdomeinen: example.com opent ook news.example.com. Typ https:// ervoor om alleen de beveiligde pagina's toe te staan."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um site abre com seus subdomínios: example.com abre news.example.com. Digite https:// antes para permitir só as páginas seguras."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сайт открывается вместе с поддоменами: example.com открывает и news.example.com. Чтобы разрешить только защищённые страницы, начните с https://."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir web sitesi alt alan adlarıyla birlikte açılır: example.com, news.example.com'u da açar. Yalnızca güvenli sayfalarına izin vermek için başına https:// yazın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网站会连同其子域名一起打开：example.com 也会打开 news.example.com。在前面输入 https:// 可只允许其安全页面。"
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "de" : {
@@ -9857,6 +9997,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通过地址添加列表…"
+          }
+        }
+      }
+    },
+    "Add a Website" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un sitio web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un site web"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi un sito web"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェブサイトを追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "웹사이트 추가"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg een website toe"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar um Site"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить сайт"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web Sitesi Ekle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加网站"
           }
         }
       }
@@ -11553,6 +11763,76 @@
         }
       }
     },
+    "Allow a Host" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host erlauben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir un host"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser un hôte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti un host"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホストを許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "호스트 허용"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sta een host toe"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir um Host"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить хост"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Sunucuya İzin Ver"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许主机"
+          }
+        }
+      }
+    },
     "Allow a new phone?" : {
       "localizations" : {
         "de" : {
@@ -11619,6 +11899,146 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要允许新手机吗？"
+          }
+        }
+      }
+    },
+    "Allowed Websites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaubte Websites"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitios web permitidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sites web autorisés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siti web consentiti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可したウェブサイト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "허용된 웹사이트"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toegestane websites"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sites Permitidos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешённые сайты"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzinli Web Siteleri"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许的网站"
+          }
+        }
+      }
+    },
+    "Allowed Websites Only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur erlaubte Websites"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo sitios web permitidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sites web autorisés uniquement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo siti web consentiti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可したウェブサイトのみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "허용된 웹사이트만"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen toegestane websites"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só Sites Permitidos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Только разрешённые сайты"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca İzinli Web Siteleri"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅限允许的网站"
           }
         }
       }
@@ -15205,6 +15625,147 @@
         }
       }
     },
+    "Block stops what the site's pages load from other sites. Block, Allow Video lets a player's video through." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blockieren stoppt, was die Seiten der Website von anderen Websites laden. Blockieren, Video erlauben lässt das Video eines Players durch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear detiene lo que las páginas del sitio cargan de otros sitios. Bloquear, permitir vídeo deja pasar el vídeo de un reproductor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquer arrête ce que les pages du site chargent depuis d'autres sites. Bloquer, autoriser la vidéo laisse passer la vidéo d'un lecteur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocca ferma ciò che le pagine del sito caricano da altri siti. Blocca, consenti video lascia passare il video di un player."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ブロック」は、サイトのページがほかのサイトから読み込むものを止めます。「ブロック、ビデオは許可」はプレーヤーのビデオを通します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "차단은 사이트의 페이지가 다른 사이트에서 불러오는 것을 막습니다. 차단, 비디오 허용은 플레이어의 비디오를 통과시킵니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokkeer stopt wat de pagina's van de site van andere sites laden. Blokkeer, sta video toe laat de video van een speler door."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear impede o que as páginas do site carregam de outros sites. Bloquear, Permitir Vídeo deixa passar o vídeo de um player."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Блокировать» останавливает то, что страницы сайта загружают с других сайтов. «Блокировать, разрешить видео» пропускает видео плеера."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelle, sitenin sayfalarının başka sitelerden yüklediklerini durdurur. Engelle, Videoya İzin Ver bir oynatıcının videosunu geçirir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“阻止”会停止网站页面从其他网站加载的内容。“阻止，允许视频”会放行播放器的视频。"
+          }
+        }
+      }
+    },
+    "Block, Allow Video" : {
+      "comment" : "Third-Party Requests choice: the video sites preset",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blockieren, Video erlauben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear, permitir vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquer, autoriser la vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocca, consenti video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブロック、ビデオは許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "차단, 비디오 허용"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokkeer, sta video toe"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear, Permitir Vídeo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Блокировать, разрешить видео"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelle, Videoya İzin Ver"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阻止，允许视频"
+          }
+        }
+      }
+    },
     "Blocked a pop-up" : {
       "localizations" : {
         "de" : {
@@ -17723,6 +18284,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "证书：%@"
+          }
+        }
+      }
+    },
+    "Change Allowed Websites" : {
+      "comment" : "PIN pad's title: the PIN asked before Allowed Websites Only changes or turns off",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaubte Websites ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar sitios web permitidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier les sites web autorisés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica siti web consentiti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可したウェブサイトを変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "허용된 웹사이트 변경"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wijzig toegestane websites"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterar Sites Permitidos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить разрешённые сайты"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzinli Web Sitelerini Değiştir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改允许的网站"
           }
         }
       }
@@ -23325,6 +23957,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "默认（阻止）"
+          }
+        }
+      }
+    },
+    "Default (Block, Allow Video)" : {
+      "comment" : "Third-Party Requests: a parent site blocks them but lets video through",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard (Blockieren, Video erlauben)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por omisión (Bloquear, permitir vídeo)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par défaut (Bloquer, autoriser la vidéo)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default (Blocca, consenti video)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デフォルト（ブロック、ビデオは許可）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본(차단, 비디오 허용)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standaard (Blokkeer, sta video toe)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Padrão (Bloquear, Permitir Vídeo)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По умолчанию (Блокировать, разрешить видео)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Engelle, Videoya İzin Ver)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认（阻止，允许视频）"
           }
         }
       }
@@ -33290,6 +33993,76 @@
         }
       }
     },
+    "Hosts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hôtes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ホスト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "호스트"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosts"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosts"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хосты"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucular"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主机"
+          }
+        }
+      }
+    },
     "Hover" : {
       "localizations" : {
         "de" : {
@@ -40471,6 +41244,77 @@
         }
       }
     },
+    "No PIN guards it yet: give %@, the owner profile, a PIN, and turning it off will ask for it." : {
+      "comment" : "Allowed Websites Only: no profile has a PIN. The name is the owner profile's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch schützt keine PIN diese Einstellung: Gib %@, dem Eigentümerprofil, eine PIN, dann fragt das Ausschalten danach."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no lo protege ningún PIN: pon un PIN a %@, el perfil del propietario, y desactivarlo lo pedirá."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun code ne le protège encore : donnez un code à %@, le profil du propriétaire, et le désactiver le demandera."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun PIN lo protegge ancora: assegna un PIN a %@, il profilo del proprietario, e disattivarlo lo chiederà."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだPINで保護されていません：所有者のプロファイルである%@にPINを設定すると、オフにするときにPINが求められます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 PIN으로 보호되지 않습니다. 소유자 프로필인 %@에 PIN을 설정하면 끌 때 PIN을 요청합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen pincode beschermt dit: geef %@, het profiel van de eigenaar, een pincode, dan vraagt uitschakelen erom."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum PIN protege isso ainda: defina um PIN para %@, o perfil do proprietário, e desativar vai pedi-lo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока его не защищает ни один PIN-код: задайте PIN-код для %@, профиля владельца, и выключение будет его запрашивать."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz bir PIN korumuyor: sahip profili olan %@ için bir PIN belirleyin, kapatırken PIN sorulsun."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前没有 PIN 保护：为所有者个人资料“%@”设置 PIN 后，关闭时会要求输入该 PIN。"
+          }
+        }
+      }
+    },
     "No Saved Pages" : {
       "localizations" : {
         "de" : {
@@ -42077,6 +42921,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有网站拥有单独的设置。可在页面上方的页面菜单中，通过“网站设置”进行选择。"
+          }
+        }
+      }
+    },
+    "No website is on the list. With Allowed Websites Only on, no website opens." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Website auf der Liste. Mit „Nur erlaubte Websites“ öffnet sich keine Website."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay sitios web en la lista. Con Solo sitios web permitidos activado, no se abre ninguno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun site web dans la liste. Avec Sites web autorisés uniquement, aucun site ne s'ouvre."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun sito web nell'elenco. Con Solo siti web consentiti attivo, non si apre nessun sito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リストにウェブサイトがありません。「許可したウェブサイトのみ」がオンだと、どのウェブサイトも開きません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목록에 웹사이트가 없습니다. 허용된 웹사이트만이 켜져 있으면 어떤 웹사이트도 열리지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er staat geen website op de lijst. Met Alleen toegestane websites aan opent geen enkele website."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum site na lista. Com Só Sites Permitidos ativado, nenhum site abre."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В списке нет сайтов. Когда включено «Только разрешённые сайты», не открывается ни один сайт."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listede web sitesi yok. Yalnızca İzinli Web Siteleri açıkken hiçbir web sitesi açılmaz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列表中没有网站。打开“仅限允许的网站”时，任何网站都打不开。"
           }
         }
       }
@@ -54397,6 +55311,76 @@
         }
       }
     },
+    "Remove %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 제거"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijder %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Kaldır"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 %@"
+          }
+        }
+      }
+    },
     "Remove %@?" : {
       "localizations" : {
         "de" : {
@@ -59586,6 +60570,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安全"
+          }
+        }
+      }
+    },
+    "Select a website to remove it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine Website aus, um sie zu entfernen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona un sitio web para eliminarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez un site web pour le supprimer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona un sito web per rimuoverlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除するウェブサイトを選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거할 웹사이트를 선택하십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een website om hem te verwijderen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione um site para removê-lo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите сайт, чтобы удалить его."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaldırmak için bir web sitesi seçin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择一个网站以将其移除。"
           }
         }
       }
@@ -66523,6 +67577,76 @@
         }
       }
     },
+    "That isn't a website's address." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist keine Website-Adresse."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa no es la dirección de un sitio web."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n'est pas l'adresse d'un site web."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo non è l'indirizzo di un sito web."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェブサイトのアドレスではありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "웹사이트 주소가 아닙니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dat is geen adres van een website."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isso não é o endereço de um site."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это не адрес сайта."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu bir web sitesi adresi değil."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是网站地址。"
+          }
+        }
+      }
+    },
     "That list is already here." : {
       "localizations" : {
         "de" : {
@@ -70878,6 +72002,76 @@
         }
       }
     },
+    "Third-Party Requests" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anfragen von Drittanbietern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitudes de terceros"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requêtes tierces"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richieste di terze parti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サードパーティのリクエスト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타사 요청"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verzoeken van derden"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitações de Terceiros"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сторонние запросы"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üçüncü Taraf İstekleri"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第三方请求"
+          }
+        }
+      }
+    },
     "This Apple TV has no voice for %@" : {
       "localizations" : {
         "de" : {
@@ -71714,6 +72908,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可在“此网站”中为单个网站做出不同选择。"
+          }
+        }
+      }
+    },
+    "This Website Isn't Allowed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Website ist nicht erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sitio web no está permitido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce site web n'est pas autorisé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo sito web non è consentito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このウェブサイトは許可されていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "허용되지 않은 웹사이트"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze website is niet toegestaan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Site Não É Permitido"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот сайт не разрешён"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Web Sitesine İzin Verilmiyor"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此网站未被允许"
           }
         }
       }
@@ -72977,6 +74241,146 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此页面没有加载超过一分钟的视频流。"
+          }
+        }
+      }
+    },
+    "This profile opens only the websites on its list. Search is off unless its engine is on the list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Profil öffnet nur die Websites auf seiner Liste. Die Suche ist aus, wenn ihre Suchmaschine nicht auf der Liste steht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este perfil abre solo los sitios web de su lista. La búsqueda está desactivada si su buscador no está en la lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce profil n'ouvre que les sites web de sa liste. La recherche est désactivée si son moteur n'est pas dans la liste."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo profilo apre solo i siti web del suo elenco. La ricerca è disattivata se il suo motore non è nell'elenco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプロフィールはリストにあるウェブサイトだけを開きます。検索エンジンがリストにないと検索はオフです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 프로필은 목록에 있는 웹사이트만 엽니다. 검색 엔진이 목록에 없으면 검색은 꺼집니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit profiel opent alleen de websites op zijn lijst. Zoeken staat uit als de zoekmachine niet op de lijst staat."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este perfil abre só os sites da lista. A busca fica desativada se o buscador não estiver na lista."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот профиль открывает только сайты из своего списка. Поиск выключен, если его поисковой системы нет в списке."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu profil yalnızca listesindeki web sitelerini açar. Arama motoru listede değilse arama kapalıdır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此个人资料只打开其列表中的网站。如果搜索引擎不在列表中，搜索将关闭。"
+          }
+        }
+      }
+    },
+    "This profile's tabs open only the websites on the list, private tabs too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tabs dieses Profils öffnen nur die Websites auf der Liste, auch private Tabs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las pestañas de este perfil solo abren los sitios web de la lista, también las privadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les onglets de ce profil n’ouvrent que les sites web de la liste, onglets privés compris."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I pannelli di questo profilo aprono solo i siti web dell’elenco, anche quelli privati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプロファイルのタブは、プライベートタブも含め、リストにあるWebサイトだけを開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 프로필의 탭은 개인 정보 보호 탭을 포함해 목록에 있는 웹 사이트만 엽니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De tabbladen van dit profiel openen alleen de websites op de lijst, ook privétabbladen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As abas deste perfil abrem apenas os sites da lista, inclusive as abas privadas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вкладки этого профиля открывают только веб-сайты из списка, частные вкладки тоже."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu profilin sekmeleri, özel sekmeler de, yalnızca listedeki web sitelerini açar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此个人资料的标签页（包括无痕浏览标签页）只打开列表中的网站。"
           }
         }
       }
@@ -79122,6 +80526,76 @@
         }
       }
     },
+    "Websites separated by commas: example.com opens its subdomains too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Websites, durch Kommas getrennt: example.com öffnet auch seine Subdomains."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitios web separados por comas: example.com abre también sus subdominios."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sites web séparés par des virgules : example.com ouvre aussi ses sous-domaines."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siti web separati da virgole: example.com apre anche i suoi sottodomini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンマで区切ったウェブサイト。example.comはサブドメインも開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "쉼표로 구분한 웹사이트: example.com은 하위 도메인도 엽니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Websites gescheiden door komma's: example.com opent ook zijn subdomeinen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sites separados por vírgulas: example.com também abre seus subdomínios."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сайты через запятую: example.com открывает и свои поддомены."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virgülle ayrılmış web siteleri: example.com alt alan adlarını da açar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以逗号分隔的网站：example.com 也会打开其子域名。"
+          }
+        }
+      }
+    },
     "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV." : {
       "localizations" : {
         "de" : {
@@ -80102,6 +81576,148 @@
         }
       }
     },
+    "While it is on, turning it off or changing the list asks for the PIN of %@, the owner profile." : {
+      "comment" : "Allowed Websites Only: whose PIN guards it. The name is the owner profile's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange sie aktiv ist, fragen Ausschalten und Ändern der Liste nach der PIN von %@, dem Eigentümerprofil."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras está activado, desactivarlo o cambiar la lista pide el PIN de %@, el perfil del propietario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant qu’il est activé, le désactiver ou modifier la liste demande le code de %@, le profil du propriétaire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché è attivo, disattivarlo o modificare l’elenco chiede il PIN di %@, il profilo del proprietario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンの間は、オフにするときやリストを変更するときに、所有者のプロファイルである%@のPINが求められます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜져 있는 동안 끄거나 목록을 변경하려면 소유자 프로필인 %@의 PIN이 필요합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zolang het aan staat, vragen uitschakelen en de lijst wijzigen om de pincode van %@, het profiel van de eigenaar."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto estiver ativado, desativar ou alterar a lista pede o PIN de %@, o perfil do proprietário."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока функция включена, для выключения или изменения списка нужен PIN-код %@, профиля владельца."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açıkken kapatmak ya da listeyi değiştirmek, sahip profili olan %@ adlı profilin PIN'ini ister."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开期间，关闭此功能或更改列表需要所有者个人资料“%@”的 PIN。"
+          }
+        }
+      }
+    },
+    "While it is on, turning it off or changing the list asks for this profile's PIN, because %@, the owner profile, has none." : {
+      "comment" : "Allowed Websites Only: whose PIN guards it. The name is the owner profile's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange sie aktiv ist, fragen Ausschalten und Ändern der Liste nach der PIN dieses Profils, da %@, das Eigentümerprofil, keine hat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras está activado, desactivarlo o cambiar la lista pide el PIN de este perfil, porque %@, el perfil del propietario, no tiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant qu’il est activé, le désactiver ou modifier la liste demande le code de ce profil, car %@, le profil du propriétaire, n’en a pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché è attivo, disattivarlo o modificare l’elenco chiede il PIN di questo profilo, perché %@, il profilo del proprietario, non ne ha uno."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンの間は、オフにするときやリストを変更するときに、このプロファイルのPINが求められます。所有者のプロファイルである%@にPINがないためです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜져 있는 동안 끄거나 목록을 변경하려면 이 프로필의 PIN이 필요합니다. 소유자 프로필인 %@에 PIN이 없기 때문입니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zolang het aan staat, vragen uitschakelen en de lijst wijzigen om de pincode van dit profiel, omdat %@, het profiel van de eigenaar, er geen heeft."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto estiver ativado, desativar ou alterar a lista pede o PIN deste perfil, porque %@, o perfil do proprietário, não tem um."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока функция включена, для выключения или изменения списка нужен PIN-код этого профиля, потому что у %@, профиля владельца, его нет."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açıkken kapatmak ya da listeyi değiştirmek bu profilin PIN'ini ister, çünkü sahip profili olan %@ adlı profilin PIN'i yok."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开期间，关闭此功能或更改列表需要此个人资料的 PIN，因为所有者个人资料“%@”没有 PIN。"
+          }
+        }
+      }
+    },
     "While something plays, show the toolbar; it plays on." : {
       "comment" : "Remote Controls Guide: a held Play/Pause while media plays",
       "localizations" : {
@@ -80450,6 +82066,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭JavaScript后，许多网站将无法正常工作。"
+          }
+        }
+      }
+    },
+    "With it on, this profile's tabs open only the websites on the list, private tabs too, and search works only when its engine is on the list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn aktiv, öffnen die Tabs dieses Profils nur die Websites auf der Liste, auch private Tabs, und die Suche funktioniert nur, wenn ihre Suchmaschine auf der Liste steht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con esto activado, las pestañas de este perfil solo abren los sitios web de la lista, también las privadas, y la búsqueda solo funciona si su buscador está en la lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activé, les onglets de ce profil n’ouvrent que les sites web de la liste, onglets privés compris, et la recherche ne fonctionne que si son moteur est dans la liste."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se attivo, i pannelli di questo profilo aprono solo i siti web dell’elenco, anche quelli privati, e la ricerca funziona solo se il suo motore è nell’elenco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンにすると、このプロファイルのタブは、プライベートタブも含め、リストにあるWebサイトだけを開きます。検索は、その検索エンジンがリストにある場合にのみ使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜면 이 프로필의 탭은 개인 정보 보호 탭을 포함해 목록에 있는 웹 사이트만 열고, 검색은 해당 검색 엔진이 목록에 있을 때만 작동합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als dit aan staat, openen de tabbladen van dit profiel alleen de websites op de lijst, ook privétabbladen, en werkt zoeken alleen als de zoekmachine op de lijst staat."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com isso ativado, as abas deste perfil abrem apenas os sites da lista, inclusive as abas privadas, e a busca só funciona se o buscador estiver na lista."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда функция включена, вкладки этого профиля открывают только веб-сайты из списка, частные вкладки тоже, а поиск работает, только если его поисковая система есть в списке."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açıkken bu profilin sekmeleri, özel sekmeler de, yalnızca listedeki web sitelerini açar ve arama yalnızca motoru listedeyse çalışır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开后，此个人资料的标签页（包括无痕浏览标签页）只打开列表中的网站，且仅当搜索引擎在列表中时搜索才可用。"
           }
         }
       }
@@ -81364,6 +83050,76 @@
         }
       }
     },
+    "cdn.example.com" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cdn.example.com"
+          }
+        }
+      }
+    },
     "chrome.%@" : {
       "localizations" : {
         "de" : {
@@ -81656,6 +83412,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按下点按板"
+          }
+        }
+      }
+    },
+    "example.com" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com"
           }
         }
       }

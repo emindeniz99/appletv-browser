@@ -40,6 +40,8 @@ struct SettingsView: View {
     @State private var choiceStepper = ChoiceStepper()
     /// Settings > Profiles > Recently Deleted: a profile with a PIN waiting for it before Restore.
     @State private var restoringWithPIN: DeletedProfile?
+    /// Allowed Websites' pad or list page, pushed over Privacy (`AllowedSitesSection`).
+    @State private var allowedSitesStep: AllowedSitesStep?
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
     /// Website Language and App Language: the TV's, read at launch (`LanguageSettings`).
@@ -246,6 +248,9 @@ struct SettingsView: View {
                             restoringWithPIN = nil
                             if right { RestoreStatus.restore(entry) }
                         }
+                    }
+                    .navigationDestination(item: $allowedSitesStep) { step in
+                        AllowedSitesDestination(settings: settings, step: $allowedSitesStep, current: step)
                     }
             }
             .task { logBytes = await Diagnostics.size() }
@@ -884,6 +889,7 @@ struct SettingsView: View {
                 }
             }
         }
+        AllowedSitesSection(settings: settings, step: $allowedSitesStep)
         Section {
             Button(role: .destructive) {
                 confirmClearAll = true

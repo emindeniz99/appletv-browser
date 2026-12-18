@@ -105,6 +105,11 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     /// Use Reader Automatically: true opens the site's articles in Reader by themselves; nil is Off,
     /// as in Safari, and there is no Settings-wide value to follow.
     public var reader: Bool?
+    /// Third-Party Requests (C26): Block, or Block with the video sites preset; nil allows them.
+    public var thirdParty: ThirdPartyMode?
+    /// The hosts the site's pages may still load from while Third-Party Requests blocks; nil is
+    /// none. Kept when the mode goes back to Default, so turning it on again finds them.
+    public var allowedHosts: [String]?
 
     public init(
         site: String, requestAs: UserAgentMode? = nil, dark: DarkPages? = nil, pointer: PointerMode? = nil,
@@ -112,7 +117,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         textSize: Int? = nil, boldText: Bool? = nil, hideStickyBars: Bool? = nil, strict: Bool? = nil,
         referrer: SiteReferrer? = nil, tabSwitch: TabSwitchMedia? = nil, fullScreen: FullScreenPlayer? = nil,
         videoStart: VideoStart? = nil, clickThrough: Bool? = nil, redirects: SiteRedirects? = nil,
-        reader: Bool? = nil, likeIPhone: Bool? = nil
+        reader: Bool? = nil, likeIPhone: Bool? = nil, thirdParty: ThirdPartyMode? = nil, allowedHosts: [String]? = nil
     ) {
         self.site = site.lowercased()
         self.requestAs = requestAs
@@ -134,6 +139,8 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         self.redirects = redirects
         self.reader = reader
         self.likeIPhone = likeIPhone
+        self.thirdParty = thirdParty
+        self.allowedHosts = allowedHosts
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -157,6 +164,8 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         case redirects = "e"
         case reader = "rd"
         case likeIPhone = "i"
+        case thirdParty = "tp"
+        case allowedHosts = "ah"
     }
 
     /// Reads a stored record. A choice whose value this version does not know (a Pointer Mode
@@ -190,6 +199,8 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         redirects = Self.choice(c, .redirects)
         reader = try c.decodeIfPresent(Bool.self, forKey: .reader)
         likeIPhone = try c.decodeIfPresent(Bool.self, forKey: .likeIPhone)
+        thirdParty = Self.choice(c, .thirdParty)
+        allowedHosts = (try? c.decodeIfPresent([String].self, forKey: .allowedHosts)) ?? nil
     }
 
     /// One of the record's named choices, or nil (Default) when it is missing or not one this
@@ -207,6 +218,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         if copy.autoplay == true { copy.autoplay = nil }
         if copy.javaScript == true { copy.javaScript = nil }
         if copy.strict == false { copy.strict = nil }
+        if copy.allowedHosts?.isEmpty == true { copy.allowedHosts = nil }
         return copy
     }
 
@@ -217,7 +229,8 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
             && copy.popups == nil && copy.javaScript == nil && copy.minimumFontSize == nil && copy.textSize == nil
             && copy.boldText == nil && copy.hideStickyBars == nil && copy.strict == nil && copy.referrer == nil
             && copy.tabSwitch == nil && copy.fullScreen == nil && copy.videoStart == nil && copy.clickThrough == nil
-            && copy.redirects == nil && copy.reader == nil && copy.likeIPhone == nil
+            && copy.redirects == nil && copy.reader == nil && copy.likeIPhone == nil && copy.thirdParty == nil
+            && copy.allowedHosts == nil
     }
 
     /// Whether this record covers `site` (a host as `SiteList.site(of:)` gives it): the same site
@@ -274,6 +287,11 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
 
     /// Whether the site's articles open in Reader by themselves (Use Reader Automatically).
     public var usesReaderAutomatically: Bool { reader ?? false }
+
+    /// What the site's third-party list is made from; nil while Third-Party Requests allows them.
+    public var thirdPartyPolicy: ThirdPartyPolicy? {
+        thirdParty.map { ThirdPartyPolicy(mode: $0, allowedHosts: allowedHosts ?? []) }
+    }
 }
 
 /// Every site's choices, most recently changed first, kept to their share of the defaults budget:
@@ -343,6 +361,8 @@ public struct SitePreferenceList: Codable, Equatable, Sendable {
             result.redirects = result.redirects ?? entry.redirects
             result.reader = result.reader ?? entry.reader
             result.likeIPhone = result.likeIPhone ?? entry.likeIPhone
+            result.thirdParty = result.thirdParty ?? entry.thirdParty
+            result.allowedHosts = result.allowedHosts ?? entry.allowedHosts
         }
         return result
     }
@@ -372,7 +392,7 @@ public enum WebsiteSettingsIndex {
     public enum Kind: String, CaseIterable, Comparable, Sendable {
         case zoom, requestAs, dark, minimumFontSize, textSize, boldText, hideStickyBars, pointer, autoplay, popups
         case javaScript, strict, referrer, tabSwitch, fullScreen, videoStart, likeIPhone, clickThrough, redirects
-        case reader, blockingOff, bannersOff
+        case reader, thirdParty, blockingOff, bannersOff
         case parametersKept, siteRules
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool {
@@ -423,6 +443,7 @@ public enum WebsiteSettingsIndex {
             if entry.clickThrough != nil { set.insert(.clickThrough) }
             if entry.redirects != nil { set.insert(.redirects) }
             if entry.reader != nil { set.insert(.reader) }
+            if entry.thirdParty != nil || entry.allowedHosts != nil { set.insert(.thirdParty) }
             kinds[entry.site, default: []].formUnion(set)
         }
         add(zooms, .zoom)

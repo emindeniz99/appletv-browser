@@ -1516,6 +1516,17 @@ IMDb, Vimeo, until added). The description's `engines` is `{"list":[{"id",
 (`SearchEngines` in BrowserCore, [`engine.md`](engine.md#search-engines-and-keywords))
 and answers a refusal with `engine-<reason>`; Add answers `engine-added`.
 
+**Behind a PIN.** Allowed Websites Only and Allowed Websites (Privacy,
+2026-12-18, [`engine.md`](engine.md#allowed-websites)) carry
+`"locked": true`. While the switch is on, a `set` that turns it off or
+changes the list needs the owner profile's PIN, or the profile's own
+while the owner has none, as on the TV; the item's note names whose. A phone without a grant for that profile
+gets `{"t":"prof","op":"pin","id"}` instead of the change, and the panel
+sends the change again once the PIN is right, the same round trip as a
+profile edit ([Profiles on the phone](#profiles-on-the-phone)); the
+change then answers `setting-saved`. The list travels as one line, the
+sites separated by commas. Turning the switch on asks nothing.
+
 **Stays on the TV** (`SettingsCatalog.leftOutRows`): the phone remote's
 switch, This Network, Ask Before Opening Shared Links and the paired
 phones; the profiles, their PINs, Ask at Launch, Lock After and Recently
@@ -1918,8 +1929,8 @@ Site before), shows the page on screen: its site, Zoom Out, the zoom
 level (a tap sets it back to Default) and Zoom In, Fit to Width, Set as Home
 Page (as Settings > Search > Set Current Page as Home Page; dimmed over a private
 tab), This Site's
-choices in This Site's order (Block Ads and Trackers, Dark Pages, Request
-As; Page: Pointer Mode, Pop-ups, Autoplay; Reading: Minimum Font Size,
+choices in This Site's order (Block Ads and Trackers, Third-Party
+Requests, Dark Pages, Request As; Page: Pointer Mode, Pop-ups, Autoplay; Reading: Minimum Font Size,
 Text Size, Bolder Text, Hide Sticky Bars; Privacy & Security: Answer
 Cookie Banners, Remove Tracking Parameters, JavaScript), Clear Site Data
 and Reset This Site (owner, 2026-11-07; the reading rows since
@@ -1932,6 +1943,10 @@ Only (the wire values `smartFocus`, `pointer` and `clicksOnly`; `pointer` was
 `cursor` before 2026-11-16), the page menu's three, and its Default names
 what Settings > Siri Remote > Pointer Mode, or a parent site, gives; it applies to the page on screen at once
 (2026-11-14; Cursor and Scroll before).
+Third-Party Requests offers Block and Block, Allow Video (`block`,
+`video`), and its Default names a parent site's choice or Allow
+(2026-12-18); the site's allowed hosts are set on the TV, where the page's
+blocked hosts are listed ([`engine.md`](engine.md#third-party-requests)).
 Nothing changes until you pick a choice or press a button; the panel asks
 before Clear Site Data and Reset. There is no pinch zoom: the owner expects
 to pinch by accident while scrolling with two fingers.

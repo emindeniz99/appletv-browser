@@ -31,5 +31,6 @@ enum PrivateSession {
         readerAppearance = nil
         AdvancedBlocker.privateDisabled = DisabledAdvancedRules()
         AdvancedBlocker.privateDeclined = AdvancedRuleGuard.Declines()
+        ThirdPartyBlocker.endPrivateSession()
     }
 }

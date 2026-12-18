@@ -38,6 +38,7 @@ enum PhonePage {
             // In This Site's order: its quick row, Page, Reading, then Privacy & Security.
             settings: [
                 row(.blocking, onOff(model.blocks), nil, model.canBlock),
+                row(.thirdParty, own.thirdParty?.rawValue, inherited.thirdParty?.rawValue, true),
                 row(
                     .dark, own.dark?.rawValue, inherited.darkPages(settings: settings.darkPages).rawValue,
                     model.canChoose),
@@ -110,6 +111,12 @@ enum PhonePage {
             changed = model.setAnswersBanners(value == "on")
         case .trackingParameters:
             changed = model.setRemovesParameters(value == "on")
+        case .thirdParty:
+            // The list compiles before the reload's page loads: the navigation waits for it.
+            changed = model.set(\.thirdParty, to: value.flatMap(ThirdPartyMode.init(rawValue:)))
+            if changed {
+                Task { await ThirdPartyBlocker.prepare(for: model.url, isPrivate: tab.isPrivate) }
+            }
         }
         // These show only on a new load, as This Site reloads when it closes.
         if changed { browser.applySiteSettings(to: tab, reload: true) }

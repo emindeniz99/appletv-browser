@@ -4,6 +4,7 @@
 // values of its own: everything it draws is in the description, in the TV's language.
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { act } from './profilesData';
 import { listen, send, useStore } from './store';
 import type { Message } from './types';
 
@@ -23,6 +24,8 @@ export interface SettingItem {
   hidden?: boolean;
   /** False where the TV dims it. */
   enabled?: boolean;
+  /** Behind the profile's PIN while it is on (Allowed Websites): a change goes through `act`. */
+  locked?: boolean;
 }
 
 export interface SettingSection {
@@ -80,6 +83,8 @@ export function useSettingsList(): void {
   }, [revision, profile, status]);
 }
 
-export function setValue(id: string, value: boolean | string): void {
-  send({ t: 'set', op: 'set', id, value });
+/** A change; one the TV may answer with `prof pin` (a `locked` item) waits for the PIN and goes again. */
+export function setValue(id: string, value: boolean | string, locked = false): void {
+  const message = { t: 'set', op: 'set', id, value };
+  if (locked) act(message); else send(message);
 }

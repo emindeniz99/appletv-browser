@@ -3967,6 +3967,156 @@ page of 500 images loaded in a median 647 to 654 ms that way, 662 to
 (30,000 rules, six loads each, in two rounds; the local test server's own
 time dominates, so the differences are noise).
 
+### Third-party requests
+
+This Site > Third-Party Requests (C26) stops what a site's pages load
+from other sites. It is off by default and set per site: Default,
+**Block**, or **Block, Allow Video**. A site is the host without `www.`
+and its subdomains, as for every This Site choice, and a subdomain's own
+choice wins. "Other sites" means another registrable domain than the
+page's (`cdn.example.com` is the page's own site on `example.com`).
+
+**What it blocks.** Every request WebKit lets a content rule list judge
+when its registrable domain differs from the page's: pictures, style
+sheets, scripts, fonts, fetch and XHR (`raw`), media, frames (a frame of
+another site is a third-party `document`), pings, web sockets and SVG
+documents. Not pop-ups: a new window is a page of its own, judged by its
+own site's choice. The page's own document is never third party, and
+the navigation itself goes through as before.
+
+**The way back.** A blocked player or picture needs a host let through:
+
+- Under the row, **Hosts** unfolds the hosts the page's list blocked on
+  this page, most blocked first, each with a switch, and the hosts the
+  site already allows. One press on a switch allows that host for the
+  site (`allowedHosts`, key `ah`), or takes it back off; the page reloads
+  when the panel closes.
+- **Allow a Host** adds one by name (`cdn.example.com`, or an address
+  whose host it takes).
+- An allowed host lets everything through from that host and its
+  subdomains, and everything a frame from it loads (`if-frame-url`), so
+  a player in a frame works with its own CDN.
+
+**Block, Allow Video.** For a video site: media requests from any host
+go through, and so do stream files by their ending (`.m3u8`, `.mpd`,
+`.m4s`, `.ts`, `.mp4`, `.m4v`, `.m4a`, `.webm`, `.vtt`, `.aac`), so
+the player's segments and subtitles load from a CDN nobody named.
+Choosing the preset over a page also allows the hosts the page's player
+used, by registrable domain (`VideoHostInference` in BrowserCore):
+
+- the hosts of the streams the page has played (`StreamCapture`'s
+  entries) and of the frames they came from;
+- the frames on the page that cover at least a fifth of the window,
+  since a player in a frame is usually the largest thing on its page
+  (read by one script when the preset is chosen);
+- the stream files the page's list blocked (its addresses, kept for the
+  last 50 blocks).
+
+The page's own site is never added. What the inference misses shows under
+Hosts after the reload, where one press allows it. A site can also be
+set from the phone's Page tab (Block or Block, Allow Video); its hosts
+stay on the TV.
+
+**How it is built.** One small WebKit content rule list per choice
+(`ThirdPartyRules` in BrowserCore, `ThirdPartyBlocker` in the app): a
+`block` rule for `.*` with `load-type: third-party` and the resource
+types above, then an `ignore-previous-rules` rule per allowed host (its
+host pattern, and `.*` with `if-frame-url` for its frames), then for the
+preset the `media` rule and the stream file patterns. A list is named
+`wb-thirdparty-` and 16 hex digits of a SHA-256 over its JSON, so sites
+with the same choice share one list, and a new choice is a new name. The
+lists compile into a store of their own (`Caches/ThirdPartyRuleLists`),
+deleted at launch, so no list outlives the run that made it. A profile's
+saved choices compile when its first web view is made; a private tab's
+choice compiles when it is made, and its list leaves memory and the
+store with the last private tab (`PrivateSession.end`).
+
+Every web view attaches every compiled list. Each main-frame navigation
+then turns on the page's own list and no other one
+(`_setContentRuleListsEnabled:exceptions:`, the same call as Block Ads on
+This Site, see [Blocking on This Site](#blocking-on-this-site);
+`ThirdPartyRules.pageLists`): with blocking on, the exceptions are the
+extensions' lists and the page's own third-party list; with blocking
+off for the site, the same two are the only lists that run. Third-Party
+Requests does not depend on Block Ads & Trackers. A WebKit without the
+private call attaches only the loading page's list, as block lists were
+attached before 2026-12-04.
+
+A navigation to a site with a choice whose list has not compiled waits
+for it, at most 2 s (`ThirdPartyBlocker.navigationWait`). WebKit compiles
+one list at a time per process ([Compiling once](#compiling-once)), so
+during a first launch's block list compiles the wait can run out; the page
+then loads without the list, the log says "Third-party list not ready",
+and the list applies from the next load. A list WebKit refuses is logged
+and not tried again in that run.
+
+**Compared before building** (C26's candidate file has the numbers):
+
+- *A decision in the navigation path* (`decidePolicyFor`): sees only
+  main frames and frames, never a picture, script, fetch or media
+  request, so it cannot do the job. It is where Allowed Websites decides
+  instead ([below](#allowed-websites)).
+- *One list for every site*, a `block` rule with `if-domain` per site and
+  host exceptions with the same `if-domain`: one more list, but every
+  change recompiles all of it while the old one stays in force, the file
+  holds every site's name, and a private tab's choice would be written
+  into the same list.
+- *One small list per choice*, enabled per page: chosen. A change
+  compiles a few rules in milliseconds, only the page's list runs, and
+  sites with the same choice share one.
+
+`-WBThirdPartyProbe YES` compiles the three shapes into a scratch store
+at launch and logs each time ([`testing.md`](testing.md#launch-flags-in-release-builds)).
+
+### Allowed websites
+
+Settings > Privacy > Allowed Websites Only (C36), a profile's setting:
+while it is on, the profile's tabs open only the websites on its list,
+private tabs included. Off by default.
+
+**What is checked.** Every main-frame navigation, in
+`BrowserTab.webView(_:shouldStartLoad:…)` before anything else decides
+(`NavigationRules.admission` in BrowserCore): a typed address, a link, a
+redirect, a form, the phone's Open, a bookmark, Back and Forward, and a
+new window, judged in its own tab. An `http` or `https` address opens
+when its host is on the list or a subdomain of one; `data:` and `file:`
+never open; `about:`, `blob:` and the app's own schemes go through, as
+they load no website. Frames and subresources are not checked, so a
+listed site's player, pictures and scripts from a CDN still load. A page
+already open is checked at its next load.
+
+**The list** (`settings.allowedSites`) holds sites as typed: `example.com`
+(any scheme, any port, and its subdomains), `https://example.com` (only
+its secure pages), `example.com:8080` (that port only). `www.` is
+dropped. A line with a path keeps only the host; one with a user name or
+another scheme is refused (`AllowedSites.entry`).
+
+**A refused page** shows the error screen with a raised hand, "This
+Website Isn't Allowed", "This profile opens only the websites on its
+list. Search is off unless its engine is on the list.", the address, Go
+Back and Edit Address. Nothing reaches the network. There is no Allow
+This Website: allowing goes through the list and its lock.
+
+**Search.** A search goes to the engine's address, so it opens only when
+the engine's host is on the list; search suggestions are off while it is
+not (`BrowserSettings.allowsSearch`).
+
+**The lock.** Turning the switch on asks nothing. While it is on,
+turning it off and opening the list ask for the owner profile's PIN
+whenever the owner has one, so a child who knows their own profile's PIN
+cannot take the fence down. Only while the owner has no PIN do they ask
+for the profile's own (`AllowedSitesGate`). Both go through the profile
+PIN pad ("Change Allowed Websites"), and the setting's footer names the
+profile whose PIN it asks for. Without either PIN nothing is asked: the
+lock is only as strong as the PINs. The phone asks for the
+same PIN through the profiles' round trip
+([`remote.md`](remote.md#settings-on-the-phone)).
+
+Not covered: Guest has its own settings and no PIN, and the picker always
+offers it, so anyone who can open the picker can browse outside the list
+in Guest. Closing that gap needs a way to turn Guest off, which the app
+does not have.
+
 ### My Filters
 
 Settings > Advanced > My Filters, and Library > My Filters on the

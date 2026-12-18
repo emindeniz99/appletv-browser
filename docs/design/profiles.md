@@ -515,6 +515,20 @@ so the build keeps it to one seam:
 So encryption of the app's own data is a later step on the same seam;
 encryption of site data stays a separate, harder decision.
 
+## Allowed websites
+
+Added 2026-12-18 (C36): Settings > Privacy > Allowed Websites Only, a
+setting of the profile, keeps its tabs, private ones included, on a list
+of sites ([`engine.md`](../engine.md#allowed-websites)). It reuses the
+PIN: while it is on, turning it off or changing the list shows the
+profile's pad with the title "Change Allowed Websites" (`PinPadModel`
+purpose `confirm`), for the owner profile's PIN whenever the owner has
+one, and for the profile's own only while the owner has none; the phone
+asks for the same PIN, and the setting's footer names whose. A child's
+profile is fenced by the owner's PIN, with or without a PIN of its own,
+so a child who knows their own PIN cannot change the list. Guest is
+outside the fence.
+
 ## Guest
 
 Always private: a Guest session is a set of private tabs with no profile

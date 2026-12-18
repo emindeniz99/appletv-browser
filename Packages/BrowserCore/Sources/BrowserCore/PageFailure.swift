@@ -38,6 +38,9 @@ public struct PageFailure: Equatable, Sendable {
         /// The server answered the main frame with a status of 400 or more and the page shows
         /// nothing (`HTTPErrorPage`). The screen gives the status.
         case httpError
+        /// Allowed Websites Only kept the page out: its site is not on the profile's list
+        /// (`NavigationRules`, C36). Nothing loaded, so there is nothing to reload.
+        case notAllowed
         /// Anything else; the app shows a general title and writes the system's text to the log.
         case other
     }

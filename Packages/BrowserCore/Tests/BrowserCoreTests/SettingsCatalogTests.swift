@@ -31,7 +31,7 @@ import Testing
         var rows = Set<String>()
         for file in [
             "UI/SettingsView.swift", "UI/AdBlockingView.swift", "Profiles/ProfilesSection.swift",
-            "UI/ICloudSection.swift",
+            "UI/ICloudSection.swift", "UI/AllowedSitesView.swift",
         ] {
             rows.formUnion(try source(file).matches(of: row).compactMap { $0.output[1].substring.map(String.init) })
         }
