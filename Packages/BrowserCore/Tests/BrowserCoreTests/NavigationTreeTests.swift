@@ -143,7 +143,9 @@ import Testing
     @Test("The step follows Back's parents, not WebKit's list, after a page chosen on another branch")
     func siteExitFollowsTree() throws {
         var tree = NavigationTree()
-        let a = "https://news.example/", b = "https://video.example/b", c = "https://other.example/c"
+        let a = "https://news.example/"
+        let b = "https://video.example/b"
+        let c = "https://other.example/c"
         let d = "https://video.example/d"
         tree.sync(list: entries([a]), current: 0, at: start)
         tree.sync(list: entries([a, b]), current: 1, at: start + 1)

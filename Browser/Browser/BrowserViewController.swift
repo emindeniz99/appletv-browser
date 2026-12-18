@@ -2096,7 +2096,8 @@ final class BrowserViewController: UIViewController {
                 isLocked: ProfileLockState.isLocked),
             TeachingHintStore.takeFirstTime(.leaveSiteFromTabHistory)
         else { return }
-        let text = String(localized: "To leave this site at once, hold Select on Back in the toolbar, then Leave This Site")
+        let text = String(
+            localized: "To leave this site at once, hold Select on Back in the toolbar, then Leave This Site")
         toast.show(text, for: MotionToken.hintVisible.value)
     }
 
