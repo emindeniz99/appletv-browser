@@ -1,6 +1,6 @@
 # A page of a site with another zoom was parsed at the previous page's zoom
 
-Status: open
+Status: fixed (1905c2f1)
 
 Found on 2026-12-18, as the case left open by
 [`2026-12-18-first-page-parsed-at-100.md`](2026-12-18-first-page-parsed-at-100.md):
