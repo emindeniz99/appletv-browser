@@ -37711,6 +37711,76 @@
         }
       }
     },
+    "Leave This Site" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website verlassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salir de este sitio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter ce site"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esci da questo sito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このサイトを離れる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사이트 나가기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website verlaten"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sair deste Site"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Покинуть сайт"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Siteden Çık"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离开此网站"
+          }
+        }
+      }
+    },
     "Left at the Edge" : {
       "comment" : "Remote Controls Guide: an input",
       "localizations" : {
@@ -76311,6 +76381,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "若要重新连接，此手机必须扫描Apple TV上的二维码。"
+          }
+        }
+      }
+    },
+    "To leave this site at once, hold Select on Back in the toolbar, then Leave This Site" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um die Website sofort zu verlassen, halte „Auswählen“ auf „Zurück“ in der Symbolleiste gedrückt und wähle „Website verlassen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para salir de este sitio de una vez, mantén pulsado “Seleccionar” sobre Atrás en la barra de herramientas y elige Salir de este sitio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour quitter ce site d’un coup, maintenez le clickpad enfoncé sur Retour dans la barre d’outils, puis choisissez Quitter ce site"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per uscire subito da questo sito, tieni premuto il clickpad su Indietro nella barra strumenti, poi scegli Esci da questo sito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このサイトをすぐに離れるには、ツールバーの“戻る”で“選択”を長押しして、“このサイトを離れる”を選択"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 사이트를 바로 나가려면 도구 막대의 ‘뒤로’에서 ‘선택’을 길게 누른 다음 ‘이 사이트 나가기’를 선택하십시오"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om deze website in één keer te verlaten, houd je het clickpad ingedrukt op Terug in de knoppenbalk en kies je Website verlaten"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para sair deste site de uma vez, mantenha o clickpad pressionado em Voltar na barra de ferramentas e escolha Sair deste Site"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы сразу покинуть сайт, нажмите и удерживайте «Назад» на панели инструментов, затем выберите «Покинуть сайт»"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu siteden tek seferde çıkmak için araç çubuğundaki Geri’de Seç düğmesini basılı tutun, sonra Bu Siteden Çık’ı seçin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要一次离开此网站，请在工具栏的“返回”上按住点按板，然后选择“离开此网站”"
           }
         }
       }

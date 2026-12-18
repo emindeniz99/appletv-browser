@@ -1694,10 +1694,13 @@ gets.
   Remote Controls Guide is the first row of Settings > Siri Remote. The
   comparison of forms is in
   [`c58-remote-guide-on-first-launch.md`](docs/roadmap/candidates/c58-remote-guide-on-first-launch.md).
-- **Three hints, each once per profile**, each a 6 s toast (owner,
+- **Four hints, each once per profile**, each a 6 s toast (owner,
   2026-11-14): "Press Play/Pause for the toolbar" on the first page a
   profile opens; "Hold Select to close a tab" the first time All Tabs
-  opens, and again the first time the sidebar opens.
+  opens, and again the first time the sidebar opens; and (C9,
+  2026-12-18) "To leave this site at once, hold Select on Back in the
+  toolbar, then Leave This Site" on the first Back that walks a site's
+  own pages with three or more Backs left to leave it.
 - **Holds are taught where they apply**, not listed up front.
 - **Bookmarks teaches its held menu once**: the line "Press and hold a
   bookmark for more options" under the grid shows the first time

@@ -2120,6 +2120,22 @@ follows WebKit's list, and Back and Forward follow the tree (owner,
     match visited most recently. While a search is on, every arrow goes to
     the nearest match in that direction. Menu clears the search first, then
     closes Tab History.
+  - **Leave This Site** (C9, 2026-12-18) sits beside the search field on a
+    site that pushed pages of its own. A single-page site adds an entry
+    for every view (`history.pushState`), so Back walks its views one by
+    one. The button goes to the first page up the current page's line of
+    parents on another site, the page Back would reach last, in one press
+    (`NavigationTree.siteExit`, tested). A site is a registrable domain
+    (`MediaRequest.site(of:)`), so `www.` and `m.` count as one. It shows
+    only where one Back would not already leave the site and the tab has a
+    page from before the site; it names no site, so over a private tab the
+    phone's screen list learns nothing from it. The first Back in a
+    profile that walks a site's pages with three or more Backs left to
+    leave it shows the hint "To leave this site at once, hold Select on
+    Back in the toolbar, then Leave This Site" (`LeaveSiteHint`), once.
+    Firefox for Fire TV had the same need on YouTube and solved it with a
+    Back handler for that one site; this works for any site and leaves Back
+    as it is.
   - The map is one focusable button that takes the move commands
     (`onMoveCommand`), so focus moves as `TabHistoryMap` says rather than
     as the focus engine guesses; its accessibility label and value name the

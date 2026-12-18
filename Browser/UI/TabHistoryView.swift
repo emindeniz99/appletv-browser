@@ -13,7 +13,8 @@
 //  from a private tab; the phone gets it as an accessibility action), and Play/Pause returns to
 //  the page, as everywhere (owner, 2026-11-14). Up from the top line reaches the search field: typing or
 //  Siri dictation filters the pages by title and site, and focus jumps to the latest match. Menu
-//  clears a search first, then closes.
+//  clears a search first, then closes. Beside the field, on a site that pushed pages of its own,
+//  Leave This Site goes to the page before the site in one press (`NavigationTree.siteExit`, C9).
 //
 //  The map is one focusable button that takes the move commands, so focus moves exactly as the
 //  map says rather than as the focus engine guesses. Every page is also an accessibility element
@@ -52,7 +53,7 @@ struct TabHistoryView: View {
     @FocusState private var focus: Field?
 
     private enum Field: Hashable {
-        case map, search
+        case map, search, leaveSite
     }
 
     init(
@@ -132,6 +133,18 @@ struct TabHistoryView: View {
                 .disabled(!searchReachable)
                 .onSubmit { jumpToMatch() }
                 .accessibilityIdentifier("tabHistory.search")
+            // C9: past the views a single-page site pushed, to the page before it, in one press. It
+            // names no site, so the phone's screen list learns nothing of a private tab from it.
+            if let exit = tree.siteExit {
+                Button {
+                    onChoose(exit.node)
+                } label: {
+                    Label("Leave This Site", systemImage: "arrow.uturn.backward")
+                }
+                .focused($focus, equals: .leaveSite)
+                .disabled(!searchReachable)
+                .accessibilityIdentifier("tabHistory.leaveSite")
+            }
         }
     }
 
