@@ -63,8 +63,8 @@ public enum LateSubtitles {
     /// on only while nothing shows, the viewer has not picked anything in this player
     /// (`viewerChose`: Off included) and the remembered choice is not Off: an Off the viewer
     /// picked keeps a track the page shows off too (owner, 2026-12-17). Which one: the remembered
-    /// language, else one the page shows, else the newest file it fetched (the one it draws), else
-    /// the first.
+    /// language, else one the page shows, else the one its player shows (`PlayerCaptions`), else
+    /// the newest file it fetched (the one it draws), else the first.
     public static func plan(
         update: PageVideo, offered: [Offered], shown: Int?, viewerChose: Bool, remembered: PlayerChoices.Subtitles?
     ) -> Plan {
@@ -83,7 +83,9 @@ public enum LateSubtitles {
         case .off?: turnsOn = nil
         case .track(let index)?: turnsOn = index
         case nil:
-            turnsOn = added.firstIndex(where: \.showing) ?? added.lastIndex(where: \.isFetched) ?? 0
+            turnsOn =
+                added.firstIndex(where: \.showing) ?? added.firstIndex(where: \.isPlayerChoice)
+                ?? added.lastIndex(where: \.isFetched) ?? 0
         }
         return Plan(added: added, dropsFetched: dropsFetched, turnsOn: turnsOn)
     }

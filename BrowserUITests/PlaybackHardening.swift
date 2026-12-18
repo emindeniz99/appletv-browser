@@ -1882,6 +1882,54 @@ nonisolated final class PlaybackHardening: XCTestCase {
             "the fetched file was offered beside the page's own track")
     }
 
+    // MARK: Caption lists of page players (C14)
+
+    /// JW Player, video.js and PlayerJS draw the language shown from the one file they fetched and
+    /// keep the rest of their list to themselves (2026-12-18). Each stand-in, in a frame from
+    /// another site, shows Turkish and fetched only that file; with English remembered, the native
+    /// player starts on the English file only the player's list names, fetched with the frame's
+    /// Referer. Before, it had the fetched Turkish file alone, with no name.
+    @MainActor
+    func testCaptionsOfAFramedJWLikePlayerReachTheNativePlayer() throws {
+        try expectPlayerCaptions(player: "jw")
+    }
+
+    @MainActor
+    func testCaptionsOfAFramedVideoJSLikePlayerReachTheNativePlayer() throws {
+        try expectPlayerCaptions(player: "videojs")
+    }
+
+    @MainActor
+    func testCaptionsOfAFramedPlayerJSSetupReachTheNativePlayer() throws {
+        try expectPlayerCaptions(player: "playerjs")
+    }
+
+    @MainActor
+    private func expectPlayerCaptions(player: String) throws {
+        resetState()
+        let app = launch(page: "/player-captions?player=\(player)&framed=1", arguments: Self.englishStreamSubtitles)
+        let container = clearAppLog()
+        let drawn = waitForList("player-captions") { $0["event"] == "drawn" }
+        XCTAssertEqual(drawn?["tracks"], "0", "the stand-in gave its video a track: \(list("player-captions"))")
+        XCTAssertFalse(
+            list("player-subs").contains { $0["path"] == "/player-subs/en.vtt" },
+            "the page fetched the English file itself: \(list("player-subs"))")
+        openNativePlayer(app)
+        XCTAssertTrue(
+            app.staticTexts["English player line"].firstMatch.waitForExistence(timeout: 8),
+            "the English file of the player's list did not start: \(list("player-subs"))")
+        pressMenu(app, until: [Self.surface])
+        let log = appLog(container)
+        XCTAssertTrue(
+            log.contains("Native player: the page's player (\(player)) lists 2 subtitle file(s); 2 offered"),
+            "the player's list did not reach the native player")
+        let english = list("player-subs").filter { $0["path"] == "/player-subs/en.vtt" }
+        let frameHost = english.first?["host"] ?? "-"
+        XCTAssertTrue(
+            english.last?["referer"]?.contains("\(frameHost)/player-captions") ?? false,
+            "not the frame's Referer: \(english)")
+    }
+
     @MainActor
     private func expectFetchedSubtitles(page: String, line: String) throws -> [[String: String]] {
         resetState()
