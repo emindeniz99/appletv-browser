@@ -1512,6 +1512,30 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         switcher (On Launch: Restore Tabs) and open it again: the restored
         page shows the same layout from its first frame. Close that tab
         afterwards.
+120. **Skip Sponsored Segments** (2026-12-18, simulator only; about ten
+     minutes;
+     [`2026-12-18-sponsorblock.md`](roadmap/done/2026-12-18-sponsorblock.md)).
+     In a private tab, with Settings > General > Skip Sponsored Segments
+     on (the default):
+     a. Open a YouTube video that SponsorBlock lists with a sponsor read
+        (a tech or science channel's recent video usually has one) and
+        play it in the native player with Play Video. When playback
+        reaches the read, it jumps past it and "Skipped Sponsor. Undo"
+        shows at the bottom right for about 8 s. Note whether the whole
+        title shows or scrolls (the simulator cut it after "Skipped
+        Spons"). The log says
+        `SponsorBlock: skipped sponsor from …`.
+     b. Choose the notice: the video goes back to the read's start and
+        plays it to the end without skipping again.
+     c. Scrub with the transport bar into the middle of another marked
+        part, or the same one after closing and opening the player: it
+        plays.
+     d. Turn Skip Sponsored Segments off and play the same video: nothing
+        is skipped, and the log has no `SponsorBlock` line. Put the switch
+        back.
+     e. Play the video in the page (YouTube's own player, without Play
+        Video): note whether the read plays. The page's player is not
+        covered yet (the done entry, What is left).
 
 ## Results
 

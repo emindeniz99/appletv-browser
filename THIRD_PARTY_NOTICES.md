@@ -516,6 +516,14 @@ Settings > General > Userscripts lists it, and installing it fetches it from
 installs. Extensions the user installs, such as Dark Reader (MIT), are
 fetched the same way and keep their own licences.
 
+Skip Sponsored Segments asks SponsorBlock's server for the segments of a
+YouTube video while it plays. Uses SponsorBlock data licensed under
+CC BY-NC-SA 4.0 from <https://sponsor.ajay.app/>
+(<https://creativecommons.org/licenses/by-nc-sa/4.0/>). The app ships none
+of the data and none of SponsorBlock's code: the extension is GPL-3.0 and
+the server AGPL-3.0, and the app's lookup is written from the API's
+documentation.
+
 ## Build tool
 
 The block list builder (`scripts/blocklists`) runs the same vendored

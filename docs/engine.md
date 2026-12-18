@@ -6978,6 +6978,22 @@ is unchanged. The simulator has no YouTube app, so the test opener
 a timer opened nothing (`testYouTubeOpenAppButtonOpensTheApp`). The real
 app is not tried.
 
+Skip Sponsored Segments (2026-12-18, SponsorBlock): when the native player
+opens a YouTube video page's video, the browser asks SponsorBlock's server
+for the bucket of the first four hex digits of the SHA-256 of the video's
+id, keeps this video's skip segments of the kinds that are on (Sponsor,
+Unpaid or Self Promotion and Interaction Reminder by default; Settings >
+General lists the others), and the player skips each one as playback
+reaches it (`SponsorBlock`, `SponsorSkipper` and `SponsorSegmentCache` in
+BrowserCore; `SponsorBlockLookup`; `NativeVideoPlayer.skipSponsorSegments`).
+The notice "Skipped Sponsor. Undo" is the player's contextual action for
+8 s; choosing it goes back to the segment's start and plays it. A segment
+the viewer seeks into plays, a segment's last second is never skipped,
+and back-to-back segments go in one jump. One lookup per video per run,
+8 s at most; a failure is not asked again for 5 minutes. The page's own
+player skips nothing yet
+([done entry](roadmap/done/2026-12-18-sponsorblock.md)).
+
 ### Picture in Picture
 
 Decided by the owner on 2026-11-12: a video in the native player can move

@@ -1210,6 +1210,9 @@ Postponed by the owner (2026-11-07), to come back to after the steps above:
   later), and a text size that scales text rather than the whole page.
 - **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
   player, asking the SponsorBlock API by a hash prefix of the video id.
+  Done in the native player (2026-12-18,
+  [done entry](roadmap/done/2026-12-18-sponsorblock.md)); left: YouTube's
+  own player in the page.
 
 Proven JavaScript in the page instead of our own code (owner, 2026-11-15:
 "use what the web view can run"; later, in this order):
