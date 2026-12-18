@@ -297,7 +297,7 @@ const nl: Record<Key, Text> = {
   "smartFocus": "Slimme focus",
   "pointerChoice": "Aanwijzer",
   "clicksOnly": "Alleen klikken",
-  "keyboardChoice": "Toetsenbord",
+  "keys": "Toetsenbord",
   "iPhone": "iPhone",
   "iPad": "iPad",
   "desktop": "Desktop",

@@ -300,7 +300,7 @@ const en = {
   smartFocus: 'Smart Focus',
   pointerChoice: 'Pointer',
   clicksOnly: 'Click Only',
-  keyboardChoice: 'Keyboard',
+  keys: 'Keyboard',
   iPhone: 'iPhone',
   iPad: 'iPad',
   desktop: 'Desktop',

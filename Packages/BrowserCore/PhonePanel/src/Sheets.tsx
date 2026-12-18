@@ -26,7 +26,7 @@ const GROUPS: Record<string, Key> = { pointer: 'pageGroup', minimumFontSize: 're
 const word = (key: string) => (known(key) ? t(key) : key);
 /** Values whose word is not under their own name: "pointer" is also the setting's, Pointer Mode. */
 const VALUE_WORDS: Record<string, Key> = {
-  pointer: 'pointerChoice', keys: 'keyboardChoice', video: 'libValueVideoSites',
+  pointer: 'pointerChoice', video: 'libValueVideoSites',
 };
 
 function valueLabel(key: string, value: string): string {

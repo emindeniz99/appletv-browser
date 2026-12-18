@@ -290,7 +290,7 @@ const ja: Record<Key, Text> = {
   "smartFocus": "スマートフォーカス",
   "pointerChoice": "ポインタ",
   "clicksOnly": "クリックのみ",
-  "keyboardChoice": "キーボード",
+  "keys": "キーボード",
   "iPhone": "iPhone",
   "iPad": "iPad",
   "desktop": "デスクトップ",

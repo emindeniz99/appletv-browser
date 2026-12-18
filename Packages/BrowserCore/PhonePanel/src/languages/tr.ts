@@ -297,7 +297,7 @@ const tr: Record<Key, Text> = {
   "smartFocus": "Akıllı Odak",
   "pointerChoice": "İmleç",
   "clicksOnly": "Yalnızca Tıklama",
-  "keyboardChoice": "Klavye",
+  "keys": "Klavye",
   "iPhone": "iPhone",
   "iPad": "iPad",
   "desktop": "Masaüstü",

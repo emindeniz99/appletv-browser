@@ -304,7 +304,7 @@ const es: Record<Key, Text> = {
   "smartFocus": "Foco inteligente",
   "pointerChoice": "Puntero",
   "clicksOnly": "Solo hacer clic",
-  "keyboardChoice": "Teclado",
+  "keys": "Teclado",
   "iPhone": "iPhone",
   "iPad": "iPad",
   "desktop": "Escritorio",
