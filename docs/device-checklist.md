@@ -1513,6 +1513,20 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         page shows the same layout from its first frame. Close that tab
         afterwards.
 
+118. **A page of another site opens at its own zoom** (2026-12-18, simulator
+     only; about five minutes;
+     [`2026-12-18-cross-site-navigation-parsed-at-old-zoom.md`](bugs/2026-12-18-cross-site-navigation-parsed-at-old-zoom.md)).
+     In a private tab, so the zoom stays out of the owner's list.
+     a. On Wikipedia, set This Site > Zoom to 300%. Its articles switch to
+        the phone layout.
+     b. From an article, follow a link to another site with a phone layout
+        (BBC News): its first frame shows the layout for 175% and keeps it.
+        It never shows Wikipedia's narrow phone layout first.
+     c. Back: the article shows the phone layout from its first frame.
+        Forward: BBC News shows the 175% layout again.
+     d. Type a Wikipedia address in the toolbar from BBC News: the article
+        opens in the phone layout.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2

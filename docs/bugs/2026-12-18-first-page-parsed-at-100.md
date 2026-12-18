@@ -50,9 +50,9 @@ Other ways compared:
 - Holding clicks until the page is drawn: it leaves the page's scripts on
   the wrong width, and the click finding below shows nothing to fix there.
 
-Not covered: a navigation in an existing web view to a site whose zoom
-differs from the page on screen still gets its scale at the commit. Its
-scripts may see the old width; that case was not measured.
+Not covered here: a navigation in an existing web view to a site whose zoom
+differs from the page on screen. It was measured and fixed in
+[`2026-12-18-cross-site-navigation-parsed-at-old-zoom.md`](2026-12-18-cross-site-navigation-parsed-at-old-zoom.md).
 
 `FirstPageZoomTests` opens `/small-targets` at launch and again from a
 restored session, at the default zoom, and expects 1097 both times. It
