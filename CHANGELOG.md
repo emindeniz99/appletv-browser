@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.9.0](https://github.com/emindeniz99/appletv-browser/compare/v0.8.0...v0.9.0) (2026-12-18)
+
+
+### Features
+
+* **engine:** open a search from an appletvbrowser://search link ([1e1d3da](https://github.com/emindeniz99/appletv-browser/commit/1e1d3da8e07a65cdf0700fa4a55b1844288d8dc4))
+* **engine:** open JSON as a folded tree and wrap plain text ([b9d2467](https://github.com/emindeniz99/appletv-browser/commit/b9d2467373c15c22d0be8580d6057473588e7fe0))
+* **focus:** leave a single-page site in one press from Tab History ([1d07070](https://github.com/emindeniz99/appletv-browser/commit/1d0707036ff04dba2a9ff4ebc99a130662c88219))
+* **input:** add a magnifier lens beside the pointer from the page menu ([16a99fc](https://github.com/emindeniz99/appletv-browser/commit/16a99fc039ffe7fe11a5ef34cf565babb94b5296))
+* **input:** drive pages with a game controller, and give its games one ([2317fa8](https://github.com/emindeniz99/appletv-browser/commit/2317fa8256cdb8e168ce15f598d0ce35b31fa875))
+* **library:** open a favourite as an app, full screen in its own tab ([dc96d3d](https://github.com/emindeniz99/appletv-browser/commit/dc96d3db00e756959a19914f1cee9bd945ec6874))
+* **reader:** add a serif face and the site's feed in Reader ([d051e84](https://github.com/emindeniz99/appletv-browser/commit/d051e840983e2b86c6bb4542e2773e180be165c4))
+* **remote:** draw the Siri Remote and light each press for recordings ([38af849](https://github.com/emindeniz99/appletv-browser/commit/38af849f63426d168b88245442ddc7651914d698))
+* **remote:** follow a computer's mouse on the panel's trackpad ([8f5354f](https://github.com/emindeniz99/appletv-browser/commit/8f5354fe1a192fb6840c2a7bd905d4798d0124e9))
+* **remote:** show the path and round trip in This phone ([b31f08d](https://github.com/emindeniz99/appletv-browser/commit/b31f08d1be85dd775fc1f5baea993331ce00be02))
+* **search:** open the address dictation meant from the address field ([6bceea9](https://github.com/emindeniz99/appletv-browser/commit/6bceea9f83cb57f0db856cded98bfdd709a506a8))
+* **userscripts:** let scripts hear the page and the player go full screen ([88e2c2e](https://github.com/emindeniz99/appletv-browser/commit/88e2c2e1e4deb8b440b04e70fd026c2f4fe053b6))
+* **video:** skip SponsorBlock segments of YouTube videos in the player ([bbf7066](https://github.com/emindeniz99/appletv-browser/commit/bbf7066cd35693422a53fa72fb296d8ffd760b4a))
+
+
+### Bug Fixes
+
+* **gate:** call the same UI smoke failure twice a verdict on the branch ([6003249](https://github.com/emindeniz99/appletv-browser/commit/600324966480f0d07cc9aa9d8b2f05e58193b3a1))
+* **gate:** keep a conflicted merge out of the next gate's way ([d6105ec](https://github.com/emindeniz99/appletv-browser/commit/d6105ece7622ab154641ac5ebdd06416eb695dd9))
+* **input:** ready the gamepad bridge only once a controller is used ([74eaa2d](https://github.com/emindeniz99/appletv-browser/commit/74eaa2df073696f79b0d884c1151dd881142388f))
+* **profiles:** read the uptime before the continuous clock in a stamp ([d11901c](https://github.com/emindeniz99/appletv-browser/commit/d11901c5cf47535ba882eae6855e8fa4cce646ad))
+* **remote:** pair a browser that lost its storage in its old place ([76d3694](https://github.com/emindeniz99/appletv-browser/commit/76d3694f7007305d4d35baed4fc4e7cbabd51b88))
+* **remote:** send only what a phone editor changed, and show it at once ([870b2ed](https://github.com/emindeniz99/appletv-browser/commit/870b2edf75bad41ccf98927d7660c5c00bbb11ef))
+* **video:** fit the SponsorBlock notice by naming the kind in a badge ([07ae280](https://github.com/emindeniz99/appletv-browser/commit/07ae2805df2f32bb637d25ddaff0ddfe3bdb3178))
+* **zoom:** set the view scale before a new web view's first load ([f0d3c8d](https://github.com/emindeniz99/appletv-browser/commit/f0d3c8d7cc8a8dffc9861f465e9a788c883ff3df))
+* **zoom:** set the view scale with the main frame's answer ([1905c2f](https://github.com/emindeniz99/appletv-browser/commit/1905c2f1d3e000a8ef5b4a6c8c18205e5da630c7))
+
 ## [0.8.0](https://github.com/emindeniz99/appletv-browser/compare/v0.7.0...v0.8.0) (2026-12-18)
 
 
