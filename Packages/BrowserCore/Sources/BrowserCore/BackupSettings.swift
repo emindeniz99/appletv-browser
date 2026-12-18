@@ -109,6 +109,7 @@ public enum BackupSettings {
         "settings.clickThroughLayers": .flag,
         "settings.blockRedirects": .flag,
         "settings.checkVideoStreams": .flag,
+        "settings.showRemotePresses": .flag,
         "settings.rememberSubtitleLanguage": .flag,
         "settings.rememberAudioLanguage": .flag,
         "settings.rememberSpeed": .choice(RememberSpeed.allCases.map(\.rawValue)),
@@ -118,6 +119,7 @@ public enum BackupSettings {
         "settings.pageHover": .flag,
         "settings.pictureText": .flag,
         "settings.readerTheme": .choice(ReaderTheme.allCases.map(\.rawValue)),
+        "settings.readerFont": .choice(ReaderFont.allCases.map(\.rawValue)),
         "settings.readerTextSize": .integer(ReaderTextSize.levels),
         // Read Aloud's voices (`settings.readAloudVoices`) are not carried: they name voices
         // installed on this Apple TV, and another one may have none of them.

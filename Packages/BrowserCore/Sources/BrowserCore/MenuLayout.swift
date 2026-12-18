@@ -52,7 +52,8 @@ public enum PageMenuRow: String, CaseIterable, Sendable {
     /// Dark Pages for this site: Default, Off, On or Automatic.
     case dark
     /// Reader's look, in Dark's place while Reader shows (Dark Pages does not reach the reader):
-    /// Automatic, Light, Sepia, Grey, Dark.
+    /// Automatic, Light, Sepia, Grey, Dark, then the typefaces, System and Serif. One row for both,
+    /// as Safari's Reader keeps them in one menu, so Reader's rows stay as they were.
     case readerTheme
     /// Hide Distracting Items (the element picker), or Show Hidden Items once the site has some.
     case hideItems
@@ -76,7 +77,8 @@ public enum PageMenuRow: String, CaseIterable, Sendable {
         case .reader: [.reader]
         case .readAloud: [.readAloud]
         case .dark: PageMenu.darkChoices.map(BrowserAction.siteDarkPages)
-        case .readerTheme: ReaderTheme.allCases.map(BrowserAction.readerTheme)
+        case .readerTheme:
+            ReaderTheme.allCases.map(BrowserAction.readerTheme) + ReaderFont.allCases.map(BrowserAction.readerFont)
         case .hideItems: [hasHiddenItems ? .showHiddenItems : .hideItems]
         case .clearOverlays: [.clearOverlays]
         case .find: [.find]

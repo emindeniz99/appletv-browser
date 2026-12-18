@@ -175,6 +175,7 @@ def index(handler, query):
             ("/article", "An article long enough for Reader"),
             ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
             ("/browser-names", "A page that looks for the names the browser's own scripts leave in its world, on window, in webkit.messageHandlers, in window.open and its style sheets (?click=open, ?click=blank: one window or tab on Select)"),
+            ("/feed-site", "A blog's front page that advertises its RSS feed, for Latest from This Site in Reader (?kind=atom: an Atom feed; ?kind=other: only a feed on the server's other name; ?kind=none: no feed)"),
             ("/reader-attack", "Reader's article in a page that works against Reader: it looks for the view's shadow root, reads its style sheet, writes into the article, restyles, moves and covers it"),
             ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
             ("/dark-sample", "Dark Pages' sampling page: default-coloured text, a black box, a picture, one in a shadow root, one in a background shorthand (?own=1: its own dark theme)"),
@@ -4504,6 +4505,65 @@ def reader_article(handler, query):
     )
 
 
+FEED_POSTS = [
+    # (title, link, date, summary). The first links to /reader's second part, whose title ends in
+    # "(2)", so a UI test can tell that Select on the item followed it.
+    ("The oldest tower", "/reader?part=2", "Tue, 15 Dec 2026 09:30:00 +0000",
+     "<p>Built of <b>local</b> stone more than two hundred years ago &amp; still lit every night.</p>"),
+    ("Keepers and their logbooks", "/reader", "Mon, 14 Dec 2026 18:00:00 +0000",
+     "Keepers wound the clockwork, trimmed the wicks and wrote the weather down three times a day."),
+    ("A link that runs a script", "javascript:alert(1)", "Sun, 13 Dec 2026 08:00:00 +0000",
+     "Its link is not a web address, so Reader shows its title as text."),
+]
+
+
+@route("/feed-site")
+def feed_site(handler, query):
+    # A blog's front page (docs/test-pages.md): short teasers, too little text for Reader's article,
+    # and a <link rel="alternate"> to its feed, then its comments' feed, as WordPress lists them.
+    # ?kind=atom links an Atom feed instead; ?kind=other only a feed on the server's other name
+    # (another site, which the browser never fetches); ?kind=none none at all.
+    kind = query.get("kind", [""])[0]
+    port = handler.server.server_port
+    links = {
+        "atom": '<link rel="alternate" type="application/atom+xml" title="Lighthouse Notes (Atom)" href="/feed-site/atom.xml">',
+        "other": f'<link rel="alternate" type="application/rss+xml" title="Elsewhere" href="//{other_host(handler)}:{port}/feed-site/rss.xml">',
+        "none": "",
+    }.get(kind, '<link rel="alternate" type="application/rss+xml" title="Lighthouse Notes" href="/feed-site/rss.xml">'
+          '<link rel="alternate" type="application/rss+xml" title="Lighthouse Notes: comments" href="/feed-site/comments.xml">')
+    esc = html.escape
+    teasers = "".join(f'<li><a href="{esc(link)}">{esc(title)}</a></li>' for title, link, _, _ in FEED_POSTS[:2])
+    return (
+        '<!doctype html><html lang="en"><head><meta charset=utf-8><meta name="viewport" content="width=device-width">'
+        f"<title>Lighthouse Notes</title>{links}<style>{STYLE}</style></head><body>"
+        f'<h1>Lighthouse Notes</h1><ul>{teasers}</ul><p><a href="/">All test pages</a></p></body></html>'
+    )
+
+
+def feed_file(path):
+    # /feed-site's feeds: (body, content type), or None for another path.
+    esc = html.escape
+    if path in ("/feed-site/rss.xml", "/feed-site/comments.xml"):
+        posts = FEED_POSTS if path.endswith("rss.xml") else [("A comment", "/reader", FEED_POSTS[0][2], "Nice tower.")]
+        items = "".join(
+            f"<item><title>{esc(t)}</title><link>{esc(link)}</link><pubDate>{d}</pubDate>"
+            f"<description>{esc(summary)}</description></item>"
+            for t, link, d, summary in posts
+        )
+        body = ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Lighthouse Notes</title>'
+                f"<link>/feed-site</link>{items}</channel></rss>")
+        return body, "application/rss+xml; charset=utf-8"
+    if path == "/feed-site/atom.xml":
+        entries = "".join(
+            f'<entry><title>{esc(t)}</title><link href="{esc(link)}"/><updated>2026-12-1{5 - i}T09:30:00Z</updated>'
+            f'<summary type="html">{esc(summary)}</summary></entry>'
+            for i, (t, link, _, summary) in enumerate(FEED_POSTS)
+        )
+        body = f'<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Lighthouse Notes (Atom)</title>{entries}</feed>'
+        return body, "application/atom+xml; charset=utf-8"
+    return None
+
+
 # ---- Demo sites for the README's screenshots (scripts/screenshots/run.mts) --------------------
 # Six made-up sites with a front page, an article, a manifest and an icon each, and a film night
 # page with a video and subtitles. They only exist to look like ordinary websites in a screenshot;
@@ -8139,6 +8199,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith("/icons/") and os.path.basename(url.path) in ICONS:
             size, rgb = ICONS[os.path.basename(url.path)]
             return self.send(200, png(size, rgb), "image/png")
+        if feed_file(url.path):
+            body, kind = feed_file(url.path)
+            return self.send(200, body, kind)
         if url.path == "/reader/picture.svg":
             # The picture in /reader's article: a sky, a sea and a tower.
             svg = (

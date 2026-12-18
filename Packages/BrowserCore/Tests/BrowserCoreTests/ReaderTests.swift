@@ -133,6 +133,28 @@ import Testing
         #expect(larger.contains("400 calc(57.00 * var(--wb-pt, 1px))/1.5"))
     }
 
+    /// Serif is for long reading (C49): the article, its title and its headings change face, code
+    /// stays monospaced, and the app's own face stays the default, so nothing changes until chosen.
+    @Test("Serif sets the whole article in a serif stack; System is the default and the app's face")
+    func typeface() {
+        let palette = ReaderTheme.light.palette
+        let accent = AccentTheme.ocean.color(in: .light)
+        let standard = ReaderStyle.css(palette: palette, accent: accent, textSize: 100, largerText: 1)
+        #expect(
+            standard == ReaderStyle.css(palette: palette, accent: accent, textSize: 100, largerText: 1, font: .system))
+        #expect(standard.contains("/1.5 -apple-system, system-ui, sans-serif;"))
+        let serif = ReaderStyle.css(palette: palette, accent: accent, textSize: 100, largerText: 1, font: .serif)
+        // On `main`, which the title and headings inherit from: none of them sets a family of its own.
+        #expect(
+            serif.contains("main { ") && serif.contains("/1.5 ui-serif, 'New York', Georgia, 'Times New Roman', serif;")
+        )
+        #expect(serif.components(separatedBy: "font-family").count == 2, "only code sets a family of its own")
+        #expect(serif.contains("pre, code { font-family: ui-monospace"))
+        // The stack ends in a generic family, so a WebKit with none of the named faces still draws serifs.
+        #expect(ReaderFont.serif.cssFamily.hasSuffix(", serif"))
+        #expect(ReaderAppearance().font == .system)
+    }
+
     /// A point is measured on the page: Wikipedia lays out at 1,120 CSS pixels and is drawn over the
     /// screen's 1,920 points, and a site at 175% reflows to 1,097 pixels. Reader trusted the site's
     /// zoom alone until 2026-11-15, and drew Wikipedia's article 1.7 times too large.
@@ -167,6 +189,9 @@ import Testing
         let scripts = [
             ReaderScript.readerable(library: library),
             ReaderScript.show(library: library, css: tricky, pageCSS: tricky, viewWidth: 1920),
+            ReaderScript.showFeed(
+                FeedPage.Article(title: tricky, siteName: tricky, content: tricky, lang: nil), css: tricky,
+                pageCSS: tricky, viewWidth: 1920),
             ReaderScript.restyle(css: tricky, pageCSS: tricky, viewWidth: 1920),
             ReaderScript.hide,
             ReaderScript.paragraphs,
@@ -239,6 +264,10 @@ import Testing
         #expect(page.filter { $0 != .dark } == reader.filter { $0 != .readAloud && $0 != .readerTheme })
         #expect(PageMenu.dimmedInReader.isSubset(of: Set(reader)))
         #expect(PageMenu.row(of: .readerTheme(.grey)) == .readerTheme)
-        #expect(PageMenuRow.readerTheme.actions().count == ReaderTheme.allCases.count)
+        // Theme's choices: the looks, then the typefaces.
+        #expect(
+            PageMenuRow.readerTheme.actions()
+                == ReaderTheme.allCases.map(BrowserAction.readerTheme)
+                + ReaderFont.allCases.map(BrowserAction.readerFont))
     }
 }

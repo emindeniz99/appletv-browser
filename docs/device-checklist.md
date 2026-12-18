@@ -1401,6 +1401,32 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         shows it as typed.
      e. From the iPhone's keyboard notification, dictate "example dot com"
         into the field: note what arrives, and whether the row says Go to.
+111. **Show Remote Presses** (2026-12-18, simulator only; about ten
+     minutes; [remote-controls.md](remote-controls.md#show-remote-presses)).
+     Settings > Advanced > Show Remote Presses on, then a screen recording
+     of the TV from a Mac (QuickTime, the TV as the camera).
+     a. Each of Up, Down, Left, Right, Select, Back and Play/Pause lights
+        its own button once, over a page, Settings, a sheet and the native
+        player. Held Select and held Back get the thicker outline.
+     b. A finger on the clickpad shows a dot that follows it and leaves
+        when the finger lifts; a swipe that scrolls a page still scrolls.
+     c. TV, Siri and volume stay dark and do what they always do.
+     d. Focus moves and pages respond exactly as with the switch off; the
+        drawing is legible over a white page and a black one.
+     e. A private tab's cover (leave the app with a private tab open)
+        hides the drawing too.
+112. **Reader's serif face and Latest from This Site** (2026-12-18,
+     simulator only; about ten minutes;
+     [engine.md](engine.md#reader)).
+     a. In Reader, Theme > Serif sets the article in a serif face at
+        three metres, and System puts the app's face back. Read Aloud's
+        mark still lines up with the text.
+     b. On a blog that advertises a feed (most WordPress sites do), the
+        page menu offers Latest from This Site with the feed's name. The
+        list shows titles, dates and summaries; smart focus walks the
+        titles, and Select opens the article.
+     c. A site whose feed lives on another site (a feed service's
+        domain) offers nothing.
 
 ## Results
 

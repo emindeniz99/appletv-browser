@@ -544,6 +544,31 @@ that sets its own handlers gets them wrapped, so its handler still runs
 What's Playing: that setting turns the Media Session API off, so no
 handler can be set, and a press there only pauses or plays.
 
+## Show Remote Presses
+
+Settings > Advanced > Show Remote Presses (C52, 2026-12-18; off by default,
+per profile) draws a see-through Siri Remote in the bottom-right corner and
+lights up each press on it, so a screen recording shows what was pressed.
+The drawing is the app's own: plain shapes, no artwork of Apple's.
+
+- **What lights.** Up, Down, Left, Right, Select, Back and Play/Pause, from
+  the moment the press starts until a quarter second after it ends. A press
+  held half a second or longer keeps a thicker outline while held (Select
+  hold, a held Back). A finger on the clickpad shows as a dot that moves
+  with it. TV, Siri, volume, mute and power are drawn but never light:
+  tvOS keeps those presses and the app never sees them
+  (`RemoteButton.canLight`).
+- **Never in the way.** The drawing is a window of its own over the app's,
+  never key and with touches off, so focus and every press stay where they
+  were. It reads presses and touches with recognizers that never recognize,
+  as Tap to Click does, on the key window only, so each press shows once
+  (`RemoteVisualizerWindow`, `RemoteVisualizer`). The page's snapshots and
+  the tab grid's thumbnails come from the web view and do not hold it; the
+  privacy cover goes over it.
+- **Identifier.** `remoteVisualizer`; its accessibility value is the last
+  press it showed (`down`, `select held`), which
+  `RemoteVisualizerTests` reads.
+
 ## What other TV browsers map
 
 Read from their code or READMEs (2026-11-07); nothing was taken.

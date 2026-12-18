@@ -36,6 +36,8 @@ struct PageMenuState {
     var readerThemeShown: ReaderTheme = .light
     /// Reader's text size, in percent: the Zoom row's level while Reader shows.
     var readerTextSize = ReaderTextSize.standard
+    /// Reader's typeface, chosen under the looks in Theme's choices.
+    var readerFont = ReaderFont.system
     /// The page is darkened now.
     var isDark: Bool
     /// The site's own Dark Pages, nil for Default.
@@ -516,6 +518,13 @@ struct PageMenuView: View {
                     "circle.lefthalf.filled", isOn: theme == state.readerTheme,
                     swatch: theme == .automatic ? nil : theme.palette.background.color)
             }
+            divider
+            // A typeface is shown in its own letters, as a look is by its colour.
+            ForEach(ReaderFont.allCases, id: \.self) { font in
+                row(
+                    .readerFont(font), LocalizedStringKey(font.localizedName), "textformat",
+                    isOn: font == state.readerFont, face: font)
+            }
             submenuNote(
                 state.isPrivate
                     ? "For Reader in private tabs, until they are closed."
@@ -548,12 +557,14 @@ struct PageMenuView: View {
 
     private func row(
         _ action: BrowserAction, _ title: LocalizedStringKey, _ systemImage: String, isOn: Bool? = nil,
-        subtitle: String? = nil, isEnabled: Bool = true, disclosure: Bool = false, swatch: Color? = nil
+        subtitle: String? = nil, isEnabled: Bool = true, disclosure: Bool = false, swatch: Color? = nil,
+        face: ReaderFont? = nil
     ) -> some View {
         Button {
             onAction(action)
         } label: {
-            rowLabel(title, systemImage, isOn: isOn, subtitle: subtitle, disclosure: disclosure, swatch: swatch)
+            rowLabel(
+                title, systemImage, isOn: isOn, subtitle: subtitle, disclosure: disclosure, swatch: swatch, face: face)
         }
         .buttonStyle(PageMenuRowStyle(isAvailable: isEnabled))
         .disabled(!isEnabled)
@@ -567,7 +578,7 @@ struct PageMenuView: View {
 
     private func rowLabel(
         _ title: LocalizedStringKey, _ systemImage: String, isOn: Bool? = nil, value: String? = nil,
-        subtitle: String? = nil, disclosure: Bool = false, swatch: Color? = nil
+        subtitle: String? = nil, disclosure: Bool = false, swatch: Color? = nil, face: ReaderFont? = nil
     ) -> some View {
         // As tvOS 27's own menus draw a row: a checkmark column, the symbol, the name, and a
         // chevron for a row that opens more (probe, docs/engine.md, The page menu).
@@ -579,6 +590,11 @@ struct PageMenuView: View {
                 .accessibilityHidden(true)
             if let swatch {
                 ColorDot(color: swatch).frame(width: symbolColumn)
+            } else if let face {
+                Text(verbatim: "Aa")
+                    .font(.system(.body, design: face == .serif ? .serif : .default, weight: .semibold))
+                    .frame(width: symbolColumn)
+                    .accessibilityHidden(true)
             } else {
                 Image(systemName: systemImage)
                     .font(.body)

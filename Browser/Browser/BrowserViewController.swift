@@ -4086,16 +4086,27 @@ final class BrowserViewController: UIViewController {
     /// where it is.
     private func scanPageOffers(for tab: BrowserTab) {
         pageScanOffers = []
+        pageScanFeed = nil
         Task {
             let found = await tab.pageControls().map { PageOffer.pageControl($0.kind) }
             guard tab === currentTab, pageMenuModel != nil else { return }
             pageScanOffers = found
             refreshMenu()
         }
+        // The feed the page advertises (C49), on its own: a slow scan of the page's controls does
+        // not hold it up.
+        Task {
+            let feed = await tab.advertisedFeed()
+            guard tab === currentTab, pageMenuModel != nil, feed != nil else { return }
+            pageScanFeed = feed
+            refreshMenu()
+        }
     }
 
     /// The offers the last scan found, for the page menu on screen.
     private var pageScanOffers: [PageOffer] = []
+    /// The feed the last scan found, for Latest from This Site.
+    private var pageScanFeed: FeedLink?
 
     /// The page menu's rows for what the page offers now, in their order (`PageOffer.ordered`).
     /// A new offer adds itself to `offers` here and draws its row in the switch below.
@@ -4104,6 +4115,8 @@ final class BrowserViewController: UIViewController {
         if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
         if tab.failure?.siteToAllow != nil { offers.append(.allowBlockedSite) }
         if StreamChooser.offers(tab.streams) { offers.append(.chooseStream) }
+        // Not over the feed itself: Hide Reader leaves it.
+        if pageScanFeed != nil, !(tab.isReaderActive && tab.readerShowsFeed) { offers.append(.showFeed) }
         return PageOffer.ordered(offers).map { offer in
             switch offer {
             case .pageControl(let kind):
@@ -4139,6 +4152,17 @@ final class BrowserViewController: UIViewController {
                         comment:
                             "The page menu's Video Streams row: it lists the streams the page loaded, to play the film rather than an ad or a trailer"
                     ), symbol: "film.stack")
+            case .showFeed:
+                return PageOfferRow(
+                    offer: offer,
+                    title: String(
+                        localized: "Latest from This Site",
+                        comment: "The page menu's row that shows the site's feed (RSS or Atom) as a list in Reader"),
+                    subtitle: pageScanFeed?.title
+                        ?? String(
+                            localized: "The site's feed",
+                            comment: "Latest from This Site's subtitle when the feed has no title of its own"),
+                    symbol: "dot.radiowaves.up.forward")
             }
         }
     }
@@ -4208,6 +4232,18 @@ final class BrowserViewController: UIViewController {
                 let video = await tab.pickVideo(at: nil)
                 chooseStream(in: tab, video: video, frame: nil, playing: nil)
             }
+        case .showFeed:
+            guard let feed = pageScanFeed else { return }
+            Task {
+                // Over an article in Reader, the feed takes its place.
+                if tab.isReaderActive { await tab.hideReader(byViewer: false) }
+                if await !tab.showFeed(feed), tab === currentTab {
+                    toast.show(
+                        String(
+                            localized: "The site's feed could not be read",
+                            comment: "Toast when Latest from This Site could not fetch or read the feed"))
+                }
+            }
         }
     }
 
@@ -4231,6 +4267,7 @@ final class BrowserViewController: UIViewController {
                 pageIsDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
                 appearance: BrowserSettings.appearance),
             readerTextSize: reader.textSize,
+            readerFont: reader.font,
             isDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
             darkChoice: model?.preferences.dark,
             darkFallback: model?.inherited.darkPages(settings: settings.darkPages) ?? settings.darkPages,
@@ -4600,6 +4637,10 @@ final class BrowserViewController: UIViewController {
         case .readerTheme(let theme):
             var look = settings.readerAppearance(isPrivate: tab.isPrivate)
             look.theme = theme
+            setReaderAppearance(look, from: tab)
+        case .readerFont(let font):
+            var look = settings.readerAppearance(isPrivate: tab.isPrivate)
+            look.font = font
             setReaderAppearance(look, from: tab)
         case .playVideo:
             playPageVideo(in: tab, at: nil)
