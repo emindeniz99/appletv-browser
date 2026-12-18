@@ -492,8 +492,11 @@ A release-please PR merges through the gate too
 ([`CONTRIBUTING.md`](../CONTRIBUTING.md#releases)):
 `mise run gate -- origin/release-please--branches--main`.
 
-On conflicts it stops and names the files. Resolve them in the worktree,
-commit, and run it again with `--continue`, which starts at the lint. The
+On conflicts it stops and names the files. The stopped merge moves to a
+worktree of its own branch, `$WB_WORK_ROOT/merge-held/<branch>` (slashes
+become dashes), so a gate queued behind it cannot start over it. Resolve
+them there, commit, and run it again with `--continue`, which moves the
+merge back and starts at the lint. The
 logs are in `$WB_WORK_ROOT/merge-logs`, and the gate prints each step's
 time (lock waits included). Every run writes the same log files, so a failed
 step's log is also kept as `merge-logs/failed/<time>-<branch>-<step>.log`,
