@@ -45,4 +45,4 @@ travel, and a real site's TV layout.
 
 Commits:
 
-- `bf9611a6` feat(input): add a Keyboard pointer mode for sites with their own layout
+- `4dec86ba` feat(input): add a Keyboard pointer mode for sites with their own layout

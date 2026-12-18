@@ -1242,42 +1242,6 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the page menu while the ad plays. Note whether the film is the
        first row, how long the sheet takes, and whether the film plays
        from its start.
-104. **Third-Party Requests** (2026-12-18, simulator only; about fifteen
-     minutes; [engine.md](engine.md#third-party-requests)). Launch once
-     with `-WBThirdPartyProbe YES` after the block lists are ready.
-     a. The log's `Third-party probe:` lines give the compile time of one
-        site's list, of the video preset with ten hosts, and of one list
-        for 1, 100 and 1,000 sites. Note them; the simulator's are in the
-        candidate file (C26). More than 100 ms for one site's list is
-        worth a note, since a navigation waits up to 2 s for it.
-     b. Test page `/third-party` on the Mac's address. This Site > Third-
-        Party Requests > Block: after the panel closes the page shows
-        `blocked` for the picture, script, fetch and playlist from the
-        Mac's other name. Hosts lists that name; switch it on, and after
-        the reload all four show `ok`.
-     c. Block, Allow Video: the playlist shows `ok`, the rest `blocked`.
-     d. On a video site the owner uses, Block, Allow Video over a playing
-        video: note the hosts it added, whether the video plays after the
-        reload, and what Hosts lists as blocked. Note the site in private
-        notes, not here.
-105. **Allowed Websites Only** (2026-12-18, simulator only; about ten
-     minutes; [engine.md](engine.md#allowed-websites)). In a test profile
-     with a PIN, with a PIN on the owner profile too.
-     a. Settings > Privacy: add `example.com` to Allowed Websites, turn the
-        switch on. A favourite on another site shows "This Website Isn't
-        Allowed" with Go Back and Edit Address; `www.example.com` opens.
-     b. Typing a search shows the same screen; with the engine's host on
-        the list it searches.
-     c. A private tab follows the same list.
-     d. The footer names the owner profile. Turn the switch off: the
-        owner's PIN pad asks, titled "Change Allowed Websites". The test
-        profile's own PIN is refused and leaves it on; the owner's turns
-        it off.
-     e. From the phone, Open of a site not on the list: the TV shows the
-        blocked screen. On the phone's Settings page, turning the switch
-        off asks for the PIN on the phone. Turn it off and delete the
-        test profile.
-
 101. **Page players' subtitle lists and Skip Intro in a player frame**
     (2026-12-18, simulator only; about fifteen minutes;
     [engine.md](engine.md#video), "Caption lists of page players";
@@ -1327,6 +1291,41 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         the faded pointer back, no click`.
      c. Fade it again, then touch the clickpad: it comes back as the
         thumb moves. Open the page menu and wait 10 s: no fade under it.
+104. **Third-Party Requests** (2026-12-18, simulator only; about fifteen
+     minutes; [engine.md](engine.md#third-party-requests)). Launch once
+     with `-WBThirdPartyProbe YES` after the block lists are ready.
+     a. The log's `Third-party probe:` lines give the compile time of one
+        site's list, of the video preset with ten hosts, and of one list
+        for 1, 100 and 1,000 sites. Note them; the simulator's are in the
+        candidate file (C26). More than 100 ms for one site's list is
+        worth a note, since a navigation waits up to 2 s for it.
+     b. Test page `/third-party` on the Mac's address. This Site > Third-
+        Party Requests > Block: after the panel closes the page shows
+        `blocked` for the picture, script, fetch and playlist from the
+        Mac's other name. Hosts lists that name; switch it on, and after
+        the reload all four show `ok`.
+     c. Block, Allow Video: the playlist shows `ok`, the rest `blocked`.
+     d. On a video site the owner uses, Block, Allow Video over a playing
+        video: note the hosts it added, whether the video plays after the
+        reload, and what Hosts lists as blocked. Note the site in private
+        notes, not here.
+105. **Allowed Websites Only** (2026-12-18, simulator only; about ten
+     minutes; [engine.md](engine.md#allowed-websites)). In a test profile
+     with a PIN, with a PIN on the owner profile too.
+     a. Settings > Privacy: add `example.com` to Allowed Websites, turn the
+        switch on. A favourite on another site shows "This Website Isn't
+        Allowed" with Go Back and Edit Address; `www.example.com` opens.
+     b. Typing a search shows the same screen; with the engine's host on
+        the list it searches.
+     c. A private tab follows the same list.
+     d. The footer names the owner profile. Turn the switch off: the
+        owner's PIN pad asks, titled "Change Allowed Websites". The test
+        profile's own PIN is refused and leaves it on; the owner's turns
+        it off.
+     e. From the phone, Open of a site not on the list: the TV shows the
+        blocked screen. On the phone's Settings page, turning the switch
+        off asks for the PIN on the phone. Turn it off and delete the
+        test profile.
 
 ## Results
 
