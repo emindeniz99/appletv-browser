@@ -33,23 +33,29 @@ The candidate file compares the ranking rules and says why frecency won.
   bookmarks and history and writes nothing. A private tab gets it as it
   gets Bookmarks and History while typing.
 - **The phone.** The rows follow the field's text, however it got there.
-  The phone remote's Fill (C61, on its own branch) writes the field and
-  the text the rows read, so the completion follows the phone's text, and
-  its Go acts as Return does, on the text.
+  The phone remote's Fill (C61) and Edit Address write the field through
+  the same `fillField`, so part of an address filled from the phone shows
+  its completion, and the phone's Fill and Go acts as Return does, on the
+  text.
 
 ## Checked
 
-- `AddressCompletionTests` (14), `SearchRowsTests` (2 new) and
+- `AddressCompletionTests` (14), `SearchRowsTests` (3 new) and
   `HistoryCompletionTests` (3) in BrowserCore.
 - `SearchScreenTests/testTheStartOfAVisitedHostCompletesItFirst` and
   `testEditAddressPutsThePagesAddressInTheField` in the tvOS 27.2
   simulator, on the test server's `/find` page, with the rest of
   `SearchScreenTests` (5 of 5).
+- `mise run e2e:quick` with two new checks in e2e.mts's "search
+  screen" section: part of a visited page's address filled from the
+  phone shows the completion row, and Fill and Go opens the phone's text
+  (`/te`), not the completed page (`/test`). 80 of 80 and 87 of 87 on main at 40d4f5ba.
 - `mise run lint` and a Debug `build:sim`.
 
-Not checked: the TV itself, and the phone's Fill, which is not on main
-yet.
+Not checked: the TV itself.
 
 Commits:
 
-- `6724e7ca` feat(search): complete addresses from history and offer edit address
+- `dc8baa39` feat(search): complete addresses from history and offer edit address
+- `c5b8bd5c` refactor(search): write the field through one path for the phone and edit address
+- `3bda2fe1` test(search): check completion with text the phone fills into the field
