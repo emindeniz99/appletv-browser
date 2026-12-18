@@ -105,6 +105,20 @@ import Testing
             ])
     }
 
+    @Test("Part of a visited page's address, as the phone's Fill sends it: the page completes, Go to keeps the text")
+    func partOfAPageAddress() throws {
+        let visited = AddressCompletion.Candidate(
+            id: UUID(), title: "Test", url: URL(string: "http://127.0.0.1:8200/test")!, visitCount: 1,
+            lastVisited: Date(), isBookmark: false)
+        let completion = try #require(AddressCompletion.best(for: "127.0.0.1:8200/te", in: [visited], now: Date()))
+        let rows = SearchSuggestions.rows(
+            for: "127.0.0.1:8200/te", engines: engines, completion: completion, sites: [], suggestions: [],
+            pageIsOpen: false)
+        // Fill and Go acts as Return: on the row for the text, which the completion does not replace.
+        #expect(rows == [.completion(completion), .goTo("127.0.0.1:8200/te")])
+        #expect(completion.url.absoluteString == "http://127.0.0.1:8200/test")
+    }
+
     @Test("The completed site is not listed again under Bookmarks and History")
     func completionNotRepeated() {
         let completed = site("", "https://example.com/")
