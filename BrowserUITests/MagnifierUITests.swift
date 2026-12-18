@@ -78,18 +78,54 @@ nonisolated final class MagnifierUITests: XCTestCase {
             KeysPage.state(reset: true),
             "No test server answers at \(KeysPage.server); start scripts/test-server.py (docs/testing.md)")
         let app = XCUIApplication()
-        // At 100% the page loads at the zoom it keeps. At the 175% default the first Select could
-        // come while the zoom was still being applied and miss the 14-point button (2026-12-18:
-        // a click at the page's 960, 540 that reached no button, three runs in three).
+        // At the 175% default page zoom, as a viewer has it.
         app.launchArguments =
             TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"]
-            + ["-settings.snapToLinks", "NO", "-settings.defaultZoom", "1"]
+            + ["-settings.snapToLinks", "NO"]
             + ["-WBOpenURL", KeysPage.server + "/small-targets"] + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         FocusLook.wait(app, "the page after launch", timeout: 10) { $0 == Self.surface }
         XCTAssertNotNil(waitForHit { $0["hit"] != nil }, "the small targets page did not load")
+        XCTAssertTrue(waitForDrawnPage(), "the small targets page never showed on screen")
         return app
+    }
+
+    /// Waits until the page is on screen. Its script reports as it is parsed, before WebKit has
+    /// drawn the page: until then the web view's scroll view keeps the empty view's scale (1), so
+    /// a Select maps the pointer to the page at that scale, 960 where the drawn page has t0 at 548
+    /// (2026-12-18: three runs in three missed, the gap reaching a second while the app converted
+    /// block lists; docs/bugs/2026-12-18-first-page-parsed-at-100.md). WebKit sets the scale and
+    /// shows the page in one step, so t2's red on screen means a Select now lands where the page
+    /// shows. The buttons are sized in screen points, so t2's middle is 54 points right of the
+    /// screen's middle at any zoom, clear of the pointer on t0.
+    private func waitForDrawnPage() -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        repeat {
+            let shot = XCUIScreen.main.screenshot().image
+            if let image = shot.cgImage {
+                let scale = CGFloat(image.width) / 1920
+                let (r, g, b) = Self.color(of: image, at: CGPoint(x: (960 + 54) * scale, y: 540 * scale))
+                if r > 150, g < 100, b < 100 { return true }
+            }
+            Thread.sleep(forTimeInterval: 0.2)
+        } while Date() < deadline
+        return false
+    }
+
+    /// One pixel of `image`, 0 to 255 each.
+    private static func color(of image: CGImage, at point: CGPoint) -> (Int, Int, Int) {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        guard
+            let context = CGContext(
+                data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return (0, 0, 0) }
+        let width = CGFloat(image.width)
+        let height = CGFloat(image.height)
+        // The context's origin is at the bottom left: the pixel at `point` lands on its one pixel.
+        context.draw(image, in: CGRect(x: -point.x, y: point.y - height + 1, width: width, height: height))
+        return (Int(pixel[0]), Int(pixel[1]), Int(pixel[2]))
     }
 
     /// The page menu's Magnifier. `expectOn`: the row says the lens is on before the press.
