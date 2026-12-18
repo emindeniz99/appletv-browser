@@ -54,4 +54,5 @@ real video site, and anything on the Apple TV (device checklist 102).
 
 Commits:
 
-- `054d270e` feat(blocking): block third-party requests per site, with a video preset
+- `8056301e` feat(blocking): block third-party requests per site, with a video preset
+- `4d4eaa51` docs(roadmap): record C26 and C36 as done, with the ways compared

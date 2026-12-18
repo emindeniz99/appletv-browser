@@ -64,4 +64,6 @@ on the Apple TV (device checklist 103).
 
 Commits:
 
-- `ccca9d7a` feat(profiles): open only a profile's listed websites, behind its PIN
+- `1115fdcd` feat(profiles): open only a profile's listed websites, behind its PIN
+- `4d4eaa51` docs(roadmap): record C26 and C36 as done, with the ways compared
+- `aa0d7093` fix(profiles): guard Allowed Websites Only with the owner's PIN first
