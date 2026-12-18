@@ -72,6 +72,35 @@ import Testing
         #expect(PairedPhoneList.decoded(nil).phones.isEmpty && PairedPhoneList.decoded(Data("x".utf8)).phones.isEmpty)
     }
 
+    @Test("The same browser pairing again replaces its old entry, which gives the new one its name")
+    func replace() {
+        var list = PairedPhoneList([phone("other"), phone("old", "Kitchen iPhone")])
+        list.add(phone("new"), replacing: "old")
+        #expect(list.phones.map(\.id) == ["new", "other"], "listed once, newest first")
+        #expect(list.phones[0].name == "Kitchen iPhone", "a name given on the TV survives a lost pairing")
+        var unnamed = PairedPhoneList([phone("old", "")])
+        unnamed.add(phone("new", "iPhone · Safari"), replacing: "old")
+        #expect(unnamed.phones.map(\.name) == ["iPhone · Safari"], "an empty name does not erase the new one's")
+        // Eight listed: the oldest stays when the one replaced is another.
+        let eight = (0..<DefaultsBudget.pairedPhones.maxItems).map { phone("p\($0)") }
+        var full = PairedPhoneList(eight)
+        full.add(phone("new"), replacing: "p2")
+        #expect(full.phones.map(\.id) == ["new"] + eight.map(\.id).filter { $0 != "p2" })
+    }
+
+    @Test("A phone's browser mark round-trips under \"m\", and moves to the phone that last connected with it")
+    func marks() {
+        var list = PairedPhoneList([phone("a"), phone("b")])
+        list.setMark("M1", for: "a")
+        #expect(list.marks == ["a": "M1"])
+        list.setMark("M1", for: "b")
+        #expect(list.marks == ["b": "M1"], "one browser, one phone")
+        list.setMark("M2", for: "nobody")
+        #expect(list.marks == ["b": "M1"])
+        #expect(String(decoding: list.encoded(), as: UTF8.self).contains("\"m\":\"M1\""))
+        #expect(PairedPhoneList.decoded(list.encoded()) == list)
+    }
+
     @Test("Accept for a Day trusts that phone's shared links for 24 hours, and only that phone's")
     func trustForADay() {
         var list = PairedPhoneList([phone("a"), phone("b")])

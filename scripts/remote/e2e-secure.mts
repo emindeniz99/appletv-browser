@@ -34,7 +34,8 @@
 //   makes the loader forget the pairing);
 // - the TV's own copy (the Home network choice) enrols over the WebSocket with the new code, read
 //   off the Phone Remote screen in a screenshot (agent access opens it), and says it is not
-//   protected;
+//   protected; with its localStorage cleared, as Safari may clear it, it scans again and the TV
+//   replaces its old entry (checkStorageLost);
 // - Back Up and Restore: the panel backs up the default profile and restores the file into a test
 //   profile with Replace (checkBackupRestore);
 // - the public copy opens again with its host gone (its service worker).
@@ -1048,8 +1049,41 @@ timing.section('own copy');
         await shared.run(bootText).catch(String));
       shared.close();
     }
+    await group(check, 'a phone whose storage Safari deleted pairs again as the same phone', () => checkStorageLost(page, mark));
   }
   page.close();
+}
+
+/** Safari may delete the page's script-written storage (localStorage) and keep the cookie the TV
+ *  set (docs/bugs/2026-11-08-safari-drops-pairing.md). The page here does what such a phone does:
+ *  its storage is cleared as Safari would clear it, it scans the code again, and the TV replaces
+ *  the old entry instead of listing the phone twice. `paired` is the log's length before this
+ *  page's first pairing. */
+async function checkStorageLost(page: Page, paired: number) {
+  const count = (line: string | undefined) => Number(/\((\d+) paired\)/.exec(line ?? '')?.[1] ?? NaN);
+  // The TV's count after everything since this page paired (the Home Screen copy adds one).
+  const before = count(since(paired).filter((line) => /\(\d+ paired\)/.test(line)).at(-1));
+  check('the TV\'s page gives the browser a mark its scripts cannot read (HttpOnly)',
+    (await page.run('return document.cookie;')) === '', String(await page.run('return document.cookie;')));
+  // What Safari deletes: localStorage (and the rest of the script-written storage), not the cookie.
+  // Reloaded without it, the page holds no pairing and opens no socket, so the phone is no longer
+  // connected, as a phone whose tab Safari had dropped would not be. (A hop through about:blank
+  // would make the next load cross-site, which the TV refuses.)
+  await page.run('localStorage.clear(); return true;');
+  await page.reload();
+  const asks = await page.until("/Not paired/.test((document.getElementById('boot') || {}).textContent || '')", 5000);
+  const waited = await fixedWait(1500, 'the closed socket reaches the TV before the next enrolment');
+  const scanned = await codeOnScreen();
+  const mark = tvLog().length;
+  // The scan: the same page loads again with the new code in its address.
+  await page.run(`history.replaceState(null, '', '#${fragment({ v: 2, a: '127.0.0.1', w: webPort!, s: scanned ?? '' })}'); return true;`);
+  await page.reload();
+  const took = await page.until(`${isOpen} && document.documentElement.dataset.transport === 'local'`);
+  const replaced = await logged(mark, 'its old entry replaced');
+  const after = count(since(mark).find((line) => line.includes('its old entry replaced')));
+  check('after a scan it pairs again, and the TV replaces its old entry: still listed once',
+    asks !== null && !!scanned && took !== null && replaced && after === before,
+    `${asks === null ? 'the emptied page did not ask for a scan; ' : ''}${before} paired before, ${after} after; ${waited}; TV: ${since(mark).join(' | ')}`);
 }
 
 timing.section('refusals: wrong hash');

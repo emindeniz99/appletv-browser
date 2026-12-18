@@ -19,6 +19,8 @@
 //  overtaken by the QR code's minute; it is one-time too, and a phone that pairs with it waits for
 //  the TV's approval (`RemoteServer.approve`). A paired phone can also ask for a transfer secret (`issueTransfer`):
 //  one-time, ten minutes, for the Home Screen copy of its page to pair as a phone of its own.
+//  Each phone also keeps the mark of the browser it pairs from (`BrowserMark`), so a browser that
+//  lost its storage and pairs again replaces its old entry (`RemoteServer`).
 //
 
 import Foundation
@@ -54,6 +56,9 @@ public struct RemoteKeys: Sendable {
     public private(set) var graceUntil: Double = 0
     /// Open transfer secrets, by id: each pairs one Home Screen copy until it expires.
     public private(set) var transfers: [String: Transfer] = [:]
+    /// The browser each phone enrolled or last connected from, as `BrowserMark.digest`, by phone id.
+    /// At most one phone has a given mark.
+    public private(set) var marks: [String: String]
 
     public struct Transfer: Sendable, Equatable {
         public let secret: RemotePairing
@@ -65,12 +70,14 @@ public struct RemoteKeys: Sendable {
 
     public init(
         code: RemotePairing, typedCode: RemotePairing = .generate(), phones: [String: RemotePairing] = [:],
-        usedCodes: [RemotePairing] = []
+        usedCodes: [RemotePairing] = [], marks: [String: String] = [:]
     ) {
         self.code = code
         self.typedCode = typedCode
         self.phones = phones
         self.usedCodes = Array(usedCodes.suffix(Self.maxUsedCodes))
+        self.marks = [:]
+        for (id, mark) in marks.sorted(by: { $0.key < $1.key }) where phones[id] != nil { setMark(mark, for: id) }
     }
 
     /// Who a session's token belongs to.
@@ -187,14 +194,31 @@ public struct RemoteKeys: Sendable {
         return (used, code)
     }
 
-    /// A new phone with a random id and credential; nil when `maxPhones` are paired.
-    public mutating func addPhone() -> (id: String, credential: RemotePairing)? {
+    /// A new phone with a random id and credential, from the browser `mark` names when the session
+    /// carried one; nil when `maxPhones` are paired.
+    public mutating func addPhone(mark: String? = nil) -> (id: String, credential: RemotePairing)? {
         guard phones.count < Self.maxPhones else { return nil }
         var id: String
         repeat { id = Base64URL.encode(RemoteChannel.randomBytes(9)) } while phones[id] != nil
         let credential = RemotePairing.generate()
         phones[id] = credential
+        if let mark { setMark(mark, for: id) }
         return (id, credential)
+    }
+
+    /// The phone that enrolled or last connected from the browser `mark` names.
+    public func phone(marked mark: String) -> String? {
+        marks.first { $0.value == mark }?.key
+    }
+
+    /// Phone `id` connects from the browser `mark` names: the mark moves to it from any other phone,
+    /// since one browser holds one pairing per TV page. False when nothing changed.
+    @discardableResult
+    public mutating func setMark(_ mark: String, for id: String) -> Bool {
+        guard phones[id] != nil, marks[id] != mark else { return false }
+        marks = marks.filter { $0.value != mark }
+        marks[id] = mark
+        return true
     }
 
     /// A transfer secret for `phone`'s Home Screen copy, valid until `until`. It replaces one the
@@ -249,6 +273,7 @@ public struct RemoteKeys: Sendable {
     /// Revokes one phone, and any transfer secret it asked for.
     public mutating func remove(_ id: String) {
         phones[id] = nil
+        marks[id] = nil
         transfers = transfers.filter { $0.value.phone != id }
     }
 
@@ -297,13 +322,20 @@ public struct PhoneDetails: Sendable, Equatable {
     /// The Home Screen copy of the page, not a browser tab.
     public var homeScreen: Bool
     public var address: String?
+    /// The browser it enrolled from (`BrowserMark.digest`), when its session carried the cookie;
+    /// set by the server, never by the phone's message.
+    public var mark: String?
 
-    public init(name: String, os: String = "", browser: String = "", homeScreen: Bool = false, address: String? = nil) {
+    public init(
+        name: String, os: String = "", browser: String = "", homeScreen: Bool = false, address: String? = nil,
+        mark: String? = nil
+    ) {
         self.name = name
         self.os = os
         self.browser = browser
         self.homeScreen = homeScreen
         self.address = address
+        self.mark = mark
     }
 
     /// From an `enrol` message and the address the session came from.

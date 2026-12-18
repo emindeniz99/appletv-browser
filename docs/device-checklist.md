@@ -1427,6 +1427,22 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         titles, and Select opens the article.
      c. A site whose feed lives on another site (a feed service's
         domain) offers nothing.
+113. **A phone that lost its storage pairs in its old place** (2026-12-18,
+     simulator WKWebView only; about ten minutes;
+     [remote.md](remote.md#pairing), step 8). A test iPhone in Safari, not
+     the everyday phone.
+     a. Pair it by scanning the code. Settings > Phone Remote lists it
+        once; give it a name on the TV.
+     b. On the phone, Settings > Apps > Safari > Advanced > Website Data:
+        the TV's name or address is listed. Close the tab.
+     c. Clear only the page's storage: open the TV's page again, then in
+        Safari's Web Inspector from a Mac run `localStorage.clear()`, or
+        wait for Safari to do it. Reload: the page asks for a scan.
+     d. Scan the code: it pairs, and the TV still lists the phone once,
+        under the name from a. The diagnostics log says "its old entry
+        replaced".
+     e. Clear History and Website Data on the phone, scan again: the TV
+        lists it twice now (the cookie went too). Remove the old row.
 
 ## Results
 
