@@ -1,6 +1,6 @@
 # The phone's bookmark Edit, opened again right after a save, writes the old bookmark back
 
-Status: open
+Status: fixed (870b2edf)
 
 Found while testing Open as App (C32) on the phone's Library, tvOS 27.2
 simulator. The Library check in `scripts/remote/e2e-library.mts` worked
@@ -111,3 +111,8 @@ happens the later save winning is what the TV's own editors do.
 - `scripts/remote/edits.test.mts`, `BookmarkBatchTests`,
   `SearchEnginesTests`, `LibraryCommandTests` and `SettingsCommandTests`:
   an edit names and changes only the fields it carries.
+
+With the fix, on the same pool simulator: the Library group 39 of 39,
+Settings on the phone 31 of 31, Add-ons on the phone 30 of 30. The
+Add-ons group failed three install-sheet checks once at a load average
+near 95 and passed in full on the next run.
