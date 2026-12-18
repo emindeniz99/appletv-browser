@@ -14,7 +14,8 @@ encryption, the panel's files and the built loader in `Panel/`, the
 secure transport in `WebTransport/`, the certificate in
 `RemoteCertificate.swift` and `RemoteCertificates.swift`, what the phone
 may see of a screen in `RemoteScreen.swift`, the code's secret and the
-phones' credentials in `RemoteKeys.swift`), the list of paired phones in
+phones' credentials in `RemoteKeys.swift`, the browser's mark in
+`BrowserMark.swift`), the list of paired phones in
 BrowserCore's `PairedPhones.swift` and Settings' `PairedPhoneRow.swift`,
 the loader's source in
 `Packages/BrowserCore/Loader/src` (built by `scripts/remote/loader.mts`
@@ -109,10 +110,11 @@ scripts look. Neither kind reads, stores or forgets a base.
    used last. Safari's history still keeps the address as it arrived,
    fragment included (iOS 27.2 simulator, 2026-11-08,
    [`design/open-on-tv.md`](design/open-on-tv.md)); the code there is
-   used up or replaced within minutes. Safari may delete this storage after
-   seven days of Safari use without a tap on the page, which was never
-   seen here ([`2026-11-08-safari-drops-pairing.md`](bugs/2026-11-08-safari-drops-pairing.md), Possible: Safari may drop a phone's
-   pairing).
+   used up or replaced within minutes. Safari may delete this storage
+   after about 30 days of Safari use without a tap on the page (WebKit's
+   page says 7; never seen here). The phone then scans the code again and
+   the TV replaces its old entry (step 8;
+   [`2026-11-08-safari-drops-pairing.md`](bugs/2026-11-08-safari-drops-pairing.md)).
 4. From a secret both sides derive, with SHA-512 (`nacl.hash` in the
    TV's copy of the loader, `crypto.subtle` in the public one, CryptoKit
    on the TV):
@@ -146,6 +148,22 @@ scripts look. Neither kind reads, stores or forgets a base.
    paired and last seen, and the transport it last used. At most 8 phones;
    a ninth enrolment ends with 4429 and the loader says to remove one on
    the TV.
+8. **The browser's mark.** Every load of the TV's page (`GET /`) sets a
+   cookie, `tvremote_browser`: 16 random bytes, `HttpOnly`, `Path=/`,
+   `SameSite=Lax`, 400 days, host-only. A load that sends a valid one gets
+   the same value back, so a browser that uses the remote keeps it. The
+   WebSocket's handshake carries it, and the TV keeps a digest of it (the
+   first 16 bytes of SHA-256 over `tvremote/v2/mark`, a newline and the
+   value) with the phone that enrolled or last connected with it
+   (`BrowserMark`, `RemoteKeys.marks`, the record's `m`). Safari deletes
+   the loader's `localStorage` but keeps a cookie a server set, so a
+   browser that lost its pairing comes back with its mark. When an
+   enrolment carries the mark of a paired phone that is not connected, the
+   TV revokes that phone's credential, drops its entry and gives the new
+   one its name: the phone stays listed once, also with eight phones
+   paired. A connected phone is never replaced; that enrolment is another
+   tab of the same browser and adds a phone. The secure transport carries
+   no cookies, so this covers the TV's own page only.
 
 ### Paired phones
 
@@ -191,8 +209,11 @@ every credential. A removed phone that was not connected learns it the
 next time it connects: the TV answers its credential with 4401, and the
 loader forgets the pairing and asks to scan the code.
 
-A phone that lost its storage, or whose `enrolled` answer never arrived,
-enrols again and is listed twice; remove the stale row.
+A phone that lost its storage enrols again in its old row's place
+(Pairing, step 8). One whose cookie went too (Clear History and Website
+Data, another browser, Private Browsing), one on the public page, or one
+whose `enrolled` answer never arrived is listed twice; remove the stale
+row, which says when it was last seen.
 
 ### The one-time code
 
@@ -769,7 +790,7 @@ from the versions before them (2026-12-04). Licences in [`THIRD_PARTY_NOTICES.md
 
 | Request | Answer |
 | --- | --- |
-| `GET /`, `/nacl.js` | The loader and the box it needs on the TV's copy: the same for everyone, no secrets in them. `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and for the loader the CSP above. |
+| `GET /`, `/nacl.js` | The loader and the box it needs on the TV's copy: the same for everyone, no secrets in them. `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and for the loader the CSP above and the browser's mark (Pairing, step 8). |
 | `GET /ws` with `Sec-WebSocket-Protocol: tvremote.v2, tvremote.token.<token>` | The WebSocket. The token travels as a protocol name because a browser cannot add other headers to a WebSocket, and a query string would put it in the address. A token the TV knows (the code's or a phone's) opens it; any other gets the socket and a close with 4401 at once, no hello, and counts as a failed pairing, so a removed phone's loader forgets its credential instead of retrying; a used code gets 4410 the same way. No token, two tokens or a v1 protocol: 401. |
 | anything else | 404, or 405 for any method but GET. |
 
@@ -2364,6 +2385,7 @@ otherwise.
 | Floods | 8 TCP connections, 4 WebSockets; 4 QUIC connections, 4 secure sessions; 30 requests per address (3 a second refill); 240 messages per phone (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request or the token. |
 | A phone that should no longer have access | Remove it in Settings > Phone Remote: its credential is revoked, its sessions close with 4401, and both codes (QR and typed) are replaced, so a copy of a code it kept cannot enrol it again. The other phones stay paired. Forget All Phones revokes every credential and replaces both codes. |
 | A lost or shared phone | Same as above. Its credential is in that origin's `localStorage`; the code's secret is not kept once the phone has enrolled. |
+| The browser's mark, seen on the network or copied | It opens nothing: it travels in the clear on the TV's own page and no script can read it (`HttpOnly`). With it and a valid code, someone's pairing replaces that phone's entry while the phone is not connected; the code alone already pairs them. Cookies ignore the port, so the browser sends it to any server on the TV's name or address. (Pairing, step 8) |
 | Someone who scanned or photographed the code (it was on screen) | The code enrols one phone, then a new one replaces it; a photo of a used code gets 4410. On screen the QR code rotates every minute and the old one pairs for 15 s more, so a photo of an idle screen works for at most 75 s. A photo of the typed code works for up to five minutes, but only to ask "Allow a new phone?" on the TV, with Deny first (C59). An unused code is replaced two minutes after the Phone Remote screen closes, and at every launch. A phone that did enrol is listed in Settings, where it can be removed. At most 8 phones are paired. |
 | A paired phone reading what is on screen | Since round 2 the pairing reads the labels of the controls on screens without the pointer (the screen list) and can press any of them, Settings' too, as the Siri Remote can. It never gets a field's value, a private tab's title, address or site, or, while a private tab is on screen, a control without an identifier (`RemoteScreen.listing`). History and bookmarks show when those panels are open. |
 | A paired phone and profiles | It drives whichever profile is active, as the Siri Remote does, and can switch to any profile, typing the PIN on the TV's pad when one is asked for: the same pad, attempt count and waits, so it guesses no faster than someone at the TV. It never learns whether a profile has a PIN until the TV shows the pad (both kinds of switch answer the same on the wire), never sees a digit, and gets nothing of a locked profile's pages; while one is locked it can only switch or type the PIN ([Profiles](#profiles)). Every key travels inside the sealed channel, so the PIN never crosses the network readable. |

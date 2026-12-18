@@ -465,7 +465,9 @@ final class PhoneRemote {
             }
         }
         let server = RemoteServer(
-            keys: RemoteKeys(code: code, typedCode: typedCode, phones: credentials, usedCodes: usedCodes), ports: ports,
+            keys: RemoteKeys(
+                code: code, typedCode: typedCode, phones: credentials, usedCodes: usedCodes, marks: phoneList.marks),
+            ports: ports,
             agentPhone: agentAccess ? Self.testPhone : nil,
             secure: secure,
             onCommand: { command, client in
@@ -583,17 +585,30 @@ final class PhoneRemote {
                 question.dismiss(animated: true)
             }
             showNextShare()
-        case .enrolled(let id, let credential, let transport, let details):
+        case .enrolled(let id, let credential, let transport, let details, let replacing):
             credentials[id] = credential
-            phoneList.add(
-                PairedPhone(
-                    id: id, name: details.name, paired: Date(), transport: .init(transport), os: details.os,
-                    browser: details.browser, homeScreen: details.homeScreen, address: details.address))
+            let phone = PairedPhone(
+                id: id, name: details.name, paired: Date(), transport: .init(transport), os: details.os,
+                browser: details.browser, homeScreen: details.homeScreen, address: details.address,
+                mark: details.mark)
+            if let replacing {
+                // The same browser paired again after it lost its storage: one entry, with its name.
+                dropShares(from: replacing)
+                credentials[replacing] = nil
+                phoneList.add(phone, replacing: replacing)
+            } else {
+                phoneList.add(phone)
+            }
             saveCredentials()
             Diagnostics.log(
                 .remote,
-                "Phone paired over the \(transport == .secure ? "secure transport" : "home network") (\(phoneList.phones.count) paired)"
+                "Phone paired over the \(transport == .secure ? "secure transport" : "home network")"
+                    + (replacing == nil ? "" : " again from the same browser: its old entry replaced")
+                    + " (\(phoneList.phones.count) paired)"
             )
+        case .phoneMarked(let id, let mark):
+            phoneList.setMark(mark, for: id)
+            saveList()
         case .phoneSeen(let id, let transport, let address):
             phoneList.seen(id, at: Date(), over: .init(transport), from: address)
             saveList()

@@ -135,12 +135,56 @@ import Testing
         let phones = (0..<RemoteKeys.maxPhones).map { _ in
             var phone = PairedPhone(
                 id: id, name: details.name, paired: Date(), transport: .secure, os: details.os,
-                browser: details.browser, homeScreen: true, address: details.address)
+                browser: details.browser, homeScreen: true, address: details.address,
+                mark: BrowserMark.digest(BrowserMark.generate()))
             // Accept for a Day on every one of them (Open on TV).
             phone.sharesUntil = Int(Date().timeIntervalSince1970) + 86_400
             return phone
         }
         #expect(PairedPhoneList(phones).phones.count == RemoteKeys.maxPhones, "eight longest records fit 3 KB")
+    }
+
+    @Test("A phone keeps the mark of the browser it paired from; one mark names one phone at most")
+    func marks() throws {
+        var keys = RemoteKeys(
+            code: code, phones: ["a": .generate(), "b": .generate()], marks: ["a": "M1", "gone": "M9"])
+        #expect(keys.marks == ["a": "M1"], "a mark for a phone the TV does not hold is dropped")
+        #expect(keys.phone(marked: "M1") == "a" && keys.phone(marked: "M2") == nil)
+        let addedPhone = keys.addPhone(mark: "M2")
+        let added = try #require(addedPhone)
+        #expect(keys.phone(marked: "M2") == added.id)
+        // The same browser connects as phone b (it holds b's pairing now): the mark moves.
+        let moved = keys.setMark("M1", for: "b")
+        #expect(moved && keys.phone(marked: "M1") == "b" && keys.marks["a"] == nil)
+        let again = keys.setMark("M1", for: "b")
+        #expect(!again, "no change, no news")
+        let unknown = keys.setMark("M3", for: "nobody")
+        #expect(!unknown)
+        keys.remove("b")
+        #expect(keys.phone(marked: "M1") == nil, "a removed phone's mark goes with it")
+        let unmarked = keys.addPhone()
+        #expect(unmarked != nil && keys.marks.count == 1, "a session without the cookie adds no mark")
+    }
+
+    @Test("The mark is read only from a well-formed cookie, and the TV keeps a digest, not the value")
+    func browserMarkCookie() {
+        let value = BrowserMark.generate()
+        #expect(value.count == 22 && BrowserMark.generate() != value)
+        #expect(BrowserMark.value(in: "a=1; \(BrowserMark.name)=\(value); b=2") == value)
+        #expect(BrowserMark.value(in: "\(BrowserMark.name)=\(value)") == value)
+        for header in [
+            nil, "", "\(BrowserMark.name)=", "\(BrowserMark.name)=short", "x\(BrowserMark.name)=\(value)",
+            "\(BrowserMark.name)=\(value)AA", "\(BrowserMark.name)=\(value.dropLast())*",
+        ] {
+            #expect(BrowserMark.value(in: header) == nil, "\(header ?? "nil")")
+        }
+        let digest = BrowserMark.digest(value)
+        #expect(digest.count == 22 && digest != value && BrowserMark.digest(value) == digest)
+        #expect(BrowserMark.digest(BrowserMark.generate()) != digest)
+        #expect(
+            BrowserMark.setCookie(keeping: "\(BrowserMark.name)=\(value)").hasPrefix("\(BrowserMark.name)=\(value);"))
+        let fresh = BrowserMark.setCookie(keeping: nil)
+        #expect(fresh.contains("HttpOnly") && fresh.contains("SameSite=Lax") && !fresh.contains("Secure"))
     }
 
     @Test("What a phone says about itself is cleaned, and only a home-network IPv4 address is kept")

@@ -64,10 +64,18 @@ public final class RemoteServer: @unchecked Sendable {
         /// The phones (their ids) with a session open now.
         case phonesChanged(Set<String>)
         /// A phone enrolled and got `credential`; the app keeps it, with the name the phone sent
-        /// (`RemoteKeys.name`), so the phone stays paired.
-        case enrolled(id: String, credential: RemotePairing, transport: RemoteTransport, details: PhoneDetails)
+        /// (`RemoteKeys.name`), so the phone stays paired. `replacing` is the phone it enrolled from
+        /// the browser of, while that one was not connected: the browser lost its storage and
+        /// paired again (`BrowserMark`). Its credential is revoked; the app drops its entry and
+        /// gives the new phone its name, in one step so a full list trims nobody else.
+        case enrolled(
+            id: String, credential: RemotePairing, transport: RemoteTransport, details: PhoneDetails,
+            replacing: String? = nil)
         /// The phone gave itself a name after pairing (`{"t":"name"}`).
         case phoneNamed(id: String, name: String)
+        /// Phone `id` connected from the browser `mark` names (`BrowserMark.digest`), which the TV
+        /// did not have for it yet: a phone paired before marks existed, or a new cookie.
+        case phoneMarked(id: String, mark: String)
         /// A code (or transfer secret) is used up; `newCode` is the code of its kind to show from
         /// now on (a new one when the code on screen was used, the same otherwise). `typed` when it
         /// was a typed code, whose kind is the typed code's.
@@ -199,6 +207,9 @@ public final class RemoteServer: @unchecked Sendable {
         /// The session was opened with a typed short code: its enrolment waits for the TV.
         var isShort: Bool { get set }
         var transport: RemoteTransport { get }
+        /// The browser the session came from (`BrowserMark.digest`); nil without the cookie, and
+        /// always on the secure transport, which sends no cookies.
+        var mark: String? { get }
     }
 
     /// Only touched on the server's queue, which every closure that captures one runs on.
@@ -212,6 +223,7 @@ public final class RemoteServer: @unchecked Sendable {
         var holder: RemoteKeys.Holder?
         var isShort = false
         let transport = RemoteTransport.home
+        var mark: String?
         var messages = RateLimiter(capacity: 240, refill: 120, maxKeys: 1)
         var lastMessage: Double
         var isClosing = false
@@ -236,6 +248,7 @@ public final class RemoteServer: @unchecked Sendable {
         var reader = StreamMessages.Reader()
         var holder: RemoteKeys.Holder?
         var isShort = false
+        let mark: String? = nil
         /// The token `auth` named, and the challenge sent for it, which answers once (`prove`).
         var token: String?
         var auth = SecureAuth.Session()
@@ -745,7 +758,11 @@ public final class RemoteServer: @unchecked Sendable {
             guard let body = files[file], let host = request[header: "host"] else {
                 return refuse(client, 404, "missing panel file")
             }
-            let headers = RemoteGate.fileHeaders(for: file, host: host, loader: files[.loader] ?? [])
+            var headers = RemoteGate.fileHeaders(for: file, host: host, loader: files[.loader] ?? [])
+            // The browser's mark: its own again (a new 400 days), or a new one (`BrowserMark`).
+            if file == .loader {
+                headers.append(("Set-Cookie", BrowserMark.setCookie(keeping: request[header: "cookie"])))
+            }
             respond(client, HTTPResponse(status: 200, headers: headers, body: body))
         case .refuse(let status, let isAuthFailure):
             if isAuthFailure { failed(client.address, at: time) }
@@ -766,6 +783,7 @@ public final class RemoteServer: @unchecked Sendable {
             }
             client.channel = RemoteChannel(key: pairing.key)
             client.holder = holder
+            client.mark = BrowserMark.digest(in: request[header: "cookie"])
             client.lastMessage = time
             client.connection.send(
                 content: Data(WebSocket.handshakeResponse(key: key, protocolName: RemotePairing.protocolName)),
@@ -801,9 +819,11 @@ public final class RemoteServer: @unchecked Sendable {
         _ = typedGuesses.allow("", at: time)
     }
 
-    /// A session was opened with a phone's credential: it is seen now.
+    /// A session was opened with a phone's credential: it is seen now, from the browser its mark
+    /// names.
     private func opened(_ link: PhoneLink) {
         guard case .phone(let id) = link.holder else { return }
+        if let mark = link.mark, keys.setMark(mark, for: id) { onEvent(.phoneMarked(id: id, mark: mark)) }
         onEvent(.phoneSeen(id: id, transport: link.transport, address: PhoneDetails.lanAddress(link.address)))
         onEvent(.phonesChanged(connectedPhones))
     }
@@ -873,8 +893,9 @@ public final class RemoteServer: @unchecked Sendable {
         case .code, .graceCode, .typedCode, .typedGraceCode, .transfer:
             switch kind {
             case "enrol":
-                return enrol(
-                    link, details: PhoneDetails(object, address: link.address), phoneKey: object["pk"] as? String)
+                var details = PhoneDetails(object, address: link.address)
+                details.mark = link.mark
+                return enrol(link, details: details, phoneKey: object["pk"] as? String)
             case "k": return
             default: return onEvent(.refused("message before enrolment"))
             }
@@ -1038,7 +1059,7 @@ public final class RemoteServer: @unchecked Sendable {
             onEvent(.refused("enrolment with a bad public key"))
             return close(link, code: 1008)
         }
-        guard keys.phones.count < RemoteKeys.maxPhones else {
+        guard keys.phones.count < RemoteKeys.maxPhones || replaceable(by: link) != nil else {
             onEvent(.refused("enrolment with every place taken"))
             return close(link, code: Self.closeFull)
         }
@@ -1082,7 +1103,11 @@ public final class RemoteServer: @unchecked Sendable {
     /// WebSocket then closes so the phone reconnects with its credential: nothing more travels
     /// under the code's key, which a typed code makes guessable.
     private func finishEnrolment(_ link: PhoneLink, details: PhoneDetails, phoneKey: String?) {
-        guard let (id, credential) = keys.addPhone() else {
+        // The same browser paired before and lost its pairing: its old entry goes, so the TV lists
+        // it once. Nothing holds the old credential then (the phone is not connected).
+        let replaced = replaceable(by: link)
+        if let replaced { keys.remove(replaced) }
+        guard let (id, credential) = keys.addPhone(mark: link.mark) else {
             onEvent(.refused("enrolment with every place taken"))
             return close(link, code: Self.closeFull)
         }
@@ -1090,9 +1115,21 @@ public final class RemoteServer: @unchecked Sendable {
         link.holder = .phone(id)
         link.isShort = false
         reply(sealed ?? LoaderProtocol.enrolled(credential), to: link)
-        onEvent(.enrolled(id: id, credential: credential, transport: link.transport, details: details))
+        onEvent(
+            .enrolled(id: id, credential: credential, transport: link.transport, details: details, replacing: replaced))
         onEvent(.phonesChanged(connectedPhones))
         if sealed != nil, let client = link as? Client { close(client, code: 1000) }
+    }
+
+    /// The phone an enrolment on `link` replaces: the one paired from the same browser (its mark),
+    /// unless that phone is connected now. A connected phone still holds its pairing, so the
+    /// enrolment is another page of that browser (or someone who copied the cookie) and adds a
+    /// phone as before.
+    private func replaceable(by link: PhoneLink) -> String? {
+        guard let mark = link.mark, let old = keys.phone(marked: mark), !connectedPhones.contains(old) else {
+            return nil
+        }
+        return old
     }
 
     /// A transfer secret for `phone`'s Home Screen copy: one-time, `transferLifetime` long.

@@ -205,7 +205,9 @@ private final class Received: Sendable {
         return (server, port, received)
     }
 
-    private func upgradeRequest(port: UInt16, token: String?, origin: String? = nil, host: String? = nil) -> String {
+    private func upgradeRequest(
+        port: UInt16, token: String?, origin: String? = nil, host: String? = nil, cookie: String? = nil
+    ) -> String {
         var text =
             "GET /ws HTTP/1.1\r\nHost: \(host ?? "127.0.0.1:\(port)")\r\nUpgrade: websocket\r\n"
             + "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
@@ -214,6 +216,7 @@ private final class Received: Sendable {
                 "Sec-WebSocket-Protocol: \(RemotePairing.protocolName), \(RemotePairing.tokenProtocolPrefix)\(token)\r\n"
         }
         if let origin { text += "Origin: \(origin)\r\n" }
+        if let cookie { text += "Cookie: \(cookie)\r\n" }
         return text + "\r\n"
     }
 
@@ -224,11 +227,11 @@ private final class Received: Sendable {
         return (client, challenge)
     }
 
-    private func connect(port: UInt16, with secret: RemotePairing) async throws
+    private func connect(port: UInt16, with secret: RemotePairing, cookie: String? = nil) async throws
         -> (RawClient, [UInt8], [String: Any])
     {
         let client = try await RawClient(port: port)
-        client.send(upgradeRequest(port: port, token: secret.token, origin: "http://127.0.0.1:\(port)"))
+        client.send(upgradeRequest(port: port, token: secret.token, origin: "http://127.0.0.1:\(port)", cookie: cookie))
         let head = await client.wait { buffer, _ in String(decoding: buffer, as: UTF8.self).contains("\r\n\r\n") }
         let text = String(decoding: head, as: UTF8.self)
         try #require(text.hasPrefix("HTTP/1.1 101"), "\(text)")
@@ -280,11 +283,13 @@ private final class Received: Sendable {
 
     /// Enrols a phone with the code's secret over a WebSocket: its credential, and the socket,
     /// which goes on as that phone.
-    private func enrol(port: UInt16, name: String = "iPhone · Safari", code: RemotePairing? = nil) async throws
+    private func enrol(
+        port: UInt16, name: String = "iPhone · Safari", code: RemotePairing? = nil, cookie: String? = nil
+    ) async throws
         -> (credential: RemotePairing, client: RawClient, challenge: [UInt8])
     {
         let code = code ?? self.code
-        let (client, challenge, hello) = try await connect(port: port, with: code)
+        let (client, challenge, hello) = try await connect(port: port, with: code, cookie: cookie)
         #expect(hello["enrol"] as? Bool == true, "the code's secret is told to enrol")
         client.send(frame(["t": "enrol", "name": name], challenge: challenge, counter: 1, key: code.key))
         let answer = try #require(await nextMessage(client, key: code.key))
@@ -295,7 +300,7 @@ private final class Received: Sendable {
 
     private func enrolledIDs(_ received: Received) -> [String] {
         received.events.withLock { events in
-            events.compactMap { if case .enrolled(let id, _, _, _) = $0 { id } else { nil } }
+            events.compactMap { if case .enrolled(let id, _, _, _, _) = $0 { id } else { nil } }
         }
     }
 
@@ -1217,6 +1222,139 @@ private final class Received: Sendable {
         #expect(close.opcode == 8 && close.payload == [0x11, 0x4D], "4429")
         #expect(enrolledIDs(received).isEmpty)
         #expect(received.events.withLock { $0 }.contains(.refused("enrolment with every place taken")))
+    }
+
+    // MARK: The browser's mark (docs/bugs/2026-11-08-safari-drops-pairing.md)
+
+    /// The `Cookie` a browser sends back after loading the TV's page: the `name=value` part of the
+    /// page's `Set-Cookie`.
+    private func loadPage(port: UInt16, cookie: String? = nil) async throws -> (cookie: String, header: String) {
+        let page = try await RawClient(port: port)
+        page.send(
+            "GET / HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n" + (cookie.map { "Cookie: \($0)\r\n" } ?? "") + "\r\n")
+        let response = await page.response()
+        let header = try #require(
+            response.components(separatedBy: "\r\n").first { $0.hasPrefix("Set-Cookie: ") }, "no cookie: \(response)")
+        let value = String(header.dropFirst("Set-Cookie: ".count))
+        return (String(value.prefix { $0 != ";" }), value)
+    }
+
+    /// Each replacing enrolment: the phone that went, and the one that took its place.
+    private func replacements(_ received: Received) -> [[String]] {
+        received.events.withLock {
+            $0.compactMap { if case .enrolled(let id, _, _, _, let old?) = $0 { [old, id] } else { nil } }
+        }
+    }
+
+    /// Safari may delete the loader's `localStorage` but keeps cookies a server set. Without the
+    /// mark, the browser that lost its pairing and scanned again was a second phone, and the TV
+    /// listed it twice (and the old credential kept a place of the eight).
+    @Test("A browser that lost its storage and pairs again replaces its old entry: the old credential opens nothing")
+    func samePhonePairsAgain() async throws {
+        let (server, port, received) = try await start(keys: RemoteKeys(code: code, typedCode: typedCode))
+        defer { server.stop() }
+        let (cookie, header) = try await loadPage(port: port)
+        #expect(header.contains("HttpOnly") && header.contains("Path=/") && header.contains("Max-Age=34560000"))
+        #expect(!header.contains("Domain"), "host-only: the TV's own name or address, no other host")
+        let first = try await enrol(port: port, cookie: cookie)
+        first.client.close()
+        #expect(await waitForEvent(received) { $0 == .phonesChanged([]) })
+
+        // Storage gone, the cookie kept: the page loads again (the same mark comes back) and enrols
+        // with the code now on screen.
+        let (again, _) = try await loadPage(port: port, cookie: cookie)
+        #expect(again == cookie, "the page keeps the browser's mark, for 400 days more")
+        let second = try await enrol(port: port, code: latestCode(received), cookie: cookie)
+        let ids = enrolledIDs(received)
+        try #require(ids.count == 2)
+        #expect(replacements(received) == [[ids[0], ids[1]]])
+        #expect(
+            received.events.withLock { $0 }.contains {
+                if case .enrolled(_, _, _, let details, _) = $0 {
+                    details.mark == BrowserMark.digest(in: cookie)
+                } else {
+                    false
+                }
+            }, "the app keeps the mark with the new phone")
+        try await expectClosed(port: port, token: first.credential.token, code: 4401, "the old entry was replaced")
+        second.client.close()
+        _ = try await pair(port: port, with: second.credential)
+    }
+
+    @Test("Another browser, or none, pairs as another phone; so does the same browser while its phone is connected")
+    func otherBrowsersAddPhones() async throws {
+        let (server, port, received) = try await start(keys: RemoteKeys(code: code, typedCode: typedCode))
+        defer { server.stop() }
+        let (cookie, _) = try await loadPage(port: port)
+        let (other, _) = try await loadPage(port: port)
+        #expect(other != cookie, "each browser gets a mark of its own")
+        let first = try await enrol(port: port, cookie: cookie)
+        first.client.close()
+        #expect(await waitForEvent(received) { $0 == .phonesChanged([]) })
+        let second = try await enrol(port: port, code: latestCode(received), cookie: other)
+        let third = try await enrol(port: port, code: latestCode(received))
+        // The first phone is connected now: an enrolment from its browser is not that phone losing
+        // its pairing, so it replaces nothing (and a copied cookie cannot push a phone in use out).
+        let (live, _) = try await pair(port: port, with: first.credential)
+        #expect(await waitForEvent(received) { if case .phonesChanged(let ids) = $0 { ids.count == 3 } else { false } })
+        let fourth = try await enrol(port: port, code: latestCode(received), cookie: cookie)
+        #expect(replacements(received).isEmpty)
+        #expect(enrolledIDs(received).count == 4)
+        for client in [live, second.client, third.client, fourth.client] { client.close() }
+        _ = try await pair(port: port, with: first.credential)
+    }
+
+    @Test("With every place taken, the same browser pairing again still pairs, in its old entry's place")
+    func fullButSameBrowser() async throws {
+        var phones: [String: RemotePairing] = [:]
+        for index in 0..<RemoteKeys.maxPhones { phones["\(index)"] = RemotePairing.generate() }
+        let cookie = "\(BrowserMark.name)=\(BrowserMark.generate())"
+        let mark = try #require(BrowserMark.digest(in: cookie))
+        let (server, port, received) = try await start(
+            keys: RemoteKeys(code: code, typedCode: typedCode, phones: phones, marks: ["3": mark]))
+        defer { server.stop() }
+        let enrolled = try await enrol(port: port, cookie: cookie)
+        let id = try #require(enrolledIDs(received).first)
+        #expect(replacements(received) == [["3", id]])
+        try await expectClosed(port: port, token: try #require(phones["3"]).token, code: 4401, "phone 3 was replaced")
+        enrolled.client.close()
+    }
+
+    @Test("A phone paired before marks gets its browser's mark when it connects, and is replaced by it later")
+    func markLearnedOnConnect() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (cookie, _) = try await loadPage(port: port)
+        let mark = try #require(BrowserMark.digest(in: cookie))
+        let (client, _, _) = try await connect(port: port, with: pairing, cookie: cookie)
+        #expect(await waitForEvent(received) { $0 == .phoneMarked(id: "p", mark: mark) })
+        client.close()
+        #expect(await waitForEvent(received) { $0 == .phonesChanged([]) })
+        let (again, _, _) = try await connect(port: port, with: pairing, cookie: cookie)
+        again.close()
+        #expect(await waitForEvent(received) { $0 == .phonesChanged([]) })
+        let marked = received.events.withLock { $0.filter { if case .phoneMarked = $0 { true } else { false } } }
+        #expect(marked.count == 1, "a mark the TV already has is not news")
+        _ = try await enrol(port: port, cookie: cookie)
+        let id = try #require(enrolledIDs(received).first)
+        #expect(replacements(received) == [["p", id]])
+    }
+
+    @Test("A page load without a valid mark gets a new one; the WebSocket and other files set none")
+    func markOnlyFromThePage() async throws {
+        let (server, port, _) = try await start(
+            files: [.loader: Array("<p>loader</p>".utf8), .nacl: Array("nacl".utf8)])
+        defer { server.stop() }
+        let (fresh, _) = try await loadPage(port: port, cookie: "\(BrowserMark.name)=short; other=1")
+        #expect(BrowserMark.value(in: fresh) != nil && !fresh.hasSuffix("=short"))
+        let nacl = try await RawClient(port: port)
+        nacl.send("GET /nacl.js HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\r\n")
+        #expect(!(await nacl.response()).contains("Set-Cookie"))
+        let socket = try await RawClient(port: port)
+        socket.send(upgradeRequest(port: port, token: pairing.token, origin: "http://127.0.0.1:\(port)"))
+        let head = await socket.wait { buffer, _ in String(decoding: buffer, as: UTF8.self).contains("\r\n\r\n") }
+        #expect(!String(decoding: head, as: UTF8.self).contains("Set-Cookie"))
+        socket.close()
     }
 
     @Test("A phone's session open and closed tells the app when it was seen, and which phones are connected")
