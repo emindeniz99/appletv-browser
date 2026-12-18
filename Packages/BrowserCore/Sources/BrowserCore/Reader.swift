@@ -96,15 +96,33 @@ public enum ReaderTextSize {
     }
 }
 
+/// Reader's typeface (C49): the app's own, or a serif for long reading, as Safari's Reader offers
+/// a choice of faces. Each is a CSS font stack of faces the Apple TV has: `ui-serif` is the
+/// system's serif (New York where WebKit has it), and Georgia and Times come after it for a
+/// WebKit that does not.
+public enum ReaderFont: String, CaseIterable, Codable, Sendable {
+    case system, serif
+
+    /// The stack the article is set in.
+    public var cssFamily: String {
+        switch self {
+        case .system: "-apple-system, system-ui, sans-serif"
+        case .serif: "ui-serif, 'New York', Georgia, 'Times New Roman', serif"
+        }
+    }
+}
+
 /// What Reader looks like: kept for the profile in Settings' defaults, and for private tabs in
 /// memory only (`PrivateSession`).
 public struct ReaderAppearance: Equatable, Sendable {
     public var theme: ReaderTheme
     public var textSize: Int
+    public var font: ReaderFont
 
-    public init(theme: ReaderTheme = .automatic, textSize: Int = ReaderTextSize.standard) {
+    public init(theme: ReaderTheme = .automatic, textSize: Int = ReaderTextSize.standard, font: ReaderFont = .system) {
         self.theme = theme
         self.textSize = ReaderTextSize.nearest(textSize)
+        self.font = font
     }
 
     public static let standard = ReaderAppearance()
@@ -168,13 +186,16 @@ public enum ReaderStyle {
 
     /// The style sheet. `textSize` is in percent; `largerText` is the system's text size over its
     /// standard one (1 at the standard size); `accent` is the profile's accent for the look's
-    /// appearance. Every length is in points (`point`), measured on the page
+    /// appearance; `font` the typeface of the article, its title and headings (code stays
+    /// monospaced). Every length is in points (`point`), measured on the page
     /// (`ReaderScript.pointScript`): a page is drawn larger than its CSS pixels by the site's zoom
     /// and by its own viewport (Wikipedia lays out at 1,120 pixels and is drawn over 1,920 points),
     /// and Reader keeps its points through both. `:host` is `!important`, which inside a shadow
     /// root wins over every style of the page, inline `!important` ones too: the page's rules for
     /// `div` (or ones aimed at the reader) do not reach the element.
-    public static func css(palette: ReaderPalette, accent: DesignColor, textSize: Int, largerText: Double) -> String {
+    public static func css(
+        palette: ReaderPalette, accent: DesignColor, textSize: Int, largerText: Double, font: ReaderFont = .system
+    ) -> String {
         let scale = Double(ReaderTextSize.nearest(textSize)) / 100 * max(largerText, 0.5)
         func px(_ points: Double) -> String { String(format: "calc(%.2f * \(point))", points) }
         func size(_ style: TextStyleToken) -> String { px(max(style.size * scale, TextStyleToken.smallestSize)) }
@@ -185,7 +206,7 @@ public enum ReaderStyle {
             min-height: 100vh !important; background: \(palette.background.css) !important; \
             color: \(palette.text.css) !important; }
             main { box-sizing: border-box; width: min(\(columnEms)em, \(px(safeWidth))); margin: 0 auto; \
-            padding: \(px(150)) 0 \(px(220)); font: 400 \(size(.headline))/1.5 -apple-system, system-ui, sans-serif; \
+            padding: \(px(150)) 0 \(px(220)); font: 400 \(size(.headline))/1.5 \(font.cssFamily); \
             overflow-wrap: break-word; }
             header { margin-bottom: \(px(56)); }
             .site { font-size: \(size(.callout)); font-weight: 500; color: \(palette.secondary.css); }
@@ -211,6 +232,10 @@ public enum ReaderStyle {
             td, th { border: 1px solid \(palette.secondary.css); padding: 0.2em 0.5em; }
             .wb-reading { background: \(mark.css); border-radius: \(px(RadiusToken.sm.value)); \
             box-shadow: 0 0 0 \(px(10)) \(mark.css); }
+            .body > article { margin-bottom: \(px(48)); }
+            .body > article > header > h2 { margin-bottom: \(px(6)); }
+            .body > article > header > time { display: block; font-size: \(size(.caption1)); \
+            color: \(palette.secondary.css); margin-bottom: \(px(12)); }
             """
     }
 
@@ -295,77 +320,103 @@ public enum ReaderScript {
 
     /// Finds the article in a copy of the document (Readability changes what it reads) and shows it
     /// over the page, which is hidden in place: its scroll position is kept and put back by `hide`.
-    /// `library` is `Readability.js`; `css` and `pageCSS` come from `ReaderStyle`. The article's
-    /// markup is cleaned of scripts, frames, forms, styles and event handlers before it goes in,
-    /// and goes into a closed shadow root. A page that takes the element away or moves it into
-    /// its hidden body gets it back where it was, and so its marking attribute.
-    /// Answers `Shown` as JSON.
+    /// `library` is `Readability.js`; `css` and `pageCSS` come from `ReaderStyle`. Answers `Shown`
+    /// as JSON.
     public static func show(library: String, css: String, pageCSS: String, viewWidth: Double) -> String {
         library + "\n" + """
-            ;(function(css, pageCSS){
+            ;(function(css, pageCSS, mount){
               var R = window.__wbReader;
               if (R && R.host && R.host.isConnected) { return JSON.stringify({ok: true, title: R.title, lang: R.lang}); }
               var article = null;
               try { article = new Readability(document.cloneNode(true)).parse(); } catch (e) { article = null; }
               if (!article || !article.content) { return JSON.stringify({ok: false}); }
-              var host = document.createElement('div');
-              host.setAttribute(\(jsString(ReaderStyle.hostAttribute)), '');
-              var root = host.attachShadow({mode: 'closed'});
-              var style = document.createElement('style');
-              root.appendChild(style);
-              var main = document.createElement('main');
-              var lang = article.lang || document.documentElement.getAttribute('lang') || '';
-              if (lang) { main.setAttribute('lang', lang); }
-              if (article.dir) { main.setAttribute('dir', article.dir); }
-              var header = document.createElement('header');
-              var site = article.siteName || location.hostname.replace(/^www\\./, '');
-              if (site) { var s = document.createElement('div'); s.className = 'site'; s.textContent = site; header.appendChild(s); }
-              var title = article.title || document.title || '';
-              var h = document.createElement('h1'); h.className = 'title'; h.textContent = title; header.appendChild(h);
-              if (article.byline) { var b = document.createElement('div'); b.className = 'byline'; b.textContent = article.byline; header.appendChild(b); }
-              main.appendChild(header);
-              var t = document.createElement('template');
-              t.innerHTML = article.content;
-              var junk = t.content.querySelectorAll('script,style,link,meta,base,iframe,frame,object,embed,form,input,button,select,textarea,noscript');
-              for (var j = 0; j < junk.length; j++) { junk[j].remove(); }
-              var all = t.content.querySelectorAll('*');
-              for (var i = 0; i < all.length; i++) {
-                var el = all[i];
-                for (var k = el.attributes.length - 1; k >= 0; k--) {
-                  var name = el.attributes[k].name.toLowerCase(), value = el.attributes[k].value;
-                  if (name.indexOf('on') === 0 || name === 'style' || name === 'class' && el.className !== 'page') { el.removeAttribute(el.attributes[k].name); continue; }
-                  if ((name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action') && /^\\s*javascript:/i.test(value)) { el.removeAttribute(el.attributes[k].name); }
-                }
-                if (el.tagName === 'IMG' && !el.getAttribute('alt')) { el.setAttribute('alt', ''); }
-              }
-              var body = document.createElement('div');
-              body.className = 'body';
-              body.appendChild(t.content);
-              main.appendChild(body);
-              root.appendChild(main);
-              var hide = document.createElement('style');
-              hide.textContent = pageCSS;
-              R = window.__wbReader = {host: host, root: root, style: style, hide: hide, title: title, lang: lang,
-                scroll: [window.scrollX || 0, window.scrollY || 0], blocks: [], marked: null, observer: null};
-              document.documentElement.appendChild(hide);
-              document.documentElement.appendChild(host);
-              // Measured with the page hidden, as `restyle` measures it.
-              style.textContent = \(measured("css", viewWidth: viewWidth));
-              window.scrollTo(0, 0);
-              // A page that empties or rebuilds the root, moves the reader into its hidden body, or
-              // takes the attribute that marks it while Reader shows gets them back.
-              R.observer = new MutationObserver(function(){
-                if (window.__wbReader !== R) { return; }
-                var html = document.documentElement;
-                if (R.host.parentNode !== html) { html.appendChild(R.host); }
-                if (R.hide.parentNode !== html) { html.appendChild(R.hide); }
-                if (!R.host.hasAttribute(\(jsString(ReaderStyle.hostAttribute)))) { R.host.setAttribute(\(jsString(ReaderStyle.hostAttribute)), ''); }
-              });
-              R.observer.observe(document.documentElement, {childList: true});
-              R.observer.observe(host, {attributes: true, attributeFilter: [\(jsString(ReaderStyle.hostAttribute))]});
-              return JSON.stringify({ok: true, title: title, lang: lang});
-            })(\(jsString(css)), \(jsString(pageCSS)));
+              return mount(article, css, pageCSS);
+            })(\(jsString(css)), \(jsString(pageCSS)), \(mount(viewWidth: viewWidth)));
             """
+    }
+
+    /// Shows a feed's items (`FeedPage.article`) in Reader, as `show` shows an article: the same
+    /// view, look, links and Read Aloud. "ok" false while Reader already shows: the app hides it
+    /// first. Answers `Shown` as JSON.
+    public static func showFeed(_ article: FeedPage.Article, css: String, pageCSS: String, viewWidth: Double)
+        -> String
+    {
+        let json = (try? JSONEncoder().encode(article)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
+        return """
+            (function(article, css, pageCSS, mount){
+              var R = window.__wbReader;
+              if (!article || (R && R.host && R.host.isConnected)) { return JSON.stringify({ok: false}); }
+              return mount(article, css, pageCSS);
+            })(\(json.replacingOccurrences(of: "\u{2028}", with: "\\u2028").replacingOccurrences(of: "\u{2029}", with: "\\u2029")), \(jsString(css)), \(jsString(pageCSS)), \(mount(viewWidth: viewWidth)));
+            """
+    }
+
+    /// `function(article, css, pageCSS)`: draws `article` (Readability's shape: `title`,
+    /// `content`, and `byline`, `siteName`, `lang`, `dir` when known) over the page. The markup is
+    /// cleaned of scripts, frames, forms, styles and event handlers before it goes in, and goes into
+    /// a closed shadow root. A page that takes the element away or moves it into its hidden body
+    /// gets it back where it was, and so its marking attribute.
+    static func mount(viewWidth: Double) -> String {
+        """
+        (function(article, css, pageCSS){
+          var host = document.createElement('div');
+          host.setAttribute(\(jsString(ReaderStyle.hostAttribute)), '');
+          var root = host.attachShadow({mode: 'closed'});
+          var style = document.createElement('style');
+          root.appendChild(style);
+          var main = document.createElement('main');
+          var lang = article.lang || document.documentElement.getAttribute('lang') || '';
+          if (lang) { main.setAttribute('lang', lang); }
+          if (article.dir) { main.setAttribute('dir', article.dir); }
+          var header = document.createElement('header');
+          var site = article.siteName || location.hostname.replace(/^www\\./, '');
+          if (site) { var s = document.createElement('div'); s.className = 'site'; s.textContent = site; header.appendChild(s); }
+          var title = article.title || document.title || '';
+          var h = document.createElement('h1'); h.className = 'title'; h.textContent = title; header.appendChild(h);
+          if (article.byline) { var b = document.createElement('div'); b.className = 'byline'; b.textContent = article.byline; header.appendChild(b); }
+          main.appendChild(header);
+          var t = document.createElement('template');
+          t.innerHTML = article.content;
+          var junk = t.content.querySelectorAll('script,style,link,meta,base,iframe,frame,object,embed,form,input,button,select,textarea,noscript');
+          for (var j = 0; j < junk.length; j++) { junk[j].remove(); }
+          var all = t.content.querySelectorAll('*');
+          for (var i = 0; i < all.length; i++) {
+            var el = all[i];
+            for (var k = el.attributes.length - 1; k >= 0; k--) {
+              var name = el.attributes[k].name.toLowerCase(), value = el.attributes[k].value;
+              if (name.indexOf('on') === 0 || name === 'style' || name === 'class' && el.className !== 'page') { el.removeAttribute(el.attributes[k].name); continue; }
+              if ((name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action') && /^\\s*javascript:/i.test(value)) { el.removeAttribute(el.attributes[k].name); }
+            }
+            if (el.tagName === 'IMG' && !el.getAttribute('alt')) { el.setAttribute('alt', ''); }
+          }
+          var body = document.createElement('div');
+          body.className = 'body';
+          body.appendChild(t.content);
+          main.appendChild(body);
+          root.appendChild(main);
+          var hide = document.createElement('style');
+          hide.textContent = pageCSS;
+          var R = window.__wbReader = {host: host, root: root, style: style, hide: hide, title: title, lang: lang,
+            scroll: [window.scrollX || 0, window.scrollY || 0], blocks: [], marked: null, observer: null};
+          document.documentElement.appendChild(hide);
+          document.documentElement.appendChild(host);
+          // Measured with the page hidden, as `restyle` measures it.
+          style.textContent = \(measured("css", viewWidth: viewWidth));
+          window.scrollTo(0, 0);
+          // A page that empties or rebuilds the root, moves the reader into its hidden body, or
+          // takes the attribute that marks it while Reader shows gets them back.
+          R.observer = new MutationObserver(function(){
+            if (window.__wbReader !== R) { return; }
+            var html = document.documentElement;
+            if (R.host.parentNode !== html) { html.appendChild(R.host); }
+            if (R.hide.parentNode !== html) { html.appendChild(R.hide); }
+            if (!R.host.hasAttribute(\(jsString(ReaderStyle.hostAttribute)))) { R.host.setAttribute(\(jsString(ReaderStyle.hostAttribute)), ''); }
+          });
+          R.observer.observe(document.documentElement, {childList: true});
+          R.observer.observe(host, {attributes: true, attributeFilter: [\(jsString(ReaderStyle.hostAttribute))]});
+          return JSON.stringify({ok: true, title: title, lang: lang});
+        })
+        """
     }
 
     /// New looks for the reader on screen, without finding the article again: "1", or "0" when

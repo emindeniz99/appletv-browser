@@ -114,6 +114,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Reader shows the page's article over the page, which stays underneath where it was
     /// (`showReader`, `ReaderScript`). Per tab and per document: a new document ends it.
     private(set) var isReaderActive = false
+    /// Reader shows the site's feed (`showFeed`), not the page's article.
+    private(set) var readerShowsFeed = false
     /// Readability's `isProbablyReaderable` said yes for the document on screen, so the page menu
     /// offers Show Reader (`ReaderOffer`).
     private(set) var isReaderable = false
@@ -1582,7 +1584,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let accent = settings.accentTheme.color(in: theme.isDark ? .dark : .light)
         let largerText = UIFont.preferredFont(forTextStyle: .body).pointSize / TextStyleToken.body.size
         let css = ReaderStyle.css(
-            palette: palette, accent: accent, textSize: look.textSize, largerText: largerText)
+            palette: palette, accent: accent, textSize: look.textSize, largerText: largerText, font: look.font)
         return (css, ReaderStyle.pageCSS(palette: palette), palette)
     }
 
@@ -1599,11 +1601,64 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             webView === self.webView, document == documentCount
         else { return false }
         isReaderActive = true
+        readerShowsFeed = false
         isReaderable = true
         if !suspendMedia(true, for: .reader) { pauseMedia() }
         webView.pageBackgroundColor = style.palette.background.uiColor
         if !isPrivate { Diagnostics.log(.navigation, "Reader on \(url?.host() ?? "")") }
         // Back now closes Reader, even on a tab's first page (`BackPress`).
+        syncFromEngine()
+        return true
+    }
+
+    // MARK: The site's feed
+
+    /// The feed the page on screen advertises and may be fetched (`FeedDiscovery.pick`), or nil.
+    func advertisedFeed() async -> FeedLink? {
+        guard let webView, failure == nil, let json = await webView.evaluateIsolated(FeedDiscovery.script),
+            let found = try? JSONDecoder().decode([FeedDiscovery.Found].self, from: Data(json.utf8))
+        else { return nil }
+        return FeedDiscovery.pick(found, page: url, httpsOnly: settings.httpsOnly)
+    }
+
+    /// Feeds come from an ephemeral session: no cookie jar, cache or credentials, so nothing of a
+    /// private tab's is kept and no site's sign-in goes with it.
+    private static let feedSession = URLSession(configuration: .browserEphemeral(resourceTimeout: 15))
+
+    /// Shows `link`'s items in Reader (`FeedPage`), over the page as an article is shown. False
+    /// when the feed could not be fetched or read, or the page changed meanwhile. Every address,
+    /// redirects included, stays on the page's site (`FeedDiscovery.mayFetch`).
+    func showFeed(_ link: FeedLink) async -> Bool {
+        guard let webView, !isReaderActive else { return false }
+        let document = documentCount
+        let page = url
+        let httpsOnly = settings.httpsOnly
+        guard
+            let (data, response) = try? await CappedFetch.data(
+                for: URLRequest(url: link.url), session: Self.feedSession, maxBytes: FeedParser.maxBytes,
+                onlyTo: { FeedDiscovery.mayFetch($0, page: page, httpsOnly: httpsOnly) }),
+            (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false,
+            let feed = FeedParser.parse(data, base: response.url ?? link.url),
+            webView === self.webView, document == documentCount, !isReaderActive
+        else { return false }
+        let site = URLResolver.displayHost(page)
+        let article = FeedPage.article(feed, site: site) {
+            $0.formatted(date: .abbreviated, time: .omitted)
+        }
+        let style = readerStyle()
+        let script = ReaderScript.showFeed(
+            article, css: style.css, pageCSS: style.pageCSS, viewWidth: webView.bounds.width)
+        guard let json = await webView.evaluateIsolated(script),
+            let shown = try? JSONDecoder().decode(ReaderScript.Shown.self, from: Data(json.utf8)), shown.ok,
+            webView === self.webView, document == documentCount
+        else { return false }
+        isReaderActive = true
+        readerShowsFeed = true
+        if !suspendMedia(true, for: .reader) { pauseMedia() }
+        webView.pageBackgroundColor = style.palette.background.uiColor
+        if !isPrivate {
+            Diagnostics.log(.navigation, "Feed in Reader on \(url?.host() ?? ""): \(feed.items.count) items")
+        }
         syncFromEngine()
         return true
     }

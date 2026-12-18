@@ -7,11 +7,13 @@
 //  Back puts the page back where it was; its look follows Dark Pages and the Theme row; Read Aloud
 //  reads it, and Play/Pause pauses it as it does a video in the page; Website Settings' Use Reader
 //  Automatically opens the site's articles in Reader by themselves; Settings > Reading holds Read
-//  Aloud's voices, speed and sample.
+//  Aloud's voices, speed and sample. Theme also holds Reader's typeface (C49), and a page that
+//  advertises its site's feed offers Latest from This Site, the feed's items in Reader.
 //
 //  The article is the test server's `/reader`, whose title says where the page is scrolled
 //  ("| scrolled 2460"; nothing at its top); `/reader-attack` is the same article in a page that
-//  works against Reader and reports what it got to the server. Needs the test server, as
+//  works against Reader and reports what it got to the server; `/feed-site` is a blog's front page
+//  with an RSS feed (`?kind=` for Atom, another site's feed, none). Needs the test server, as
 //  FocusTransitions does (`mise run ui:only` starts one). Simulator only.
 //
 
@@ -89,6 +91,85 @@ nonisolated final class ReaderTests: XCTestCase {
         // A choice in Theme closes the menu and is not where it reopens.
         openPageMenu(app)
         XCTAssertEqual(app.buttons["page.readerTheme"].value as? String, "Sepia")
+    }
+
+    /// Serif, chosen under Theme's looks, sets the article in a serif face: the menu checks it, and
+    /// the screen changes where the text is (the column's top, the title and first lines).
+    @MainActor
+    func testSerifChangesTheArticlesFace() {
+        let app = launch(page: "/reader")
+        showReader(app)
+        let system = XCUIScreen.main.screenshot().pngRepresentation
+        openPageMenu(app, focus: "page.reader")
+        choose(app, "page.readerTheme")
+        expectFocus(app, on: "page.readerTheme.automatic", "Theme's choices, on the one in use")
+        XCTAssertTrue(app.buttons["page.readerFont.system"].isSelected, "System is not the one in use")
+        choose(app, "page.readerFont.serif")
+        leaveToolbar(app)
+        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertNotEqual(XCUIScreen.main.screenshot().pngRepresentation, system, "Serif did not change the article")
+        // The theme stays what it was: the typeface is its own choice.
+        openPageMenu(app)
+        XCTAssertEqual(app.buttons["page.readerTheme"].value as? String, "Automatic")
+        choose(app, "page.readerTheme")
+        XCTAssertTrue(app.buttons["page.readerFont.serif"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["page.readerFont.serif"].isSelected, "Serif is not checked after")
+        XCTAssertFalse(app.buttons["page.readerFont.system"].isSelected, "System stays checked beside Serif")
+    }
+
+    /// A blog's front page has too little text for Reader's article, and advertises its feed: the
+    /// page menu offers Latest from This Site, which shows the feed's items in Reader. Smart focus
+    /// reaches the first item's link, and Select follows it, which ends Reader. An item whose link
+    /// is a script is shown as text, with no link.
+    @MainActor
+    func testLatestFromThisSiteShowsTheFeedInReader() {
+        let app = launch(page: "/feed-site")
+        openPageMenu(app, focus: nil)
+        let offer = app.buttons["page.offer.showFeed"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 5), "a page with a feed does not offer it")
+        XCTAssertEqual(offer.label, "Latest from This Site")
+        XCTAssertEqual(offer.value as? String, "Lighthouse Notes", "the row does not name the site's feed")
+        choose(app, "page.offer.showFeed")
+        openPageMenu(app, focus: nil)
+        XCTAssertTrue(waitForLabel(app.buttons["page.reader"], "Hide Reader"), "the feed did not open in Reader")
+        XCTAssertFalse(app.buttons["page.offer.showFeed"].exists, "the feed is offered over itself")
+        XCUIRemote.shared.press(.menu)
+        leaveToolbar(app)
+
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        let first = "The oldest tower"
+        var seen: [String] = []
+        for _ in 0..<20 where !(ring.exists && ring.label == first) {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.5)
+            seen.append(ring.exists ? ring.label : "")
+        }
+        XCTAssertEqual(ring.exists ? ring.label : "", first, "Down never put the ring on the first item: \(seen)")
+        XCTAssertFalse(seen.contains("A link that runs a script"), "the script's link was drawn as a link: \(seen)")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "(2)"), "Select did not follow the item's link")
+    }
+
+    /// An Atom feed reads as RSS does; a feed on another site, and a page with none, offer nothing:
+    /// the browser never fetches from a site the viewer did not open.
+    @MainActor
+    func testOnlyTheSitesOwnFeedIsOffered() {
+        var app = launch(page: "/feed-site?kind=atom")
+        openPageMenu(app, focus: nil)
+        XCTAssertTrue(
+            app.buttons["page.offer.showFeed"].waitForExistence(timeout: 5), "an Atom feed is not offered")
+        choose(app, "page.offer.showFeed")
+        openPageMenu(app, focus: nil)
+        XCTAssertTrue(waitForLabel(app.buttons["page.reader"], "Hide Reader"), "the Atom feed did not open in Reader")
+        app.terminate()
+
+        for kind in ["other", "none"] {
+            app = launch(page: "/feed-site?kind=\(kind)")
+            openPageMenu(app, focus: nil)
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertFalse(app.buttons["page.offer.showFeed"].exists, "?kind=\(kind) offered a feed")
+            app.terminate()
+        }
     }
 
     /// Read Aloud starts from the menu; Play/Pause pauses it, as it does a video in the page, and two

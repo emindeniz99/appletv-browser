@@ -155,6 +155,8 @@ public enum SettingsCatalog {
             "Reader's look: not on the Settings screen; the page menu's Theme sets it while Reader shows.",
         "settings.readerTextSize":
             "Reader's text size: not on the Settings screen; the page menu's Zoom row sets it while Reader shows.",
+        "settings.readerFont":
+            "Reader's typeface: not on the Settings screen; the page menu's Theme sets it while Reader shows.",
         "settings.readAloudVoices":
             "Read Aloud's voice per language: each language is an item of its own (`readAloudVoice.<language>`).",
     ]

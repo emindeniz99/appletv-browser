@@ -53,6 +53,8 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case readAloud
     /// The page menu's Theme, in Dark's place while Reader shows: one of Reader's looks.
     case readerTheme(ReaderTheme)
+    /// Reader's typeface, listed under the looks in Theme's choices (C49).
+    case readerFont(ReaderFont)
 
     /// A stable name for UI tests and the phone's screen list (the page menu's `page.<name>`).
     public var identifier: String {
@@ -61,6 +63,7 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
         case .siteDarkPages(let choice): "siteDarkPages.\(choice?.rawValue ?? "default")"
         case .offer(let offer): offer.identifier
         case .readerTheme(let theme): "readerTheme.\(theme.rawValue)"
+        case .readerFont(let font): "readerFont.\(font.rawValue)"
         default: String(describing: self)
         }
     }
@@ -95,7 +98,7 @@ extension BrowserAction {
             .savedForLater, .settings, .playVideo, .sendEnter, .newPrivateTab, .siteSettings, .tabHistory, .phoneRemote,
             .sendToPhone, .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .siteDarkPages, .offer,
             .readAloud,
-            .readerTheme:
+            .readerTheme, .readerFont:
             .closes
         }
     }

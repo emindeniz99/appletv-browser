@@ -8132,8 +8132,8 @@ root the script does not enter: Reader has a text size of its own
 ## Reader
 
 Reader shows the page's article as a clean page: its title, byline, text
-and pictures, in the app's type, in a column about 70 letters wide, centred
-(owner, 2026-11-15; C49). The article comes from Mozilla's Readability
+and pictures, in the app's type or a serif one, in a column about 70
+letters wide, centred (owner, 2026-11-15; C49). The article comes from Mozilla's Readability
 0.6.0 ([`Browser/Resources/Readability`](../Browser/Resources/Readability/README.md),
 Apache-2.0), run as a page script in WebKit's default client world, where
 the page can neither see it nor forge its answers.
@@ -8180,8 +8180,9 @@ the page can neither see it nor forge its answers.
   tab, as Safari keeps, would have meant moving smart focus, scrolling and
   the pointer between two views.
 - **Its look.** Settings keeps Reader's look (`settings.readerTheme`:
-  Automatic, Light, Sepia, Gray, Dark) and text size
-  (`settings.readerTextSize`, 70% to 200%) for the profile; private tabs
+  Automatic, Light, Sepia, Gray, Dark), typeface (`settings.readerFont`:
+  System or Serif) and text size (`settings.readerTextSize`, 70% to 200%)
+  for the profile; private tabs
   keep theirs in memory (`PrivateSession.readerAppearance`). Automatic is
   Dark where Dark Pages would darken the page or the app is drawn Dark, else
   Light (`ReaderTheme.resolved`), and follows a change of either at once.
@@ -8195,19 +8196,43 @@ the page can neither see it nor forge its answers.
   since a page is drawn larger than its pixels by the site's zoom and by its
   own viewport: Wikipedia lays out at 1,120 pixels over 1,920 points, and
   its article came out 1.7 times too large while Reader divided by the zoom
-  alone (`ReaderTests`).
+  alone (`ReaderTests`). Serif is a font stack (`ReaderFont.cssFamily`):
+  `ui-serif`, the system's serif face, then New York and Georgia, ending in
+  the generic `serif`, so any WebKit draws serifs. Code stays monospaced.
 - **The page menu in Reader.** Zoom steps Reader's text size (the level
   reads "Reader"), Read Aloud joins under Reader, Theme takes Dark's place
-  with Automatic (naming what it gives), Light, Sepia, Gray and Dark, and
-  Hide Distracting Items, Clear Overlays and Find are dimmed: they act on
-  the page under the article (`PageMenu.rows(inReader:)`). Identifiers:
-  `page.readAloud`, `page.readerTheme`, `page.readerTheme.<theme>`.
+  with Automatic (naming what it gives), Light, Sepia, Gray and Dark, then
+  the typefaces, System and Serif, each drawn in its own letters, as Safari
+  puts its fonts beside its themes. Hide Distracting Items, Clear Overlays
+  and Find are dimmed: they act on the page under the article
+  (`PageMenu.rows(inReader:)`). Identifiers: `page.readAloud`,
+  `page.readerTheme`, `page.readerTheme.<theme>`, `page.readerFont.<font>`.
 - **Use Reader Automatically** (Website Settings > Reading; Default Off, as
   in Safari): the site's articles open in Reader once they load, and the
   article on screen opens when the choice is turned on. After Hide Reader
   the page stays out of Reader until another page loads
   (`ReaderOffer.opensAutomatically`). The choice is `rd` in the site's
   record; the phone's Websites list names it.
+- **Latest from This Site** (C49, 2026-12-18): a page that advertises an
+  RSS or Atom feed (`<link rel="alternate">`) on its own site gets this row
+  with what the page offers, above Zoom, with the feed's title under it.
+  It shows the feed's items in Reader, in Reader's view, look and links:
+  each item's title as a link, its date and about three lines of its
+  summary. Nothing is subscribed to or kept. The page is read when the menu
+  opens (`FeedDiscovery.script`, in the client world); the first RSS, Atom
+  or RSS 1.0 link wins, as blog engines list the site's feed before the
+  comments'. A feed on another site is never offered, and plain http only
+  with HTTPS-Only off (`FeedDiscovery.pick`). The app fetches it, not the
+  page: an ephemeral session with no cookies or cache, 2 MB at most, every
+  redirect on the same site (`CappedFetch`, `FeedDiscovery.mayFetch`).
+  `XMLParser` reads it (`FeedParser`): no external entities, and a document
+  that declares entities at all is refused. At most 50 items; links other
+  than http and https are dropped; every text is escaped into the article
+  (`FeedPage`). Back or Hide Reader leaves the list as it leaves an
+  article. Over an article in Reader, the feed takes its place. The
+  choice of this scope over subscriptions is in
+  [`c49-reader-knobs.md`](roadmap/candidates/c49-reader-knobs.md).
+  Identifier: `page.offer.showFeed`.
 
 ### Read Aloud
 

@@ -245,6 +245,9 @@ final class BrowserSettings {
     var readerTextSize: Int {
         didSet { defaults.set(readerTextSize, forKey: Keys.readerTextSize) }
     }
+    var readerFont: ReaderFont {
+        didSet { defaults.set(readerFont.rawValue, forKey: Keys.readerFont) }
+    }
     /// Settings > Reading > Voices: the voice the viewer chose for a language, by the language's
     /// key ("en", "tr"; `ReadAloudVoice.key`) and the voice's identifier. A language not here, or
     /// whose voice the Apple TV no longer has, reads with the best voice it has.
@@ -384,6 +387,7 @@ final class BrowserSettings {
         static let pictureText = "settings.pictureText"
         static let readerTheme = "settings.readerTheme"
         static let readerTextSize = "settings.readerTextSize"
+        static let readerFont = "settings.readerFont"
         static let readAloudVoices = "settings.readAloudVoices"
         static let readAloudSpeed = "settings.readAloudSpeed"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
@@ -454,6 +458,7 @@ final class BrowserSettings {
             Keys.pictureText: false,
             Keys.readerTheme: ReaderTheme.automatic.rawValue,
             Keys.readerTextSize: ReaderTextSize.standard,
+            Keys.readerFont: ReaderFont.system.rawValue,
             Keys.readAloudSpeed: ReadAloudSpeed.normal,
         ])
         searchEngines = SearchEngines(
@@ -513,6 +518,7 @@ final class BrowserSettings {
         pictureText = defaults.bool(forKey: Keys.pictureText)
         readerTheme = ReaderTheme(rawValue: defaults.string(forKey: Keys.readerTheme) ?? "") ?? .automatic
         readerTextSize = ReaderTextSize.nearest(defaults.integer(forKey: Keys.readerTextSize))
+        readerFont = ReaderFont(rawValue: defaults.string(forKey: Keys.readerFont) ?? "") ?? .system
         readAloudVoices = defaults.dictionary(forKey: Keys.readAloudVoices)?.compactMapValues { $0 as? String } ?? [:]
         readAloudSpeed = ReadAloudSpeed.nearest(defaults.integer(forKey: Keys.readAloudSpeed))
         hideNowPlaying = defaults.optionalBool(forKey: Keys.hideNowPlaying)
@@ -637,6 +643,7 @@ final class BrowserSettings {
         take(\.pictureText)
         take(\.readerTheme)
         take(\.readerTextSize)
+        take(\.readerFont)
         take(\.readAloudVoices)
         take(\.readAloudSpeed)
         take(\.siteZooms)
@@ -814,7 +821,7 @@ final class BrowserSettings {
     /// from the normal tabs' look and keeps its changes in memory).
     func readerAppearance(isPrivate: Bool) -> ReaderAppearance {
         if isPrivate, let own = PrivateSession.readerAppearance { return own }
-        return ReaderAppearance(theme: readerTheme, textSize: readerTextSize)
+        return ReaderAppearance(theme: readerTheme, textSize: readerTextSize, font: readerFont)
     }
 
     /// Changes Reader's look: for normal tabs in the profile's settings, for private tabs in memory only.
@@ -825,6 +832,7 @@ final class BrowserSettings {
         }
         if readerTheme != appearance.theme { readerTheme = appearance.theme }
         if readerTextSize != appearance.textSize { readerTextSize = appearance.textSize }
+        if readerFont != appearance.font { readerFont = appearance.font }
     }
 
     /// Whether the site's articles open in Reader by themselves (Website Settings' Use Reader
@@ -909,6 +917,18 @@ extension DarkPages {
         case .off: String(localized: "Off")
         case .on: String(localized: "On")
         case .automatic: String(localized: "Automatic")
+        }
+    }
+}
+
+extension ReaderFont {
+    var localizedName: String {
+        switch self {
+        case .system:
+            String(
+                localized: "readerFont.system", defaultValue: "System", comment: "A Reader typeface: the app's own font"
+            )
+        case .serif: String(localized: "Serif", comment: "A Reader typeface: letters with serifs, as in a printed book")
         }
     }
 }

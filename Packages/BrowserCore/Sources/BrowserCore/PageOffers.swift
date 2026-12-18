@@ -4,8 +4,8 @@
 //
 //  What the page on screen offers right now, as rows at the top of the page menu above Zoom:
 //  the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode control (C23), a redirect the
-//  browser stopped (C55), and Allow This Website over a page a block list stopped (C25). Each acts
-//  on the page itself. They come and go with the page; the menu's own eleven rows keep their places
+//  browser stopped (C55), Allow This Website over a page a block list stopped (C25), and the
+//  site's feed in Reader (C49). Each acts on the page itself. They come and go with the page; the menu's own eleven rows keep their places
 //  under them. Opening the page in another app (Infuse, YouTube) is Share's Open In group
 //  (`ShareMenu`), not an offer.
 //
@@ -24,6 +24,8 @@ public enum PageOffer: Hashable, Sendable {
     case allowBlockedSite
     /// Video Streams: the streams the page loaded, to pick the film over an ad (`StreamChooser`).
     case chooseStream
+    /// Latest from This Site: the feed the page advertises, its items in Reader (`FeedDiscovery`).
+    case showFeed
 
     /// A stable name for UI tests and the phone's screen list (`page.offer.<name>`).
     public var identifier: String {
@@ -33,6 +35,7 @@ public enum PageOffer: Hashable, Sendable {
         case .alwaysAllowRedirects: "offer.alwaysAllowRedirects"
         case .allowBlockedSite: "offer.allowBlockedSite"
         case .chooseStream: "offer.chooseStream"
+        case .showFeed: "offer.showFeed"
         }
     }
 
@@ -47,6 +50,8 @@ public enum PageOffer: Hashable, Sendable {
         case .allowBlockedSite: 12
         // Stays while the page does, after the site's own buttons, before the redirect rows.
         case .chooseStream: 8
+        // Stays while the page does and is the least pressing: last.
+        case .showFeed: 20
         }
     }
 
