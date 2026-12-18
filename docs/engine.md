@@ -2584,16 +2584,43 @@ value the note, which is how the phone's screen list shows it.
   Saltar anuncio, 下一集 and the rest of `PageWords/<lang>.json`
   ([localization.md](localization.md#words-matched-on-pages)). A bare
   "Skip" names no kind and is in no list. Only the site's own controls count: the main frame
-  and its same-origin frames, and frames of the page's own site; another
-  site's frame is an ad's creative and is never asked, and a link to
-  another site is an ad's click-through. Pressing the row scans again and
-  clicks the control's middle as Select would, counted as the user's click
-  (pop-ups, redirects, the native player). A cross-site player frame's own
-  Skip Intro is therefore not offered. In the simulator (`/skip-controls`):
-  Skip Intro, Sonraki Bölüm 5 sn and German Rückblick überspringen (in the
-  English app, 2026-12-04) were offered, the other site's frame's Skip Ad,
-  the link to another site and the heading were not, and the row pressed
-  Skip Intro (`testPageMenuPressesTheSitesSkipIntro`).
+  and its same-origin frames, and frames of the page's own site, every
+  kind; a link to another site is an ad's click-through. Pressing the row
+  scans again and clicks the control's middle as Select would, counted as
+  the user's click (pop-ups, redirects, the native player). In the
+  simulator (`/skip-controls`): Skip Intro, Sonraki Bölüm 5 sn and German
+  Rückblick überspringen (in the English app, 2026-12-04) were offered, the
+  other site's frame's Skip Ad, the link to another site and the heading
+  were not, and the row pressed Skip Intro
+  (`testPageMenuPressesTheSitesSkipIntro`).
+- **A player in another site's frame** (C23, 2026-12-18). A film site
+  embeds its player from another site, so its Skip Intro and Next Episode
+  sit in a frame from another site, which until then was never asked: an
+  ad's creative runs in such a frame too, with its own "Skip" that opens
+  the ad. Now another site's frame counts when it holds the page's player
+  (`PageControl.access`): a video with a source covering at least 40% of
+  the frame's viewport that no ad name marks (`PageControlScan.holdsPlayer`,
+  `looksLikeAdVideo`), in a frame at least 400 by 225 CSS pixels on the
+  page, since a creative fills its own 300 by 250 frame with its video
+  too. From such a frame only Skip Intro, Skip Recap and Next Episode are
+  taken, never Skip Ad, and a link only to the page's site or the frame's.
+  The scan follows frames inside frames, up to the six it asks
+  (`linkFramesAsked`). A frame checks "on screen" in its own viewport
+  only, so a control from any frame must also lie in the main frame's
+  viewport (`PageControlScan.shows`): the first test page ran the player
+  frame below the screen, and the press clicked nothing. The press is the same click at the control's middle:
+  the click script finds a frame from another origin there, so with
+  Trusted Clicks on (the default) WebKit enters the frame and clicks as the
+  user, and with it off the click script runs in the frame
+  ([Clicks](#clicks), [Trusted clicks](#trusted-clicks)); both count as the
+  user's click as before. Looked at and not taken: asking the frame that
+  reported media to the tab (`mediaFrames`), which counts a video ad's
+  frame the same, and a player's own API (JW Player's `skipAd`, `next`),
+  which only some players have and which a press on the page's button
+  already reaches. In the simulator (`/skip-controls?framed=1`): the
+  player frame's Skip Intro and Next Episode were offered, its Skip Ad and
+  the small ad frame's Next Episode were not, and the row pressed Skip
+  Intro (`testPageMenuPressesSkipIntroInAnotherSitesPlayerFrame`).
 - **What stays open.** Zoom, Reader, Block Ads and Request Desktop
   Website keep the menu open with focus on the button; the rest close it
   (`BrowserAction.menuBehavior`, tested over every row). A change that
@@ -5816,6 +5843,55 @@ own AVPlayerViewController
   `testTrackAddedAfterTheBeginEventReachesTheOpenPlayer`,
   `testOwnTrackAfterTheFetchedFileTakesItsPlace` (test page
   `/late-subtitles`).
+- **Caption lists of page players** (C14, 2026-12-18). JW Player and
+  video.js with its own text tracks draw the language shown from the one
+  file they fetched and give the video no `<track>` for the rest of their
+  list; PlayerJS keeps its list in its setup string. The native player
+  had at most the fetched file, with no name (the item above). Now each
+  frame's bridge asks the shim, in the page's world, for the list of the
+  player around a video when the video loads, plays or is read
+  (`PlayerCaptions.reader`, an event of the channel at the video, answered
+  later at the window): JW Player's `jwplayer(id).getPlaylistItem().tracks`
+  (`file`, `label`, `kind`, `default`) and the one `getCaptionsList()` and
+  `getCurrentCaptions()` say is shown, and video.js's
+  `videojs.getPlayer(element).textTracks()`, the ones with a `src`. The
+  bridge reads a PlayerJS list itself, from the frame's inline scripts
+  that name `Playerjs`: the `subtitle` string ("[English]address,[Türkçe]
+  address") and `default_subtitle` (`PlayerCaptions.playerJSConfig`), so
+  the page's world sees nothing of it. The video sends the list
+  (`PageVideo.playerTracks`); the player adds each file after the video's
+  own tracks, with the player's name, the language from the player or the
+  address, read as WebVTT or SubRip and fetched with the frame's Referer as
+  any `<track>` file; one whose file or name a track of the video's
+  already has is left out, and the fetched files then are too, since the
+  list names them. The one the player shows starts, after the remembered
+  choice and a track the page shows on begin
+  (`SubtitleStartRule.playerShows`). A list that comes after the player
+  opened arrives through the late path above. The shim calls each of the
+  page's functions from a promise job, bound, so it finds no frame of
+  the browser's script in its stack and `caller` null (a getter video.js
+  defines on a track, `label` or `mode`, does run from the shim's frame),
+  and it replaces nothing; what a page can see is that its player's
+  methods were called. For video.js it takes the tracks' `src`, else
+  `remoteTextTrackEls()`; the documented API names `src` only as an
+  option.
+  The log says `Native player: the page's player (jw) lists N subtitle
+  file(s); M offered beside K other track(s)`. Plyr is not read: it
+  gives the video a `<track>` per language, which the player reads
+  already. Not read: a JW Player or video.js inside a closed shadow root
+  whose host is outside the player's element, a PlayerJS list in a file
+  its script loads or in the video's address, and players with other
+  APIs. Full Screen Like an iPhone already brought the film site's shown
+  language as a `<track>` (the item on it); the list adds the languages
+  not shown. The comparison of ways is in
+  [c14-subtitles-page-players.md](roadmap/candidates/c14-subtitles-page-players.md).
+  Tests: `PlayerCaptionsTests.swift` (the reader against stand-ins of both
+  APIs, in JavaScriptCore, with the stack and `caller` check; the PlayerJS
+  setup; the merge),
+  `PlaybackHardening.testCaptionsOfAFramedJWLikePlayerReachTheNativePlayer`,
+  `testCaptionsOfAFramedVideoJSLikePlayerReachTheNativePlayer`,
+  `testCaptionsOfAFramedPlayerJSSetupReachTheNativePlayer` (test page
+  `/player-captions`).
 - A video opened again from its start (the page at less than 5 s) starts
   where the player last stopped in it, if that was saved (see
   [`storage.md`](storage.md#the-churn-suite)). The position is saved

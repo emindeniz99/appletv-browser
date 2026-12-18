@@ -1243,6 +1243,31 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        first row, how long the sheet takes, and whether the film plays
        from its start.
 
+101. **Page players' subtitle lists and Skip Intro in a player frame**
+    (2026-12-18, simulator only; about fifteen minutes;
+    [engine.md](engine.md#video), "Caption lists of page players";
+    [The page menu](engine.md#the-page-menu)). In a private tab, with
+    the test server reachable from the TV:
+    a. Test page 2s (`/player-captions?player=jw&framed=1`), then
+       `player=videojs` and `player=playerjs`: Play Video. The player
+       starts on Türkçe ("Turkish player line"), and its Subtitles menu
+       lists English and Türkçe once each; English shows "English player
+       line". The log says `the page's player (jw) lists 2 subtitle
+       file(s); 2 offered`.
+    b. The film site, with Full Screen Like an iPhone on: start a film
+       with Turkish and English subtitles from the site's play button.
+       The Subtitles menu lists both languages once, by the site's names,
+       and English shows its lines. Note what the log says after
+       `the page's player`; if it lists nothing, the site's player is not
+       a JW Player the reader finds.
+    c. Test page 2l with `?framed=1`: open the page menu. Skip Intro and
+       Next Episode are offered, no Skip Ad; Skip Intro reports
+       `pressed=frame-intro`.
+    d. An episode on the film site at its intro, or at its end screen:
+       open the page menu. Skip Intro or Next Episode is offered when the
+       site's player shows one, and pressing it skips (with Trusted
+       Clicks on, then off in Settings > Siri Remote; put it back).
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2
