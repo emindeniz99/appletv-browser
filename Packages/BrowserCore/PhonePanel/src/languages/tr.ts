@@ -20,6 +20,7 @@ const tr: Record<Key, Text> = {
   "whichNetworkText": "TV karar verir: Ayarlar > Telefon Kumandası > Bu Ağ. Ev (özel ağ) internet gerektirmez ve daha hızlıdır; Paylaşılan veya herkese açık ağ, sizin olmayan ağlarda sizi korur.",
   "thisPhone": "Bu telefon",
   "connection": "Bağlantı",
+  "roundTripMs": "{0} ms",
   "status": "Durum",
   "renamePhone": "Bu Telefonu Yeniden Adlandır",
   "unpairHint": "Eşleşmeyi kaldırmak için bu telefonu TV’de kaldırın: Ayarlar > Telefon Kumandası.",

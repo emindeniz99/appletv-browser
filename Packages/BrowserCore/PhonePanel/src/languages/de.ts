@@ -20,6 +20,7 @@ const de: Record<Key, Text> = {
   "whichNetworkText": "Das Apple TV entscheidet, unter Einstellungen > Telefon-Fernbedienung > Dieses Netzwerk. „Zuhause (privates Netzwerk)“ braucht kein Internet und ist schneller; „Geteiltes oder öffentliches Netzwerk“ schützt dich in Netzwerken, die nicht deine sind.",
   "thisPhone": "Dieses Telefon",
   "connection": "Verbindung",
+  "roundTripMs": "{0} ms",
   "status": "Status",
   "renamePhone": "Dieses Telefon umbenennen",
   "unpairHint": "Zum Entkoppeln entferne dieses Telefon auf dem Apple TV: Einstellungen > Telefon-Fernbedienung.",

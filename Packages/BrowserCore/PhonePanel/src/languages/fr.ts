@@ -20,6 +20,7 @@ const fr: Record<Key, Text> = {
   "whichNetworkText": "L’Apple TV décide, dans Réglages > Télécommande mobile > Ce réseau. « Domicile (réseau privé) » n’a pas besoin d’Internet et est plus rapide ; « Réseau partagé ou public » vous protège sur les réseaux qui ne vous appartiennent pas.",
   "thisPhone": "Ce téléphone",
   "connection": "Connexion",
+  "roundTripMs": "{0} ms",
   "status": "État",
   "renamePhone": "Renommer ce téléphone",
   "unpairHint": "Pour le déjumeler, supprimez ce téléphone sur l’Apple TV : Réglages > Télécommande mobile.",

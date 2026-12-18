@@ -20,6 +20,7 @@ const ptBR: Record<Key, Text> = {
   "whichNetworkText": "Quem decide é a Apple TV, em Ajustes > Controle pelo Celular > Esta Rede. “Casa (rede privada)” não precisa de internet e é mais rápida; “Rede compartilhada ou pública” protege você em redes que não são suas.",
   "thisPhone": "Este celular",
   "connection": "Conexão",
+  "roundTripMs": "{0} ms",
   "status": "Status",
   "renamePhone": "Renomear Este Celular",
   "unpairHint": "Para desemparelhar, remova este celular na Apple TV: Ajustes > Controle pelo Celular.",

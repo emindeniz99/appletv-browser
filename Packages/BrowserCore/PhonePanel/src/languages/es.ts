@@ -20,6 +20,7 @@ const es: Record<Key, Text> = {
   "whichNetworkText": "Lo decide el Apple TV, en Ajustes > Mando en el teléfono > Esta red. “Casa (red privada)” no necesita internet y es más rápida; “Red compartida o pública” te protege en redes que no son tuyas.",
   "thisPhone": "Este teléfono",
   "connection": "Conexión",
+  "roundTripMs": "{0} ms",
   "status": "Estado",
   "renamePhone": "Renombrar este teléfono",
   "unpairHint": "Para desenlazarlo, elimina este teléfono en el Apple TV: Ajustes > Mando en el teléfono.",

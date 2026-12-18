@@ -20,6 +20,7 @@ const ko: Record<Key, Text> = {
   "whichNetworkText": "Apple TV의 설정 > 휴대폰 리모컨 > 이 네트워크에서 정합니다. ‘홈(사설 네트워크)’은 인터넷이 필요 없고 더 빠르며, ‘공유 또는 공용 네트워크’는 소유하지 않은 네트워크에서 사용자를 보호합니다.",
   "thisPhone": "이 휴대폰",
   "connection": "연결",
+  "roundTripMs": "{0}ms",
   "status": "상태",
   "renamePhone": "이 휴대폰 이름 변경",
   "unpairHint": "페어링을 해제하려면 Apple TV에서 이 휴대폰을 제거하십시오: 설정 > 휴대폰 리모컨.",

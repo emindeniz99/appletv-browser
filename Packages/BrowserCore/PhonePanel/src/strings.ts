@@ -31,6 +31,7 @@ const en = {
   whichNetworkText: 'The TV decides, in Settings > Phone Remote > This Network. Home (private network) needs no internet and is faster; Shared or public network protects you on networks you don’t own.',
   thisPhone: 'This phone',
   connection: 'Connection',
+  roundTripMs: '{0} ms',
   status: 'Status',
   renamePhone: 'Rename This Phone',
   unpairHint: 'To unpair, remove this phone on the TV: Settings > Phone Remote.',

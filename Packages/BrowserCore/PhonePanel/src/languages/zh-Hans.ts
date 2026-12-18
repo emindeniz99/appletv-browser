@@ -20,6 +20,7 @@ const zhHans: Record<Key, Text> = {
   "whichNetworkText": "由Apple TV在“设置”>“手机遥控器”>“此网络”中决定。“家庭（私人网络）”无需联网且速度更快；“共享或公共网络”可在不属于你的网络中保护你。",
   "thisPhone": "此手机",
   "connection": "连接",
+  "roundTripMs": "{0} 毫秒",
   "status": "状态",
   "renamePhone": "重新命名此手机",
   "unpairHint": "若要取消配对，请在Apple TV上移除此手机：“设置”>“手机遥控器”。",

@@ -20,6 +20,7 @@ const it: Record<Key, Text> = {
   "whichNetworkText": "Lo decide Apple TV, in Impostazioni > Telecomando da telefono > Questa rete. “Casa (rete privata)” non richiede Internet ed è più veloce; “Rete condivisa o pubblica” ti protegge sulle reti che non sono tue.",
   "thisPhone": "Questo telefono",
   "connection": "Connessione",
+  "roundTripMs": "{0} ms",
   "status": "Stato",
   "renamePhone": "Rinomina questo telefono",
   "unpairHint": "Per annullare l’abbinamento, rimuovi questo telefono su Apple TV: Impostazioni > Telecomando da telefono.",

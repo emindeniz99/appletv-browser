@@ -52,7 +52,8 @@ public enum RemoteCommand: Sendable, Equatable {
     case subtitles(SubtitleTransfer)
     /// The TV's diagnostics log for this phone, and Clear Log (`diag`; `DiagnosticsCommand`).
     case diagnostics(DiagnosticsCommand)
-    /// Keeps the connection open; does nothing.
+    /// Keeps the connection open; does nothing in the app. One with a probe (`p`) is answered by
+    /// the server at once (`keepAliveEcho`).
     case keepAlive
     /// A Siri Remote button (`btn`).
     case button(Button)

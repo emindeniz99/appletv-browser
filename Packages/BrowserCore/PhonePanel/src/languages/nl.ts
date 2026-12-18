@@ -20,6 +20,7 @@ const nl: Record<Key, Text> = {
   "whichNetworkText": "De Apple TV bepaalt dat, in 'Instellingen' > 'Telefoonbediening' > 'Dit netwerk'. 'Thuis (privénetwerk)' heeft geen internet nodig en is sneller; 'Gedeeld of openbaar netwerk' beschermt je op netwerken die niet van jou zijn.",
   "thisPhone": "Deze telefoon",
   "connection": "Verbinding",
+  "roundTripMs": "{0} ms",
   "status": "Status",
   "renamePhone": "Wijzig naam van deze telefoon",
   "unpairHint": "Om te ontkoppelen, verwijder je deze telefoon op de Apple TV: 'Instellingen' > 'Telefoonbediening'.",
