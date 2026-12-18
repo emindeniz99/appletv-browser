@@ -660,10 +660,16 @@ three directions of the
   that. While the TV shows a screen without the pointer, the screen list
   takes the trackpad's place (title, the line under it, value; the TV's
   focus as a tint, a selected choice as a check, destructive buttons last
-  and in red, dimmed rows with a dashed edge). Under both, A's round
-  Back, Menu, Home and Select, in four equal columns; a long label wraps
-  into two balanced lines and hyphenates in the page's language rather
-  than widen its column.
+  and in red, dimmed rows with a dashed edge). On a computer (the page's
+  main pointer hovers and is precise; C39, 2026-12-18) the pad follows
+  the mouse: moving over it moves the TV's pointer, a click clicks, the
+  wheel scrolls, and the hint says so. Capture Mouse, at the pad's lower
+  left, takes the mouse with Pointer Lock: the page's own pointer stops
+  and every move goes to the TV, until Esc
+  ([research](research/2026-12-18-desktop-mouse-mode.md)). Under both,
+  A's round Back, Menu, Home and Select, in four equal columns; a long
+  label wraps into two balanced lines and hyphenates in the page's
+  language rather than widen its column.
 - **Scroll:** a one-finger scroll surface, Page Up and Page Down (one
   scroll command of 500 points each, the most one carries; the protocol
   has no page step), and Zoom Out, the zoom level, Zoom In and Fit to
@@ -946,8 +952,14 @@ queued behind a busy main thread, once summed to a push that kept the page
 scrolling ([bug](bugs/2026-11-15-edge-scroll-keeps-going.md)). The panel
 sends at most one move and one scroll per animation frame, as whole
 points, and keeps the fraction for the next frame (Nebula rounded each
-frame's sum, so slow moves were lost). A tap is under 200 ms and 10 px; a
-second tap within 300 ms sends `d`. Two fingers scroll. The playhead is
+frame's sum, so slow moves were lost). Moves and scrolls together keep
+to 100 messages a second (`RATE` in `motion.ts`): a frame that finds the
+budget spent keeps adding up and sends on a later frame, so the pointer
+gets fewer, larger moves and none is dropped by the TV's 120 a second.
+A click or a button sends what waits first, whatever the budget
+(`motion.test.mts`). A tap is under 200 ms and 10 px; a mouse press on a
+computer clicks however long it is held; a second tap within 300 ms
+sends `d`. Two fingers scroll. The playhead is
 sent only when the phone's own estimate would be off by more than a
 second (a pause, a seek, a new rate); the panel moves it on in between.
 The loader reconnects with a jittered backoff from 0.5 s to 10 s; the TV

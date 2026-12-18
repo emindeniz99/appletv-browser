@@ -66,6 +66,10 @@ const en = {
   // Pointer
   trackpad: 'Trackpad',
   padHint: 'Drag to move · tap to click · two fingers or the right edge to scroll',
+  padHintMouse: 'Move the mouse to move the pointer · click to click · wheel to scroll',
+  captureMouse: 'Capture Mouse',
+  captureHint: 'The mouse moves only the TV’s pointer now. Press Esc to release it.',
+  captureFailed: 'This browser can’t capture the mouse',
   back: 'Back',
   menu: 'Toolbar',
   home: 'Home',

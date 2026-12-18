@@ -3,9 +3,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
-import { Check, ChevronDown, ChevronLeft, ChevronsUpDown, ChevronUp, Circle, House, Menu, MousePointer2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronsUpDown, ChevronUp, Circle, House, Menu, Mouse, MousePointer2 } from 'lucide-react';
 import { flush, queue } from './motion';
-import { send, useStore } from './store';
+import { send, toast, useStore } from './store';
 import { t } from './strings';
 import type { Control, Screen } from './types';
 import { HoldButton } from './ui';
@@ -86,24 +86,49 @@ function ScrollStrip({ strip, offline }: { strip: React.RefObject<HTMLDivElement
   );
 }
 
+/** A computer's mouse, not a finger (C39): the page's main pointer hovers and is precise. An iPad
+ *  with a trackpad still reports its touch screen as the main pointer, and stays a touch pad. */
+const MOUSE = '(hover: hover) and (pointer: fine)';
+
+function useMouse(): boolean {
+  const [mouse, setMouse] = useState(() => matchMedia(MOUSE).matches);
+  useEffect(() => {
+    const query = matchMedia(MOUSE);
+    const change = () => setMouse(query.matches);
+    query.addEventListener('change', change);
+    return () => query.removeEventListener('change', change);
+  }, []);
+  return mouse;
+}
+
 /** One finger moves; a tap (under 200 ms and 10 px) clicks; a second tap within 300 ms is the
  *  second click of a double click; two fingers scroll, and so does one finger on the strip at the
- *  right edge. A Mac's mouse drags, clicks and wheels. */
+ *  right edge. A mouse drags, clicks and wheels. On a computer (`MOUSE`, C39) the pointer also
+ *  follows the mouse over the pad with no button held, a press that does not move clicks however
+ *  long it lasts, and Capture Mouse takes the mouse with Pointer Lock: every move goes to the TV,
+ *  with no edge, until Esc (docs/remote.md, The panel). */
 function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
   const surface = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const [used, setUsed] = useState(false);
   const [scrolling, setScrolling] = useState(false);
+  const [captured, setCaptured] = useState(false);
   const speedRef = useRef(speed);
   speedRef.current = speed;
+  const mouse = useMouse();
+  const mouseRef = useRef(mouse);
+  mouseRef.current = mouse;
 
   useEffect(() => {
     const el = surface.current;
     if (!el) return;
     type Point = { x: number; y: number };
-    let gesture: { start: number; origin: Point; last: Point; fingers: number; current: number; moved: boolean } | null = null;
+    let gesture: { start: number; origin: Point; last: Point; fingers: number; current: number; moved: boolean; mouse: boolean } | null = null;
     let lastTap = 0;
+    /** Where the mouse last hovered over the pad, for the next hover move; null once it left. */
+    let hovered: Point | null = null;
+    const locked = () => document.pointerLockElement === el;
     const local = (p: Point): Point => {
       const box = el.getBoundingClientRect();
       return { x: p.x - box.left, y: p.y - box.top };
@@ -127,8 +152,8 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
       }
       return { x: x / list.length, y: y / list.length };
     };
-    const begin = (point: Point, fingers: number) => {
-      gesture = { start: Date.now(), origin: point, last: point, fingers, current: fingers, moved: false };
+    const begin = (point: Point, fingers: number, mouse = false) => {
+      gesture = { start: Date.now(), origin: point, last: point, fingers, current: fingers, moved: false, mouse };
       setUsed(true);
     };
     const track = (point: Point, fingers: number) => {
@@ -154,7 +179,9 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
       setScrolling(false);
       // The last of a move or scroll goes out as the finger lifts, not a frame later.
       flush();
-      if (!g || g.moved || g.fingers !== 1 || Date.now() - g.start >= 200) return;
+      if (!g || g.moved || g.fingers !== 1) return;
+      // A computer's mouse press is a click however long it is held; a finger's must be a tap.
+      if (Date.now() - g.start >= 200 && !(g.mouse && mouseRef.current)) return;
       const now = Date.now();
       const double = now - lastTap < 300;
       lastTap = double ? 0 : now;
@@ -164,9 +191,11 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
     // targetTouches: the fingers that started on the pad itself, so a thumb on the strip is
     // never counted as a second finger here.
     const onStrip = (target: EventTarget | null) => !!strip.current && strip.current.contains(target as Node);
+    /** The strip or Capture Mouse: a press there is theirs, never the pad's. */
+    const onControl = (target: EventTarget | null) => onStrip(target) || !!(target as Element | null)?.closest?.('#captureMouse');
     const touchStart = (event: TouchEvent) => {
       event.preventDefault();
-      if (!gesture && onStrip(event.target)) return;
+      if (!gesture && onControl(event.target)) return;
       if (!gesture) begin(center(event.targetTouches), event.targetTouches.length);
       else track(center(event.targetTouches), event.targetTouches.length);
     };
@@ -184,18 +213,45 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
       setScrolling(false);
     };
     const mouseDown = (event: MouseEvent) => {
-      if (!onStrip(event.target)) begin({ x: event.clientX, y: event.clientY }, 1);
+      if (!onControl(event.target)) begin({ x: event.clientX, y: event.clientY }, 1, true);
     };
     const mouseMove = (event: MouseEvent) => {
-      if (gesture && event.buttons) track({ x: event.clientX, y: event.clientY }, 1);
+      // Captured: the page's pointer stays put, so the move is the event's own movement.
+      if (locked()) {
+        if (gesture && (Math.abs(event.movementX) > 2 || Math.abs(event.movementY) > 2)) gesture.moved = true;
+        queue('m', event.movementX * speedRef.current, event.movementY * speedRef.current);
+        return;
+      }
+      if (gesture && event.buttons) {
+        track({ x: event.clientX, y: event.clientY }, 1);
+        return;
+      }
+      // Hover on a computer: from where the mouse last was over the pad, not over the strip.
+      const over = mouseRef.current && !event.buttons && el.contains(event.target as Node) && !onControl(event.target);
+      const point = { x: event.clientX, y: event.clientY };
+      if (over && hovered) {
+        queue('m', (point.x - hovered.x) * speedRef.current, (point.y - hovered.y) * speedRef.current);
+        setUsed(true);
+      }
+      hovered = over ? point : null;
     };
     const mouseUp = () => {
       if (gesture) end();
     };
+    const mouseLeave = () => {
+      hovered = null;
+    };
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      queue('s', event.deltaX, event.deltaY);
+      // A wheel that counts lines or pages (Firefox's) moves as far as one counting points.
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1;
+      queue('s', event.deltaX * unit, event.deltaY * unit);
     };
+    const lockChange = () => {
+      hovered = null;
+      setCaptured(locked());
+    };
+    const lockError = () => toast(t('captureFailed'));
     const options = { passive: false };
     el.addEventListener('touchstart', touchStart, options);
     el.addEventListener('touchmove', touchMove, options);
@@ -205,7 +261,14 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
     addEventListener('mousemove', mouseMove);
     addEventListener('mouseup', mouseUp);
     el.addEventListener('wheel', wheel, options);
+    el.addEventListener('mouseleave', mouseLeave);
+    document.addEventListener('pointerlockchange', lockChange);
+    document.addEventListener('pointerlockerror', lockError);
     return () => {
+      el.removeEventListener('mouseleave', mouseLeave);
+      document.removeEventListener('pointerlockchange', lockChange);
+      document.removeEventListener('pointerlockerror', lockError);
+      if (locked()) document.exitPointerLock();
       el.removeEventListener('touchstart', touchStart);
       el.removeEventListener('touchmove', touchMove);
       el.removeEventListener('touchend', touchEnd);
@@ -221,7 +284,7 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
     <div
       ref={surface}
       id="surface"
-      className={`pad${used ? ' used' : ''}${scrolling ? ' scrolling' : ''}${offline ? ' offline' : ''}`}
+      className={`pad${used ? ' used' : ''}${scrolling ? ' scrolling' : ''}${offline ? ' offline' : ''}${captured ? ' captured' : ''}`}
       role="application"
       aria-roledescription={t('trackpad')}
       aria-label={t('trackpad')}
@@ -229,9 +292,14 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
       data-offline={t('reconnecting')}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <div className="hint" id="padHint"><MousePointer2 aria-hidden /><span>{t('padHint')}</span></div>
+      <div className="hint" id="padHint"><MousePointer2 aria-hidden /><span>{captured ? t('captureHint') : mouse ? t('padHintMouse') : t('padHint')}</span></div>
       <div className="layer" ref={layer} />
       <ScrollStrip strip={strip} offline={offline} />
+      {mouse && !captured && !offline && (
+        <Button id="captureMouse" className="btn small capture" onPress={() => surface.current?.requestPointerLock()}>
+          <Mouse aria-hidden />{t('captureMouse')}
+        </Button>
+      )}
     </div>
   );
 }

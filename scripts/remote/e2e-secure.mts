@@ -18,7 +18,9 @@
 //   file and edits, exports and deletes favourites (checkBookmarks); Type's address field fills
 //   with the TV's address on a tap, and an edited one sent with Open loads on the TV, while over a
 //   private tab it stays empty (checkEditAddress, e2e-address.mts); This phone shows the path and
-//   round trip over both transports (checkRoundTrip, e2e-round-trip.mts); and outside the quick tier
+//   round trip over both transports (checkRoundTrip, e2e-round-trip.mts); on a computer the pad
+//   follows hover, the wheel and a captured mouse (checkMouseMode, e2e-mouse.mts); and outside the
+//   quick tier
 //   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts),
 //   and so do Settings and its search engines (checkSettings, e2e-settings.mts), My Filters:
 //   rules saved from the phone block and hide on a test page, a list added by address blocks,
@@ -58,6 +60,7 @@ import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
 import { checkEditAddress } from './e2e-address.mts';
 import { checkRoundTrip } from './e2e-round-trip.mts';
+import { checkMouseMode } from './e2e-mouse.mts';
 import { pickLanguage } from '../../Packages/BrowserCore/Loader/src/language.ts';
 import { installFakeTV, type FakeTVScenario } from './fake-tv.mts';
 import { group } from './e2e-panel.mts';
@@ -884,6 +887,8 @@ timing.section('secure transport');
     await phoneGroup('the search screen from the phone', () => checkSearchPrompt(page));
     timing.section('the round trip');
     await phoneGroup('the round trip in This phone', () => checkRoundTrip({ page, check, secure: true }));
+    timing.section('mouse mode');
+    await phoneGroup('mouse mode on a computer', () => checkMouseMode({ page, watcher, check, origin: loaderOrigin }));
     if (!quick) {
       timing.section('the Library');
       await phoneGroup('the Library', () => checkLibrary({ page, watcher, check, origin: loaderOrigin }));
