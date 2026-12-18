@@ -23,8 +23,11 @@ import Foundation
 final class PhoneSettings {
     /// Sends a message to one session.
     private let reply: ([String: any Sendable], Int) -> Void
+    /// Whether the phone typed a profile's PIN (`PhoneProfiles.unlocked`), asking it when not.
+    private let unlocked: (String, Int) -> Bool
 
-    init(reply: @escaping ([String: any Sendable], Int) -> Void) {
+    init(unlocked: @escaping (String, Int) -> Bool, reply: @escaping ([String: any Sendable], Int) -> Void) {
+        self.unlocked = unlocked
         self.reply = reply
     }
 
@@ -44,10 +47,22 @@ final class PhoneSettings {
             case .toggle(let on): input = .toggle(on)
             case .text(let text): input = .text(text)
             }
+            // Allowed Websites: loosening it while it is on needs the lock, as on the TV. The
+            // phone sends the change again once the PIN is right, and hears it was saved.
+            let locked = SettingID(rawValue: id)?.isLocked == true && !isGuest
+            if locked,
+                let lock = AllowedSitesLock.lockProfile(
+                    for: settings, turningOff: input == .toggle(false),
+                    changingList: id == SettingID.allowedSites.rawValue),
+                !unlocked(lock, client)
+            {
+                return
+            }
             if let code = SettingsDescription.change(id, to: input, settings, guest: isGuest) {
                 notice(code, to: client)
             } else {
                 Diagnostics.log(.remote, "A phone changed the setting \(id)")
+                if locked { notice(SettingsNotice.saved, to: client) }
             }
         case .addEngine(let name, let template, let keyword):
             guard !isGuest else { return notice(SettingsNotice.guest, to: client) }
@@ -101,6 +116,8 @@ final class PhoneSettings {
                         }
                     }
                     if item.hidden { entry["hidden"] = true }
+                    // The panel sends a change of these through the PIN's round trip (`act`).
+                    if SettingID(rawValue: item.id)?.isLocked == true { entry["locked"] = true }
                     if !item.enabled { entry["enabled"] = false }
                     return entry
                 },

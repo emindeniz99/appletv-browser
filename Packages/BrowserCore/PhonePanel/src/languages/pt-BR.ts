@@ -692,6 +692,7 @@ const ptBR: Record<Key, Text> = {
   "setting-invalid": "A Apple TV não oferece esse valor",
   "guest-settings": "O Convidado não guarda buscadores próprios",
   "engine-added": "Buscador adicionado",
+  "setting-saved": "Salvo",
   "engine-name": "Dê ao buscador um nome com até 40 caracteres",
   "engine-scheme": "O endereço precisa começar com https:// ou http://",
   "engine-placeholder": "Coloque %s exatamente uma vez no endereço, onde entram as palavras",

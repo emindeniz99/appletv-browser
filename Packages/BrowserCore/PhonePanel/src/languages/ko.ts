@@ -632,6 +632,7 @@ const ko: Record<Key, Text> = {
   "setting-invalid": "Apple TV에서 지원하지 않는 값입니다",
   "guest-settings": "게스트는 자체 검색 엔진을 보관하지 않음",
   "engine-added": "검색 엔진 추가됨",
+  "setting-saved": "저장됨",
   "engine-name": "검색 엔진 이름을 최대 40자로 입력하십시오",
   "engine-scheme": "주소는 https:// 또는 http://로 시작해야 합니다",
   "engine-placeholder": "주소에서 검색어가 들어갈 자리에 %s을(를) 정확히 한 번 넣으십시오",

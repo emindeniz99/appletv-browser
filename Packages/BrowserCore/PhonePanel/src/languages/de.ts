@@ -662,6 +662,7 @@ const de: Record<Key, Text> = {
   "setting-invalid": "Das Apple TV bietet diesen Wert nicht an",
   "guest-settings": "„Gast“ hat keine eigenen Suchmaschinen",
   "engine-added": "Suchmaschine hinzugefügt",
+  "setting-saved": "Gesichert",
   "engine-name": "Gib der Suchmaschine einen Namen mit höchstens 40 Zeichen",
   "engine-scheme": "Die Adresse muss mit https:// oder http:// beginnen",
   "engine-placeholder": "Setze %s genau einmal in die Adresse, dort, wo die Suchwörter hingehören",

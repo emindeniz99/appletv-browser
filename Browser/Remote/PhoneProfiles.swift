@@ -42,6 +42,15 @@ final class PhoneProfiles {
     /// The profile's PIN was set, changed or removed on the TV.
     func pinChanged(_ id: String) { grants.forget(profile: id) }
 
+    /// Whether this phone typed profile `id`'s PIN within the grant's time; when it did not, the
+    /// phone is asked for it (`op: pin`), and sends its change again once the PIN is right. For a
+    /// setting the lock guards (Allowed Websites, `AllowedSitesGate`).
+    func unlocked(_ id: String, for client: Int) -> Bool {
+        if grants.has(client, id, now: Self.now) { return true }
+        askPIN(id, client)
+        return false
+    }
+
     private func notice(_ code: String, to client: Int) {
         reply(["t": "notice", "code": code, "warn": !ProfileNotice.done.contains(code)], client)
     }

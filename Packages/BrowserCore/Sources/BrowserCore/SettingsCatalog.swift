@@ -48,6 +48,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     case cursorSpeed, scrollSpeed, arrowButtons, pointerMode, edgeScrolling, snapToLinks, pageHover
     case tapToClick, trustedClicks, pictureText
     case historyLimit, clearHistoryOnExit, httpsOnly, globalPrivacyControl, hideNowPlaying, blockAllCookies
+    case allowedSitesOnly, allowedSites
 
     /// The key `BrowserSettings` stores it under.
     public var key: String { "settings." + rawValue }
@@ -58,7 +59,7 @@ public enum SettingID: String, Sendable, CaseIterable {
 
     public var kind: SettingKind {
         switch self {
-        case .homePage: .text
+        case .homePage, .allowedSites: .text
         case .minimumFontSize, .textSize, .defaultZoom, .readAloudSpeed: .number
         case .searchEngine, .accentTheme, .topShelf, .userAgent, .darkPages, .restoreTabs, .pageMargins,
             .tabSwitchMedia, .fullScreenPlayer, .videoStart, .rememberSpeed, .cookieBanners,
@@ -83,7 +84,8 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode, .edgeScrolling, .snapToLinks, .pageHover,
             .tapToClick, .trustedClicks, .pictureText:
             .siriRemote
-        case .historyLimit, .clearHistoryOnExit, .httpsOnly, .globalPrivacyControl, .hideNowPlaying, .blockAllCookies:
+        case .historyLimit, .clearHistoryOnExit, .httpsOnly, .globalPrivacyControl, .hideNowPlaying, .blockAllCookies,
+            .allowedSitesOnly, .allowedSites:
             .privacy
         }
     }
@@ -95,6 +97,10 @@ public enum SettingID: String, Sendable, CaseIterable {
         default: false
         }
     }
+
+    /// Allowed Websites Only and its list: while the switch is on, a change that loosens them asks
+    /// the phone for the profile's PIN, or the owner's (`AllowedSitesGate`), as the TV asks.
+    public var isLocked: Bool { self == .allowedSitesOnly || self == .allowedSites }
 
     /// The Settings screen's row for it: its accessibility identifier after `settings.`.
     public var row: String {

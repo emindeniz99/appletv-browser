@@ -365,7 +365,8 @@ struct AddressSearchResults: View {
     private func loadSuggestions(for query: String) async {
         guard
             let request = SearchSuggestions.request(
-                for: query, engines: settings.searchEngines, enabled: settings.searchSuggestions, isPrivate: isPrivate)
+                for: query, engines: settings.searchEngines,
+                enabled: settings.searchSuggestions && settings.allowsSearch, isPrivate: isPrivate)
         else {
             suggestions = []
             return

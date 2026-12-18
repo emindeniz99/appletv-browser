@@ -417,6 +417,21 @@ enum SettingsDescription {
                 about: String(localized: "No site can set a cookie, so sign-ins stop working."))
             item.enabled = WebKitRuntime.canBlockCookies
             return item
+        case .allowedSitesOnly:
+            return toggle(
+                id, String(localized: "Allowed Websites Only"), s, \.allowedSitesOnly,
+                about: String(
+                    localized:
+                        "This profile's tabs open only the websites on the list, private tabs too. While it is on, the profile's PIN, or the owner's, is needed to change it."
+                ))
+        case .allowedSites:
+            return Item(
+                id: id.rawValue, kind: .text, title: String(localized: "Allowed Websites"),
+                about: String(localized: "Websites separated by commas: example.com opens its subdomains too."),
+                value: .text(s.allowedSites.joined(separator: ", "))
+            ) { value in
+                if case .text(let text) = value { s.allowedSites = AllowedSites(text: text).lines }
+            }
         }
     }
 

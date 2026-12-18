@@ -22,7 +22,7 @@ const ENGINES = 'engines';
 function SwitchRow({ item }: { item: SettingItem }) {
   return (
     <Switch className="setting switch" isSelected={item.value === true} isDisabled={item.enabled === false}
-      data-setting={item.id} onChange={(on) => setValue(item.id, on)}>
+      data-setting={item.id} onChange={(on) => setValue(item.id, on, item.locked)}>
       <span className="grow set-title">
         <span>{item.title}</span>
         {item.about && <span className="tiny muted">{item.about}</span>}
@@ -85,7 +85,7 @@ function TextRow({ item }: { item: SettingItem }) {
   return (
     <Form className="setting set-text" data-setting={item.id} onSubmit={(event) => {
       event.preventDefault();
-      if (changed) setValue(item.id, text);
+      if (changed) setValue(item.id, text, item.locked);
     }}>
       <TextField className="lib-field grow" value={text} onChange={setText} maxLength={2048} isDisabled={item.enabled === false}>
         <Label className="small">{item.title}</Label>

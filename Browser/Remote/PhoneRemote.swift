@@ -165,9 +165,9 @@ final class PhoneRemote {
         websitesChanged: { [weak self] in self?.browser?.applySiteSettings(to: nil, reload: false) })
     /// Back Up and Restore from the phone.
     /// The Settings page: every setting the phone may change, and the search engines.
-    @ObservationIgnored private lazy var settingsPage = PhoneSettings { [weak self] message, client in
-        self?.server?.send(message, to: client)
-    }
+    @ObservationIgnored private lazy var settingsPage = PhoneSettings(
+        unlocked: { [weak self] id, client in self?.profileManager.unlocked(id, for: client) ?? false },
+        reply: { [weak self] message, client in self?.server?.send(message, to: client) })
     /// My Filters and the lists added by address.
     @ObservationIgnored private lazy var filtersPage = PhoneFilters { [weak self] message, client in
         self?.server?.send(message, to: client)

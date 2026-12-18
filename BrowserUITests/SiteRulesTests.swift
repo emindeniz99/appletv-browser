@@ -1,0 +1,118 @@
+//
+//  SiteRulesTests.swift
+//  BrowserUITests
+//
+//  Allowed Websites Only (C36), docs/privacy.md. With only
+//  127.0.0.1 on the list a page there opens, and a link to the server's other name (localhost,
+//  another site) gets the browser's own "This Website Isn't Allowed" screen without the page ever
+//  reaching the server.
+//
+//  Needs the test server: `/usr/bin/python3 scripts/test-server.py --port 8200`
+//  (TEST_RUNNER_WB_SERVER overrides the address; `mise run ui:only` starts one). Simulator only.
+//
+
+import XCTest
+
+nonisolated final class SiteRulesTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    // MARK: Allowed Websites Only (C36)
+
+    /// A listed site opens; a link to one not on the list shows the blocked screen, with Go Back
+    /// and Edit Address and no Reload, and the server never sees the request.
+    @MainActor
+    func testAListedSiteOpensAndAnUnlistedOneShowsTheBlockedScreen() {
+        resetState()
+        let app = launch(
+            "/allowed-sites",
+            arguments: ["-settings.allowedSitesOnly", "YES", "-settings.allowedSites", "(\"127.0.0.1\")"])
+        XCTAssertEqual(
+            waitForReport("allowed-sites") { $0["home"] == "1" }?["home"], "1", "the listed site did not open")
+        resetState()
+        let reason = app.staticTexts["error.reason"].firstMatch
+        for _ in 0..<5 where !reason.exists {
+            XCUIRemote.shared.press(.select)
+            _ = reason.waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(reason.exists, "no blocked screen")
+        XCTAssertTrue(app.staticTexts["This Website Isn't Allowed"].exists, "the screen has another title")
+        XCTAssertTrue(app.buttons["error.goBack"].exists, "no Go Back")
+        XCTAssertTrue(app.buttons["error.editAddress"].exists, "no Edit Address")
+        XCTAssertFalse(app.buttons["error.reload"].exists, "Reload would only be refused again")
+        XCTAssertFalse(app.buttons["error.allowSite"].exists, "Allow This Website would skip the profile's PIN")
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertNil(state()?["allowed-sites"], "the page outside the list loaded")
+        app.terminate()
+    }
+
+    /// With the switch off the same link opens: the list alone changes nothing.
+    @MainActor
+    func testTheListAloneChangesNothing() {
+        resetState()
+        let app = launch(
+            "/allowed-sites",
+            arguments: ["-settings.allowedSitesOnly", "NO", "-settings.allowedSites", "(\"127.0.0.1\")"])
+        XCTAssertNotNil(waitForReport("allowed-sites") { $0["home"] == "1" }, "the page did not open")
+        XCUIRemote.shared.press(.select)
+        XCTAssertEqual(
+            waitForReport("allowed-sites") { $0["landed"] == "1" }?["landed"], "1", "the other site did not open")
+        app.terminate()
+    }
+
+    // MARK: Helpers
+
+    private var server: String {
+        ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
+    }
+
+    @MainActor
+    private func launch(_ page: String, arguments: [String] = []) -> XCUIApplication {
+        XCTAssertNotNil(state(), "No test server answers at \(server); start scripts/test-server.py (docs/testing.md)")
+        let app = XCUIApplication()
+        app.launchArguments =
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-AppleLanguages", "(en)",
+                "-settings.pointerMode", "pointer", "-WBOpenURL", server + page,
+            ]
+            + PhoneClient.portArguments + arguments
+        app.launchEnvironment = Monkey.appEnvironment()
+        app.launch()
+        Thread.sleep(forTimeInterval: 1.5)
+        return app
+    }
+
+    private func state(reset: Bool = false) -> [String: Any]? {
+        guard let url = URL(string: server + "/test-state" + (reset ? "?reset=1" : "")) else { return nil }
+        let done = XCTestExpectation(description: "test state")
+        let box = Box()
+        let task = URLSession.shared.dataTask(with: url) { data, _, _ in
+            box.value = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            done.fulfill()
+        }
+        task.resume()
+        _ = XCTWaiter().wait(for: [done], timeout: 5)
+        task.cancel()
+        return box.value
+    }
+
+    nonisolated private final class Box: @unchecked Sendable {
+        var value: [String: Any]?
+    }
+
+    private func resetState() { _ = state(reset: true) }
+
+    private func waitForReport(
+        _ name: String, timeout: TimeInterval = 10, _ accepts: ([String: String]) -> Bool
+    ) -> [String: String]? {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let report = (state()?[name] as? [String: Any])?.compactMapValues({ $0 as? String }), accepts(report) {
+                return report
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return nil
+    }
+}

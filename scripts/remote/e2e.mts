@@ -385,8 +385,11 @@ const secretTitle = 'Secret ' + randomBytes(4).toString('hex');
 const secretPage = `<!doctype html><html><head><meta charset="utf-8"><title>${secretTitle}</title></head><body></body></html>`;
 // The Referer of each request for the clip that Play Stream Address sent (`?from=phone`).
 const phoneStreamReferers: string[] = [];
+/** Every path the page server was asked for, so a check can say a page never left the TV. */
+const pageHits: string[] = [];
 const pageServer = createServer((req, res) => {
   const url = req.url ?? '/';
+  pageHits.push(url);
   if (url === '/clip.mp4?from=phone') phoneStreamReferers.push(String(req.headers.referer ?? ''));
   if (url.split('?')[0] === '/clip.mp4' && video) {
     const match = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
@@ -677,6 +680,51 @@ phone.send({ t: 'site', op: 'reset' });
 state = await phone.until(() => !setting('dark')?.value && !setting('requestAs')?.value && !setting('textSize')?.value && !setting('minimumFontSize')?.value);
 check('Reset This Site puts every choice back to Default', !!state && !!(await resetNotice),
   JSON.stringify([setting('dark'), setting('requestAs'), setting('textSize')]));
+
+timing.section('allowed websites');
+// Allowed Websites Only (C36): with only this server's address on the list, the phone's Open of a
+// listed page loads and one of another site (localhost, the same server under another name) gets
+// the TV's blocked screen and never reaches the server. A simulator only: on the owner's TV the
+// switch is theirs, and turning it off again may need their PIN.
+if (sim) {
+  const port = (pageServer.address() as AddressInfo).port;
+  // The setting's value as the Settings page reads it, asked again until it shows `value`.
+  const saved = async (id: string, value: unknown): Promise<boolean> => {
+    for (const start = Date.now(); Date.now() - start < 8000; await sleep(250)) {
+      const answer = phone.next((m) => m.t === 'set' && m.op === 'get', 3000);
+      phone.send({ t: 'set', op: 'get' });
+      const sections = ((await answer)?.sections ?? []) as { items: { id: string; value: unknown }[] }[];
+      const item = sections.flatMap((section) => section.items).find((entry) => entry.id === id);
+      if (item && JSON.stringify(item.value) === JSON.stringify(value)) return true;
+    }
+    return false;
+  };
+  phone.send({ t: 'set', op: 'set', id: 'allowedSites', value: '127.0.0.1' });
+  phone.send({ t: 'set', op: 'set', id: 'allowedSitesOnly', value: true });
+  const on = await saved('allowedSitesOnly', true);
+  check('the phone turns on Allowed Websites Only with a list', !!on && !!(await saved('allowedSites', '127.0.0.1')));
+  const listed = pageURL + '?listed';
+  phone.send({ t: 'open', text: listed, newTab: false });
+  state = await phone.until((s) => s.page?.url === listed && s.page.title === 'ready', 15000);
+  check('a listed site opens from the phone', !!state, JSON.stringify(phone.state?.page));
+  const refusedMark = logMark();
+  const outside = `http://localhost:${port}/notallowed`;
+  phone.send({ t: 'open', text: outside, newTab: false });
+  // The barrier: a listed page opened after it. Once it has loaded, the refused one would have.
+  const after = pageURL + '?after-refused';
+  phone.send({ t: 'open', text: after, newTab: false });
+  state = await phone.until((s) => s.page?.url === after && s.page.title === 'ready', 15000);
+  const refused = linesSince(appLog(), refusedMark, 'Allowed Websites Only: refused').length > 0;
+  check('the phone\'s Open of a site not on the list never reaches it', !!state
+    && !pageHits.some((path) => path.startsWith('/notallowed')) && refused,
+    `${pageHits.filter((path) => path.startsWith('/notallowed')).length} requests; ${refused ? 'the TV logged the refusal' : 'no refusal in the TV\'s log'}`);
+  phone.send({ t: 'set', op: 'set', id: 'allowedSitesOnly', value: false });
+  phone.send({ t: 'set', op: 'set', id: 'allowedSites', value: '' });
+  const off = await saved('allowedSitesOnly', false);
+  check('the phone turns it off again (no PIN on the test profile)', !!off && !!(await saved('allowedSites', '')));
+} else {
+  console.log('NOTE  Allowed Websites Only: checked in a simulator only (the switch on a TV is the owner\'s)');
+}
 
 timing.section('buttons');
 // Not in the quick tier: these wait on the app's own screen updates (about 15 s).

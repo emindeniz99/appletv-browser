@@ -692,6 +692,7 @@ const it: Record<Key, Text> = {
   "setting-invalid": "Apple TV non offre quel valore",
   "guest-settings": "Ospite non conserva motori di ricerca propri",
   "engine-added": "Motore di ricerca aggiunto",
+  "setting-saved": "Salvato",
   "engine-name": "Dai al motore un nome di al massimo 40 caratteri",
   "engine-scheme": "L’indirizzo deve iniziare con https:// o http://",
   "engine-placeholder": "Inserisci %s esattamente una volta nell’indirizzo, dove vanno le parole cercate",

@@ -632,6 +632,7 @@ const ja: Record<Key, Text> = {
   "setting-invalid": "Apple TVではその値を選択できません",
   "guest-settings": "ゲストは独自の検索エンジンを保存しません",
   "engine-added": "検索エンジンを追加しました",
+  "setting-saved": "保存しました",
   "engine-name": "検索エンジンの名前は40文字以内で入力してください",
   "engine-scheme": "アドレスはhttps://またはhttp://で始まる必要があります",
   "engine-placeholder": "検索語が入る位置に、%sをアドレス内に1回だけ入れてください",

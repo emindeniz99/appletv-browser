@@ -662,6 +662,7 @@ const nl: Record<Key, Text> = {
   "setting-invalid": "De Apple TV biedt die waarde niet aan",
   "guest-settings": "'Gast' bewaart geen eigen zoekmachines",
   "engine-added": "Zoekmachine toegevoegd",
+  "setting-saved": "Bewaard",
   "engine-name": "Geef de zoekmachine een naam van maximaal 40 tekens",
   "engine-scheme": "Het adres moet beginnen met https:// of http://",
   "engine-placeholder": "Zet %s precies één keer in het adres, waar de zoekwoorden komen",

@@ -662,6 +662,7 @@ const tr: Record<Key, Text> = {
   "setting-invalid": "TV bu değeri sunmuyor",
   "guest-settings": "Misafir kendi arama motorunu tutmaz",
   "engine-added": "Arama motoru eklendi",
+  "setting-saved": "Kaydedildi",
   "engine-name": "Motora en fazla 40 karakterlik bir ad verin",
   "engine-scheme": "Adres https:// ya da http:// ile başlamalı",
   "engine-placeholder": "Adrese, sözcüklerin geleceği yere tam bir kez %s koyun",

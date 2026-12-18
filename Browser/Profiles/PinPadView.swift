@@ -36,6 +36,8 @@ final class PinPadModel {
         case change
         /// The old PIN.
         case remove
+        /// The PIN before a guarded setting changes (Allowed Websites, `AllowedSitesGate`).
+        case confirm
     }
 
     enum Step: Equatable {
@@ -174,7 +176,7 @@ final class PinPadModel {
             case .right:
                 rightEntryPhone = typedBy
                 switch purpose {
-                case .unlock, .restore: finish(true)
+                case .unlock, .restore, .confirm: finish(true)
                 case .remove:
                     ProfilePIN.remove(for: profileID)
                     finish(true)
@@ -441,6 +443,10 @@ struct PinPadView: View {
         let pattern = model.newLock.kind == .pattern
         switch model.purpose {
         case .unlock: return nil
+        case .confirm:
+            return String(
+                localized: "Change Allowed Websites",
+                comment: "PIN pad's title: the PIN asked before Allowed Websites Only changes or turns off")
         case .restore:
             return String(
                 localized: "profiles.restore.title", defaultValue: "Restore Profile",

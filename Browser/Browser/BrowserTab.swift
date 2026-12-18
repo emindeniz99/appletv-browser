@@ -1895,6 +1895,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard let target = request.url else { return true }
         let byBrowser =
             destination == .mainFrame && addressRule.isBrowsers(target, kind: kind, isRedirect: isRedirect)
+        // Allowed Websites Only (C36): a page outside the profile's list never starts, whoever
+        // asked for it (a link, a redirect, a typed address, a search, the phone's Open). First,
+        // so no rule below opens it some other way. A new window's page is judged in its own tab.
+        if destination == .mainFrame, case .notAllowed = settings.navigationRules.admission(of: target) {
+            refuseNotAllowed(target)
+            return false
+        }
         // The start page covers the page, which stays under it for Back: a load the page starts
         // (a meta refresh, a redirect, the next item of a player) would take the start page away.
         // Refused; the page is where it was when the user goes back to it.
@@ -2194,6 +2201,21 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             var named = blocker
             named.myFiltersRule = rule
             self.failure = PageFailure(reason: .blocked, address: address, blocker: named)
+            self.delegate?.tabDidUpdate(self)
+        }
+    }
+
+    /// The error screen for a page Allowed Websites Only kept out. After the decision, as a
+    /// refused redirect's cancellation reaches the tab first.
+    private func refuseNotAllowed(_ target: URL) {
+        Diagnostics.log(
+            .navigation, "Allowed Websites Only: refused \(DiagnosticsLog.page(target, isPrivate: isPrivate))")
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.typedInput = nil
+            if self.url == nil { self.url = target }
+            self.pendingURL = nil
+            self.failure = PageFailure(reason: .notAllowed, address: target)
             self.delegate?.tabDidUpdate(self)
         }
     }

@@ -632,6 +632,7 @@ const zhHans: Record<Key, Text> = {
   "setting-invalid": "Apple TV不提供该值",
   "guest-settings": "访客不保留自己的搜索引擎",
   "engine-added": "已添加搜索引擎",
+  "setting-saved": "已存储",
   "engine-name": "为搜索引擎指定一个不超过40个字符的名称",
   "engine-scheme": "地址必须以https://或http://开头",
   "engine-placeholder": "在地址中搜索词所在的位置放入%s，且仅放一次",

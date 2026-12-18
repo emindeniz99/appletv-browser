@@ -602,6 +602,7 @@ const en = {
   'setting-invalid': 'The TV does not offer that value',
   'guest-settings': 'Guest keeps no search engines of its own',
   'engine-added': 'Search engine added',
+  'setting-saved': 'Saved',
   'engine-name': 'Give the engine a name of at most 40 characters',
   'engine-scheme': 'The address must start with https:// or http://',
   'engine-placeholder': 'Put %s exactly once in the address, where the words go',

@@ -160,6 +160,7 @@ def index(handler, query):
             ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large, too many pages"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
+            ("/allowed-sites", "A link to a page on the other name, for Allowed Websites Only (C36)"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
             ("/http-error", "Main-frame answers with an error status: an empty 503 (?kind=blank, own, late, canvas, markup, ok-empty; &status=N)"),
             ("/typed-leak", "A page that listens for what is typed in the browser while it is open: it replaces String.prototype.toLowerCase and others and reports any string holding wbtyped"),
@@ -2111,6 +2112,32 @@ def blocked_page_target(handler, query):
     return page(
         "Blocked page target",
         f"<p id=landed>The blocked page loaded</p><script>{pack_report('blocked-page', 'landed=1')};</script>",
+    )
+
+
+@route("/allowed-sites")
+def allowed_sites(handler, query):
+    # Allowed Websites Only (C36). This page reports `home=1` once it loads; the link in the middle
+    # opens /allowed-sites/target on the server's other name (another site), which reports
+    # `landed=1` if it ever loads (/test-state "allowed-sites"). With only 127.0.0.1 on the list,
+    # the browser's own page says the website isn't allowed.
+    port = handler.server.server_port
+    target = f"//{other_host(handler)}:{port}/allowed-sites/target"
+    center = (
+        'style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px; padding:20px"'
+    )
+    return page(
+        "Allowed sites",
+        f'<a id=go {center} href="{target}">Open a site that is not on the list</a>'
+        f"<script>{pack_report('allowed-sites', 'home=1')};</script>",
+    )
+
+
+@route("/allowed-sites/target")
+def allowed_sites_target(handler, query):
+    return page(
+        "Allowed sites target",
+        f"<p id=landed>The page outside the list loaded</p><script>{pack_report('allowed-sites', 'landed=1')};</script>",
     )
 
 
@@ -7594,6 +7621,7 @@ class Handler(BaseHTTPRequestHandler):
             "/shadow-video/report",
             "/redirects/report",
             "/blocked-page/report",
+            "/allowed-sites/report",
             "/skip-controls/report",
             "/audio/report",
             "/frame-video/report",

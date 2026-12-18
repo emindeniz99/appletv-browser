@@ -31,7 +31,7 @@ export interface ManageSnapshot {
 }
 
 /** The notice codes about profiles (`ProfileNotice` on the TV), and those that mean it worked. */
-export const DONE = new Set(['profile-added', 'profile-saved', 'profile-deleted', 'profile-copied']);
+export const DONE = new Set(['profile-added', 'profile-saved', 'profile-deleted', 'profile-copied', 'setting-saved']);
 const CODES = new Set([...DONE, 'guest-profiles', 'profile-gone', 'profile-default', 'copy-same', 'profiles-full',
   'profile-name-empty', 'profile-name-taken', 'profile-invalid', 'copy-sections', 'locked', 'busy']);
 
