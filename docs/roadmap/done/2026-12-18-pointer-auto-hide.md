@@ -29,9 +29,9 @@ again. The options are in
   the setting off the first Select clicks.
 - `SettingsCatalog` tests, `mise run lint`, a Debug `build:sim`.
 
-Not checked: the TV itself (device checklist 97): how the fade looks and
+Not checked: the TV itself (device checklist 103): how the fade looks and
 whether 5 s is long enough while reading.
 
 Commits:
 
-- `86129167` feat(input): fade the idle pointer; the next Select only shows it
+- `b5d95a73` feat(input): fade the idle pointer; the next Select only shows it

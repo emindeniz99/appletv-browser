@@ -1317,7 +1317,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      d. On the TV layout site: move around its grid with the arrows and
         open an item with Select. Note the site's kind (no name) and
         whether it needed trusted keys (Trusted Clicks on) to react.
-102. **Hide Pointer When Idle** (2026-12-18, simulator only; about five
+103. **Hide Pointer When Idle** (2026-12-18, simulator only; about five
      minutes; [remote-controls.md](remote-controls.md#pointer-auto-hide)).
      Test page 52 (`/keys`), Pointer Mode Pointer, the setting on.
      a. Leave the remote for 5 s: the pointer fades out over about half a

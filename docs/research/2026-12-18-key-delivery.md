@@ -65,4 +65,4 @@ call, else the script; a WebKit press that fails goes by script
 default and already means "let the page see the remote as real input",
 so one switch covers clicks and keys. Not measured: a real site's TV
 layout, and how the repeat timing feels; both are TV checks (device
-checklist 96).
+checklist 102).

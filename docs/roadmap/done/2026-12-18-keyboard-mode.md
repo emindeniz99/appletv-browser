@@ -40,9 +40,9 @@ the two ways of delivering keys are in
 - `mise run lint`, a Debug `build:sim`, `mise run e2e:quick` for the
   phone's This Site.
 
-Not checked: the TV itself (device checklist 96): repeat timing, swipe
+Not checked: the TV itself (device checklist 102): repeat timing, swipe
 travel, and a real site's TV layout.
 
 Commits:
 
-- `b9b0e109` feat(input): add a Keyboard pointer mode for sites with their own layout
+- `ce6d4f85` feat(input): add a Keyboard pointer mode for sites with their own layout
