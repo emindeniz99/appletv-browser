@@ -1699,6 +1699,24 @@ opened from the address or the start page's field, in the order DESIGN.md gives
   which marks nothing; the count runs 300 ms after typing stops). The engine
   echoing the typed words is dropped. The person's own sites come before the
   engine's guesses.
+- **An address in spoken form** (C8): dictation, on the TV's keyboard or
+  the phone's, writes an address as it heard it. Go to and Return take the
+  address it means (`SearchSuggestions.submission`,
+  `SpokenInput.typedAddress`, the rules Siri's addresses use): "example dot
+  com" and "example nokta com" are `example.com`, "w w w example dot com" is
+  `www.example.com`, a full stop after an address goes, "İnstagram" lowers
+  to `instagram`. The field itself is never rewritten. Only text that came in
+  as dictation, or that reads as spoken (a spoken dot that makes an address,
+  a spelled-out "w w w", Voice Control's tokens such as `w\letter` and
+  `\dot`, a full stop after an address), is changed, and
+  only when the result is an address; a search stays a search. Dictation is
+  a change that puts in two characters or more at once
+  (`SpokenInput.isDictatedChange`): keys add one at a time, and the field
+  turns autocorrection off, the phone's keyboard too. Then capitals go, and
+  up to three words before the first dot run together ("Hacker news.com" is
+  `hackernews.com`) when nothing after the dot has a space. A keyword
+  search keeps its text. What tvOS 27 dictation writes into the field is a
+  device check ([`device-checklist.md`](device-checklist.md)).
 - **Find on This Page** closes the screen and opens the Find bar with the words
   already in it and searched (`FindBarView(initialText:)`). It is not offered
   on the start page, on the error screen, or when editing an address that
