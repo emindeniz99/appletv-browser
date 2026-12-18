@@ -34,4 +34,4 @@ whether 5 s is long enough while reading.
 
 Commits:
 
-- `b5d95a73` feat(input): fade the idle pointer; the next Select only shows it
+- `93a483df` feat(input): fade the idle pointer; the next Select only shows it
