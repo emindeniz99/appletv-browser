@@ -7,7 +7,8 @@
 //  none can type and to type on the phone when one can, and Recent Searches, which must show a
 //  search made from a normal tab the next time the screen opens. Over a page: Edit Address, which
 //  puts the page's address in the field, and the completion of a visited site's host, first of the
-//  rows while typing (C35).
+//  rows while typing (C35). An address typed in spoken form, as dictation leaves it, gets Go to
+//  for the address it means (C8).
 //
 //  Each test runs in a profile of its own, with suggestions off and every load but loopback
 //  refused (`-WBLocalOnly`), so nothing typed here leaves the simulator.
@@ -85,6 +86,24 @@ nonisolated final class SearchScreenTests: XCTestCase {
         XCUIRemote.shared.press(.down)
         XCTAssertTrue(
             ToolbarPath.waitForFocus(on: completion, timeout: 5), "Down from the keyboard missed the completion")
+    }
+
+    /// C8: an address left in spoken form, as dictation writes it ("127 dot 0 dot 0 dot 1:8200/find."),
+    /// gets the Go to row for the address it means, and Return opens that address rather than
+    /// searching for the words. The test server's own address, so the page loads under
+    /// `-WBLocalOnly`.
+    @MainActor
+    func testASpokenAddressGetsGoToTheCleanedAddress() throws {
+        let app = launch([])
+        let host = try XCTUnwrap(URL(string: server)).absoluteString.replacingOccurrences(of: "http://", with: "")
+        let address = host + "/find"
+        let spoken = address.replacingOccurrences(of: ".", with: " dot ") + "."
+        openSearch(app)
+        typing(app).typeText(spoken)
+        let goTo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Go to \(address)")).firstMatch
+        XCTAssertTrue(goTo.waitForExistence(timeout: 5), "no Go to row for \(address) after typing \(spoken)")
+        typing(app).typeText("\n")
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Find on Page"), "Return did not open \(address)")
     }
 
     /// Edit Address, the first row over a page, puts the page's address in the field to change it.

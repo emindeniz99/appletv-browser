@@ -80,6 +80,25 @@ enum UserscriptHost {
         Task { _ = await view.evaluate(code, in: nil, worldNamed: world(of: record, script)) }
     }
 
+    /// The browser's video player opened full screen over the page in `view` (`on`), or closed or
+    /// went to Picture in Picture (C44): every script that grants `GM_addFullscreenListener` hears
+    /// it, in the main frame and in the video's `frame` when that is another one. A script that
+    /// does not run in a frame has no hook there, so the call finds nothing; the page learns nothing.
+    static func playerFullscreen(_ on: Bool, in view: BrowserWebView, frame: WebKitFrameInfo?) {
+        let library = UserscriptLibrary.shared
+        for installed in library.scripts where installed.isEnabled {
+            guard let (record, script) = library.script(id: installed.id), !script.metadata.grantsNone,
+                script.metadata.grantedFunctions.contains("GM_addFullscreenListener")
+            else { continue }
+            let code = UserscriptRuntime.playerFullscreen(library.channel(for: record.id), on: on)
+            let world = world(of: record, script)
+            Task { _ = await view.evaluate(code, in: nil, worldNamed: world) }
+            if let frame, !frame.isMainFrame {
+                Task { _ = await view.evaluate(code, in: frame, worldNamed: world) }
+            }
+        }
+    }
+
     /// Per-tab objects (`GM_saveTab`), by tab and script, in memory.
     private final class TabObjects {
         weak var tab: BrowserTab?

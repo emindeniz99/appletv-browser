@@ -160,13 +160,14 @@ public enum UserscriptRuntime {
         "GM_deleteValues", "GM_addValueChangeListener", "GM_removeValueChangeListener", "GM_addStyle",
         "GM_addElement", "GM_log", "GM_registerMenuCommand", "GM_unregisterMenuCommand", "GM_getResourceText",
         "GM_getResourceURL", "GM_notification", "GM_setClipboard", "GM_download", "GM_getTab", "GM_saveTab",
-        "GM_getTabs", "GM_openInTab",
+        "GM_getTabs", "GM_openInTab", "GM_addFullscreenListener", "GM_removeFullscreenListener",
     ]
 
     /// Functions that work without the app: no handler is needed for a script that has only these.
     static let local: Set<String> = [
         "GM_info", "GM_getValue", "GM_listValues", "GM_getValues", "GM_addStyle", "GM_log", "GM_getResourceText",
         "GM_getResourceURL", "GM_setClipboard", "GM_addValueChangeListener", "GM_removeValueChangeListener",
+        "GM_removeFullscreenListener",
     ]
 
     /// Which world `metadata` gets with the user's switch off (see the file comment).
@@ -453,6 +454,7 @@ public enum UserscriptRuntime {
             "resources": resourceTable(resources), "names": names, "granted": granted.sorted(),
             "unsupported": names.filter { !supportedFunctions.contains($0) }, "runAt": metadata.runAt.rawValue,
             "urlchange": metadata.grantsURLChange && !metadata.grantsNone,
+            "fullscreen": granted.contains("GM_addFullscreenListener"),
             "unsafeWindow": metadata.grantsUnsafeWindow, "pageValues": pageValues ?? NSNull(),
             "maxPageValue": maxPageValueBytes,
             "budget": [
@@ -595,6 +597,42 @@ public enum UserscriptRuntime {
           return id;
         };
         api.GM_removeValueChangeListener = function (id) { delete listeners[id]; };
+
+        // Full screen (C44), this browser's own API: no userscript manager has one, and a page's
+        // `fullscreenchange` says nothing of the browser's video player, which is no element of the
+        // page. `GM_addFullscreenListener(fn)` calls `fn({ fullscreen, kind })` as the page goes into
+        // or out of element full screen (`kind` 'page', from the document's own events, which every
+        // world sees) or the browser's video player opens or closes over it ('player', from the
+        // app); it returns an id for `GM_removeFullscreenListener`. Each kind tells only changes.
+        var screenListeners = create(null), nextScreenListener = 1, screenState = { page: false, player: false };
+        var tellScreen = function (kind, on) {
+          on = !!on;
+          if (screenState[kind] === on) { return; }
+          screenState[kind] = on;
+          var ids = keysOf(screenListeners);
+          for (var i = 0; i < ids.length; i++) {
+            var fn = screenListeners[ids[i]];
+            if (typeof fn === 'function') { try { fn({ fullscreen: on, kind: kind }); } catch (e) { report(e); } }
+          }
+        };
+        api.GM_addFullscreenListener = function (fn) {
+          var id = nextScreenListener++;
+          screenListeners[id] = fn;
+          return id;
+        };
+        api.GM_removeFullscreenListener = function (id) { delete screenListeners[id]; };
+        if (C.fullscreen && doc && W.EventTarget) {
+          // Listened through the built-in taken now, with a bound function: a page that replaced
+          // `addEventListener` first reads native code for it, not this runtime's source.
+          var listen = W.EventTarget.prototype.addEventListener;
+          var pageScreen = apply(Function.prototype.bind, function () {
+            tellScreen('page', doc.fullscreenElement || doc.webkitFullscreenElement);
+          }, [null]);
+          try {
+            apply(listen, doc, ['fullscreenchange', pageScreen, true]);
+            apply(listen, doc, ['webkitfullscreenchange', pageScreen, true]);
+          } catch (e) {}
+        }
 
         // Styles and elements.
         var whenRoot = function (fn) {
@@ -915,6 +953,7 @@ public enum UserscriptRuntime {
           if (kind === 'xhr') { answerRequest(id, payload || {}); }
           else if (kind === 'call') { var done = calls[id]; if (done) { delete calls[id]; done(payload); } }
           else if (kind === 'menu') { var command = commands[String(id)]; if (typeof command === 'function') { try { command(); } catch (e) { report(e); } } }
+          else if (kind === 'fullscreen' && payload) { tellScreen('player', payload.on === true); }
           else if (kind === 'value' && payload) {
             var changed = String(payload.key), old = values[changed];
             if (payload.value == null) { delete values[changed]; } else { values[changed] = String(payload.value); }
@@ -959,7 +998,8 @@ public enum UserscriptRuntime {
           ['GM_registerMenuCommand', 'registerMenuCommand'], ['GM_unregisterMenuCommand', 'unregisterMenuCommand'],
           ['GM_notification', 'notification'], ['GM_openInTab', 'openInTab'], ['GM_setClipboard', 'setClipboard'],
           ['GM_log', 'log'], ['GM_addValueChangeListener', 'addValueChangeListener'],
-          ['GM_removeValueChangeListener', 'removeValueChangeListener'], ['GM_saveTab', 'saveTab']];
+          ['GM_removeValueChangeListener', 'removeValueChangeListener'], ['GM_saveTab', 'saveTab'],
+          ['GM_addFullscreenListener', 'addFullscreenListener'], ['GM_removeFullscreenListener', 'removeFullscreenListener']];
         for (var m = 0; m < members.length; m++) {
           if (grantedSet[members[m][0]]) { GM[members[m][1]] = promised(api[members[m][0]]); }
         }

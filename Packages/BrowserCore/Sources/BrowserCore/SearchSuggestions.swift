@@ -125,7 +125,8 @@ extension SearchSuggestions {
     ///    (`AddressCompletion.best`);
     /// 2. the row Return would act on: Quick Website Search when the first word is an engine's
     ///    keyword, else Go to for an address or a search of the default engine. Return keeps acting
-    ///    on what the field shows, not on the completion it does not show;
+    ///    on what the field shows, not on the completion it does not show. An address left in
+    ///    spoken form by dictation goes to the address it means (`submission`);
     /// 3. the top hit, a site of the person's own, when there is no completion: the completion
     ///    is the top hit then;
     /// 4. the rest of their Bookmarks and History;
@@ -136,7 +137,7 @@ extension SearchSuggestions {
     /// need no network. Nothing typed gives no rows (the screen then shows Favorites).
     public static func rows(
         for text: String, engines: SearchEngines, completion: SiteMatch? = nil, sites: [SiteMatch],
-        suggestions: [String], pageIsOpen: Bool
+        suggestions: [String], pageIsOpen: Bool, dictated: Bool = false
     ) -> [SearchRow] {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else { return [] }
@@ -146,8 +147,9 @@ extension SearchSuggestions {
             rows.append(.keywordSearch(engine: keyword.engine.name, words: keyword.words))
         } else {
             let engine = engines.defaultEngine
-            let isAddress = URLResolver.url(from: typed, engine: engine) != engine.searchURL(for: typed)
-            rows.append(isAddress ? .goTo(typed) : .search(engine: engine.name, text: typed))
+            let target = submission(for: typed, engines: engines, dictated: dictated)
+            let isAddress = URLResolver.url(from: target, engine: engine) != engine.searchURL(for: target)
+            rows.append(isAddress ? .goTo(target) : .search(engine: engine.name, text: typed))
         }
         let completed = completion?.url.normalizedForComparison
         let listed = sites.filter { $0.url.normalizedForComparison != completed }
@@ -158,6 +160,16 @@ extension SearchSuggestions {
         rows += suggestions.filter { $0.caseInsensitiveCompare(typed) != .orderedSame }.map(SearchRow.suggestion)
         if pageIsOpen { rows.append(.findOnPage) }
         return rows
+    }
+
+    /// What Return, and the row it acts on, opens for the field's `text`: the address that
+    /// dictation left in spoken form means ("example dot com" is "example.com";
+    /// `SpokenInput.typedAddress`, C8), else the text as typed. `dictated` says the text came in as
+    /// dictation (`SpokenInput.isDictatedChange`). A Quick Website Search keyword keeps the text.
+    public static func submission(for text: String, engines: SearchEngines, dictated: Bool) -> String {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard engines.keywordSearch(typed) == nil else { return typed }
+        return SpokenInput.typedAddress(typed, dictated: dictated, engine: engines.defaultEngine) ?? typed
     }
 
     /// The first of `sites` whose host or title starts with `text`, a bookmark before a visited page,

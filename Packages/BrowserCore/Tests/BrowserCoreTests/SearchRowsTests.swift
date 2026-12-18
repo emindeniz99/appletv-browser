@@ -137,4 +137,39 @@ import Testing
         #expect(rows.filter { $0 == .topHit(only) || $0 == .site(only) }.count == 1)
         #expect(rows.contains(.topHit(only)))
     }
+
+    // MARK: Dictation (C8)
+
+    @Test("An address dictation left in spoken form gets the Go to row for the address it means")
+    func spokenAddressGoesTo() {
+        let rows = SearchSuggestions.rows(
+            for: "Example dot com.", engines: engines, sites: [], suggestions: [], pageIsOpen: false)
+        #expect(rows.first == .goTo("example.com"))
+    }
+
+    @Test("Return opens the cleaned address too, so it does what the row above it says")
+    func returnOpensTheCleanedAddress() {
+        #expect(
+            SearchSuggestions.submission(for: " w w w example dot com ", engines: engines, dictated: false)
+                == "www.example.com")
+        #expect(
+            SearchSuggestions.submission(for: "Hacker news.com", engines: engines, dictated: true) == "hackernews.com")
+    }
+
+    @Test("A typed search keeps its words: only dictation runs words together into a host")
+    func typedSearchStaysASearch() {
+        let rows = SearchSuggestions.rows(
+            for: "hacker news.com", engines: engines, sites: [], suggestions: [], pageIsOpen: false)
+        #expect(rows.first == .search(engine: engines.defaultEngine.name, text: "hacker news.com"))
+        #expect(
+            SearchSuggestions.submission(for: "hacker news.com", engines: engines, dictated: false)
+                == "hacker news.com")
+    }
+
+    @Test("A Quick Website Search keyword wins over a spoken address: the person typed the keyword")
+    func keywordBeforeSpokenAddress() throws {
+        let entry = try #require(engines.entries.first { $0.keyword != nil })
+        let text = "\(entry.keyword!) example dot com"
+        #expect(SearchSuggestions.submission(for: text, engines: engines, dictated: true) == text)
+    }
 }

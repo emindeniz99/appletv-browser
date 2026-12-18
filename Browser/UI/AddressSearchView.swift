@@ -27,6 +27,10 @@ import UIKit
 @Observable
 final class AddressQuery {
     var text = ""
+    /// Whether the text came in as dictation (`SpokenInput.isDictatedChange`), on the TV's keyboard
+    /// or the phone's: then an address it left in spoken form is cleaned (C8). It stays set until
+    /// the field is empty, and the app's own writes (Edit Address, the phone remote's Fill) clear it.
+    var dictated = false
     /// Writes `text` into the field, for Edit Address: once, when the person picks the row.
     @ObservationIgnored var fillField: (String) -> Void = { _ in }
 }
@@ -36,6 +40,7 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     private let query: AddressQuery
     private let onSubmit: (String) -> Void
     private let onDismiss: () -> Void
+    private let settings: BrowserSettings
 
     /// A private tab's search screen is on the private surface (DESIGN.md, Private browsing).
     private let isPrivate: Bool
@@ -65,6 +70,7 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
         // The field starts with the text (Edit Address); after this only the field writes it.
         if let initialText { search.searchBar.text = initialText }
         self.query = query
+        self.settings = settings
         self.isPrivate = isPrivate
         self.onSubmit = onSubmit
         self.onDismiss = dismiss
@@ -87,7 +93,13 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
 
     func updateSearchResults(for searchController: UISearchController) {
         let text = searchController.searchBar.text ?? ""
-        if query.text != text { query.text = text }
+        guard query.text != text else { return }
+        if text.isEmpty {
+            query.dictated = false
+        } else if SpokenInput.isDictatedChange(from: query.text, to: text) {
+            query.dictated = true
+        }
+        query.text = text
     }
 
     /// Edit Address (finding 15 of docs/research/2026-12-16-first-time-walkthrough.md): the page's
@@ -98,12 +110,16 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     /// tvOS 27.2 simulator (`SearchScreenTests`).
     private func fillField(_ text: String) {
         searchController.searchBar.text = text
+        query.dictated = false
         if query.text != text { query.text = text }
     }
 
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
         let trimmed = (searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { onSubmit(trimmed) }
+        // Return opens what the row it acts on says: a spoken address as the address it means (C8).
+        let target = SearchSuggestions.submission(
+            for: trimmed, engines: settings.searchEngines, dictated: query.dictated)
+        if !trimmed.isEmpty { onSubmit(target) }
     }
 
     /// The phone remote's text (docs/remote.md, The panel; C61): it replaces the field's text, so
@@ -291,7 +307,7 @@ struct AddressSearchResults: View {
     private var rows: [SearchRow] {
         SearchSuggestions.rows(
             for: query.text, engines: settings.searchEngines, completion: completion, sites: local,
-            suggestions: suggestions, pageIsOpen: page != nil)
+            suggestions: suggestions, pageIsOpen: page != nil, dictated: query.dictated)
     }
 
     @ViewBuilder
@@ -339,7 +355,7 @@ struct AddressSearchResults: View {
                 onSubmit(trimmed)
             }
         case .goTo(let text):
-            resultButton(icon: "globe", title: String(localized: "Go to \(text)")) { onSubmit(trimmed) }
+            resultButton(icon: "globe", title: String(localized: "Go to \(text)")) { onSubmit(text) }
         case .search(let engine, let text):
             resultButton(icon: "magnifyingglass", title: String(localized: "Search \(engine) for “\(text)”")) {
                 onSubmit(trimmed)

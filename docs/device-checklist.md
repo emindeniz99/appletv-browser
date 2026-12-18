@@ -1385,6 +1385,22 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         page, "Protected connection · N ms" over the Home Screen copy.
         Note N for both, near the router and two rooms away; the row
         shows no address.
+110. **Dictated addresses** (2026-12-18, simulator only; about ten minutes;
+     [engine.md](engine.md#the-search-screen), C8). In a private tab, open
+     the search screen.
+     a. Hold the microphone and say "example dot com". Note exactly what
+        tvOS 27 writes in the field (capitals, spaces, a full stop, "dot"
+        or ".", Voice Control tokens such as `\dot` or `w\letter`). The first row says "Go to example.com", and Return opens
+        it.
+     b. The same for "w w w dot example dot com" and "hacker news dot
+        com". Note what the field holds; the row says the address.
+     c. With Siri set to Turkish, "example nokta com": the row says "Go to
+        example.com".
+     d. Dictate a search ("weather in Istanbul"): the row searches for the
+        words. Then type an address by key and fix one letter: the row
+        shows it as typed.
+     e. From the iPhone's keyboard notification, dictate "example dot com"
+        into the field: note what arrives, and whether the row says Go to.
 
 ## Results
 

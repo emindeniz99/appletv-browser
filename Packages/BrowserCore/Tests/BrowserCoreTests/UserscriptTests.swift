@@ -131,6 +131,8 @@ import Testing
         for lines in [
             "// @grant unsafeWindow\n", "// @grant unsafeWindow\n// @grant GM_getValue\n// @grant GM_addStyle\n",
             "// @grant unsafeWindow\n// @grant window.onurlchange\n// @inject-into page\n",
+            // Full-screen listeners only hear what the page could see for itself (C44).
+            "// @grant unsafeWindow\n// @grant GM_addFullscreenListener\n// @grant GM.removeFullscreenListener\n",
         ] {
             let metadata = try UserscriptMetadata.parse("// ==UserScript==\n// @name A\n\(lines)// ==/UserScript==")
                 .get()
@@ -593,6 +595,78 @@ extension UserscriptRuntimeTests {
         context.evaluateScript("window.now = read('k');")
         #expect(context.objectForKeyedSubscript("now").toInt32() == 2)
         #expect(context.evaluateScript("seen.join(';')").toString() == "k||1|false;k|1|2|true")
+    }
+
+    /// A document with WebKit's `addEventListener` on `EventTarget.prototype`, and `fire(type)` to
+    /// send the document an event, for the full-screen tests (C44).
+    private static let screenPage = """
+        var EventTarget = function () {};
+        EventTarget.prototype.addEventListener = function (type, fn) {
+          this.l = this.l || {};
+          (this.l[type] = this.l[type] || []).push(fn);
+        };
+        window.EventTarget = EventTarget;
+        window.document = new EventTarget();
+        document.fullscreenElement = null;
+        var fire = function (type) { (document.l[type] || []).forEach(function (fn) { fn({ type: type }); }); };
+        """
+
+    @Test("Full-screen listeners hear the page's element full screen and the browser's player, each change once")
+    func fullscreenListeners() throws {
+        let (context, posted, injection) = try run(
+            ["GM_addFullscreenListener", "GM_removeFullscreenListener"],
+            code: """
+                window.heard = [];
+                var id = GM_addFullscreenListener(function (e) { heard.push(e.kind + ':' + e.fullscreen); });
+                var gone = GM_addFullscreenListener(function (e) { heard.push('removed'); });
+                GM_removeFullscreenListener(gone);
+                window.promised = typeof GM.addFullscreenListener === 'function';
+                """, page: Self.screenPage)
+        // The player's events come from the app, so the script has a handler; it posts nothing itself.
+        #expect(injection.handlerName != nil)
+        #expect(ops(posted).isEmpty)
+        // WebKit sends both the standard and the prefixed event; the listener hears one change.
+        context.evaluateScript(
+            "document.fullscreenElement = {}; fire('fullscreenchange'); fire('webkitfullscreenchange');")
+        context.evaluateScript(UserscriptRuntime.playerFullscreen(Self.channel, on: true))
+        context.evaluateScript(UserscriptRuntime.playerFullscreen(Self.channel, on: true))
+        context.evaluateScript(UserscriptRuntime.playerFullscreen(Self.channel, on: false))
+        context.evaluateScript("document.fullscreenElement = null; fire('fullscreenchange');")
+        // Only the app, with the script's secret, speaks for the player.
+        let forged = UserscriptChannel(handlerName: "x", hookName: Self.channel.hookName, secret: "guess")
+        context.evaluateScript(UserscriptRuntime.playerFullscreen(forged, on: true))
+        #expect(
+            context.evaluateScript("heard.join(',')").toString()
+                == "page:true,player:true,player:false,page:false")
+        #expect(context.objectForKeyedSubscript("promised").toBool())
+    }
+
+    @Test("A page that replaced addEventListener first is handed native code, not the runtime's source")
+    func fullscreenListenerShowsNoSource() throws {
+        let (context, _, _) = try run(
+            ["GM_addFullscreenListener"], code: "GM_addFullscreenListener(function () {});",
+            runAt: "document-end",
+            page: Self.screenPage + """
+                window.taken = [];
+                var own = EventTarget.prototype.addEventListener;
+                EventTarget.prototype.addEventListener = function (type, fn) {
+                  taken.push(Function.prototype.toString.call(fn));
+                  return own.apply(this, arguments);
+                };
+                """)
+        let taken = try #require(context.evaluateScript("JSON.stringify(taken)").toString())
+        #expect(taken.contains("fullscreenchange") == false)
+        #expect(taken.contains("[native code]"))
+        #expect(!taken.contains("tellScreen") && !taken.contains("secret"))
+    }
+
+    @Test("Without the grant the runtime listens to nothing and the app's player message is ignored")
+    func fullscreenNeedsTheGrant() throws {
+        let (context, _, _) = try run(
+            ["GM_setValue"], code: "window.ok = typeof GM_addFullscreenListener === 'undefined';",
+            page: Self.screenPage)
+        #expect(context.objectForKeyedSubscript("ok").toBool())
+        #expect(context.evaluateScript("document.l === undefined").toBool())
     }
 
     @Test("Tab objects and cookies come back through calls the app answers")
