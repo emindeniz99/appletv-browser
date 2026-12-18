@@ -13,7 +13,10 @@
 # limit throughout is the branch's, and the step stops. A failure while the load reached the limit
 # keeps its log, waits for a quiet Mac (wait-for-quiet.mts, at most 15 minutes) and runs the failed
 # cases once more. A pass then counts, and the output names the cases that needed the second run.
-# A second failure stops the step.
+# A second failure stops the step. When every assertion that failed the second time also failed the
+# first time, word for word, the step calls it the branch's whatever the load: on 2026-12-18 a
+# branch that showed the page a replaced getGamepads failed three PageIsolationTests the same way
+# twice, and the step called it "not yet a verdict" because the Mac was busy.
 # Logs: <log folder>/ui-smoke.log, a failed run's kept as failed/<time>-<branch>-ui-smoke.log.
 # Environment: DEVLOCK_TOKEN (the pool claim uses <token>-ui-smoke, so the gate never takes or
 # releases a simulator its caller holds), WB_GATE_LOAD_MAX and WB_GATE_LOAD_WAIT_S as in
@@ -54,6 +57,8 @@ release_sim() {
 }
 trap release_sim EXIT
 kept() { "$here/keep-log.sh" "$log" "$branch"; }
+# The assertions that failed in run log `$1`, one per line, without the source path before them.
+assertions() { grep -E ': error: -\[BrowserUITests\.' "$1" | sed -E 's/^.*: error: -\[/-[/' | sort -u || true; }
 
 # `<case> ...`: claims a simulator, runs those cases under watch-load.mts, releases it. Sets status
 # (watch-load's exit status) and failed (the cases with no "passed" line).
@@ -108,6 +113,12 @@ run_cases "${again[@]}"
 if [ "$status" = 0 ] && [ ${#failed[@]} = 0 ]; then
     echo "UI smoke passed on the second run. Failed on the first, on a busy Mac: ${again[*]} (log: $first)"
     exit 0
+fi
+second=$(assertions "$log")
+if [ "$status" = 3 ] && [ -n "$second" ] && [ -z "$(comm -13 <(assertions "$first") <(printf '%s\n' "$second"))" ]; then
+    echo "UI SMOKE FAILED twice with the same assertions: the branch's, though the Mac was busy: ${failed[*]:-the run} (log: $(kept))"
+    printf '%s\n' "$second" | cut -c1-300
+    exit 1
 fi
 case $status in
 3) echo "UI SMOKE FAILED twice, each time while the Mac was busy: not yet a verdict on the branch; run the gate again when the Mac is quieter (log: $(kept))" ;;
