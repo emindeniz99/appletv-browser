@@ -1205,17 +1205,21 @@ key-value store, which needs no container
 Postponed by the owner (2026-11-07), to come back to after the steps above:
 
 - **Reading.** Reader view and Read Aloud are built (`50ef8b5`,
-  [done entry](roadmap/done/2026-11-15-reader-view.md)). Left: dark pages
-  on the Dark Reader engine instead of an invert (owner, 2026-11-15:
-  later), and a text size that scales text rather than the whole page.
+  [done entry](roadmap/done/2026-11-15-reader-view.md)). Left: a text size
+  that scales text rather than the whole page. Dark pages are settled:
+  WebKit's colour filter, not Dark Reader (owner, 2026-11-16;
+  [done entry](roadmap/done/2026-11-16-dark-pages-colour-filter.md)).
 - **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
   player, asking the SponsorBlock API by a hash prefix of the video id.
 
 Proven JavaScript in the page instead of our own code (owner, 2026-11-15:
 "use what the web view can run"; later, in this order):
 
-- **Dark Pages on Dark Reader** (MIT), the engine of the browser extension
-  of that name, in place of today's invert.
+- **Dark Pages on Dark Reader**: compared and turned down. WebKit's colour
+  filter did better on the measured pages and sites, and the owner chose it
+  (2026-11-16,
+  [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-pages-alternatives.md),
+  [done entry](roadmap/done/2026-11-16-dark-pages-colour-filter.md)).
 - **Translating pages on the TV.** Apple's `TranslationSession` is
   unavailable on tvOS 27.2. Firefox's local translator (Bergamot, MPL-2.0)
   runs in WebAssembly, which the web view has (threads and SIMD too,
