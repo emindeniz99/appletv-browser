@@ -106,6 +106,7 @@ def index(handler, query):
         f'<li><a href="{path}">{html.escape(title)}</a></li>'
         for path, title in [
             ("/video", "Video: MP4 with a WebVTT track"),
+            ("/sponsorblock?v=dQw4w9WgXcQ", "Skip Sponsored Segments: a video page whose stub SponsorBlock answer marks 8 s to 16 s (-WBTestSponsorBlock)"),
             ("/wrapped-player?decoy=1", "A page that asks full screen for its wrapper around another site's player frame (?anyclick=1, ?nested=1)"),
             ("/late-subtitles", "A player whose subtitles come 1 s after its video starts (?kind=fetch|track|begin|both)"),
             ("/fetched-subtitles", "A player that fetches its subtitle file by script and draws it itself (?via=xhr, ?file=vtt|srt, ?track=1, ?framed=1)"),
@@ -1437,6 +1438,19 @@ def youtube_open(handler, query):
         '<button id=open style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); '
         f'font-size:36px; padding:20px" onclick="location.href={html.escape(json.dumps(address))}">Open App</button>'
         + timer,
+    )
+
+
+@route("/sponsorblock")
+def sponsorblock(handler, query):
+    # Test page 57: a YouTube-like video page for Skip Sponsored Segments. With
+    # -WBTestSponsorBlock <this server> the app takes ?v= as the video's id and asks this server's
+    # /api/skipSegments/<prefix> stub, which marks 8 s to 16 s of the video as a sponsor read.
+    return page(
+        "SponsorBlock",
+        '<video id=v controls playsinline width=960 src="/test.mp4"></video>'
+        "<p>Expect: in the native player, the video jumps from 8 s to 16 s and the notice "
+        "\"Skipped Sponsor. Undo\" shows; choosing it plays from 8 s. The intro at 20 s plays.</p>",
     )
 
 
@@ -7757,6 +7771,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path.startswith("/api/skipSegments/"):
+            # SponsorBlock's lookup, stubbed for test page 57 (-WBTestSponsorBlock): the bucket of
+            # the path's hash prefix. The page's video has a sponsor read from 8 s to 16 s and an
+            # intro from 20 s to 24 s (off by default, so it plays); another video in the bucket
+            # has a sponsor read from 0 s that must not be skipped. Each request goes to
+            # /test-state "sponsorblock" with its path and query.
+            STATE.setdefault("sponsorblock", []).append({"path": url.path, "query": url.query})
+            answer = [
+                {"videoID": "otherVideo1", "segments": [
+                    {"segment": [0, 2], "category": "sponsor", "actionType": "skip", "UUID": "other"}]},
+                {"videoID": "dQw4w9WgXcQ", "segments": [
+                    {"segment": [8, 16], "category": "sponsor", "actionType": "skip", "UUID": "sponsor-1"},
+                    {"segment": [20, 24], "category": "intro", "actionType": "skip", "UUID": "intro-1"}]},
+            ]
+            if url.path != "/api/skipSegments/5f6b":
+                return self.send(404, "[]", "application/json")
+            return self.send(200, json.dumps(answer), "application/json")
         if url.path in ("/choices-en.vtt", "/choices-tr.vtt"):
             word = "English" if url.path.endswith("en.vtt") else "Turkish"
             return self.send(200, f"WEBVTT\n\n00:00:00.000 --> 00:00:30.000\n{word} subtitle\n", "text/vtt")

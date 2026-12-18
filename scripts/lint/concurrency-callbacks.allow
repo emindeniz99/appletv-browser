@@ -93,6 +93,7 @@ Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap |
 Packages/BrowserCore/Sources/BrowserCore/PDFDocuments.swift | force-unwrap | public static let pageURL = URL(string: "wbpdf://viewer/pdf-viewer.html")!
 Packages/BrowserCore/Sources/BrowserCore/AppLinks.swift | force-unwrap | public static let probe = URL(string: "infuse://")!
 Packages/BrowserCore/Sources/BrowserCore/AppLinks.swift | force-unwrap | public static let probe = URL(string: "youtube://")!
+Packages/BrowserCore/Sources/BrowserCore/SponsorBlock.swift | force-unwrap | public static let server = URL(string: "https://sponsor.ajay.app")!
 # `list(...)` is called only with literal addresses, in `defaults`.
 Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap | id: id, title: title, url: URL(string: url)!, kind: kind, group: group, isExceptionList: exceptions,
 Packages/BrowserCore/Sources/BrowserCore/SearchEngine.swift | force-unwrap | return URL(string: string) ?? URL(string: "https://duckduckgo.com")!

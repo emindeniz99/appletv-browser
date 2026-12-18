@@ -423,11 +423,45 @@ struct SettingsView: View {
                 choices: RememberSpeed.allCases.map { ($0.localizedName, $0) }, about: About.rememberSpeed
             )
             .accessibilityIdentifier("settings.rememberSpeed")
+            SettingToggle(
+                "Skip Sponsored Segments", isOn: $settings.sponsorBlock,
+                about: About.sponsorBlock
+            )
+            .accessibilityIdentifier("settings.sponsorBlock")
+            // The kinds it skips, while it is on.
+            if settings.sponsorBlock {
+                sponsorCategoryRow(.sponsor)
+                    .accessibilityIdentifier("settings.sponsorBlockSponsor")
+                sponsorCategoryRow(.selfpromo)
+                    .accessibilityIdentifier("settings.sponsorBlockSelfPromo")
+                sponsorCategoryRow(.interaction)
+                    .accessibilityIdentifier("settings.sponsorBlockInteraction")
+                sponsorCategoryRow(.intro)
+                    .accessibilityIdentifier("settings.sponsorBlockIntro")
+                sponsorCategoryRow(.outro)
+                    .accessibilityIdentifier("settings.sponsorBlockOutro")
+                sponsorCategoryRow(.preview)
+                    .accessibilityIdentifier("settings.sponsorBlockPreview")
+                sponsorCategoryRow(.hook)
+                    .accessibilityIdentifier("settings.sponsorBlockHook")
+                sponsorCategoryRow(.filler)
+                    .accessibilityIdentifier("settings.sponsorBlockFiller")
+                sponsorCategoryRow(.musicOfftopic)
+                    .accessibilityIdentifier("settings.sponsorBlockMusic")
+            }
             SettingToggle("Let Clicks Through", isOn: $settings.clickThroughLayers, about: About.clickThrough)
                 .accessibilityIdentifier("settings.clickThroughLayers")
             SettingToggle("Block Automatic Redirects", isOn: $settings.blockRedirects, about: About.blockRedirects)
                 .accessibilityIdentifier("settings.blockRedirects")
         }
+    }
+
+    /// One kind of segment Skip Sponsored Segments skips, by SponsorBlock's name for it.
+    private func sponsorCategoryRow(_ category: SponsorCategory) -> some View {
+        let settings = settings
+        return Toggle(
+            category.localizedName,
+            isOn: Binding(get: { settings[skips: category] }, set: { settings[skips: category] = $0 }))
     }
 
     /// Website Language and App Language, apart (docs/research/2026-11-16-language-settings.md):
@@ -1289,6 +1323,10 @@ enum About {
         "Pages are told that only a video goes full screen, as on an iPhone. Players that add subtitles only for an iPhone then add them to the Native Player. A game's or slide show's own full-screen button may do nothing; turn this off for that site."
     static let clickThrough: LocalizedStringKey =
         "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay."
+    /// The same text as `SponsorCategory.settingAbout`, the phone's, with the credit
+    /// SponsorBlock's licence asks for.
+    static let sponsorBlock: LocalizedStringKey =
+        "Skips parts of YouTube videos that SponsorBlock's community marked, in the Native Player. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0."
     static let rememberSubtitleLanguage: LocalizedStringKey =
         "The Native Player starts the next video with the subtitles you chose last, when it has them. Private tabs keep nothing."
     static let rememberAudioLanguage: LocalizedStringKey =

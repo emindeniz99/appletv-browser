@@ -911,6 +911,66 @@ nonisolated final class PlaybackHardening: XCTestCase {
         return container
     }
 
+    // MARK: Skip Sponsored Segments (test page 57)
+
+    /// A sponsor read the SponsorBlock community marked is skipped in the native player, the
+    /// lookup sends only the hash prefix (never the video's id), and the notice's Undo plays the
+    /// read: a viewer who wanted it must get it back with one press. The stub marks 8 s to 16 s.
+    @MainActor
+    func testSponsorSegmentIsSkippedAndCanBeUndone() throws {
+        let app = launch(page: "/sponsorblock?v=dQw4w9WgXcQ", arguments: ["-WBTestSponsorBlock", server])
+        resetState()
+        let container = clearAppLog()
+        openNativePlayer(app)
+        let skipped = "SponsorBlock: skipped sponsor from 8 s to 16 s"
+        var text = waitForAppLog(container, containing: skipped, timeout: 20)
+        XCTAssertTrue(text.contains(skipped), "the sponsor read was not skipped")
+        let asked = (state()?["sponsorblock"] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }
+        XCTAssertEqual(asked.map { $0["path"] ?? "" }, ["/api/skipSegments/5f6b"], "not one lookup by the prefix")
+        XCTAssertFalse(
+            asked.contains {
+                ($0["query"] ?? "").contains("dQw4w9WgXcQ") || ($0["path"] ?? "").contains("dQw4w9WgXcQ")
+            },
+            "the video's id reached the server")
+        // The notice is the player's contextual action, which takes focus as it shows (seen in a
+        // screenshot; XCUI does not list AVKit's contextual actions), so Select chooses it.
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        text = waitForAppLog(container, containing: "SponsorBlock: undone, back to 8 s", timeout: 5)
+        XCTAssertTrue(text.contains("SponsorBlock: undone, back to 8 s"), "Undo did not play the read")
+        // Played again from 8 s, the read is not skipped a second time.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertEqual(appLog(container).components(separatedBy: "SponsorBlock: skipped").count - 1, 1)
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// With Skip Sponsored Segments off nothing is asked and nothing skipped: the switch is the
+    /// viewer's way to keep every request to a third party away.
+    @MainActor
+    func testSponsorSegmentsOffAsksNothing() throws {
+        let app = launch(
+            page: "/sponsorblock?v=dQw4w9WgXcQ",
+            arguments: ["-WBTestSponsorBlock", server, "-settings.sponsorBlock", "NO"])
+        resetState()
+        let container = clearAppLog()
+        openNativePlayer(app)
+        let text = waitForAppLog(container, containing: "SponsorBlock: skipped", timeout: 15)
+        XCTAssertFalse(text.contains("SponsorBlock: skipped"), "a segment was skipped with the switch off")
+        XCTAssertNil(state()?["sponsorblock"], "the switch was off, yet SponsorBlock was asked")
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// The app's log once it holds `text`, or after `timeout`.
+    private func waitForAppLog(_ container: URL?, containing text: String, timeout: TimeInterval) -> String {
+        let deadline = Date().addingTimeInterval(timeout)
+        var log = ""
+        repeat {
+            Thread.sleep(forTimeInterval: 0.5)
+            log = logFiles(container).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
+        } while !log.contains(text) && Date() < deadline
+        return log
+    }
+
     // MARK: The app's diagnostics log, as ClosedPagesTests reads it
 
     /// The app's data container, found from the test runner's own, and its log emptied.

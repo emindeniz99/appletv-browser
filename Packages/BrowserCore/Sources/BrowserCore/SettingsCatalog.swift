@@ -42,6 +42,8 @@ public enum SettingID: String, Sendable, CaseIterable {
     case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer, videoStart
     case fullScreenLikeIPhone
     case rememberSubtitleLanguage, rememberAudioLanguage, rememberSpeed
+    case sponsorBlock, sponsorBlockSponsor, sponsorBlockSelfPromo, sponsorBlockInteraction, sponsorBlockIntro
+    case sponsorBlockOutro, sponsorBlockPreview, sponsorBlockHook, sponsorBlockFiller, sponsorBlockMusic
     case clickThroughLayers, blockRedirects, cookieBanners
     case restoreTabs, tabSwitchMedia
     case blockAds, blockUnsafeSites
@@ -76,7 +78,9 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .minimumFontSize, .textSize, .boldText, .hideStickyBars, .readAloudSpeed: .reading
         case .userAgent, .cookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,
             .fullScreenPlayer, .videoStart, .fullScreenLikeIPhone, .rememberSubtitleLanguage, .rememberAudioLanguage,
-            .rememberSpeed,
+            .rememberSpeed, .sponsorBlock, .sponsorBlockSponsor, .sponsorBlockSelfPromo, .sponsorBlockInteraction,
+            .sponsorBlockIntro, .sponsorBlockOutro, .sponsorBlockPreview, .sponsorBlockHook, .sponsorBlockFiller,
+            .sponsorBlockMusic,
             .clickThroughLayers, .blockRedirects:
             .general
         case .restoreTabs, .tabSwitchMedia: .tabs
