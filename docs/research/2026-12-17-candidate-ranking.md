@@ -22,6 +22,10 @@ on 2026-12-18; their rows are in [Done](#done-overtaken-or-waiting). Each
 still has a device checklist item for the Apple TV. The next batch starts
 at rank 12 of [Everything else](#everything-else-in-ranked-order).
 
+Later the same day, after 0.8.0, ranks 12 to 17 and 21 landed on `main`:
+C8, C32, C9's rest, C51, C39, C44's rest and C43. They wait for the next
+release, and each that needs the Apple TV has a device checklist item.
+
 ## Top 10
 
 1. **C14, subtitles from page players** (the part not built). Read the
@@ -149,6 +153,13 @@ These need no decision. Each has its evidence.
 | C35 | done on 2026-12-18 | [address completion](../roadmap/done/2026-12-18-address-completion.md) |
 | C36 | done on 2026-12-18; TV check open | [allowed websites only](../roadmap/done/2026-12-18-allowed-websites-only.md) |
 | C48 | done on 2026-12-18 | [diagnostics extras](../roadmap/done/2026-12-18-diagnostics-extras.md) |
+| C8 | done on 2026-12-18, after 0.8.0; TV check open | [dictated addresses](../roadmap/done/2026-12-18-dictated-addresses.md) |
+| C9 | done on 2026-12-18, after 0.8.0; TV check open | [Leave This Site](../roadmap/done/2026-12-18-leave-this-site.md) |
+| C32 | done on 2026-12-18, after 0.8.0; TV check open | [favourites as web apps](../roadmap/done/2026-12-18-favourites-as-web-apps.md) |
+| C39 | done on 2026-12-18, after 0.8.0; TV check open | [desktop mouse mode](../roadmap/done/2026-12-18-desktop-mouse-mode.md) |
+| C43 | done on 2026-12-18, after 0.8.0; TV check open | [the round trip](../roadmap/done/2026-12-18-round-trip.md) |
+| C44 | done on 2026-12-18, after 0.8.0 | [userscripts hear full screen](../roadmap/done/2026-12-18-userscript-full-screen-listener.md) |
+| C51 | done on 2026-12-18, after 0.8.0; TV check open | [search links](../roadmap/done/2026-12-18-url-scheme-search.md) |
 | C25 | done | [blocked page](../roadmap/done/2026-11-15-blocked-page.md), `ae0a617` |
 | C27 | done (Let Clicks Through) | [playback hardening](../roadmap/done/2026-11-09-playback-hardening.md) |
 | C28, C29 | done | [idle tabs and crash reloads](../roadmap/done/2026-11-15-idle-tabs-crash-reloads.md) |
