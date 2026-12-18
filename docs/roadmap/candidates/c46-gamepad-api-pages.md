@@ -37,8 +37,12 @@ in a WKWebView on tvOS 27?
 3. Nothing: page games stay without a controller.
 
 **The bridge** (`PageFunctions.gamepadBridge`): in the page world, only
-while a controller is connected (a controller that comes later readies
-the page's main frame at once, its other frames at their next load). It
+once a controller has been used since it connected (one used after a page
+started readies that page's main frame when it is on screen, its other
+frames at their next load). Connected alone is not enough: the tvOS
+simulator reports an MFi controller with none attached, and with the
+bridge tied to the connection every page there found `getGamepads`
+replaced (the merge gate's PageIsolationTests, 2026-12-18). It
 replaces `Navigator.prototype.getGamepads` through `replaceBuiltIn`, so
 the page reads native code, and builds pads from WebKit's own `Gamepad`
 and `GamepadButton` prototypes. The pad shows after its first button

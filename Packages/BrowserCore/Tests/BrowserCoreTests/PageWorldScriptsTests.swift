@@ -60,7 +60,7 @@ import Testing
     ]
 
     /// What the Gamepad API bridge replaces (`PageFunctions.gamepadBridge`), only once a game
-    /// controller is connected: a page in a tvOS without one finds `getGamepads` WebKit's own.
+    /// controller is in use: a page in a tvOS where nobody used one finds `getGamepads` WebKit's own.
     static let gamepadBridge: [String: String] = [
         "Navigator.prototype.getGamepads":
             "a paired controller reaches a page's game (C46); WebKit gives this app's pages none"
@@ -218,7 +218,7 @@ import Testing
             channel: channel, sessionChain: sessionChain, webKitFullscreen: webKitFullscreen, gamepads: gamepads)
     }
 
-    /// The browser's world saying a controller connected after the page started.
+    /// The browser's world saying a controller was used after the page started.
     private static let padHook = "EventTarget.prototype.dispatchEvent.call(window, new Event('\(channel)pad-hook'));"
 
     @Test("At document start the page-world scripts replace exactly the allowed built-ins, and add no name")

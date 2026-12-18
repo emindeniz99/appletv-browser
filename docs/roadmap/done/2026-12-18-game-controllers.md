@@ -24,7 +24,7 @@ mapping is in [`remote-controls.md`](../../remote-controls.md#game-controllers).
 
 ## Checked
 
-- `GamepadTests` (16) in BrowserCore, with made-up input: the dead zone
+- `GamepadTests` (17) in BrowserCore, with made-up input: the dead zone
   and squared response, pointer and scroll speeds, Keyboard mode's steps
   and repeat, each button acting once on press, the trigger threshold, the
   drop rules, page ownership, the test script, the tab neighbours.

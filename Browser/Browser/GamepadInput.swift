@@ -18,12 +18,20 @@ import UIKit
 
 @MainActor
 final class GamepadInput {
-    /// Whether a controller is there now (or the test script stands in for one): the page-world
-    /// bridge is ready at document start only then (`PageWorldScripts.videoShim`).
+    /// Whether a controller is there now (or the test script stands in for one): the browser reads
+    /// it each frame only then.
     private(set) static var isConnected = TestMode.gamepadScript != nil
 
-    /// Called when a controller comes or goes, with whether one is there now.
-    var connectionChanged: ((Bool) -> Void)?
+    /// Whether the controller has been used since it connected (`GamepadState.isUsed`; the test
+    /// script counts from the launch): the page-world bridge is ready at document start only then
+    /// (`PageWorldScripts.videoShim`), so a page finds `getGamepads` WebKit's own until someone
+    /// holds the pad. Connected alone is not enough: the tvOS simulator reports a controller
+    /// nobody holds, and every page there found the bridge (the gate's PageIsolationTests,
+    /// 2026-12-18).
+    private(set) static var isInUse = TestMode.gamepadScript != nil
+
+    /// Called when the controller is first used (true) or goes away after it was (false).
+    var inUseChanged: ((Bool) -> Void)?
 
     private var controller: GCController?
     private let script: GamepadScript?
@@ -78,7 +86,14 @@ final class GamepadInput {
             let value = Double(input.value)
             state[button] = value.isFinite ? value : 0
         }
+        if !Self.isInUse, state.isUsed { markInUse() }
         return state
+    }
+
+    private func markInUse() {
+        Self.isInUse = true
+        Diagnostics.log(.input, "Game controller in use: pages get it through getGamepads()")
+        inUseChanged?(true)
     }
 
     /// Takes the first extended gamepad, the one most recently used when there are several.
@@ -86,18 +101,20 @@ final class GamepadInput {
         let pads = GCController.controllers().filter { $0.extendedGamepad != nil }
         let next = GCController.current.flatMap { current in pads.first { $0 === current } } ?? pads.first
         guard next !== controller else { return }
-        let was = controller != nil
         controller = next
         Self.isConnected = next != nil
         if let next {
             Diagnostics.log(
                 .input,
-                "Game controller connected (\(next.productCategory)); WebKit's own Gamepad API path: \(Self.webKitPath)"
-            )
+                "Game controller connected (\(next.productCategory), \(next.vendorName ?? "no name")); "
+                    + "WebKit's own Gamepad API path: \(Self.webKitPath)")
         } else {
             Diagnostics.log(.input, "Game controller gone")
+            if Self.isInUse {
+                Self.isInUse = false
+                inUseChanged?(false)
+            }
         }
-        if was != (next != nil) { connectionChanged?(next != nil) }
     }
 
     /// WebKit gives a controller's input only to the web view whose content view is the key

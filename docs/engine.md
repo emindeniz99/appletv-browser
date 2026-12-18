@@ -8791,7 +8791,7 @@ views. It does not, so the browser bridges it.
   which fits an app whose content view is first responder: WebKit does
   not leave the Siri Remote out.
 - **The bridge** (`PageFunctions.gamepadBridge`, in the page world's video
-  shim, only while a controller is connected) gives `getGamepads()` what
+  shim, only once a controller has been used) gives `getGamepads()` what
   WebKit would: one pad in the standard mapping, its `id` the vendor's
   name and ` Extended Gamepad` as `GameControllerGamepad.mm` line 86 makes
   it, shown after its first button press as WebKit shows pads, with

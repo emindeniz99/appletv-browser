@@ -648,7 +648,7 @@ final class BrowserViewController: UIViewController {
 
         PhoneRemote.shared.attach(to: self)
 
-        gamepad.connectionChanged = { [weak self] connected in self?.gamepadConnectionChanged(connected) }
+        gamepad.inUseChanged = { [weak self] inUse in if !inUse { self?.currentTab?.sendGamepadGone() } }
 
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
@@ -3402,6 +3402,9 @@ final class BrowserViewController: UIViewController {
         let state = gamepad.read(at: now)
         gamepadPresses.note(state, at: now)
         guard let tab = currentTab else { return }
+        // A page that started before the controller was used gets the bridge in its main frame
+        // once it is on screen (`BrowserTab.hookGamepads`); later pages have it from the start.
+        if GamepadInput.isInUse { tab.hookGamepads() }
         if tab.gamepadOwner.pageOwns(at: now) {
             gamepadDriver.reset(held: state)
             tab.sendGamepad(state)
@@ -3456,17 +3459,6 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(.input, "Dropped tvOS's \(press) copy of the game controller\(why)")
         }
         return true
-    }
-
-    /// A controller came after the page started: the page's bridge is ready from its next load,
-    /// and the page on screen gets it now in its main frame (`BrowserTab.hookGamepads`).
-    private func gamepadConnectionChanged(_ connected: Bool) {
-        guard let tab = currentTab else { return }
-        if connected {
-            tab.hookGamepads()
-        } else {
-            tab.sendGamepadGone()
-        }
     }
 
     // MARK: Page interaction

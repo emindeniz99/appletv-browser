@@ -1468,7 +1468,9 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      controller.
      a. Connect it with the app open. The log says `Game controller
         connected` and whether WebKit's own path is `open` or `closed`;
-        expected `closed`.
+        expected `closed`. Open test page 12h (`/browser-names`) before
+        touching the pad: `replaced` has no `getGamepads`. Push a stick:
+        the log says `Game controller in use`.
      b. Test page 54 with `?poll=1`: after a press of A it lists one pad,
         `mapping` standard, named after the controller; the axes follow
         both sticks. The stick leaves the pointer where it was, and B

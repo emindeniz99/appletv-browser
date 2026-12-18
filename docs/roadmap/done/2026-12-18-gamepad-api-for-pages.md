@@ -7,12 +7,14 @@ WebKit's source, is in
 [`c46-gamepad-api-pages.md`](../candidates/c46-gamepad-api-pages.md) and
 [`engine.md`](../../engine.md#gamepad-api).
 
-- While a controller is connected, `navigator.getGamepads()` lists it in
-  the W3C standard mapping, named `<vendor> Extended Gamepad` as WebKit
-  names one, after its first button press, with `gamepadconnected` and
-  `gamepaddisconnected` (`PageFunctions.gamepadBridge`). A controller that
-  connects later reaches the page's main frame at once, its other frames
-  at their next load.
+- Once a controller has been used (a button down or a stick pushed),
+  `navigator.getGamepads()` lists it in the W3C standard mapping, named
+  `<vendor> Extended Gamepad` as WebKit names one, after its first button
+  press, with `gamepadconnected` and `gamepaddisconnected`
+  (`PageFunctions.gamepadBridge`). Before that, and on every page while no
+  one holds a pad, `getGamepads` is WebKit's own. A page that started
+  earlier gets the bridge in its main frame when it is on screen, its
+  other frames at their next load.
 - A page that polls the pad owns it: the browser sends the state only
   then, to the frames that read, and leaves the pointer and its buttons
   alone (C2).
@@ -30,6 +32,13 @@ WebKit's source, is in
 - `GameControllerTests` in the tvOS 27.2 simulator: on `/gamepad?poll=1`
   the page lists one standard pad named `Test Extended Gamepad` whose axes
   follow the stick, after one `gamepadconnected`.
+- `PageIsolationTests` in the same simulator, all 25: with no controller
+  in use every page finds `getGamepads` WebKit's own, and with the
+  made-up one (`testAControllerInUseAddsOnlyTheGamepadBridge`) the page
+  finds exactly the shim's functions and `getGamepads`. The first version
+  tied the bridge to the connection; the tvOS simulator reports an MFi
+  controller with none attached, so every page there found `getGamepads`
+  replaced, and the merge gate's run of this class failed.
 - `mise run test`, `mise run lint`, a Debug `build:sim`.
 
 Not checked: a real controller and a real browser game on the TV (device

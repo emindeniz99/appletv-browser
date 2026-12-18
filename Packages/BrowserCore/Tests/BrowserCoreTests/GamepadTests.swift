@@ -197,6 +197,18 @@ import Testing
         #expect(GamepadScript(text) == nil)
     }
 
+    @Test("A pad counts as used only once a button is down or a stick is out of its dead zone")
+    func isUsed() {
+        #expect(!GamepadState.rest.isUsed)
+        #expect(!GamepadState(leftX: 0.1, rightY: -0.15).isUsed, "a resting stick's noise woke the bridge")
+        #expect(GamepadState(rightX: 0.9).isUsed)
+        var trigger = GamepadState()
+        trigger[.leftTrigger] = 0.3
+        #expect(!trigger.isUsed, "a trigger brushed below half its travel woke the bridge")
+        trigger[.leftTrigger] = 0.6
+        #expect(trigger.isUsed)
+    }
+
     // MARK: Tabs
 
     @Test("The bumpers go round the tabs of the current side only")

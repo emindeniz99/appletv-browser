@@ -36,13 +36,16 @@ nonisolated final class GameControllerTests: XCTestCase {
     /// push leaves the pointer still: the pad is the game's while it reads it.
     @MainActor
     func testAPageReadingTheGamepadGetsThePadAndThePointerStays() {
-        let app = Self.launch(query: "?poll=1", script: "0.5 a=1; 0.7 a=0 lx=1; 2.5 lx=0")
+        // A stays down until the stick moves: the page gets the pad's state only once its reads
+        // made it the pad's owner (at least 0.2 s of polling), and shows the pad from a state with
+        // a button down. A press over by then would leave the list empty, as on a TV (2026-12-18).
+        let app = Self.launch(query: "?poll=1", script: "1 a=1; 2.5 a=0 lx=1; 4.5 lx=0")
         let seen = Self.waitForState { $0["pads"] == "1" && $0["axes"]?.hasPrefix("1,") == true }
         XCTAssertNotNil(seen, "the page's game did not see the controller's stick: \(Self.state())")
         XCTAssertEqual(seen?["id"], "Test Extended Gamepad")
         XCTAssertEqual(seen?["mapping"], "standard")
         XCTAssertEqual(seen?["connected"], "1", "no gamepadconnected event")
-        // The push lasts 1.8 s; had it moved the pointer it would be on the button by now.
+        // The push lasts 2 s; had it moved the pointer it would be on the button by now.
         Thread.sleep(forTimeInterval: 2.5)
         XCTAssertEqual(Self.state()["over"], "0", "the stick moved the pointer while the page's game read the pad")
         _ = app

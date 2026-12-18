@@ -238,6 +238,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var gamepadFrames: [String: (frame: WebKitFrameInfo, read: CFTimeInterval)] = [:]
     /// The state last sent, so a still controller sends nothing.
     @ObservationIgnored private var lastGamepadJSON: String?
+    /// The page's main frame was told to ready the bridge (`hookGamepads`).
+    @ObservationIgnored private var gamepadsHooked = false
     /// Where the page was scrolled when its engine was dropped or it was reloaded, put back once
     /// the same page has loaded again (`ScrollRestore`).
     @ObservationIgnored private var scrollRestore: ScrollRestore?
@@ -1074,10 +1076,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         lastGamepadJSON = nil
     }
 
-    /// A controller came after the page started: its main frame's bridge gets ready now; its other
-    /// frames get it with their next load (`PageWorldScripts.videoShim`).
+    /// The controller was first used after the page started: its main frame's bridge gets ready
+    /// now, once per page; its other frames get it with their next load
+    /// (`PageWorldScripts.videoShim`). A page that started after has it already, and the hook
+    /// finds it installed.
     func hookGamepads() {
-        guard let webView else { return }
+        guard !gamepadsHooked, let webView, !isLoading else { return }
+        gamepadsHooked = true
         runVideo(PageScripts.gamepadHook(channel: webView.pageChannel))
     }
 
@@ -2871,6 +2876,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         gamepadOwner.reset()
         gamepadFrames = [:]
         lastGamepadJSON = nil
+        gamepadsHooked = false
         delegate?.tabDidOpenPage(self)
         httpFallback = nil
         httpsOnlyLoad = nil

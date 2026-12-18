@@ -562,6 +562,24 @@ nonisolated final class PageIsolationTests: XCTestCase {
             "the page found replaced functions that are neither the shim's nor the lists' scriptlets'")
     }
 
+    /// A game controller in use adds exactly the Gamepad API bridge's `getGamepads` (C46,
+    /// `PageFunctions.gamepadBridge`), and only then: the cases above, with no controller held,
+    /// must find it WebKit's own. The tvOS simulator reports a controller nobody holds, so a
+    /// bridge tied to the connection showed on every page there (2026-12-18). The made-up
+    /// controller (`-WBTestGamepad`) counts as in use from the launch; its script presses nothing.
+    @MainActor
+    func testAControllerInUseAddsOnlyTheGamepadBridge() throws {
+        let replaced = Set(
+            try browserNames(extra: ["-settings.blockAds", "NO", "-WBTestGamepad", "60 lx=0"]))
+        XCTAssertFalse(Self.videoShim.contains(Self.gamepadBridge), "the shim's list holds getGamepads")
+        XCTAssertEqual(
+            replaced, Self.videoShim.union([Self.gamepadBridge]),
+            "with a controller in use the page did not find exactly the shim's functions and getGamepads")
+    }
+
+    /// What the Gamepad API bridge replaces once a controller is in use.
+    private static let gamepadBridge = "Navigator.prototype.getGamepads"
+
     /// Opens `/browser-names`, checks that the page found no name, handler, value, style, symbol or
     /// event of the browser's, and returns the functions it found replaced.
     @MainActor

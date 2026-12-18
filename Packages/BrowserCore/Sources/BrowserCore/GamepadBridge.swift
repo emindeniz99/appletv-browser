@@ -14,9 +14,9 @@
 extension PageFunctions {
     /// `function(navigatorProto, win, tell, listen, later, now, installNow)`: the bridge, in the
     /// page's world at document start (`PageWorldScripts.videoShim`). Nothing is replaced until it
-    /// installs: at once with `installNow` (a controller was connected when the page started),
-    /// else when the browser's world says 'pad-hook' (one connected later). A page in a tvOS
-    /// without one finds `getGamepads` WebKit's own, as everywhere else.
+    /// installs: at once with `installNow` (a controller was in use when the page started),
+    /// else when the browser's world says 'pad-hook' (one was used later). A page in a tvOS
+    /// where nobody used one finds `getGamepads` WebKit's own, as everywhere else.
     ///
     /// Installed, `getGamepads` goes in through `replaceBuiltIn` (WebKit's `userAgent` getter as
     /// the brand check). Each call tells the browser's world 'pad-read', at most every 200 ms

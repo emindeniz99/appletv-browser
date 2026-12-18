@@ -470,7 +470,11 @@ alone.
   lists the pad in the W3C standard mapping, named `<vendor> Extended
   Gamepad` as WebKit names it, after the first button press, with
   `gamepadconnected` and `gamepaddisconnected` (`PageFunctions.gamepadBridge`).
-  The bridge is there only while a controller is connected.
+  The bridge comes in once the controller is used (a button down or a
+  stick pushed), not when it connects, and goes with it: a paired pad
+  nobody holds, and the controller the tvOS simulator reports with nothing
+  attached, change no page. A page that started earlier gets it in its
+  main frame when it is on screen, its other frames at their next load.
 
 ## Link actions
 

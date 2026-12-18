@@ -91,6 +91,14 @@ public struct GamepadState: Equatable, Sendable {
     /// an analogue trigger.
     public func isPressed(_ button: GamepadButton) -> Bool { self[button] >= 0.5 }
 
+    /// Someone is using the pad: a button down or a stick out of its dead zone. A controller that
+    /// is only connected says nothing: the tvOS simulator reports an MFi extended gamepad that
+    /// nobody holds (2026-12-18), and a paired pad can sit idle beside a TV for days.
+    public var isUsed: Bool {
+        GamepadButton.allCases.contains(where: isPressed)
+            || GamepadStick.isPushed(x: leftX, y: leftY) || GamepadStick.isPushed(x: rightX, y: rightY)
+    }
+
     /// The state as the page-world bridge reads it (`PageFunctions.gamepadBridge`): `id` as
     /// WebKit names a GameController pad ("<vendor> Extended Gamepad"), `b` the 17 button values,
     /// `a` the four axes with down and right positive, as the standard mapping has them. Values

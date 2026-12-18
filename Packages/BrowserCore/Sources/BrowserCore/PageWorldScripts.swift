@@ -32,8 +32,8 @@ public enum PageWorldScripts {
     /// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). Until 2026-12-01 the whole video
     /// bridge ran here. `webKitFullscreen` (the app's `-WBWebKitFullscreen` test mode) leaves the
     /// video methods WebKit's. The Gamepad API bridge (`PageFunctions.gamepadBridge`, C46) waits
-    /// here too, and replaces `getGamepads` at once only with `gamepads` (a game controller was
-    /// connected when the page started); otherwise only when the browser's world says one came.
+    /// here too, and replaces `getGamepads` at once only with `gamepads` (a game controller was in
+    /// use when the page started); otherwise only when the browser's world says one is now.
     public static func videoShim(
         channel: String, sessionChain: Bool, webKitFullscreen: Bool, gamepads: Bool = false
     ) -> String {

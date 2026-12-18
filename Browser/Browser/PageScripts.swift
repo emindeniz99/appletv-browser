@@ -46,7 +46,7 @@ enum PageScripts {
     static func videoShim(channel: String, sessionChain: Bool) -> String {
         PageWorldScripts.videoShim(
             channel: channel, sessionChain: sessionChain, webKitFullscreen: TestMode.webKitFullscreen,
-            gamepads: GamepadInput.isConnected)
+            gamepads: GamepadInput.isInUse)
     }
 
     /// What the video bridge posts when the page's world tells it the page read the game
