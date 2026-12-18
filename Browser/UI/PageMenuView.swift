@@ -4,7 +4,7 @@
 //
 //  The page menu (DESIGN.md, The page menu; design stage 5): one glass menu, 560 points wide, under
 //  where the toolbar's address field starts, with what can be changed about the page and its site.
-//  Eleven rows in a fixed order, Zoom first (`PageMenuRow`). An adjustment (Zoom, Reader, Dark,
+//  Twelve rows in a fixed order, Zoom first (`PageMenuRow`). An adjustment (Zoom, Reader, Dark,
 //  Block Ads, Request Desktop Website) keeps the menu open with focus on it; the other rows close
 //  it (`MenuBehavior`). It opens on Zoom, or on the button last adjusted on this page in the last
 //  five minutes (`MenuFocusMemory`). Dark and Pointer Mode open their choices in place, as a system
@@ -54,6 +54,10 @@ struct PageMenuState {
     var requestsDesktop: Bool
     /// The Pointer Mode the site's pages get: its own, else what Default gives.
     var pointer: PointerMode
+    /// The lens beside the pointer is on in this tab (C6), and whether it can be: not under
+    /// VoiceOver, where nobody aims the pointer.
+    var isMagnifying = false
+    var canMagnify = true
     /// What the page offers right now, above Zoom (`PageOffer`): the site's Skip Intro and Next
     /// Episode, a stopped redirect, Open in YouTube, Open in Infuse.
     var offers: [PageOfferRow] = []
@@ -260,7 +264,7 @@ struct PageMenuView: View {
     }
 
     @ViewBuilder private var pageRows: some View {
-        // What the page offers comes first, over the eleven rows, which keep their order under it.
+        // What the page offers comes first, over the twelve rows, which keep their order under it.
         if !state.offers.isEmpty {
             ForEach(state.offers, id: \.offer) { row in
                 offerRow(row)
@@ -308,6 +312,7 @@ struct PageMenuView: View {
             isEnabled: state.siteBlocking != nil)
         row(.siteRequestDesktop, "Request Desktop Website", "desktopcomputer", isOn: state.requestsDesktop)
         submenuRow(.pointerMode, "Pointer Mode", "cursorarrow.rays", value: state.pointer.localizedName)
+        row(.magnifier, "Magnifier", "plus.magnifyingglass", isOn: state.isMagnifying, isEnabled: state.canMagnify)
         divider
         row(.siteSettings, "Website Settings", "gearshape", disclosure: true)
     }

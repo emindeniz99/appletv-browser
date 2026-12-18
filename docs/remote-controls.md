@@ -115,7 +115,7 @@ outside a page are worked out from the single press, not watched.
 | **Select press** | Smart focus: clicks the highlighted element (`activateLink`); with no highlight, shows it. After a click that changed the page, the highlight follows to what the page put there (`followSelect`: what took the clicked element's place, the field the page focused, or what lies under the click), so the next Select acts on it; one it moved less than 0.5 s ago is left as it is ([`engine.md`](engine.md#smart-focus)). Pointer: click at the pointer; with Hide Pointer When Idle on, the press after the pointer faded only shows it again ([Pointer auto-hide](#pointer-auto-hide)). Keyboard (a site's Pointer Mode): Enter for the page, no pointer ([Keyboard mode](#keyboard-mode)). Either way it reloads a stopped page and hides the picked element while picking. Where When You Start a Video is Open the Native Player, Select on a paused video or its Play button whose address the player can open opens the native player at once and the page gets no click; a video the click starts opens when it starts, the film after an ad included ([`engine.md`](engine.md#video)) | Drop (BVC:738) | Activates the focused control | Activates the focused row | Activates the focused item; a carried tile: drops it (`TileCarry`) | Opens the tab | Activates the row; a Settings choice opens its list; a carried tile in Bookmarks: drops it | System keyboard key or result row (a Favorites tile before anything is typed; Find on This Page) | AVKit | As Cursor |
 | **Select double** | Two clicks, the second with `detail` 2 and a `dblclick` (BVC:1298) | Drop, then a click | Two activations | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
 | **Select hold** | Over an http or https link (the highlighted one, or the one under the pointer): the link menu, Open in New Tab and the rest, its last row the switch below; with the pointer, a move while Select is down grabs a draggable thing around the link instead ([Link actions](#link-actions)). Elsewhere, smart focus switches this page to the pointer, with a toast ("Pointer", or "Click Only"); the pointer grabs a draggable thing, else returns this page to smart focus, no toast (`HeldSelect`, `switchPage`). Keyboard: switches this page to the pointer, the way out of it. A new page forgets it | Drop (BVC:758) | Back or Forward: Tab History. New Tab: New Private Tab, Reopen Closed Tab. All Tabs: New Private Tab, Close This Tab, Close Other Tabs (TB; the menu opens on its first row, so the safe one comes first). Sidebar row: Close Tab, Close Other Tabs, Move, Add Bookmark, Save for Later, Show All Tabs | Free | Continue Watching card: Remove (`WatchCard`); Favorites tile: Move and Remove from Start Page (`StartPageView`, `TileCarry`); Save for Later cell: Mark as Read and Remove from Save for Later (`StartPageView`); elsewhere free | Card: the held menu, Close Tab first, then Close Other Tabs, Add Bookmark and Save for Later (Lib; the first time All Tabs opens a hint says so) | Bookmarks: Start Page, Move and Delete (Lib, `TileCarry`); Save for Later: Mark as Read or Mark as Unread, and Delete (`SavedForLaterView`); History: Delete (Lib:309); Tab History: Open in New Tab (`TabHistoryView`); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | Over a playing video with the transport bar hidden: 2× while held, a "2×" badge in the top corner, the speed before at the release ([In the native player](#in-the-native-player)); else AVKit | As Cursor |
-| **Back press** | Go back; on a tab's first page the tab that opened it, else the toolbar, and a Back right after leaves the app (`BackPress`); stops the picker (BVC:878). Acts when the button goes down | Drop (BVC:890) | Collapses it, focus to the page; when Back on a first page raised it, tvOS leaves the app (`BackPress`). In the sidebar: closes it, back to what opened it: the Sidebar button (pressed, or Left from it), the page with the toolbar down (Left at its edge), the tile (Left from it), the address (Play/Pause) (focus audit, 2026-11-16; `SidebarOpener`); a row being moved is dropped where it is first | Closes it, focus to the toolbar control that opened it; Pointer Mode's choices go back to the rows first (PM) | Back to the tab's page if it has one (left by Siri's start page or the phone's Home); else the tab that opened it, else closes to the tab used before, else tvOS leaves the app (`BackPress`); a carried tile: drops it where it is, nothing else | Closes it (Lib) | Closes it (Comp:283, Set:40); a carried tile in Bookmarks: drops it where it is | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page; ends a page's element full screen (BVC:890) |
+| **Back press** | Go back; on a tab's first page the tab that opened it, else the toolbar, and a Back right after leaves the app (`BackPress`); stops the picker (BVC:878); closes the Magnifier's lens first while it shows ([Magnifier](#magnifier)). Acts when the button goes down | Drop (BVC:890) | Collapses it, focus to the page; when Back on a first page raised it, tvOS leaves the app (`BackPress`). In the sidebar: closes it, back to what opened it: the Sidebar button (pressed, or Left from it), the page with the toolbar down (Left at its edge), the tile (Left from it), the address (Play/Pause) (focus audit, 2026-11-16; `SidebarOpener`); a row being moved is dropped where it is first | Closes it, focus to the toolbar control that opened it; Pointer Mode's choices go back to the rows first (PM) | Back to the tab's page if it has one (left by Siri's start page or the phone's Home); else the tab that opened it, else closes to the tab used before, else tvOS leaves the app (`BackPress`); a carried tile: drops it where it is, nothing else | Closes it (Lib) | Closes it (Comp:283, Set:40); a carried tile in Bookmarks: drops it where it is | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page; ends a page's element full screen (BVC:890) |
 | **Back double** | Two Backs: each acts at once | Two Backs | Collapses it, then Back on the page | Closes it, then collapses the toolbar | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
 | **Play/Pause press** | The toolbar, focus on the address (`ToolbarMachine`) | The toolbar; drops the grab | The sidebar beside it, focus on the current tab's row; from the sidebar, the page: the cycle's end (stage 6b) | Closes it (PM) | Focus to the toolbar's address, and from it back to the shelves; over a card or a tile too: Continue Watching's Remove moved to held Select (stage 3, 2026-11-14) | Returns to the page: closes the screen and closes no card (owner, 2026-11-13; Lib) | Tab History: returns to the page, as everywhere (owner, 2026-11-14; before, it opened the focused page in a new tab, which is held Select now). Remote Controls Guide: closes it, back to Settings > Siri Remote, as if it were not there (owner, 2026-11-12; `handlePlayPause`); Settings takes no Play/Pause. Free in the others | Free (unverified what the system keyboard does) | AVKit: play or pause | The toolbar |
@@ -294,6 +294,10 @@ page (the page's own double click), and the Siri, TV and volume buttons
 Taken on 2026-11-07: **Play/Pause double on a page** switches the touch
 surface between Move Pointer and Click Only.
 
+None of these is a hold on a page with the pointer, which is where the
+Magnifier (C6) needed one: a held Select, a held Play/Pause and a held Back
+are all taken there, so the page menu turns it on ([Magnifier](#magnifier)).
+
 ## The touch surface switch
 
 Owner's request: switch Settings > Siri Remote > Touch Surface without
@@ -410,6 +414,32 @@ web app, a game) that reads the keyboard and ignores the pointer.
 - **Under VoiceOver** the page is in smart focus, as for every Pointer Mode.
 - **Over a full-screen video** the arrows stay keys: the site's own player
   takes them, not the browser's 10 s skip.
+
+## Magnifier
+
+Built 2026-12-18 (candidate C6), after tvOSofaBrowse, whose held Select
+opens a lens at half pointer speed. Here every hold on a page was taken
+([Free slots](#free-slots)), so the page menu's Magnifier row turns it on
+and off ([`c06-magnifier.md`](roadmap/candidates/c06-magnifier.md)).
+
+- **What it shows:** a lens 480 by 300 points beside the pointer, with the
+  page around the pointer at 2×, and a ring in its middle where Select
+  clicks (`Magnifier`, `MagnifierView`). The page keeps its zoom.
+- **Where it sits:** above the area it shows, or below it near the top of
+  the screen, centred on the pointer and inside the safe area. It never
+  covers that area, so the target stays in view beside its enlargement.
+- **What changes while it shows:** the pointer moves at half speed (a
+  swipe, the arrows' step and glide, the phone's touchpad); Snap to Links
+  waits, and Hide Pointer When Idle does not fade the pointer. Select,
+  Tap to Click and the phone's Select click at the pointer as always.
+- **What ends it:** Back (before anything else Back would do), the page
+  menu's row again, another tab, and the page leaving the pointer (a held
+  Select back to smart focus, or a new page that forgets the hold). The
+  toolbar, the page menu, a panel or Drag mode hide it until they close.
+- **Smart focus and Keyboard:** Magnifier switches the page to the pointer
+  for this page, as a held Select does, and the lens follows the pointer.
+  Under VoiceOver the row is dimmed: the page is in smart focus and nobody
+  aims the pointer.
 
 ## Link actions
 

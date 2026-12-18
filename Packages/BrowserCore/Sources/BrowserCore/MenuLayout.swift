@@ -66,6 +66,9 @@ public enum PageMenuRow: String, CaseIterable, Sendable {
     case requestDesktop
     /// Pointer Mode for this site: Smart Focus, Pointer or Clicks Only.
     case pointerMode
+    /// The lens beside the pointer, on or off (C6, `Magnifier`). Under Pointer Mode: both are
+    /// about the pointer.
+    case magnifier
     /// The full panel: pop-ups, autoplay, JavaScript, the player, site data and the rest.
     case websiteSettings
 
@@ -86,13 +89,14 @@ public enum PageMenuRow: String, CaseIterable, Sendable {
         case .blockAds: [.toggleSiteBlocking]
         case .requestDesktop: [.siteRequestDesktop]
         case .pointerMode: PointerMode.allCases.map(BrowserAction.sitePointerMode)
+        case .magnifier: [.magnifier]
         case .websiteSettings: [.siteSettings]
         }
     }
 }
 
 public enum PageMenu {
-    /// The rows shown, in order: on a page the eleven, and while Reader shows Read Aloud under
+    /// The rows shown, in order: on a page the twelve, and while Reader shows Read Aloud under
     /// Reader and Theme in Dark's place. Everything else keeps its place, so a row is found where
     /// it always is; Hide Distracting Items, Clear Overlays and Find are dimmed there, since they
     /// act on the page under the reader.

@@ -2479,11 +2479,12 @@ survives a relaunch (`FocusTransitions`).
 ### The page menu
 
 The page menu (design stage 5; DESIGN.md, The page menu) holds what can
-be changed about the page on screen and its site, in eleven rows: Zoom
+be changed about the page on screen and its site, in twelve rows: Zoom
 (smaller, the level, larger), Show or Hide Reader ([Reader](#reader)), Dark, Hide Distracting
 Items (Show Hidden Items once the site has some), Clear Overlays, Find on
 Page, Top and Bottom, Block Ads on This Site (with the page's blocked
-count), Request Desktop Website, Pointer Mode and Website Settings
+count), Request Desktop Website, Pointer Mode, Magnifier
+([`remote-controls.md`](remote-controls.md#magnifier)) and Website Settings
 ([This Site](#this-site)). The rows and their order are `PageMenuRow`
 in BrowserCore; `PageMenuView` draws them. It hangs from the toolbar: the
 page menu control at the address field's leading end opens it

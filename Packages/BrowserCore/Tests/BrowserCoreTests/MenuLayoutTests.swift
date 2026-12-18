@@ -31,7 +31,7 @@ import Testing
     }
 }
 
-/// The page menu (DESIGN.md, The page menu): eleven rows in a fixed order, Zoom first. Rows 1, 2, 8
+/// The page menu (DESIGN.md, The page menu): twelve rows in a fixed order, Zoom first. Rows 1, 2, 8
 /// and 9 adjust the page and keep the menu open; the rest go somewhere and close it. Dark and Pointer
 /// Mode open their choices, and a choice closes the menu.
 @Suite struct PageMenuTests {
@@ -40,8 +40,10 @@ import Testing
         #expect(
             PageMenuRow.allCases == [
                 .zoom, .reader, .readAloud, .dark, .readerTheme, .hideItems, .clearOverlays, .find, .topAndBottom,
-                .blockAds, .requestDesktop, .pointerMode, .websiteSettings,
+                .blockAds, .requestDesktop, .pointerMode, .magnifier, .websiteSettings,
             ])
+        #expect(PageMenuRow.magnifier.actions() == [.magnifier])
+        #expect(PageMenu.rows(inReader: false).contains(.magnifier), "the lens is offered on a page")
         #expect(PageMenuRow.zoom.actions() == [.zoomOut, .zoomReset, .zoomIn])
         #expect(PageMenuRow.topAndBottom.actions() == [.scrollToTop, .scrollToBottom])
     }

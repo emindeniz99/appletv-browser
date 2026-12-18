@@ -288,6 +288,15 @@ final class BrowserViewController: UIViewController {
     /// Hide Pointer When Idle (C3): when the pointer fades, and whether it has.
     private var pointerIdle = PointerIdle(
         now: CACurrentMediaTime(), wait: TestMode.pointerIdleSeconds ?? PointerIdle.delay)
+    /// The page menu's Magnifier (C6): the lens beside the pointer, and the tab it was turned on
+    /// in, nil while it is off. It shows only over that tab's page with the pointer.
+    private let magnifier = MagnifierView()
+    private weak var magnifierTab: BrowserTab?
+    /// The lens is taken again when the pointer moves, and at least every `magnifierRefresh`
+    /// seconds for what moves on the page under a still pointer.
+    private var magnifierNeedsRefresh = false
+    private var lastMagnifierRefresh: CFTimeInterval = 0
+    private static let magnifierRefresh: CFTimeInterval = 0.1
     private var isClickInFlight = false
     /// Arrow buttons held down while they move the pointer, when the hold began, and how far
     /// the pointer has gone since (`PointerKeys`).
@@ -452,6 +461,7 @@ final class BrowserViewController: UIViewController {
         view.addSubview(linkRing)
         findRing.accessibilityIdentifier = "find.match"
         view.addSubview(findRing)
+        view.addSubview(magnifier)
 
         pill.translatesAutoresizingMaskIntoConstraints = false
         pill.alpha = 0
@@ -566,6 +576,7 @@ final class BrowserViewController: UIViewController {
                 self?.cursor.accentColor = theme.uiColor
                 self?.linkRing.accentColor = theme.uiColor
                 self?.findRing.accentColor = theme.uiColor
+                self?.magnifier.accentColor = theme.uiColor
                 // The paragraph Read Aloud marks is washed in the accent.
                 for tab in self?.tabManager.tabs ?? [] { tab.restyleReader() }
             })
@@ -2052,6 +2063,11 @@ final class BrowserViewController: UIViewController {
             toast.show(String(localized: "Hide an Element stopped"))
             return true
         }
+        // The lens is the last thing turned on over the page: Back ends it before going anywhere.
+        if magnifierTab === tab, !magnifier.isHidden {
+            endMagnifier("Back")
+            return true
+        }
         if let webView = tab.webView, webView.fullscreenState != 0 {
             webView.exitFullscreen()
             return true
@@ -3057,7 +3073,10 @@ final class BrowserViewController: UIViewController {
         moveCursor(by: delta)
     }
 
-    func moveCursor(by delta: CGPoint) {
+    func moveCursor(by move: CGPoint) {
+        // Half speed while the lens shows (`Magnifier.speed`): the thumb, the arrows, the phone.
+        let delta = magnifierTab != nil ? Magnifier.slowed(move) : move
+        if magnifierTab != nil { magnifierNeedsRefresh = true }
         let bounds = view.bounds
         var point = cursor.hotspot
         point.x = max(bounds.minX + 4, min(bounds.maxX - 4, point.x + delta.x))
@@ -3289,6 +3308,7 @@ final class BrowserViewController: UIViewController {
         repeatHeldKey(at: link.timestamp)
         repeatHeldVideoSkip(at: link.timestamp)
         restPointerIfIdle(at: link.timestamp)
+        updateMagnifier(at: link.timestamp)
         guard presentedViewController == nil, !isPageCovered else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
@@ -3331,7 +3351,9 @@ final class BrowserViewController: UIViewController {
 
         // Snap to Links, once the pointer has come to rest after the user moved it.
         let now = link.timestamp
-        if mode == .normal, !isSmartFocus, !isKeyMode, settings.snapToLinks, !hasLookedForSnap, !isTouching,
+        // Not while the lens shows: the viewer aims at a target smaller than the snap's reach.
+        if mode == .normal, !isSmartFocus, !isKeyMode, settings.snapToLinks, magnifierTab == nil, !hasLookedForSnap,
+            !isTouching,
             heldArrows.isEmpty,
             !pointerFreeze.isFrozen(at: now),
             snapTask == nil, now - lastPointerMove > PointerMagnet.restDelay
@@ -3357,11 +3379,83 @@ final class BrowserViewController: UIViewController {
         let canHide =
             settings.hideIdlePointer && mode == .normal && (pageMode == .pointer || pageMode == .clicksOnly)
             && presentedViewController == nil && !isPageCovered && !isToolbarRaisedOverPage && !isSelectHeldDown
-            && heldArrows.isEmpty
+            && heldArrows.isEmpty && magnifierTab == nil
         if pointerIdle.tick(at: now, canHide: canHide) {
             Diagnostics.log(.input, "The pointer faded after \(pointerIdle.wait.formatted()) s without a move")
         }
         cursor.isResting = pointerIdle.isHidden
+    }
+
+    // MARK: Magnifier
+
+    /// The page menu's Magnifier (C6): on, it shows the lens beside the pointer and the pointer
+    /// moves at half speed; off, both end. A page in smart focus or Keyboard switches to the
+    /// pointer for this page, as a held Select does: the lens follows the pointer. The menu closed
+    /// onto the toolbar; the page takes focus, so the lens shows at once.
+    private func toggleMagnifier(in tab: BrowserTab) {
+        pageChosen()
+        if magnifierTab === tab {
+            endMagnifier("the page menu")
+            return
+        }
+        guard !UIAccessibility.isVoiceOverRunning, tab.webView != nil else { return }
+        if pageMode != .pointer, pageMode != .clicksOnly { switchPage(tab, to: .pointer) }
+        magnifierTab = tab
+        magnifierNeedsRefresh = true
+        hasLookedForSnap = true
+        snapTask?.cancel()
+        snapTask = nil
+        if pointerIdle.moved(at: CACurrentMediaTime()) { cursor.isResting = false }
+        Diagnostics.log(.input, "Magnifier on")
+        toast.show(
+            String(
+                localized: "Magnifier on. Press Back to close it.",
+                comment: "Toast when the page menu's Magnifier shows the lens beside the pointer"))
+    }
+
+    private func endMagnifier(_ why: String) {
+        guard magnifierTab != nil else { return }
+        magnifierTab = nil
+        magnifier.hide()
+        Diagnostics.log(.input, "Magnifier off (\(why)): \(magnifier.takeSummary())")
+    }
+
+    /// Each frame: the lens beside the pointer while it may show (the page with the pointer, nothing
+    /// over it, not dragging); hidden, and kept on, while something covers the page. It ends when its
+    /// tab is no longer shown or the page leaves the pointer (a held Select back to smart focus, a
+    /// new page that forgets the switch).
+    private func updateMagnifier(at now: CFTimeInterval) {
+        guard let tab = magnifierTab else {
+            // Its tab closed: the reference let go without `endMagnifier`.
+            if !magnifier.isHidden { magnifier.hide() }
+            return
+        }
+        guard tab === currentTab else {
+            endMagnifier("another tab")
+            return
+        }
+        guard pageMode == .pointer || pageMode == .clicksOnly else {
+            endMagnifier("the page left the pointer")
+            return
+        }
+        guard mode == .normal, presentedViewController == nil, !isPageCovered, !isToolbarRaisedOverPage,
+            !cursor.isHidden, let webView = tab.webView
+        else {
+            if !magnifier.isHidden { magnifier.hide() }
+            magnifierNeedsRefresh = true
+            return
+        }
+        guard magnifierNeedsRefresh || now - lastMagnifierRefresh >= Self.magnifierRefresh else { return }
+        magnifierNeedsRefresh = false
+        lastMagnifierRefresh = now
+        let pointer = cursor.hotspot
+        let safe = view.bounds.insetBy(dx: SpacingToken.safeSide.value, dy: SpacingToken.safeTop.value)
+        let area = Magnifier.source(around: pointer)
+        let topLeft = convert(area.origin, from: view, to: webView)
+        let bottomRight = convert(CGPoint(x: area.maxX, y: area.maxY), from: view, to: webView)
+        magnifier.show(
+            CGRect(x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y),
+            of: webView, at: Magnifier.lens(for: pointer, in: safe))
     }
 
     // MARK: Page interaction
@@ -4278,6 +4372,8 @@ final class BrowserViewController: UIViewController {
                 ? nil : !ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
             requestsDesktop: agent == .desktop,
             pointer: model?.pointer ?? settings.pointerMode,
+            isMagnifying: magnifierTab === tab,
+            canMagnify: !UIAccessibility.isVoiceOverRunning && tab.webView != nil,
             offers: tab.document == nil ? pageOfferRows(for: tab) : [],
             isDocument: tab.document != nil)
     }
@@ -4747,6 +4843,8 @@ final class BrowserViewController: UIViewController {
             reloadForSiteChange(tab)
         case .sitePointerMode(let mode):
             chooseSitePointer(mode, in: tab)
+        case .magnifier:
+            toggleMagnifier(in: tab)
         case .offer(let offer):
             runOffer(offer, in: tab)
         case .tabHistory:
