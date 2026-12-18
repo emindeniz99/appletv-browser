@@ -558,7 +558,8 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
   for every window, a subframe's window without a click gets the toast
   too; before 2026-11-21 WebKit dropped it unseen.
 - Tabs have no limit, and none closes by itself. New Tab and an honoured
-  window open a new tab; an `appletvbrowser://open` link does too, unless
+  window open a new tab; an `appletvbrowser://open` or `search` link does
+  too ([README](../README.md#links-into-the-app)), unless
   the current normal tab shows the start page, which then loads it. Close
   All in the Tabs screen clears them. At most four tabs keep a live engine
   (`LiveEngines`); a memory warning suspends the others and drops their
