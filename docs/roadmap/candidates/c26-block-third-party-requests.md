@@ -88,4 +88,4 @@ site is never added. Whatever it misses shows under Hosts after the
 reload, with a switch for each, so one press lets it through.
 
 Checked only in the simulator; the TV's compile times are device
-checklist item 102.
+checklist item 104.

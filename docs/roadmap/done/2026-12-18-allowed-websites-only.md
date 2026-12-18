@@ -60,7 +60,7 @@ their own PIN could change the list; the owner's PIN now comes first.
 
 Not checked: the phone's PIN round trip asking for the owner's PIN (it
 calls the same `AllowedSitesGate`, untested from the phone), and anything
-on the Apple TV (device checklist 103).
+on the Apple TV (device checklist 105).
 
 Commits:
 

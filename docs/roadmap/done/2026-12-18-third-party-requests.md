@@ -50,7 +50,7 @@ a fourth list costs.
 - `mise run lint` and a Debug `build:sim`.
 
 Not checked: the Hosts row and the preset's inferred hosts by hand on a
-real video site, and anything on the Apple TV (device checklist 102).
+real video site, and anything on the Apple TV (device checklist 104).
 
 Commits:
 

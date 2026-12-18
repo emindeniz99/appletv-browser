@@ -1242,7 +1242,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the page menu while the ad plays. Note whether the film is the
        first row, how long the sheet takes, and whether the film plays
        from its start.
-102. **Third-Party Requests** (2026-12-18, simulator only; about fifteen
+104. **Third-Party Requests** (2026-12-18, simulator only; about fifteen
      minutes; [engine.md](engine.md#third-party-requests)). Launch once
      with `-WBThirdPartyProbe YES` after the block lists are ready.
      a. The log's `Third-party probe:` lines give the compile time of one
@@ -1260,7 +1260,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         video: note the hosts it added, whether the video plays after the
         reload, and what Hosts lists as blocked. Note the site in private
         notes, not here.
-103. **Allowed Websites Only** (2026-12-18, simulator only; about ten
+105. **Allowed Websites Only** (2026-12-18, simulator only; about ten
      minutes; [engine.md](engine.md#allowed-websites)). In a test profile
      with a PIN, with a PIN on the owner profile too.
      a. Settings > Privacy: add `example.com` to Allowed Websites, turn the
