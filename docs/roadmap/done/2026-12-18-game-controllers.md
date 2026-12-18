@@ -28,7 +28,7 @@ mapping is in [`remote-controls.md`](../../remote-controls.md#game-controllers).
   and squared response, pointer and scroll speeds, Keyboard mode's steps
   and repeat, each button acting once on press, the trigger threshold, the
   drop rules, page ownership, the test script, the tab neighbours.
-- `GameControllerTests` in the tvOS 27.2 simulator on test page 53
+- `GameControllerTests` in the tvOS 27.2 simulator on test page 54
   (`/gamepad`) with a made-up controller (`-WBTestGamepad`): the stick
   moves the pointer onto a button away from the middle and Select clicks
   it; on `?poll=1` the stick leaves the pointer still.

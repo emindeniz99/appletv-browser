@@ -1447,7 +1447,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      made-up controller; about fifteen minutes;
      [remote-controls.md](remote-controls.md#game-controllers)). Pair an
      Xbox or DualSense controller with the TV (Settings > Remotes and
-     Devices). Then open test page 53 (`/gamepad`).
+     Devices). Then open test page 54 (`/gamepad`).
      a. The left stick moves the pointer, slowly at a small push, fast
         at a full one; a released stick leaves it still, also after a
         minute (no drift). The right stick scrolls a long page.
@@ -1469,7 +1469,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      a. Connect it with the app open. The log says `Game controller
         connected` and whether WebKit's own path is `open` or `closed`;
         expected `closed`.
-     b. Test page 53 with `?poll=1`: after a press of A it lists one pad,
+     b. Test page 54 with `?poll=1`: after a press of A it lists one pad,
         `mapping` standard, named after the controller; the axes follow
         both sticks. The stick leaves the pointer where it was, and B
         stays on the page.
