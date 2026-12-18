@@ -14,6 +14,14 @@ a newer platform feature counts in a candidate's favour. Effort: S is about
 2 to 4 agent-hours, M about 6 to 12, L more. "TV" means the work can only be
 finished with a check on the Apple TV.
 
+## Update, 2026-12-18
+
+The whole top ten, and C48 from the table below, shipped in
+[0.8.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.8.0)
+on 2026-12-18; their rows are in [Done](#done-overtaken-or-waiting). Each
+still has a device checklist item for the Apple TV. The next batch starts
+at rank 12 of [Everything else](#everything-else-in-ranked-order).
+
 ## Top 10
 
 1. **C14, subtitles from page players** (the part not built). Read the
@@ -132,6 +140,15 @@ These need no decision. Each has its evidence.
 | C19 | done | [seeking](../roadmap/done/2026-11-15-seeking.md) |
 | C21 | done as far as it goes: Infuse; VLC for Apple TV has no play link | [video site pack](../roadmap/done/2026-11-15-video-site-pack.md) |
 | C24 | done on 2026-12-18 (Visit This Website Anyway); TV check open | [certificate exception](../roadmap/done/2026-12-18-certificate-visit-anyway.md) |
+| C3 | done on 2026-12-18; TV check open | [pointer auto-hide](../roadmap/done/2026-12-18-pointer-auto-hide.md) |
+| C7 | done on 2026-12-18; TV check open | [keyboard mode](../roadmap/done/2026-12-18-keyboard-mode.md) |
+| C14, C23 | done on 2026-12-18; TV check open | [frame player captions and skip](../roadmap/done/2026-12-18-frame-player-captions-and-skip.md) |
+| C20 | done on 2026-12-18 (Video Streams); TV check open | [video streams](../roadmap/done/2026-12-18-video-streams.md) |
+| C22 | done on 2026-12-18; TV check open | [why a video stays, Play Stream Address](../roadmap/done/2026-12-18-say-why-video-stays-play-stream-address.md) |
+| C26 | done on 2026-12-18; TV check open | [third-party requests](../roadmap/done/2026-12-18-third-party-requests.md) |
+| C35 | done on 2026-12-18 | [address completion](../roadmap/done/2026-12-18-address-completion.md) |
+| C36 | done on 2026-12-18; TV check open | [allowed websites only](../roadmap/done/2026-12-18-allowed-websites-only.md) |
+| C48 | done on 2026-12-18 | [diagnostics extras](../roadmap/done/2026-12-18-diagnostics-extras.md) |
 | C25 | done | [blocked page](../roadmap/done/2026-11-15-blocked-page.md), `ae0a617` |
 | C27 | done (Let Clicks Through) | [playback hardening](../roadmap/done/2026-11-09-playback-hardening.md) |
 | C28, C29 | done | [idle tabs and crash reloads](../roadmap/done/2026-11-15-idle-tabs-crash-reloads.md) |
