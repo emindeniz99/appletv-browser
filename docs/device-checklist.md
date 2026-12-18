@@ -1168,6 +1168,23 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the address log's segments around them (by name, no host).
     c. Turn Check Video Streams off and repeat b. A freeze here leaves no
        guard line: note it as AVFoundation's own.
+96. **Visit This Website Anyway** (2026-12-18, simulator only; about ten
+    minutes; [engine.md](engine.md#visit-this-website-anyway)). Start the
+    test server on the Mac (its self-signed port is one above the http
+    one). Never use a real device of the home network for this.
+    a. In a normal tab, open `https://<mac-lan-ip>:<https-port>/cert-visit`.
+       "This Connection Is Not Secure" shows with Go Back focused and
+       Show Details. Show Details, then Visit This Website Anyway (Go Back
+       focused again): the page opens and reads "Reported.", and the
+       toolbar shows the warning sign with Not Secure. Note whether the
+       Siri Remote's clickpad makes either press easy to make by mistake.
+    b. The same address in a private tab: Go Back only.
+    c. Settings > Privacy > Clear History & Website Data, then reload the
+       page in the normal tab: the screen asks again (the app ends
+       WebKit's network process for this). Note it if the page loads
+       instead.
+    d. Quit the app from the app switcher and open the address again: the
+       screen asks again.
 
 ## Results
 
