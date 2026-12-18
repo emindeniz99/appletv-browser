@@ -1657,6 +1657,13 @@ enum PageScripts {
     static let readability = bundledScript("Readability")
     static let readerable = bundledScript("Readability-readerable")
 
+    /// The JSON and text viewer (Browser/Resources/TextViewer) and its look, read once
+    /// (`TextViewer`, `BrowserTab.showTextViewer`).
+    static let textViewer = bundledScript("text-viewer")
+    static let textViewerStyle = Bundle.main.url(forResource: "text-viewer", withExtension: "css").flatMap {
+        try? String(contentsOf: $0, encoding: .utf8)
+    }
+
     private static func bundledScript(_ name: String) -> String? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "js") else { return nil }
         return try? String(contentsOf: url, encoding: .utf8)

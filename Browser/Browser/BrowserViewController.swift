@@ -6305,6 +6305,15 @@ extension BrowserViewController: BrowserTabDelegate {
         nativePlayerLateSubtitles?(video)
     }
 
+    /// The viewer drew the page after its load: the highlight placed then goes, and smart focus
+    /// places it again on what is there now.
+    func tabDidRedrawPage(_ tab: BrowserTab) {
+        guard tab === currentTab else { return }
+        clearLinkFocus()
+        needsFirstHighlight = true
+        syncContent()
+    }
+
     /// A new page starts in its site's Pointer Mode, or the profile's (smart focus unless
     /// changed): the old page's highlight goes, and once the page has loaded
     /// smart focus puts the highlight on it (`syncContent`). Drag mode is left alone: something

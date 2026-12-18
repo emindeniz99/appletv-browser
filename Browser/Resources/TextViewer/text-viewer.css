@@ -1,0 +1,45 @@
+/* The JSON and text viewer's look (text-viewer.js; docs/engine.md, JSON and text). BrowserTab
+   gives it to the document as a user style sheet, which a page's Content-Security-Policy cannot
+   refuse. Sizes are CSS pixels, so the page zoom scales them as it scales any page. */
+
+html.jv-on { color-scheme: light dark; }
+html.jv-on body { margin: 0; padding: 16px 32px 48px; }
+html.jv-on [hidden] { display: none !important; }
+
+html.jv-on .jv-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+html.jv-on .jv-mode, html.jv-on .jv-more {
+  font: 15px -apple-system, system-ui, sans-serif; padding: 6px 14px; border-radius: 8px;
+  border: 1px solid #8884; background: #8881; color: inherit; -webkit-appearance: none; appearance: none;
+}
+/* Bold too, so the open view shows without its colour. */
+html.jv-on .jv-mode[aria-pressed="true"] { background: #0a64d6; border-color: #0a64d6; color: #fff; font-weight: 700; }
+html.jv-on .jv-more { margin: 4px 0 4px 20px; }
+
+html.jv-on .jv-tree, html.jv-on .jv-pretty, html.jv-on .jv-raw {
+  font: 15px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
+}
+html.jv-on .jv-tree summary, html.jv-on .jv-leaf { padding: 1px 4px; border-radius: 4px; }
+html.jv-on .jv-tree summary { cursor: pointer; }
+html.jv-on .jv-leaf { padding-left: 20px; }
+html.jv-on .jv-kids { margin-left: 20px; border-left: 1px solid #8883; padding-left: 4px; }
+html.jv-on .jv-key { color: #6b3fa0; }
+html.jv-on .jv-sum, html.jv-on .jv-null { color: #777; }
+html.jv-on .jv-string { color: #116329; }
+html.jv-on .jv-number { color: #0a52b0; }
+html.jv-on .jv-boolean { color: #a3320b; }
+@media (prefers-color-scheme: dark) {
+  html.jv-on .jv-key { color: #c9a2f5; }
+  html.jv-on .jv-sum, html.jv-on .jv-null { color: #999; }
+  html.jv-on .jv-string { color: #8fd694; }
+  html.jv-on .jv-number { color: #8ab8ff; }
+  html.jv-on .jv-boolean { color: #ffa77a; }
+}
+
+html.jv-on .jv-note { font: 15px -apple-system, system-ui, sans-serif; color: #777; margin: 0 0 12px; }
+
+/* Plain text, and JSON shown as text: wrapped lines. Prose in the system font, in a column. */
+html.jv-text body > pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
+  font: 15px/1.5 ui-monospace, Menlo, monospace;
+}
+html.jv-prose body > pre { font: 18px/1.6 -apple-system, system-ui, sans-serif; max-width: 46em; }
