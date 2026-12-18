@@ -1217,6 +1217,11 @@ ads:
 `-WBPageProbeDelay <seconds>` waits that long after the load before it
 evaluates the probe, for what a page or a userscript adds later (YouTube's
 player, a script at `document-idle` that waits for an element).
+A UI test's probe takes no single quotes: on the way from
+`XCUIApplication.launchArguments` to the app they are dropped (seen in the
+running app's arguments on 2026-12-18), so `querySelector('.a')` arrives as
+`querySelector(.a)`, a syntax error the log shows as `no value`. Write
+strings with double quotes (`TextViewerTests`).
 
 `-WBTestPrivate YES` is for checks on the owner's TV that must leave nothing
 behind: every `appletvbrowser://open` page opens in a new private tab,
