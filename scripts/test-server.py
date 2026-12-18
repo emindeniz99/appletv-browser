@@ -141,6 +141,7 @@ def index(handler, query):
             ("/embeds", "A YouTube and a Vimeo embed that report play and pause (pausing cross-origin embeds)"),
             ("/codecs", "What the browser's media stack says it plays (canPlayType, Media Source), sent to the log"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
+            ("/stream-choice", "A blob: video after a 90-minute film, a 2-minute trailer and a 30-second pre-roll, for Video Streams"),
             ("/hotlink", "A video in another site's frame whose host wants the frame's origin as Referer (?kind=mp4, ?kind=txt)"),
             ("/signin","Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
@@ -1284,6 +1285,41 @@ def stream(handler, query):
         "x.send(); });</script>"
         "<p>Expect: Play Video plays /hls/master.m3u8 in the native player (the first playlist of the "
         "burst), with this page as Referer.</p>",
+    )
+
+
+# /stream-choice/<name>/: how many times each stream plays the test video's HLS segments through,
+# 30 s each time; the film has a master playlist above its one variant. The ad is a pre-roll at
+# the longest the chooser leaves out (a minute or less), long enough to reach its menu before it ends.
+STREAM_CHOICES = {"film": 180, "trailer": 4, "ad": 1}
+
+
+@route("/stream-choice")
+def stream_choice(handler, query):
+    # Video Streams (C20): like a film site whose player shows an ad before the film. The page
+    # loads the film's master playlist and its variant (an hour and a half), a trailer (two
+    # minutes) and, 4 s later, a 30-second pre-roll; then it plays a file from a blob: address, so
+    # the browser's own pick for Play Video is the newest stream, the ad. Each playlist and each
+    # segment request goes to /test-state "stream-choice" with its stream's name, so a check can
+    # tell which stream the native player played. The page reports `ready` to
+    # /stream-choice/report once it loaded all three.
+    return page(
+        "A film, a trailer and a pre-roll",
+        "<video id=v controls playsinline width=960></video><p id=s>Loading…</p>"
+        "<script>var v = document.getElementById('v'), s = document.getElementById('s'), ready = 0;"
+        "function get(url) { return fetch(url).then(function(r) { return r.text(); }); }"
+        "function report() { s.textContent = 'ready=' + ready; fetch('/stream-choice/report?ready=' + ready); }"
+        "get('/stream-choice/film/master.m3u8').then(function() {"
+        " var x = new XMLHttpRequest(); x.open('GET', '/stream-choice/film/index.m3u8'); x.send(); })"
+        ".then(function() { return get('/stream-choice/trailer/index.m3u8'); })"
+        ".then(function() { return new Promise(function(done) { setTimeout(done, 4000); }); })"
+        ".then(function() { return get('/stream-choice/ad/index.m3u8'); })"
+        ".then(function() { return fetch('/test-ad.mp4'); }).then(function(r) { return r.blob(); })"
+        ".then(function(b) { v.src = URL.createObjectURL(b); ready = 1; report(); });"
+        "setInterval(report, 1000);</script>"
+        "<p>Expect: the page menu offers Video Streams; it lists the film (1:30:00 · 720p) above the trailer "
+        "(2:00) and leaves the pre-roll out. The film picked plays in the native player, where Video Streams "
+        "in the transport bar lists the same two, the film playing now.</p>",
     )
 
 
@@ -7322,6 +7358,11 @@ class Handler(BaseHTTPRequestHandler):
             name = url.path.split("/")[1]
             STATE.setdefault(name, []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
+        if url.path == "/stream-choice/report":
+            STATE["stream-choice-page"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": time.time()}
+            return self.send(204, "")
+        if url.path.startswith("/stream-choice/"):
+            return self.send_stream_choice(url)
         if url.path.startswith("/late-subs/"):
             STATE.setdefault("late-subs", []).append(
                 {"path": url.path, "referer": self.headers.get("Referer") or "", "at": round(time.time(), 2)}
@@ -8396,6 +8437,48 @@ class Handler(BaseHTTPRequestHandler):
             for line in lines
         ]
         return self.send(200, "\n".join(lines) + "\n", hls_type)
+
+    def send_stream_choice(self, url):
+        """/stream-choice/<name>/: the playlists of /stream-choice's streams (STREAM_CHOICES), made of
+        the test video's HLS segments, and those segments, each request kept in /test-state
+        "stream-choice" with the stream's name and what was asked for."""
+        match = re.fullmatch(r"/stream-choice/(film|trailer|ad)/(master\.m3u8|index\.m3u8|seg\d{3}\.ts)", url.path)
+        if not match:
+            return self.send(404, "No such stream.", "text/plain")
+        name, file = match.groups()
+        STATE.setdefault("stream-choice", []).append(
+            {"name": name, "file": file, "session": self.headers.get("X-Playback-Session-Id") or "",
+             "at": str(round(time.time(), 2))}
+        )
+        del STATE["stream-choice"][:-300]
+        if file.endswith(".ts"):
+            return self.send_hls(file)
+        hls_type = "application/vnd.apple.mpegurl"
+        if file == "master.m3u8":
+            if name != "film":
+                return self.send(404, "Only the film has a master playlist.", "text/plain")
+            return self.send(
+                200, "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720\nindex.m3u8\n", hls_type
+            )
+        try:
+            with open(os.path.join(HLS, "index.m3u8")) as f:
+                lines = f.read().splitlines()
+        except OSError:
+            return self.send(404, "No HLS copy; run the server once with ffmpeg on PATH.", "text/plain")
+        segments = [
+            (lines[i + 1], float(line[8:].split(",")[0]))
+            for i, line in enumerate(lines)
+            if line.startswith("#EXTINF:") and i + 1 < len(lines)
+        ]
+        plays = [segments] * STREAM_CHOICES[name]
+        out = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-PLAYLIST-TYPE:VOD",
+               f"#EXT-X-TARGETDURATION:{int(max(length for _, length in segments)) + 1}"]
+        for index, play in enumerate(plays):
+            if index > 0:
+                out.append("#EXT-X-DISCONTINUITY")
+            out += [entry for segment, length in play for entry in (f"#EXTINF:{length:.6f},", segment)]
+        out.append("#EXT-X-ENDLIST")
+        return self.send(200, "\n".join(out) + "\n", hls_type)
 
     def send_live(self, name):
         """A live HLS stream made of the test video's full segments played in a loop: a window of

@@ -22,6 +22,8 @@ public enum PageOffer: Hashable, Sendable {
     case alwaysAllowRedirects
     /// Turns blocking off for the site of the page a block list stopped and loads it (C25).
     case allowBlockedSite
+    /// Video Streams: the streams the page loaded, to pick the film over an ad (`StreamChooser`).
+    case chooseStream
 
     /// A stable name for UI tests and the phone's screen list (`page.offer.<name>`).
     public var identifier: String {
@@ -30,6 +32,7 @@ public enum PageOffer: Hashable, Sendable {
         case .allowRedirect: "offer.allowRedirect"
         case .alwaysAllowRedirects: "offer.alwaysAllowRedirects"
         case .allowBlockedSite: "offer.allowBlockedSite"
+        case .chooseStream: "offer.chooseStream"
         }
     }
 
@@ -42,6 +45,8 @@ public enum PageOffer: Hashable, Sendable {
         case .allowRedirect: 10
         case .alwaysAllowRedirects: 11
         case .allowBlockedSite: 12
+        // Stays while the page does, after the site's own buttons, before the redirect rows.
+        case .chooseStream: 8
         }
     }
 

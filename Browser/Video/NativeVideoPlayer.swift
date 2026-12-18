@@ -190,6 +190,14 @@ final class NativeVideoPlayer: NSObject {
     /// A decoder said it cannot open the video's format: a later try without the loader fails
     /// with a vaguer error ("Operation Stopped"), and the alert still names the format.
     private var formatFailed = false
+    /// Video Streams (C20): set when the page loaded a stream besides the one playing. The
+    /// transport bar's button asks the browser for its chooser, which shows over the player.
+    var onChooseStream: (() -> Void)? {
+        didSet { updateTransportBarMenus() }
+    }
+    /// The viewer chose another of the page's streams: the session ends without handing its time
+    /// back, since the next player takes the page's video at once.
+    private var switchesStream = false
     /// Called with the new delay each time the viewer changes it in the Subtitle Delay menu.
     var onSubtitleDelayChange: ((Double) -> Void)?
     /// Called with a file from the phone once it is added, and with nil once it is removed, to
@@ -854,6 +862,22 @@ final class NativeVideoPlayer: NSObject {
         }
     }
 
+    /// Closes the player for another of the page's streams the viewer chose (Video Streams); `next`
+    /// runs once it is off screen, to open the next player.
+    func closeForAnotherStream(then next: @escaping () -> Void) {
+        Diagnostics.log(.video, "Native player: closed for another stream the viewer chose")
+        switchesStream = true
+        let close = { [weak self] in
+            self?.finish()
+            next()
+        }
+        if let presenting = controller.presentingViewController {
+            presenting.dismiss(animated: true, completion: close)
+        } else {
+            close()
+        }
+    }
+
     /// After a pause of a few seconds, a live stream whose window moved on past the position goes
     /// near its live edge (`MediaSeek.liveResume`): AVFoundation would play on from what it still
     /// holds, behind live for good.
@@ -1101,12 +1125,14 @@ final class NativeVideoPlayer: NSObject {
                 time: time, duration: knownDuration,
                 handbackTime: NativePlayback.handbackTime(nativeTime: time, duration: duration),
                 rate: controller.selectedSpeed?.rate ?? player.defaultRate, isLive: isLive, wasPlaying: wasPlaying,
-                handsBack: session.handsBack, subtitles: chosen.subtitles, audioLanguage: chosen.audio))
+                handsBack: session.handsBack && !switchesStream, subtitles: chosen.subtitles,
+                audioLanguage: chosen.audio))
         onFinish = nil
         onPlayInPage = nil
         onOpenInInfuse = nil
         restoreUserInterface = nil
         onPictureInPictureChange = nil
+        onChooseStream = nil
     }
 }
 
@@ -1350,11 +1376,19 @@ extension NativeVideoPlayer {
         }
     }
 
-    /// The Subtitles and Subtitle Delay menus, for a video with page subtitles; none without. No
-    /// skip buttons: a click on the clickpad's left or right edge already skips 10 s, as in Apple's
-    /// TV app, which has none (owner, 2026-11-16).
+    /// The Subtitles and Subtitle Delay menus, for a video with page subtitles; none without; and
+    /// Video Streams when the page loaded another stream (`onChooseStream`). No skip buttons: a
+    /// click on the clickpad's left or right edge already skips 10 s, as in Apple's TV app, which
+    /// has none (owner, 2026-11-16).
     private func updateTransportBarMenus() {
-        controller.transportBarCustomMenuItems = subtitles.isEmpty ? [] : [subtitleMenu(), subtitleDelayMenu()]
+        var items: [UIMenuElement] = subtitles.isEmpty ? [] : [subtitleMenu(), subtitleDelayMenu()]
+        if onChooseStream != nil {
+            items.append(
+                UIAction(title: String(localized: "Video Streams"), image: UIImage(systemName: "film.stack")) {
+                    [weak self] _ in self?.onChooseStream?()
+                })
+        }
+        controller.transportBarCustomMenuItems = items
     }
 
     /// Where the item stands for `MediaSeek`: its time, its duration (none while indefinite, a

@@ -6597,6 +6597,27 @@ own AVPlayerViewController
   and Check Video Streams' loader follow the same rules as a captured
   stream from the main frame. It opens only with nothing covering the
   browser and no player open ([remote.md](remote.md#play-stream-address)).
+- **Video Streams** (C20, `StreamChooser` in BrowserCore): the streams
+  the page loaded, to pick the film when the browser's own pick (the
+  newest stream) is a pre-roll or a trailer. The page menu offers it
+  above Zoom while the page has two streams AVPlayer can open (DASH
+  never), and the native player's transport bar has it while the page
+  has one besides the stream playing. Both open one system sheet. Before
+  it opens, the browser reads each stream once more through Check Video
+  Streams' loader, with the player's Referer, cookies and agent
+  (`StreamProbe`, at most 12 streams, 4 s in all): its length, and its
+  largest picture from a master playlist's variants or a file's track.
+  Rows go live first, then longest first, then those that did not answer
+  in time. A stream of a minute or less is left out, by When You Start a
+  Video's length for a pre-roll (`NativeOnPlay.shortClip`), unless it
+  plays now. Streams from one host whose lengths differ by under a second
+  are one film (a master and its variants and audio) and get one row,
+  the one the page loaded first. A row reads "1:30:00 · 720p · host" and
+  never shows the address's path or query. A pick from the page plays
+  like Play Video with that stream; a pick in the player closes it
+  without handing the time back to the page and opens the next player,
+  which starts the stream where it stopped before or at its start, not at
+  the page video's time. The log gets the counts only.
 - While a page's video plays, the Apple TV sends the Siri Remote's
   Play/Pause to that video, not to the browser: no press reaches the app
   (`pressesBegan` sees nothing, the hold gesture never begins), and the

@@ -64,12 +64,12 @@ import Testing
     func order() {
         let offers: [PageOffer] = [
             .allowRedirect, .pageControl(.nextEpisode), .allowBlockedSite, .pageControl(.skipIntro),
-            .alwaysAllowRedirects, .pageControl(.skipIntro),
+            .alwaysAllowRedirects, .pageControl(.skipIntro), .chooseStream,
         ]
         #expect(
             PageOffer.ordered(offers) == [
-                .pageControl(.skipIntro), .pageControl(.nextEpisode), .allowRedirect, .alwaysAllowRedirects,
-                .allowBlockedSite,
+                .pageControl(.skipIntro), .pageControl(.nextEpisode), .chooseStream, .allowRedirect,
+                .alwaysAllowRedirects, .allowBlockedSite,
             ])
         // The blocked page's row closes the menu: the address loads under it.
         #expect(BrowserAction.offer(.allowBlockedSite).menuBehavior == .closes)

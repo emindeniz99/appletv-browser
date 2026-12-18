@@ -1465,6 +1465,104 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(waitForReport("skip-controls") { _ in true }?["pressed"], "intro", "Skip Intro was not pressed")
     }
 
+    // MARK: Video Streams (C20)
+
+    /// A film site's page loads the film, a trailer and, last, a pre-roll, and Play Video would
+    /// play the newest stream, the ad. The page menu's Video Streams lists the film first with its
+    /// length and size, then the trailer, and leaves the 30-second pre-roll out; the film picked
+    /// plays in the native player.
+    @MainActor
+    func testVideoStreamsFromThePageMenuPlaysTheFilm() throws {
+        resetState()
+        let app = launch(page: "/stream-choice")
+        XCTAssertNotNil(
+            waitForReport("stream-choice-page", timeout: 15) { $0["ready"] == "1" },
+            "the page did not load its three streams: \(list("stream-choice"))")
+        openPageMenu(app)
+        let offer = app.buttons["page.offer.chooseStream"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 4), "the page menu does not offer Video Streams")
+        moveFocus(app, to: offer)
+        XCUIRemote.shared.press(.select)
+        let film = streamRow(app, "1:30:")
+        XCTAssertTrue(film.waitForExistence(timeout: 8), "Video Streams does not list the film: \(sheetRows(app))")
+        XCTAssertTrue(film.label.contains("720p"), "the film's row does not name its size: \(film.label)")
+        XCTAssertTrue(film.label.contains("127.0.0.1"), "the film's row does not name its host: \(film.label)")
+        XCTAssertFalse(film.label.contains("/"), "a row shows more of the address than its host: \(film.label)")
+        XCTAssertTrue(streamRow(app, "2:0").exists, "Video Streams does not list the trailer")
+        XCTAssertFalse(streamRow(app, "0:").exists, "Video Streams lists the 30-second pre-roll")
+        XCTAssertLessThan(
+            film.frame.minY, streamRow(app, "2:0").frame.minY, "the film is not above the trailer")
+        let picked = Date().timeIntervalSince1970
+        moveFocus(app, to: film)
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player", timeout: 10)
+        XCTAssertNotNil(
+            waitForList("stream-choice", timeout: 15) { entry in
+                entry["name"] == "film" && entry["file"]?.hasSuffix(".ts") == true
+                    && (Double(entry["at"] ?? "") ?? 0) > picked
+            }, "the native player did not play the film: \(list("stream-choice"))")
+        XCTAssertFalse(
+            list("stream-choice").contains { $0["name"] == "ad" && $0["file"]?.hasSuffix(".ts") == true },
+            "the ad's segments were fetched")
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// Play Video on the same page plays the ad, the browser's own pick. Video Streams in the
+    /// transport bar lists it as playing now, with the film above it; the film picked replaces it
+    /// in the native player.
+    @MainActor
+    func testVideoStreamsInThePlayerSwitchesToTheFilm() throws {
+        resetState()
+        let app = launch(page: "/stream-choice")
+        XCTAssertNotNil(
+            waitForReport("stream-choice-page", timeout: 15) { $0["ready"] == "1" },
+            "the page did not load its three streams: \(list("stream-choice"))")
+        openNativePlayer(app)
+        XCTAssertNotNil(
+            waitForList("stream-choice", timeout: 10) { $0["name"] == "ad" && $0["file"]?.hasSuffix(".ts") == true },
+            "Play Video did not play the newest stream, the ad: \(list("stream-choice"))")
+        // Paused, the transport bar stays up while its button is found.
+        XCUIRemote.shared.press(.playPause)
+        Thread.sleep(forTimeInterval: 1.5)
+        let button = app.cells["Video Streams"].firstMatch
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.6)
+        for _ in 0..<4 where !button.hasFocus {
+            XCUIRemote.shared.press(.left)
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(button.hasFocus, "Video Streams is not in the transport bar")
+        XCUIRemote.shared.press(.select)
+        let film = streamRow(app, "1:30:")
+        XCTAssertTrue(
+            film.waitForExistence(timeout: 8), "Video Streams over the player does not list the film: \(sheetRows(app))")
+        let ad = streamRow(app, "0:30")
+        XCTAssertTrue(ad.exists, "the ad playing now is not listed")
+        XCTAssertTrue(ad.label.hasSuffix("Playing now"), "the ad's row does not say it plays now: \(ad.label)")
+        let picked = Date().timeIntervalSince1970
+        moveFocus(app, to: film)
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(
+            waitForList("stream-choice", timeout: 15) { entry in
+                entry["name"] == "film" && entry["file"]?.hasSuffix(".ts") == true
+                    && (Double(entry["at"] ?? "") ?? 0) > picked
+            }, "the native player did not switch to the film: \(list("stream-choice"))")
+        expectFocus(app, notOn: Self.surface, "the native player with the film", timeout: 10)
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// The buttons on screen, from one snapshot, for a failure's message.
+    @MainActor
+    private func sheetRows(_ app: XCUIApplication) -> String {
+        app.debugDescription.split(separator: "\n").filter { $0.contains("Button") }.joined(separator: "\n")
+    }
+
+    /// A row of the open Video Streams sheet whose label starts with `prefix` (its length).
+    @MainActor
+    private func streamRow(_ app: XCUIApplication, _ prefix: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    }
+
     // MARK: Skipping in the native player (C12)
 
     /// The native player skips with AVKit's own click on the clickpad's right edge (Right), as the
