@@ -425,6 +425,39 @@ nonisolated final class PageIsolationTests: XCTestCase {
         }
     }
 
+    /// C44: a userscript among the page's scripts hears full screen through
+    /// `GM_addFullscreenListener`, the page's element full screen from the document's own events
+    /// and the browser's video player from the app, which the page's `fullscreenchange` never
+    /// tells. WB Full Screen Sample reports each change from `/fullscreen?anyclick=1`, where a
+    /// click asks for player 1's full screen: the native player opens over the full-screen page,
+    /// and Back closes both.
+    @MainActor
+    func testAUserscriptHearsThePlayerAndThePageGoFullScreen() throws {
+        XCTAssertNotNil(reports("userscripts/hooks", reset: true), "No test server answers at \(server)")
+        let profile = ["-WBProfile", "5a5a0044"]
+        installUserscript("/userscripts/fullscreen.user.js", extra: profile)
+
+        let app = launch(page: "/fullscreen?anyclick=1", extra: profile)
+        func heard(_ event: String) -> Bool {
+            waitForReport("userscripts/hooks") { $0["kind"] == "fullscreen" && $0["event"] == event } != nil
+        }
+        XCTAssertTrue(heard("started"), "the script did not run on the page")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(heard("player-true"), "the script did not hear the native player open")
+        XCTAssertTrue(heard("page-true"), "the script did not hear the page go full screen")
+        Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(heard("player-false"), "the script did not hear the native player close")
+        XCTAssertTrue(heard("page-false"), "the script did not hear the page leave full screen")
+        let events = (reports("userscripts/hooks") ?? []).filter { $0["kind"] == "fullscreen" }.compactMap {
+            $0["event"]
+        }
+        // Each change once: WebKit's standard and prefixed events make one page change.
+        XCTAssertEqual(events.filter { $0 == "page-true" }.count, 1, "\(events)")
+        XCTAssertEqual(events.filter { $0 == "player-true" }.count, 1, "\(events)")
+        app.terminate()
+    }
+
     /// A page can prepare a frame's window before the frame's first document comes: until a
     /// same-origin `src` answers, the frame holds WebKit's first empty document, which gets no user
     /// scripts, and WebKit keeps its window for the document that comes. A userscript among the

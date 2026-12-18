@@ -5161,6 +5161,25 @@ GM_getTab(function (tab) { document.documentElement.dataset.wbAnswered = String(
 """
 
 
+# C44: a script that hears full screen (GM_addFullscreenListener, this browser's own API) on
+# /fullscreen, the page's element full screen and the browser's video player each, and reports
+# every change to /userscripts/hooks/report (kind=fullscreen). It runs among the page's scripts:
+# the grant is page-safe.
+FULLSCREEN_USERSCRIPT = """// ==UserScript==
+// @name         WB Full Screen Sample
+// @namespace    wb-test
+// @version      1.0
+// @description  Reports when the page or the browser's video player enters or leaves full screen
+// @match        http://*/fullscreen*
+// @grant        GM_addFullscreenListener
+// @noframes
+// ==/UserScript==
+var report = function (event) { fetch('/userscripts/hooks/report?kind=fullscreen&event=' + event); };
+GM_addFullscreenListener(function (e) { report(e.kind + '-' + e.fullscreen); });
+report('started');
+"""
+
+
 # The same as WB Reply Hook Sample, but from document start and in frames too, so it is in a frame
 # the page prepared before its first document (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
 # `privacy.md` called such a script out of the page's reach.
@@ -5501,6 +5520,8 @@ def userscripts(handler, query):
         + '<p><a href="/userscripts/sample.user.js">Install WB Sample (own world, storage, @require, '
         "GM_xmlhttpRequest)</a></p>"
         '<p><a href="/userscripts/page.user.js">Install WB Page World Sample (@grant none)</a></p>'
+        '<p><a href="/userscripts/fullscreen.user.js">Install WB Full Screen Sample (GM_addFullscreenListener; '
+        'then open /fullscreen)</a></p>'
         '<p><a href="/userscripts/bump">Publish a new version of WB Sample</a></p>'
         '<iframe src="/userscripts?frame=1" style="width:90%; height:300px"></iframe>'
         "<p>Expect after installing both and reloading: the boxes turn green; the server log shows "
@@ -8079,6 +8100,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, HOOK_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/frames.user.js":
             return self.send(200, FRAME_HOOK_USERSCRIPT, "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/fullscreen.user.js":
+            return self.send(200, FULLSCREEN_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/lib.js":
             return self.send(200, "function wbSampleLib() { return 'ok'; }\n", "text/javascript; charset=utf-8")
         if url.path == "/userscripts/data.json":

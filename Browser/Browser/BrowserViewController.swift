@@ -5399,23 +5399,31 @@ final class BrowserViewController: UIViewController {
         let player = NativeVideoPlayer(source: source, session: playerSession, hidesNowPlaying: hidesNowPlaying)
         // Full Screen from the small window. A menu or panel over the page gives way, as the
         // viewer asked for the video; a locked profile gets nothing back (the lock ended it).
-        player.restoreUserInterface = { [weak self] controller, completion in
+        player.restoreUserInterface = { [weak self, weak tab] controller, completion in
             guard let self, !ProfileLockState.isLocked else {
                 completion(false)
                 return
             }
+            // Userscripts' full-screen listeners hear the player come back full screen (C44).
+            let restored = {
+                if let view = tab?.webView { UserscriptHost.playerFullscreen(true, in: view, frame: frame) }
+                completion(true)
+            }
             guard self.presentedViewController != nil else {
-                self.present(controller, animated: false) { completion(true) }
+                self.present(controller, animated: false) { restored() }
                 return
             }
             self.dismiss(animated: false) {
-                self.present(controller, animated: false) { completion(true) }
+                self.present(controller, animated: false) { restored() }
             }
         }
         // A player over an element full screen: the browser comes back usable under the small
         // window, so the page leaves its full screen as the video goes.
         player.onPictureInPictureChange = { [weak self, weak tab] isInPictureInPicture in
             if isInPictureInPicture, pageGoesFullscreen { tab?.webView?.exitFullscreen() }
+            if isInPictureInPicture, let view = tab?.webView {
+                UserscriptHost.playerFullscreen(false, in: view, frame: frame)
+            }
             self?.updateMedia()
         }
         if let delayKey {
@@ -5449,6 +5457,7 @@ final class BrowserViewController: UIViewController {
             tab?.suspendMedia(false, for: .nativePlayer)
             self?.updateMedia()
             if pageGoesFullscreen { tab?.webView?.exitFullscreen() }
+            if let view = tab?.webView { UserscriptHost.playerFullscreen(false, in: view, frame: frame) }
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
             // What the viewer changed in the player is kept for the next video (`PlayerChoices`);
             // a private tab keeps nothing.
@@ -5511,7 +5520,11 @@ final class BrowserViewController: UIViewController {
                 player?.setNowPlaying(site: site, artwork: image)
             }
         }
-        present(player.controller, animated: true) { player.playerDidAppear() }
+        present(player.controller, animated: true) { [weak tab] in
+            player.playerDidAppear()
+            // Userscripts' full-screen listeners hear the player open (C44; `GM_addFullscreenListener`).
+            if let view = tab?.webView { UserscriptHost.playerFullscreen(true, in: view, frame: frame) }
+        }
     }
 
     /// Video Streams (C20): reads the streams the page loaded (`StreamProbe`) and lists them

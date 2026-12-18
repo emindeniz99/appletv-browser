@@ -4597,7 +4597,27 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   `GM_unregisterMenuCommand` (below); `GM_getResourceText` and
   `GM_getResourceURL` (a `blob:` address, or `data:` when the second
   argument is false); `GM_openInTab`; `GM_notification`; `GM_getTab`,
-  `GM_saveTab`, `GM_getTabs`; `GM_cookie` and `GM.cookie`; `window.onurlchange`.
+  `GM_saveTab`, `GM_getTabs`; `GM_cookie` and `GM.cookie`; `window.onurlchange`;
+  `GM_addFullscreenListener` and `GM_removeFullscreenListener` (below).
+  - `GM_addFullscreenListener(fn)` (C44, this browser's own: Tampermonkey,
+    Violentmonkey, Greasemonkey, ScriptCat and Userscripts for Safari have
+    no full-screen API) calls `fn({ fullscreen, kind })` on each change:
+    `kind` is `page` when the page enters or leaves element full screen
+    (the document's `fullscreenchange` and `webkitfullscreenchange`, one
+    call for both) and `player` when the browser's video player opens full
+    screen over the page, closes, goes to Picture in Picture or comes back
+    from it. It returns an id for `GM_removeFullscreenListener`; the promise
+    forms are `GM.addFullscreenListener` and `GM.removeFullscreenListener`.
+    The app tells the player's changes to every script that grants it, in
+    the main frame and in the video's frame, through the script's hook; the
+    page gets no event for them. A page's `fullscreenchange` could not carry
+    the player: the player is no element of the page, and an event on the
+    document reaches the page's own listeners too, which would then read a
+    `fullscreenElement` of null. A `@run-at`-like key was the third option:
+    it would run the whole script again on each change and tell nothing on
+    leaving. The grant is page-safe: it tells nothing the page cannot see
+    for itself. The document listener is a bound function, so a page that
+    replaced `addEventListener` before the script reads native code for it.
   - `GM_openInTab(url, options)` opens a tab after the current one
     (`insert: false` puts it at the end), in the foreground unless
     `active: false` or `loadInBackground`, private when the script runs in a

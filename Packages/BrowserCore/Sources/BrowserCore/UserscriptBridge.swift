@@ -342,6 +342,12 @@ extension UserscriptRuntime {
             + "if(b&&typeof b.r==='function'){b.r(\(arguments.joined(separator: ",")));}})();"
     }
 
+    /// The script that tells the script's `GM_addFullscreenListener` listeners that the browser's
+    /// video player opened over the page (`on`) or closed (C44). The page itself learns nothing.
+    public static func playerFullscreen(_ channel: UserscriptChannel, on: Bool) -> String {
+        deliver(channel, kind: "fullscreen", id: 0, payload: ["on": on])
+    }
+
     /// The answer to request `id`. `binary` sends the body as base64 (for an `arraybuffer` or a
     /// `blob`), else as text.
     public static func reply(
