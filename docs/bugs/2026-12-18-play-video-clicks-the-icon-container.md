@@ -69,4 +69,4 @@ the cover opened the native player on the film: `Clicked the video's
 play control for a source`, then `first picture after 3597 ms, loaded
 through the browser`.
 
-Not checked: the film site on the TV (device checklist 96).
+Not checked: the film site on the TV (device checklist 97).

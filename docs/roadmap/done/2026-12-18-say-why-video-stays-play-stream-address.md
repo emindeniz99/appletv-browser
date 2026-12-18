@@ -41,7 +41,7 @@ in [`c22-say-why-video-site.md`](../candidates/c22-say-why-video-site.md).
 - `mise run lint` and a Debug `build:sim`.
 
 Not checked: the toast on the TV, over a real protected player
-([device checklist](../../device-checklist.md) item 97).
+([device checklist](../../device-checklist.md) item 98).
 
 Commits:
 

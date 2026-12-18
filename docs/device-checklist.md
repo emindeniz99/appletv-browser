@@ -1172,7 +1172,19 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     source A's numbered media hosts, with `.jpg` segments over five hosts
     ([bug](bugs/2026-12-18-play-video-clicks-the-icon-container.md)): page
     1i still copies the old shape, so b says more about the site than a.
-96. **Play Video on the film site's source B, film not started**
+96. **The page-world proxies and a web component's film in Now Playing**
+    (2026-12-18, simulator only; about ten minutes;
+    docs/bugs/2026-11-21-video-bridge-names-identify-browser.md,
+    docs/bugs/2026-12-18-now-playing-misses-shadow-root-videos.md).
+    a. Test page 12h (`/browser-names?video=1`): `source=[]`, and
+       `replaced` lists the shim's eight functions as before. Select on its
+       video opens the native player; Menu brings the page back.
+    b. Test page `/shadow-video?kind=closed`: Select plays the film in the
+       native player; Menu, then Play/Pause on the remote pauses and plays
+       the film in the page, and Control Center's Now Playing shows the
+       page while it plays. The phone remote's Now Playing shows the film
+       and its Play/Pause works. The TV stays awake through a minute of it.
+97. **Play Video on the film site's source B, film not started**
     (2026-12-18, simulator only; about five minutes;
     [bug](bugs/2026-12-18-play-video-clicks-the-icon-container.md)). A
     private tab.
@@ -1183,7 +1195,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        for a source`, then `Native player request`.
     b. Test page 2c with `?kind=nested`: Play Video opens the clip in the
        native player.
-97. **Why a video stays with the site, and Play Stream Address**
+98. **Why a video stays with the site, and Play Stream Address**
     (2026-12-18, simulator only; about ten minutes; C22).
     a. On a page whose video is protected (a streaming service's free
        trailer page, signed out), make the page's player full screen
@@ -1197,19 +1209,6 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     c. The same with an address that is not one (`hello`): the button
        stays off. Note how long the paste takes with the phone's
        keyboard on the TV's network.
-
-96. **The page-world proxies and a web component's film in Now Playing**
-    (2026-12-18, simulator only; about ten minutes;
-    docs/bugs/2026-11-21-video-bridge-names-identify-browser.md,
-    docs/bugs/2026-12-18-now-playing-misses-shadow-root-videos.md).
-    a. Test page 12h (`/browser-names?video=1`): `source=[]`, and
-       `replaced` lists the shim's eight functions as before. Select on its
-       video opens the native player; Menu brings the page back.
-    b. Test page `/shadow-video?kind=closed`: Select plays the film in the
-       native player; Menu, then Play/Pause on the remote pauses and plays
-       the film in the page, and Control Center's Now Playing shows the
-       page while it plays. The phone remote's Now Playing shows the film
-       and its Play/Pause works. The TV stays awake through a minute of it.
 
 ## Results
 
