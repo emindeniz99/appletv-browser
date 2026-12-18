@@ -892,9 +892,10 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 - **What the page offers sits above Zoom** (2026-11-15, the video-site
   pack): the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode,
-  a redirect the browser stopped (Open, Allow Redirects on This Site), and
-  Allow This Website over a page a block list stopped, under a divider,
-  only while they apply. The area holds only actions on the page itself;
+  Video Streams while the page loaded two streams the player can open
+  (C20), a redirect the browser stopped (Open, Allow Redirects on This
+  Site), and Allow This Website over a page a block list stopped, under a
+  divider, only while they apply. The area holds only actions on the page itself;
   opening the page in another app is Share's Open In group (owner,
   2026-11-15). The eleven rows keep their order under them and the menu
   still opens on Zoom. Turkish: Girişi Atla, Özeti Atla, Reklamı Atla,
@@ -1796,13 +1797,24 @@ gets.
 AVKit's `AVPlayerViewController`, unchanged: the system's transport bar,
 content tabs, subtitles, audio and Picture in Picture. The app adds menus
 only through AVKit's own extension points (Subtitles, Subtitle Delay,
-Speed). It adds no skip buttons: a click on the clickpad's edge skips
+Speed, and Video Streams while the page loaded another stream). It adds no skip buttons: a click on the clickpad's edge skips
 10 s, and Apple's TV app shows none (owner, 2026-11-16). One thing of ours
 is drawn over the video: the subtitle line, for a page's own subtitles
 (its WebVTT tracks, or a file sent from the phone). AVKit shows only the
 subtitles inside the stream it plays, so the app draws these itself, in
 the viewer's system caption style and above the transport bar while it
 shows. Nothing else is drawn there, and the toolbar and pill are hidden.
+
+**Video Streams** (C20) is one system sheet, from the page menu or the
+transport bar: the page's streams longest first, each row its length, its
+picture size when known and its host ("1:30:00 · 720p · host"), with
+"Playing now" on the one the player plays. Clips of a minute or less are
+left out, as When You Start a Video leaves a pre-roll in the page, and
+the sheet's message says so. A sheet, like a `<select>`'s, because the
+phone presses a system sheet's rows, and one sheet serves both places.
+An AVKit menu of the streams would need every length read before the
+player opens, for each video, and AVKit shows no line under an item.
+Turkish: Video Akışları.
 
 **A page's video in full screen** (its own, or enlarged in the page) skips
 10 s with Left and Right, as a click on the clickpad's edge does in the TV

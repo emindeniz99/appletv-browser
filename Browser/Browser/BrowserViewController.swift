@@ -3956,6 +3956,7 @@ final class BrowserViewController: UIViewController {
         var offers = pageScanOffers
         if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
         if tab.failure?.siteToAllow != nil { offers.append(.allowBlockedSite) }
+        if StreamChooser.offers(tab.streams) { offers.append(.chooseStream) }
         return PageOffer.ordered(offers).map { offer in
             switch offer {
             case .pageControl(let kind):
@@ -3983,6 +3984,14 @@ final class BrowserViewController: UIViewController {
                 return PageOfferRow(
                     offer: offer, title: String(localized: "Allow This Website"),
                     subtitle: String(localized: "\(site) was blocked"), symbol: "checkmark.shield")
+            case .chooseStream:
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Video Streams"),
+                    subtitle: String(
+                        localized: "Pick the film over an ad",
+                        comment:
+                            "The page menu's Video Streams row: it lists the streams the page loaded, to play the film rather than an ad or a trailer"
+                    ), symbol: "film.stack")
             }
         }
     }
@@ -4044,6 +4053,12 @@ final class BrowserViewController: UIViewController {
             tab.load(target)
         case .allowBlockedSite:
             allowBlockedSite(in: tab)
+        case .chooseStream:
+            // The page's video gives the player its title and subtitles, as for Play Video.
+            Task {
+                let video = await tab.pickVideo(at: nil)
+                chooseStream(in: tab, video: video, frame: nil, playing: nil)
+            }
         }
     }
 
@@ -5147,9 +5162,12 @@ final class BrowserViewController: UIViewController {
         // in Picture in Picture too.
         let playerSession = NativePlayerSession(isPrivate: tab.isPrivate)
         let resumeKey = playerSession.savesPosition ? PlaybackResume.key(pageURL: pageURL, videoURL: url) : nil
+        // A stream the viewer chose (Video Streams) may not be what the page's video plays, a film
+        // where the page plays its ad: it starts where it stopped before, or at its start.
+        let pageStart = chosen == nil ? video?.startTime ?? 0 : 0
         let resumeTime = PlaybackResume.resumeTime(
             saved: resumeKey.flatMap { BrowserStore.shared.playbackPosition(forKey: $0) },
-            pageStart: video?.startTime ?? 0, duration: video?.duration)
+            pageStart: pageStart, duration: chosen == nil ? video?.duration : nil)
         // The subtitle delay chosen for this video before, and a subtitle file sent from the phone
         // for it: in the profile's store for a normal tab, in memory only for a private one
         // (`PrivateSession`). Looked up for a video without page subtitles too: a file from the
@@ -5182,7 +5200,7 @@ final class BrowserViewController: UIViewController {
         // Now Playing shows the player's title too; a private tab shows only "Private Tab".
         var source = NativeVideoPlayer.Source(
             url: playURL, title: tab.isPrivate ? String(localized: "Private Tab") : title,
-            startTime: resumeTime ?? video?.startTime ?? 0,
+            startTime: resumeTime ?? pageStart,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
             headers: headers, cookies: cookies,
             // The agent the page's own requests carry, so the host sees the same browser.
@@ -5287,6 +5305,13 @@ final class BrowserViewController: UIViewController {
             }
         }
         player.onOpenInInfuse = { [weak self] link in self?.openInInfuse(link) }
+        // Video Streams (C20) in the transport bar, when the page loaded another stream to pick.
+        if StreamChooser.offers(tab.streams, playing: url) {
+            player.onChooseStream = { [weak self, weak tab] in
+                guard let self, let tab else { return }
+                self.chooseStream(in: tab, video: video, frame: frame, playing: url)
+            }
+        }
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
             self?.nativePlayerLateSubtitles = nil
@@ -5357,6 +5382,88 @@ final class BrowserViewController: UIViewController {
             }
         }
         present(player.controller, animated: true) { player.playerDidAppear() }
+    }
+
+    /// Video Streams (C20): reads the streams the page loaded (`StreamProbe`) and lists them
+    /// (`StreamChooser`) in a system sheet, over the native player when it plays one of them
+    /// (`playing`), else over the page. The stream picked plays in the native player, with the
+    /// page's video (`video`, in `frame`) giving its title and subtitles; picked in the player, the
+    /// player closes first. The log gets counts only: the addresses carry tokens (C48).
+    private func chooseStream(in tab: BrowserTab, video: PageVideo?, frame: WebKitFrameInfo?, playing: URL?) {
+        let candidates = StreamChooser.candidates(tab.streams)
+        Task {
+            let shown = tab.shownPage
+            let storedCookies = await tab.storedCookies()
+            let userAgent = await tab.webView?.userAgentInUse()
+            // The player's rules for each: its frame's address (else the page's) as Referer, the
+            // page's site's cookies for it, the tab's agent.
+            let requests = candidates.map { stream in
+                let referrer = MediaRequest.referrer(
+                    mediaURL: stream.url, referrerURL: stream.frameURL ?? shown.committed)
+                return (
+                    stream: stream,
+                    rules: PlaybackRequestRules(
+                        headers: referrer.value.map { ["Referer": $0] } ?? [:],
+                        cookies: MediaRequest.cookies(
+                            storedCookies, for: stream.url, page: shown, frameURL: stream.frameURL),
+                        userAgent: userAgent)
+                )
+            }
+            let details = await StreamProbe.details(of: requests)
+            let choices = StreamChooser.choices(candidates, details: details, playing: playing)
+            Diagnostics.log(
+                .video,
+                "Video Streams: \(candidates.count) stream(s) read, \(details.count) answered, "
+                    + "\(choices.count) offered")
+            // Over the player it was asked from, or over the page with nothing else on screen.
+            let presenter: UIViewController
+            if playing != nil {
+                guard let player = nativePlayer?.controller, player.presentingViewController != nil,
+                    player.presentedViewController == nil
+                else { return }
+                presenter = player
+            } else {
+                guard tab === currentTab, presentedViewController == nil else { return }
+                presenter = self
+            }
+            presentStreamChoices(choices, over: presenter) { [weak self, weak tab] choice in
+                guard let self, let tab, !choice.isPlaying else { return }
+                let start: () -> Void = { [weak self] in
+                    Task {
+                        await self?.startNativePlayback(
+                            of: video, in: tab, frame: frame, trigger: .userRequest, stream: choice.stream)
+                    }
+                }
+                if playing != nil, let player = self.nativePlayer {
+                    player.closeForAnotherStream(then: start)
+                } else {
+                    start()
+                }
+            }
+        }
+    }
+
+    /// The sheet of Video Streams: one button per stream, longest first, and Cancel. The rows name
+    /// hosts the page used, so they are the page's words (`SystemAlertPress.markPageWords`).
+    private func presentStreamChoices(
+        _ choices: [StreamChoice], over presenter: UIViewController, onPick: @escaping (StreamChoice) -> Void
+    ) {
+        let sheet = UIAlertController(
+            title: String(localized: "Video Streams"),
+            message: choices.isEmpty
+                ? String(
+                    localized: "This page loaded no stream longer than a minute.",
+                    comment: "Video Streams: every stream the page loaded is a short clip, such as an ad")
+                : String(
+                    localized: "Longest first. Clips of a minute or less are left out.",
+                    comment: "Video Streams: how the list of the page's streams is ordered and what it leaves out"),
+            preferredStyle: .actionSheet)
+        for choice in choices {
+            sheet.addAction(UIAlertAction(title: choice.label, style: .default) { _ in onPick(choice) })
+        }
+        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        SystemAlertPress.markPageWords(sheet)
+        presenter.present(sheet, animated: true)
     }
 
     /// Keeps where the player stopped for the next time this video opens, or forgets a video that
