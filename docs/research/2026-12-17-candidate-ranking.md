@@ -171,14 +171,14 @@ These need no decision. Each has its evidence.
 | C25 | done | [blocked page](../roadmap/done/2026-11-15-blocked-page.md), `ae0a617` |
 | C27 | done (Let Clicks Through) | [playback hardening](../roadmap/done/2026-11-09-playback-hardening.md) |
 | C28, C29 | done | [idle tabs and crash reloads](../roadmap/done/2026-11-15-idle-tabs-crash-reloads.md) |
-| C30 | done: Remove History Items (`7c90c85c`) and the history in a phone backup; the candidate file still says retention is open | [history retention](../roadmap/done/2026-12-05-history-retention.md), [phone backup](../roadmap/done/2026-11-10-phone-backup.md) |
+| C30 | done: Remove History Items (`7c90c85c`) and the history in a phone backup | [history retention](../roadmap/done/2026-12-05-history-retention.md), [phone backup](../roadmap/done/2026-11-10-phone-backup.md) |
 | C31, C38 | done; no candidate file | [phone bookmarks](../roadmap/done/2026-11-09-phone-bookmarks.md) |
 | C33 | done once the explicit App ID came; open tabs are not on the shelf | [Top Shelf layouts](../roadmap/done/2026-11-12-top-shelf-layouts.md), [explicit App ID](../roadmap/done/2026-11-12-explicit-app-id.md) |
 | C37 | done in another form: a return after the TV slept asks for the PIN, not a timer | [easier profile unlock](../roadmap/done/2026-11-15-easier-profile-unlock.md), `018a5e5`, `8cbcf92` |
 | C42 | done: every setting is on the phone, home page and On Launch included | [phone settings](../roadmap/done/2026-11-10-phone-settings.md) |
 | C47 | done (PDF.js in a sandboxed web view since) | [PDF reader](../roadmap/done/2026-11-15-pdf-reader.md), [PDF.js reader](../roadmap/done/2026-11-15-pdfjs-reader.md) |
 | C49 | done but a second typeface and RSS | [reader view](../roadmap/done/2026-11-15-reader-view.md) |
-| C50 | done; the candidate file was never updated | [Send Feedback](../roadmap/done/2026-12-05-send-feedback.md) |
+| C50 | done | [Send Feedback](../roadmap/done/2026-12-05-send-feedback.md) |
 | C53 | done: the probe found no WebGPU on the Apple TV | ROADMAP Next step 14, `fdb184e` |
 | C55 | done, off by default | [video site pack](../roadmap/done/2026-11-15-video-site-pack.md) |
 | C12 | removed by the owner on 2026-11-16 (edge clicks already skip) | its candidate file |
