@@ -20,7 +20,7 @@
 #   page-world scripts, windows or the video shim (scripts/gate/ui-smoke-step.sh; it needs
 #   devlock, as the pool does).
 # Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--e2e] [--ui-smoke] [--continue]
-#   --continue  the merge stopped on conflicts and you finished it by hand in the worktree
+#   --continue  the merge stopped on conflicts and you finished it by hand in merge-held/<branch>
 #               (commit included); start again at the lint.
 #   Run it in the background: it takes about 70 s (lint, then build and tests side by side).
 #   Before the e2e checks it waits for the one-minute load average to fall under 2 x the cores
@@ -72,6 +72,10 @@ while [ $# -gt 0 ]; do
     shift
 done
 [ -n "$branch" ] || { echo "usage: scripts/merge-gate.sh <branch> [-m subject] [--install] [--e2e] [--ui-smoke] [--continue]" >&2; exit 2; }
+# A merge that stopped on conflicts waits in a folder of its own branch until --continue. The
+# next queued gate starts from a fresh worktree at $tree, and on 2026-12-18 it removed a
+# conflicted merge left there two seconds after that run let go of the lock.
+held="$work/merge-held/${branch//\//-}"
 # The smoke claims its simulator from the pool, which only devlock's locks keep: say so now, not
 # after the builds.
 if [ "$ui_smoke" = 1 ] && ! command -v devlock >/dev/null 2>&1; then
@@ -97,11 +101,18 @@ if [ "$resume" = 0 ]; then
     # String Catalogs merge key by key (.gitattributes), so two branches adding strings do not
     # conflict.
     if ! git -C "$tree" -c merge.xcstrings.driver="$xcstrings_driver" merge --no-ff -q -m "$subject" "$branch"; then
-        echo "CONFLICTS in $tree:" >&2
-        git -C "$tree" diff --name-only --diff-filter=U >&2
+        mkdir -p "$work/merge-held"
+        if [ -d "$held" ]; then git -C "$root" worktree remove --force "$held"; fi
+        git -C "$root" worktree move "$tree" "$held"
+        echo "CONFLICTS in $held:" >&2
+        git -C "$held" diff --name-only --diff-filter=U >&2
         echo "Resolve them there, commit, then run again with --continue." >&2
         exit 1
     fi
+elif [ -d "$held" ]; then
+    # Back to where the builds and their caches expect it; this run holds the lock now.
+    if [ -d "$tree" ]; then git -C "$root" worktree remove --force "$tree"; fi
+    git -C "$root" worktree move "$held" "$tree"
 fi
 [ -z "$(git -C "$tree" diff --name-only --diff-filter=U)" ] || { echo "unresolved conflicts in $tree" >&2; exit 1; }
 git -C "$tree" log --oneline -1

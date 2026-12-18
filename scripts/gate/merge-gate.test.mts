@@ -18,17 +18,18 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 let runs = 0;
 /** Runs the gate with `args` up to its first git call, which exits 9. Returns its exit status,
  *  its output and the git calls. */
-function run(args: string[], { devlock }: { devlock: boolean }) {
+function run(args: string[], { devlock, git, held }: { devlock: boolean; git?: string; held?: string }) {
   const dir = join(scratch, String(++runs));
   const bin = join(dir, 'bin');
   mkdirSync(bin, { recursive: true });
   const calls = join(dir, 'calls.txt');
   writeFileSync(calls, '');
   const stubs: Record<string, string> = {
-    git: `echo "git $*" >> '${calls}'; exit 9`,
+    git: git ? git.replaceAll('CALLS', calls) : `echo "git $*" >> '${calls}'; exit 9`,
     mise: `echo '${dir}'`,
   };
   if (devlock) stubs.devlock = 'exit 0';
+  if (held) mkdirSync(join(dir, 'work', 'merge-held', held), { recursive: true });
   for (const [name, body] of Object.entries(stubs)) {
     writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
     chmodSync(join(bin, name), 0o755);
@@ -77,5 +78,21 @@ describe('merge-gate.sh options', () => {
     const r = run(['--continue', '--ui-smoke', 'fix/x'], { devlock: true });
     expect(r.status).toBe(9);
     expect(r.git[0]).toContain('diff --name-only --diff-filter=U');
+  });
+
+  // A conflicted merge left at the shared worktree was removed by the next queued gate
+  // (2026-12-18). It now waits in a folder of its own branch.
+  test('a merge that stops on conflicts moves to a folder of its branch, where the next gate does not start', () => {
+    const git = `echo "git $*" >> 'CALLS'; case "$*" in *"merge --no-ff"*) exit 1 ;; *"worktree move"*) exit 9 ;; esac; exit 0`;
+    const r = run(['fix/x'], { devlock: true, git });
+    expect(r.status).toBe(9);
+    const move = r.git.find((c) => c.includes('worktree move')) ?? '';
+    expect(move).toMatch(/merge-worktree \S*merge-held\/fix-x$/);
+  });
+
+  test('--continue moves the held merge back before it checks for conflicts', () => {
+    const r = run(['--continue', 'fix/x'], { devlock: true, held: 'fix-x' });
+    expect(r.status).toBe(9);
+    expect(r.git[0]).toMatch(/worktree move \S*merge-held\/fix-x \S*merge-worktree$/);
   });
 });
