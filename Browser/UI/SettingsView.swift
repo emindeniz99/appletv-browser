@@ -643,9 +643,11 @@ struct SettingsView: View {
 
     @ViewBuilder private var tabsPage: some View {
         Section {
+            // A favourite marked Open as App is a choice too (C32), by its tile's name.
             ChoiceRow(
                 "On Launch", selection: $settings.onLaunch,
-                choices: OnLaunch.allCases.map { ($0.localizedName, $0) }
+                choices: OnLaunch.choices(apps: LibraryStore.shared.apps.map(\.id)).map { ($0.localizedName, $0) },
+                about: "A favorite set to Open as App can open at launch, in front of the last session's tabs."
             )
             .accessibilityIdentifier("settings.onLaunch")
             ChoiceRow(

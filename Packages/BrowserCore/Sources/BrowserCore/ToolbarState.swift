@@ -101,6 +101,9 @@ public enum ToolbarEvent: Equatable, Sendable {
     case videoPlaying(Bool)
     /// An element of the page went full screen, or came back.
     case fullScreen(Bool)
+    /// The tab shows a favourite opened as an app, on its own site, or stopped showing one (C32):
+    /// no pill, and the arrows stay the page's (`WebApp`).
+    case webApp(Bool)
 }
 
 public struct ToolbarMachine: Equatable, Sendable {
@@ -120,13 +123,17 @@ public struct ToolbarMachine: Equatable, Sendable {
     public let hasSidebar: Bool
     private var isVideoPlaying = false
     private var isFullScreen = false
+    /// A favourite opened as an app fills the screen: nothing shows by itself over it, and Up at
+    /// the top and Left at the edge stay the page's, where a web app keeps its own menus. Back on
+    /// its first page and Play/Pause still raise the toolbar (DESIGN.md, When the toolbar shows).
+    public private(set) var isWebApp = false
 
     public init(hasSidebar: Bool = false) {
         self.hasSidebar = hasSidebar
     }
 
-    /// Nothing shows by itself over a playing video or page full screen.
-    private var pillIsSuppressed: Bool { isVideoPlaying || isFullScreen }
+    /// Nothing shows by itself over a playing video, page full screen or a web app.
+    private var pillIsSuppressed: Bool { isVideoPlaying || isFullScreen || isWebApp }
 
     /// Takes in `event` at `now` (seconds, any monotonic clock); where focus must go, or nil to
     /// leave it.
@@ -150,7 +157,7 @@ public struct ToolbarMachine: Equatable, Sendable {
                 return endCycle(now: now)
             }
         case .upAtTop:
-            guard !state.isExpanded, !isStartPage else { return nil }
+            guard !state.isExpanded, !isStartPage, !isWebApp else { return nil }
             return raise(.upAtTop)
         case .sidebarButton:
             switch state {
@@ -173,7 +180,7 @@ public struct ToolbarMachine: Equatable, Sendable {
                 sidebarOpener = .startPageItem
                 return .sidebar
             }
-            guard hasSidebar, !state.isExpanded else { return nil }
+            guard hasSidebar, !state.isExpanded, !isWebApp else { return nil }
             state = .expandedWithSidebar
             raisedBy = .leftAtEdge
             sidebarOpener = .pageEdge
@@ -268,6 +275,13 @@ public struct ToolbarMachine: Equatable, Sendable {
         case .fullScreen(let full):
             isFullScreen = full
             if full, state == .pill { state = .hidden }
+            return nil
+        case .webApp(let app):
+            isWebApp = app
+            if app, state == .pill {
+                state = .hidden
+                pillDeadline = nil
+            }
             return nil
         }
     }

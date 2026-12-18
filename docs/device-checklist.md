@@ -1326,6 +1326,25 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         blocked screen. On the phone's Settings page, turning the switch
         off asks for the PIN on the phone. Turn it off and delete the
         test profile.
+106. **Favourites as apps** (2026-12-18, simulator only; about ten
+     minutes; DESIGN.md, When the toolbar shows). With a site that has a
+     TV layout among the favourites.
+     a. Hold Select on its start page tile: Open as App, then Select on
+        the tile. The page fills the screen, no pill while it loads. The
+        site's own menus at its edges answer Up and Left; the sidebar
+        does not open.
+     b. Back on the app's first page brings the toolbar; Back again
+        leaves the app. Play/Pause brings the toolbar from any page of it.
+     c. Open another favourite, then the app again: its tab comes back
+        where it was, without a reload.
+     d. A sign-in on another site inside the app shows the pill with that
+        site's name; back on the app's site the pill goes.
+     e. Settings > Tabs > On Launch lists the app by its tile's name.
+        Choose it, quit the app from the app switcher and open it: the app
+        is in front, the other tabs are still there.
+     f. With the Top Shelf showing favourites, the app's tile there opens it
+        as the app. On the phone, Edit on the favourite shows Open as App
+        on; turn it off and the tile opens a normal tab again.
 
 ## Results
 

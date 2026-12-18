@@ -103,7 +103,8 @@ import Testing
                 url: URL(string: "https://site\(n % 9).example/p/\(n)")!,
                 isFavorite: n % 3 == 0, dateAdded: Date(timeIntervalSinceReferenceDate: 800_000_000 + Double(n * 61)),
                 icon: n % 4 == 0
-                    ? FavoriteIcon(file: "0123456789abcdef", color: n % 8 == 0 ? "#112233" : nil, name: "S\(n)") : nil)
+                    ? FavoriteIcon(file: "0123456789abcdef", color: n % 8 == 0 ? "#112233" : nil, name: "S\(n)") : nil,
+                opensAsApp: n % 6 == 0)
         }
     }
 
@@ -112,6 +113,21 @@ import Testing
         let marks = bookmarks(200)
         let back = try #require(BookmarkRows.decode(BookmarkRows.encode(marks)))
         #expect(back == marks)
+    }
+
+    @Test("Open as App is stored only where it is on, and a list written before it reads with it off")
+    func openAsAppField() throws {
+        let marks = bookmarks(7)
+        let json = String(decoding: try #require(BookmarkRows.encode(marks)), as: UTF8.self)
+        // Bookmarks 0 and 6 are apps: two "a" keys, none for the five others.
+        #expect(json.components(separatedBy: "\"a\":true").count - 1 == 2)
+        #expect(!json.contains("\"a\":false"))
+        // A list from before the field: no key, so every bookmark reads as no app, with nothing to migrate.
+        // The keys are sorted, so "a" comes first in its row.
+        let before = json.replacingOccurrences(of: "\"a\":true,", with: "")
+        let back = try #require(BookmarkRows.decode(Data(before.utf8)))
+        #expect(back.allSatisfy { $0.opensAsApp == nil })
+        #expect(back.map(\.title) == marks.map(\.title))
     }
 
     @Test("A bookmark made this run gets a stored number once written, and two never share one")
@@ -127,6 +143,9 @@ import Testing
         #expect(Set(back.map(\.id)).count == 5)
         #expect(back.allSatisfy { BookmarkID.number($0.id) != nil })
         #expect(Array(back.prefix(3).map(\.id)) == Array(marks.prefix(3).map(\.id)), "stored ids stay")
+        // The app takes these ids when it writes (C32): an id kept elsewhere, as On Launch's app,
+        // must be the one the next launch reads, or the app it names is lost at the relaunch.
+        #expect(BookmarkRows.storedIDs(marks.map(\.id)) == back.map(\.id))
     }
 
     @Test("A backup's plain JSON still reads; rows that do not read are left out one by one")
@@ -173,8 +192,10 @@ import Testing
             Other(id: $0.id, title: $0.title, url: $0.url, isFavorite: $0.isFavorite, dateAdded: $0.dateAdded)
         }
         let withoutIcons = marks.map {
+            // `Other` carries neither the icon nor Open as App.
             var mark = $0
             mark.icon = nil
+            mark.opensAsApp = nil
             return mark
         }
         let storedWithout = CompactBlob.encode(try #require(BookmarkRows.encode(withoutIcons)), codec: .lzma).count

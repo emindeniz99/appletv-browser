@@ -152,6 +152,21 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.session() == saved)
     }
 
+    /// Opened again after a relaunch, an app comes back to its own tab (C32) instead of a second
+    /// copy; only the tab that held it may say so.
+    @Test("A tab that holds a favourite's app keeps its bookmark through a relaunch; the others hold none")
+    func appTabComesBack() throws {
+        let folder = TestSuites()
+        let store = BrowserStore.open(suites: folder.suites)
+        var saved = session(3, selected: 2)
+        let app = UUID()
+        saved.tabs[1].app = app
+        store.saveSession(saved)
+        store.flush()
+        let back = try #require(BrowserStore.open(suites: folder.suites).session())
+        #expect(back.tabs.map(\.app) == [nil, app, nil])
+    }
+
     @Test("A tab's Back and Forward list and session storage come back with it, and a save can drop them")
     func historyComesBack() {
         let store = BrowserStore.inMemory()

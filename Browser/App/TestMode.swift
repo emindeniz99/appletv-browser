@@ -183,6 +183,15 @@ enum TestMode {
     /// has tiles to move. 0 without the flag.
     static let bookmarks = LaunchArguments.current.integer("WBTestBookmarks")
 
+    /// `-WBTestWebApp <address>`: at launch, a favourite of the address marked Open as App is put
+    /// first where missing (C32), as the tile's held menu would mark it: XCUIRemote's long press
+    /// does not open a held menu. Nil without the flag.
+    static let webApp = LaunchArguments.current.string("WBTestWebApp").flatMap(URL.init(string:))
+
+    /// `-WBTestLaunchWebApp YES`: with `-WBTestWebApp`, On Launch is set to that app, so the next
+    /// launch opens it in front of the session's tabs.
+    static let launchWebApp = LaunchArguments.current.bool("WBTestLaunchWebApp")
+
     /// `-WBTestHistory YES`: at launch, a visit to `https://visit<i>.example/` now and 1, 3, 6, 30
     /// and 200 days ago, so History has a row in each of its groups (`HistoryPeriod`). Not older:
     /// Remove History Items drops a visit past one year by default.

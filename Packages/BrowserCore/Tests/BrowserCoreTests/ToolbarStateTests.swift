@@ -278,4 +278,44 @@ import Testing
         machine.handle(.down, now: 1)
         #expect(machine.raisedBy == nil)
     }
+
+    // MARK: Favourites as web apps (C32)
+
+    /// A favourite opened as an app fills the screen: the pill would put the browser back over it at
+    /// every load, which is the chrome the viewer asked to be rid of.
+    @Test("Over a web app no pill comes, neither while it loads nor when it changes site or page")
+    func webAppHasNoPill() {
+        var machine = page(loading: true)
+        #expect(machine.state == .pill)
+        machine.handle(.webApp(true), now: 0)
+        #expect(machine.state == .hidden, "the app's first load takes the pill away at once")
+        machine.handle(.loadFinished, now: 1)
+        machine.handle(.siteChanged, now: 1)
+        machine.handle(.loadStarted, now: 2)
+        #expect(machine.state == .hidden)
+        // The tab leaves the app's site: the pill is back, so another site never looks like the app.
+        machine.handle(.webApp(false), now: 3)
+        machine.handle(.loadFinished, now: 3)
+        #expect(machine.state == .pill)
+    }
+
+    /// Back on the first page and Play/Pause stay the ways to the toolbar (DESIGN.md's rules), and a
+    /// second Back after the first still leaves the app. Up at the top and Left at the edge do not
+    /// raise anything: a web app's own menus sit at those edges.
+    @Test("A web app raises the toolbar on Play/Pause and Back, never on Up at the top or Left at the edge")
+    func webAppRaises() {
+        var machine = ToolbarMachine(hasSidebar: true)
+        machine.handle(.startPage(false), now: 0)
+        machine.handle(.webApp(true), now: 0)
+        #expect(machine.handle(.upAtTop, now: 1) == nil)
+        #expect(machine.handle(.leftAtEdge, now: 1) == nil)
+        #expect(machine.state == .hidden)
+        #expect(machine.handle(.backOnFirstPage, now: 2) == .address)
+        #expect(machine.raisedBy == .back)
+        #expect(machine.handle(.down, now: 3) == .page)
+        #expect(machine.state == .hidden, "back to the app, with no pill")
+        #expect(machine.handle(.playPause(focusInToolbar: false), now: 4) == .address)
+        // Inside the raised toolbar the sidebar still opens: only the page's own edges are the app's.
+        #expect(machine.handle(.leftAtToolbarStart, now: 5) == .sidebar)
+    }
 }

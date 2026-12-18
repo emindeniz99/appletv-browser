@@ -44,6 +44,11 @@ File names in the cells are short:
   stage 6a), with focus in it. Play/Pause, a fresh Up at the top of the page
   and Back on a tab's first page raise it (`ToolbarMachine`, `BackPress`); on
   the start page it always shows.
+- **App**: a favourite opened as an app (C32, `WebApp`), on its own site.
+  Everything is as on a page, except that Up at the top and Left at the
+  leading edge stay the page's (web apps keep their own menus there) and
+  no pill shows. Play/Pause and Back on the app's first page raise the
+  toolbar; a second Back leaves the app, as on any first page.
 - **Sidebar**: the tab list beside the toolbar (`SidebarView`, stage 6b),
   the Play/Pause cycle's second step; Left at the page's leading edge, from
   the toolbar's first control and from a shelf's first item opens it too.

@@ -44,14 +44,16 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     init(
         library: LibraryStore, settings: BrowserSettings, isPrivate: Bool, initialText: String? = nil,
         currentAddress: String? = nil, page: FindOnPage? = nil, onSubmit: @escaping (String) -> Void,
-        onOpen: @escaping (URL) -> Void, dismiss: @escaping () -> Void
+        onOpen: @escaping (URL) -> Void, onOpenApp: @escaping (Bookmark) -> Void = { _ in },
+        dismiss: @escaping () -> Void
     ) {
         let query = AddressQuery()
         if let initialText { query.text = initialText }
         let results = UIHostingController(
             rootView: AddressSearchResults(
                 query: query, library: library, settings: settings, isPrivate: isPrivate,
-                currentAddress: currentAddress, page: page, onSubmit: onSubmit, onOpen: onOpen))
+                currentAddress: currentAddress, page: page, onSubmit: onSubmit, onOpen: onOpen,
+                onOpenApp: onOpenApp))
         results.view.backgroundColor = .clear
         let search = UISearchController(searchResultsController: results)
         search.searchBar.placeholder = String(localized: "Search or enter website")
@@ -150,6 +152,8 @@ struct AddressSearchResults: View {
     let page: FindOnPage?
     let onSubmit: (String) -> Void
     let onOpen: (URL) -> Void
+    /// A Favorites tile marked Open as App (C32): it opens in its own tab, as from the start page.
+    let onOpenApp: (Bookmark) -> Void
 
     @State private var suggestions: [String] = []
     /// Bookmarks and history matching the text, fetched once per change of the text.
@@ -237,7 +241,7 @@ struct AddressSearchResults: View {
                         title: favorite.tileTitle, url: favorite.url, subtitle: URLResolver.displayHost(favorite.url),
                         allowsNetwork: !isPrivate, icon: favorite.icon
                     ) {
-                        onOpen(favorite.url)
+                        if favorite.isWebApp { onOpenApp(favorite) } else { onOpen(favorite.url) }
                     }
                 }
             }

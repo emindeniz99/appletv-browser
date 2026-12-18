@@ -16,6 +16,8 @@ public protocol LibraryBookmark: Identifiable, Encodable where ID == UUID {
     var title: String { get set }
     var url: URL { get set }
     var isFavorite: Bool { get set }
+    /// Open as App (C32): true or nil (`BackupBookmark.opensAsApp`).
+    var opensAsApp: Bool? { get set }
 }
 
 public enum BookmarkBatch {
@@ -90,9 +92,10 @@ public enum BookmarkBatch {
 
     /// A bookmark's new title and address. The address must stay unique among the bookmarks (by
     /// `URL.normalizedForComparison`, as the TV's Favorite compares); a change that makes the
-    /// bookmarks larger must still fit `share`.
+    /// bookmarks larger must still fit `share`. `opensAsApp`, when given, is Open as App's new
+    /// state; only a favourite takes it, as only a favourite opens as an app.
     public static func editing<Record: LibraryBookmark & Equatable>(
-        _ records: [Record], id: UUID, title: String, url: URL,
+        _ records: [Record], id: UUID, title: String, url: URL, opensAsApp: Bool? = nil,
         share: DefaultsBudget.Share = DefaultsBudget.bookmarks
     ) -> Change<Record> {
         guard let index = records.firstIndex(where: { $0.id == id }) else { return .gone }
@@ -101,6 +104,7 @@ public enum BookmarkBatch {
         var changed = records
         changed[index].title = BookmarkFile.cleanTitle(title, url: url)
         changed[index].url = url
+        if let opensAsApp, changed[index].isFavorite { changed[index].opensAsApp = opensAsApp ? true : nil }
         let grew = sizeOf(changed[index]) > sizeOf(records[index])
         if grew, !DefaultsBudget.fits(changed, in: share) { return .full }
         return .done(changed)

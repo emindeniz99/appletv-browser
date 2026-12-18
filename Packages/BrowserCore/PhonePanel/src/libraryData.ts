@@ -13,6 +13,8 @@ export interface LibraryBookmark {
   title: string;
   url: string;
   fav: boolean;
+  /** Open as App (C32): a favourite that opens full screen in its own tab. */
+  app?: boolean;
 }
 
 /** A page of Save for Later, newest saved first. */

@@ -762,7 +762,7 @@ import Synchronization
                 SavedSession.Tab(
                     id: row.i, url: row.u.flatMap(URL.init(string:)), title: row.t, opened: row.o,
                     history: row.h.map { TabHistory(state: $0, webKit: row.w ?? "", sessionStorage: row.x) },
-                    tree: row.r)
+                    tree: row.r, app: row.a)
             },
             selected: tabRows.first { $0.s == true }?.i)
     }
@@ -774,7 +774,7 @@ import Synchronization
             return TabRow(
                 i: tab.id, u: tab.url?.absoluteString, t: tab.title, o: tab.opened ?? position,
                 s: tab.id == session.selected ? true : nil, w: webKit.isEmpty ? nil : webKit,
-                h: tab.history?.state, x: tab.history?.sessionStorage, r: tab.tree)
+                h: tab.history?.state, x: tab.history?.sessionStorage, r: tab.tree, a: tab.app)
         }
         guard rows != tabRows else { return }
         tabRows = rows

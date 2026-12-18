@@ -42,6 +42,8 @@ enum TestMode {
     static let logPresses = false
     static let move: String? = nil
     static let bookmarks = 0
+    static let webApp: URL? = nil
+    static let launchWebApp = false
     static let history = false
     static let localOnly = false
     static func allows(_ url: URL?) -> Bool { true }

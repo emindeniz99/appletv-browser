@@ -839,7 +839,7 @@ the safe area (y 60). One focus row. Leading to trailing:
 | --- | --- | --- |
 | Expanded | The whole toolbar, with focus in it | On the start page. On a page: after Play/Pause, after a fresh swipe up at the top of the page, after Back on a tab's first page that no other tab opened |
 | Reading pill | A 48 pt glass capsule, top centre: lock or warning, "Private" in a private tab, the host, and a thin progress line while loading | While a page loads, and for 4 s after the load ends or the site changes |
-| Hidden | Nothing | The rest of the time. Always over a playing video, in the native player and in page full screen |
+| Hidden | Nothing | The rest of the time. Always over a playing video, in the native player and in page full screen. Over a favourite opened as an app, on its own site, the pill never shows either |
 
 - **Play/Pause is the main way to the toolbar** (owner, 2026-11-14,
   reversing the answer of the same day that made Up the main way). It
@@ -869,6 +869,14 @@ the safe area (y 60). One focus row. Leading to trailing:
 - **The pill takes the site's colour** (60%, only where its text reads on
   it), with white or black text by that colour (`PillInk`, Colors). The
   mode name leaves the pill.
+- **A favourite opened as an app has no browser around it** (C32). Its
+  tab shows the page alone: no pill while it loads, and Up at the top
+  and Left at the edge stay the page's, since web apps keep their own
+  menus at the edges. Back works as on any page: back a page while there
+  is one, and on the app's first page it raises the toolbar; a second
+  Back leaves the app. Play/Pause raises the toolbar as anywhere. A
+  page of another site in that tab (a sign-in) gets the pill and the
+  toolbar back, so no other site can pass for the app.
 
 ### The page menu
 
@@ -1266,6 +1274,11 @@ ROADMAP's Later list.
   does nothing special: focus goes to the toolbar and the tile stays
   where it was. The new order is saved when the tile is dropped, so
   iCloud and the phone see it.
+- **Open as App** in a favourite's held menu, checked while on (C32):
+  the favourite opens full screen in a tab of its own, and opened again
+  it shows that tab as it was. The same switch is in the phone's
+  bookmark editor, and On Launch lists each app favourite by its
+  tile's name.
 - **Only the carried tile jiggles**, as on tvOS, where Apple's guide
   says the app being moved jiggles (owner, 2026-11-15): about 1° either
   way and a 0.5 pt shake, twice a second. tvOS publishes no numbers

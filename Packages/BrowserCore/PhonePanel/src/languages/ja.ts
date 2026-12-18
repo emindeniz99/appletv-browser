@@ -142,6 +142,8 @@ const ja: Record<Key, Text> = {
   "libAddress": "アドレス",
   "libName": "名前",
   "libNameHint": "空欄の場合はサイトの名前が使用されます。",
+  "libOpenAsApp": "アプリとして開く",
+  "libOpenAsAppAbout": "ツールバーなしで、専用のタブにフルスクリーンで開きます。戻るボタンでツールバーが戻ります。",
   "libMakeFavorite": "お気に入りにする",
   "libRemoveFavorite": "お気に入りから削除",
   "libIsFavorite": "お気に入り",

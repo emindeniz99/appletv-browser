@@ -9,6 +9,7 @@ struct LibraryMark: LibraryBookmark, Equatable {
     var title: String
     var url: URL
     var isFavorite: Bool
+    var opensAsApp: Bool?
 }
 
 private func mark(_ title: String, _ host: String, favorite: Bool = false) -> LibraryMark {
@@ -86,6 +87,24 @@ private func records(_ change: BookmarkBatch.Change<LibraryMark>) -> [LibraryMar
         #expect(BookmarkBatch.editing(all, id: UUID(), title: "x", url: url) == .gone)
         // An empty title becomes the site's name, as a new bookmark's does.
         #expect(records(BookmarkBatch.editing(all, id: b.id, title: "", url: url))?[1].title == "news.example")
+    }
+
+    @Test("Open as App rides on the phone's edit: a favourite takes it and gives it back; a plain bookmark never does")
+    func editOpenAsApp() throws {
+        let on = try #require(
+            records(BookmarkBatch.editing(all, id: a.id, title: a.title, url: a.url, opensAsApp: true)))
+        #expect(on[0].opensAsApp == true)
+        // Off is written as nothing, so a bookmark that is no app stores no field.
+        let off = try #require(
+            records(BookmarkBatch.editing(on, id: a.id, title: a.title, url: a.url, opensAsApp: false)))
+        #expect(off[0].opensAsApp == nil)
+        // An edit without the switch (an older panel, a plain bookmark's dialog) leaves it as it was.
+        let kept = try #require(records(BookmarkBatch.editing(on, id: a.id, title: "Renamed", url: a.url)))
+        #expect(kept[0].opensAsApp == true)
+        // Only a favourite opens as an app: the start page and the Top Shelf show only favourites.
+        let plain = try #require(
+            records(BookmarkBatch.editing(all, id: b.id, title: b.title, url: b.url, opensAsApp: true)))
+        #expect(plain[1].opensAsApp == nil)
     }
 
     @Test("An edit that makes the bookmarks larger is refused once they would leave their share; a shorter one is not")

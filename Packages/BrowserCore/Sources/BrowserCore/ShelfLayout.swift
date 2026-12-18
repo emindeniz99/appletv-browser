@@ -89,8 +89,7 @@ public struct ShelfCarouselItem: Equatable, Sendable {
             ShelfCarouselItem(
                 identifier: "\(index)-\(item.url.absoluteString)", title: item.title,
                 site: URLResolver.displayHost(item.url), artwork: item.artwork,
-                playLink: ShelfLink.openLink(for: item.url), openLink: ShelfLink.openLink(for: item.url),
-                progress: nil, duration: nil, isVideo: false)
+                playLink: item.link, openLink: item.link, progress: nil, duration: nil, isVideo: false)
         }
         return watched + favorites
     }

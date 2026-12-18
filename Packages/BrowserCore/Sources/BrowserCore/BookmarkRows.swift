@@ -29,28 +29,45 @@ public enum BookmarkRows {
         var i: String?
         var c: String?
         var m: String?
+        /// True for a favourite that opens as an app (C32); left out otherwise.
+        var a: Bool?
     }
 
     /// The stored JSON for `bookmarks`, in their order. A bookmark whose id is not a `BookmarkID`
     /// (one made this run) gets the next free number, so its id changes at the next launch.
     public static func encode(_ bookmarks: [BackupBookmark]) -> Data? {
-        let stored = Set(bookmarks.compactMap { BookmarkID.number($0.id) }.filter { $0 > 0 })
+        let numbers = numbers(bookmarks.map(\.id))
+        let rows = zip(bookmarks, numbers).map { bookmark, number -> Row in
+            Row(
+                n: number, u: bookmark.url.absoluteString, t: bookmark.title,
+                d: StoredTime.seconds(bookmark.dateAdded), f: bookmark.isFavorite ? true : nil,
+                i: bookmark.icon?.file, c: bookmark.icon?.color, m: bookmark.icon?.name,
+                a: bookmark.opensAsApp == true ? true : nil)
+        }
+        return try? StoredList.json(rows, version: version)
+    }
+
+    /// The ids `encode` gives the bookmarks `ids`, in order: the ones the next launch reads back.
+    /// The app takes them as soon as a list is written (C32), so an id kept elsewhere (On Launch's
+    /// app, a tab's app) still names its bookmark after a relaunch.
+    public static func storedIDs(_ ids: [UUID]) -> [UUID] {
+        numbers(ids).map(BookmarkID.uuid)
+    }
+
+    private static func numbers(_ ids: [UUID]) -> [Int] {
+        let stored = Set(ids.compactMap(BookmarkID.number).filter { $0 > 0 })
         var next = (stored.max() ?? 0) + 1
         var given = Set<Int>()
-        let rows = bookmarks.map { bookmark -> Row in
-            var number = BookmarkID.number(bookmark.id) ?? 0
+        return ids.map { id in
+            var number = BookmarkID.number(id) ?? 0
             if number <= 0 || given.contains(number) {
                 // Made this run, or a repeated id (a copy): the next free number.
                 number = next
                 next += 1
             }
             given.insert(number)
-            return Row(
-                n: number, u: bookmark.url.absoluteString, t: bookmark.title,
-                d: StoredTime.seconds(bookmark.dateAdded), f: bookmark.isFavorite ? true : nil,
-                i: bookmark.icon?.file, c: bookmark.icon?.color, m: bookmark.icon?.name)
+            return number
         }
-        return try? StoredList.json(rows, version: version)
     }
 
     /// The bookmarks of what `encode` made, or of plain JSON of `[BackupBookmark]` (a backup's
@@ -67,8 +84,8 @@ public enum BookmarkRows {
             guard seen.insert(row.n).inserted, let url = URL(string: row.u) else { return nil }
             return BackupBookmark(
                 id: BookmarkID.uuid(row.n), title: row.t, url: url, isFavorite: row.f ?? false,
-                dateAdded: StoredTime.date(row.d), icon: row.i.map { FavoriteIcon(file: $0, color: row.c, name: row.m) }
-            )
+                dateAdded: StoredTime.date(row.d),
+                icon: row.i.map { FavoriteIcon(file: $0, color: row.c, name: row.m) }, opensAsApp: row.a == true)
         }
     }
 }

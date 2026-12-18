@@ -1252,6 +1252,7 @@ final class BrowserViewController: UIViewController {
             isGuest: ProfileContext.current.isGuest,
             recentlyClosed: isPrivate ? [] : tabManager.recentlyClosed,
             onOpen: { [weak self] url in self?.currentTab?.load(url) },
+            onOpenApp: { [weak self] app in self?.openApp(app) },
             onResume: { [weak self] url in
                 guard let self, let tab = self.currentTab else { return }
                 self.resumeTab = tab
@@ -3666,6 +3667,8 @@ final class BrowserViewController: UIViewController {
     private func updateToolbar(for tab: BrowserTab) {
         let now = CACurrentMediaTime()
         let focus = toolbar.handle(.startPage(isStartPageVisible), now: now)
+        // Before the load's events, so an app's first load never shows the pill (C32).
+        toolbar.handle(.webApp(showsWebApp(tab)), now: now)
         if tab.isLoading != pillSawLoading {
             pillSawLoading = tab.isLoading
             toolbar.handle(tab.isLoading ? .loadStarted : .loadFinished, now: now)
@@ -3710,6 +3713,22 @@ final class BrowserViewController: UIViewController {
             progress: tab.isLoading ? tab.progress : nil, stalled: isLoadStalled(tab),
             siteColor: tab.isStartPage ? nil : tab.siteColor, spokenMode: modeName)
         applyToolbar(focus)
+    }
+
+    /// The tab shows its favourite's app on the app's own site (C32, `WebApp`): no pill, and the
+    /// page keeps Up at its top and Left at its edge. A page of another site, a PDF over it, or a
+    /// favourite that stopped opening as an app gets the browser back around it.
+    private func showsWebApp(_ tab: BrowserTab) -> Bool {
+        guard let id = tab.webApp, !tab.isStartPage, tab.document == nil, let app = library.app(id) else {
+            return false
+        }
+        return WebApp.isInScope(tab.url, app: app.url)
+    }
+
+    /// Opens a favourite marked Open as App (C32): its own tab, on the side of the tab on screen.
+    func openApp(_ app: Bookmark) {
+        Diagnostics.log(.navigation, "Opening a favourite as an app")
+        tabManager.openApp(app, isPrivate: currentTab?.isPrivate ?? false)
     }
 
     /// Whether the shown tab's load made no progress for 15 s (`StalledLoad`): the pill then says
@@ -4336,6 +4355,12 @@ final class BrowserViewController: UIViewController {
                     self?.pageChosen()
                 }
             },
+            onOpenApp: { [weak self] app in
+                self?.dismiss(animated: true) {
+                    self?.openApp(app)
+                    self?.pageChosen()
+                }
+            },
             dismiss: { [weak self] in self?.dismiss(animated: true) }
         )
         present(search, animated: true)
@@ -4346,7 +4371,7 @@ final class BrowserViewController: UIViewController {
     /// the current tab if it's a normal tab showing the start page, otherwise in a new normal tab.
     /// With `resume` (a Top Shelf video's Play) its video plays once the page has loaded, from
     /// where it stopped, as from the start page's Continue Watching.
-    func open(_ url: URL, resume: Bool = false) {
+    func open(_ url: URL, resume: Bool = false, asApp: Bool = false) {
         // A userscript or an extension from outside (the phone, a deep link) goes straight to the
         // install sheet, without a tab that would be left empty.
         if UserscriptAddress.isInstallable(url) || ExtensionAddress.opensInstallSheet(url) {
@@ -4355,6 +4380,13 @@ final class BrowserViewController: UIViewController {
         }
         let load = { [weak self] in
             guard let self else { return }
+            // A Top Shelf tile of a favourite marked Open as App (C32), while the profile still has
+            // it so; otherwise the page opens as any other.
+            if asApp, let app = self.library.app(at: url) {
+                Diagnostics.log(.navigation, "Opening a favourite as an app from outside")
+                self.tabManager.openApp(app, isPrivate: self.tabManager.opensPrivate(.outside, from: self.currentTab))
+                return
+            }
             let tab: BrowserTab
             if TestMode.privateTabs {
                 tab = self.tabManager.newTab(url: url, isPrivate: true)

@@ -25,6 +25,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let url = connectionOptions.urlContexts.first?.url {
             ProfileSwitch.pendingTarget = ShelfLink.target(of: url)
             ProfileSwitch.pendingResume = ShelfLink.resumes(url)
+            ProfileSwitch.pendingAsApp = ShelfLink.opensAsApp(url)
         }
         // The iCloud copy's observers, before the first profile opens and takes iCloud's changes.
         ICloudService.shared.start()
@@ -68,6 +69,20 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             for index in stride(from: TestMode.bookmarks, through: 1, by: -1) {
                 guard let url = URL(string: "https://bookmark\(index).example/") else { continue }
                 _ = LibraryStore.shared.addBookmark(title: "Bookmark \(index)", url: url)
+            }
+        }
+        // `-WBTestWebApp <address>`: a favourite marked Open as App, first; with
+        // `-WBTestLaunchWebApp YES` On Launch opens it from the next launch on.
+        if let url = TestMode.webApp, browser != nil {
+            let library = LibraryStore.shared
+            if !library.favorites.contains(where: { $0.url.normalizedForComparison == url.normalizedForComparison }) {
+                _ = library.addFavorite(title: "Test App", url: url)
+            }
+            if let favorite = library.favorites.first(where: {
+                $0.url.normalizedForComparison == url.normalizedForComparison
+            }) {
+                library.setOpensAsApp(true, for: favorite.id)
+                if TestMode.launchWebApp { BrowserSettings.shared.onLaunch = .app(favorite.id) }
             }
         }
         // `-WBTestHistory YES`: a visit in each History group, the oldest first, since the visit
@@ -213,8 +228,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         else {
             ProfileSwitch.pendingTarget = target
             ProfileSwitch.pendingResume = ShelfLink.resumes(url)
+            ProfileSwitch.pendingAsApp = ShelfLink.opensAsApp(url)
             return
         }
-        browser.open(target, resume: ShelfLink.resumes(url))
+        browser.open(target, resume: ShelfLink.resumes(url), asApp: ShelfLink.opensAsApp(url))
     }
 }

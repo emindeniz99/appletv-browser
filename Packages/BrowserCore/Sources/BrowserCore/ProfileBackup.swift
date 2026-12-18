@@ -105,9 +105,14 @@ public struct BackupBookmark: Codable, Equatable, Sendable {
     public var isFavorite: Bool
     public var dateAdded: Date
     public var icon: FavoriteIcon?
+    /// Open as App (C32): the favourite opens full screen in a tab of its own (`WebApp`). True or
+    /// nil, never false, so a file without it reads the same and a bookmark that is no app writes
+    /// nothing. Only a favourite opens as an app.
+    public var opensAsApp: Bool?
 
     public init(
-        id: UUID = UUID(), title: String, url: URL, isFavorite: Bool, dateAdded: Date, icon: FavoriteIcon? = nil
+        id: UUID = UUID(), title: String, url: URL, isFavorite: Bool, dateAdded: Date, icon: FavoriteIcon? = nil,
+        opensAsApp: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -115,6 +120,7 @@ public struct BackupBookmark: Codable, Equatable, Sendable {
         self.isFavorite = isFavorite
         self.dateAdded = dateAdded
         self.icon = icon
+        self.opensAsApp = opensAsApp ? true : nil
     }
 }
 

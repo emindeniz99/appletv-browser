@@ -74,7 +74,14 @@ import Testing
                 == .addBookmark(address: "https://example.com", title: "A title", favorite: false))
         #expect(
             command(["t": "bm", "op": "edit", "id": a.uuidString, "title": "New", "url": "https://n.example/"])
-                == .editBookmark(a, title: "New", address: "https://n.example/"))
+                == .editBookmark(a, title: "New", address: "https://n.example/", opensAsApp: nil))
+        // Open as App rides on the edit (C32); a message without it leaves the switch alone.
+        #expect(
+            command(["t": "bm", "op": "edit", "id": a.uuidString, "url": "https://n.example/", "app": true])
+                == .editBookmark(a, title: "", address: "https://n.example/", opensAsApp: true))
+        #expect(
+            command(["t": "bm", "op": "edit", "id": a.uuidString, "url": "https://n.example/", "app": false])
+                == .editBookmark(a, title: "", address: "https://n.example/", opensAsApp: false))
         #expect(
             command(["t": "bm", "op": "delete", "ids": [a.uuidString, b.uuidString, a.uuidString]])
                 == .deleteBookmarks([a, b]), "a repeated id counts once")
@@ -95,6 +102,7 @@ import Testing
             ["t": "bm", "op": "delete", "ids": tooMany],
             ["t": "bm", "op": "delete", "ids": a.uuidString],
             ["t": "bm", "op": "favorite", "ids": [a.uuidString], "on": 1],
+            ["t": "bm", "op": "edit", "id": a.uuidString, "url": "https://n.example/", "app": 1],
             ["t": "bm", "op": "favorite", "ids": [a.uuidString]],
             ["t": "bm", "op": "add", "url": ""],
             ["t": "bm", "op": "add", "url": 5],

@@ -18,7 +18,7 @@ export interface LibraryWatcher extends Channel {
   until(predicate: (state: State) => unknown, ms?: number): Promise<State | null>;
 }
 
-interface Bookmark { id: string; title: string; url: string; fav: boolean }
+interface Bookmark { id: string; title: string; url: string; fav: boolean; app?: boolean }
 interface Website { site: string; set: { k: string; v?: string }[] }
 
 export async function checkLibrary({ page, watcher, check, origin }: {
@@ -109,6 +109,29 @@ export async function checkLibrary({ page, watcher, check, origin }: {
   const c = edited.find((bookmark) => bookmark.title === 'Lib C');
   check('Edit changes a favourite\'s name and address on the TV, by its id', c?.id === idOf(added, 'Lib A')
     && c?.url === `https://c.example/?lib-${stamp}`, JSON.stringify(c));
+  // Open as App (C32): the switch in a favourite's Edit, read back from the TV, and off again.
+  // The dialog starts from the phone's copy of the list, which reloads a moment after the TV
+  // changed: an Edit opened before that would send the old name back. Reopen until it is current.
+  for (const on of [true, false]) {
+    let current = false;
+    for (let i = 0; i < 20 && !current; i++) {
+      await menu(`[data-bm="${c?.id}"]`, 'edit');
+      await page.until("$live('#libEditApp')", 3000);
+      current = await page.run(`return $live('#libEditTitle').value === 'Lib C'
+        && ((e) => (e.matches('input') ? e : e.querySelector('input')).checked)($live('#libEditApp')) === ${!on};`);
+      if (current) break;
+      await click('#libEditDialog .btns .btn:not(.primary)');
+      await page.until(gone('#libEditDialog'), 3000);
+      await new Promise((done) => setTimeout(done, 300));
+    }
+    await click('#libEditApp');
+    await click('#libEditSave');
+    await page.until(gone('#libEditDialog'), 3000);
+    const app = await until(bookmarks, (list) => list.find((b) => b.id === c?.id)?.app === on);
+    check(`Edit's Open as App turns ${on ? 'on' : 'off'} on the TV, name and address kept`,
+      app.some((b) => b.id === c?.id && b.app === on && b.title === 'Lib C' && b.url === `https://c.example/?lib-${stamp}`),
+      JSON.stringify(app.find((b) => b.id === c?.id)));
+  }
   await menu(`[data-bm="${c?.id}"]`, 'top');
   const top = await watcher.until((s) => s.favorites[0]?.id === c?.id, 8000);
   check('Move to Top puts the favourite first on the TV\'s start page', !!top, watcher.state?.favorites[0]?.title);

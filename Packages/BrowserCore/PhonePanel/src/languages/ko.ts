@@ -142,6 +142,8 @@ const ko: Record<Key, Text> = {
   "libAddress": "주소",
   "libName": "이름",
   "libNameHint": "비워 두면 사이트 이름이 사용됩니다.",
+  "libOpenAsApp": "앱으로 열기",
+  "libOpenAsAppAbout": "도구 막대 없이 전용 탭에서 전체 화면으로 열립니다. 뒤로 버튼을 누르면 도구 막대가 다시 나타납니다.",
   "libMakeFavorite": "즐겨찾기로 지정",
   "libRemoveFavorite": "즐겨찾기에서 제거",
   "libIsFavorite": "즐겨찾기",

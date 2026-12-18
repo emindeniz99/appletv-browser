@@ -211,9 +211,14 @@ enum SettingsDescription {
         case .popups:
             return toggle(id, String(localized: "Open Pop-ups in New Tabs"), s, \.openPopupsInNewTab)
         case .restoreTabs:
-            return choice(
-                id, String(localized: "On Launch"), s, \.onLaunch, OnLaunch.allCases.map { ($0.localizedName, $0) },
+            // Last Session, Home Page and each favourite marked Open as App (C32).
+            var item = choice(
+                id, String(localized: "On Launch"), s, \.onLaunch,
+                OnLaunch.choices(apps: LibraryStore.shared.apps.map(\.id)).map { ($0.localizedName, $0) },
                 wire: \.rawValue)
+            item.about = String(
+                localized: "A favorite set to Open as App can open at launch, in front of the last session's tabs.")
+            return item
         case .pageMargins:
             var item = choice(
                 id, String(localized: "Page Margins"), s, \.pageMargins,

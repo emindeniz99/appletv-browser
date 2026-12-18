@@ -61,10 +61,17 @@ final class BrowserSettings {
     /// Whether launch brings back the last session's tabs (On Launch > Last Session) or opens one
     /// tab on the home page. The key is the old Restore Tabs on Launch switch's.
     var restoreTabs: Bool { didSet { defaults.set(restoreTabs, forKey: Keys.restoreTabs) } }
-    /// Settings > On Launch, kept in `restoreTabs`.
+    /// On Launch's app (C32): the bookmark id of a favourite that opens as an app, or nil. Read it
+    /// through `onLaunch`, which drops an id whose favourite no longer opens as an app.
+    var launchApp: UUID? { didSet { defaults.set(launchApp?.uuidString, forKey: Keys.launchApp) } }
+    /// Settings > On Launch, kept in `restoreTabs` and `launchApp`. An app counts only while the
+    /// profile's library still has it as an app favourite.
     var onLaunch: OnLaunch {
-        get { OnLaunch(restoresSession: restoreTabs) }
-        set { restoreTabs = newValue.restoresSession }
+        get { OnLaunch(restoresSession: restoreTabs, app: launchApp, apps: Set(LibraryStore.shared.apps.map(\.id))) }
+        set {
+            restoreTabs = newValue.restoresSession
+            launchApp = newValue.app
+        }
     }
     /// Clear History On Exit: history, video positions and Recently Closed go when the app leaves
     /// the screen. Cookies, tabs and per-site settings stay.
@@ -317,6 +324,7 @@ final class BrowserSettings {
         /// Webby's global Private Browsing switch, replaced by private tabs. Read once, then removed.
         static let legacyPrivateBrowsing = "settings.privateBrowsing"
         static let restoreTabs = "settings.restoreTabs"
+        static let launchApp = "settings.launchApp"
         static let popups = "settings.popups"
         static let clearHistoryOnExit = "settings.clearHistoryOnExit"
         static let allowedSitesOnly = "settings.allowedSitesOnly"
@@ -450,6 +458,7 @@ final class BrowserSettings {
         openedWithLegacyPrivateBrowsing = defaults.bool(forKey: Keys.legacyPrivateBrowsing)
         defaults.removeObject(forKey: Keys.legacyPrivateBrowsing)
         restoreTabs = defaults.bool(forKey: Keys.restoreTabs)
+        launchApp = defaults.string(forKey: Keys.launchApp).flatMap(UUID.init(uuidString:))
         openPopupsInNewTab = defaults.bool(forKey: Keys.popups)
         clearHistoryOnExit = defaults.bool(forKey: Keys.clearHistoryOnExit)
         allowedSitesOnly = defaults.bool(forKey: Keys.allowedSitesOnly)
@@ -567,6 +576,7 @@ final class BrowserSettings {
         take(\.searchSuggestions)
         take(\.blockAds)
         take(\.restoreTabs)
+        take(\.launchApp)
         take(\.httpsOnly)
         take(\.globalPrivacyControl)
         take(\.clearHistoryOnExit)
@@ -969,6 +979,8 @@ extension OnLaunch {
         switch self {
         case .lastSession: String(localized: "Last Session", comment: "On Launch setting")
         case .homePage: String(localized: "Home Page", comment: "On Launch setting")
+        // A favourite that opens as an app, by the name its tile shows.
+        case .app(let id): LibraryStore.shared.bookmarks.first { $0.id == id }?.tileTitle ?? ""
         }
     }
 }

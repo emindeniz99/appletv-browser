@@ -142,6 +142,8 @@ const zhHans: Record<Key, Text> = {
   "libAddress": "地址",
   "libName": "名称",
   "libNameHint": "留空则使用网站的名称。",
+  "libOpenAsApp": "作为App打开",
+  "libOpenAsAppAbout": "在单独的标签页中全屏打开，不显示工具栏。按返回键可再次显示工具栏。",
   "libMakeFavorite": "设为个人收藏",
   "libRemoveFavorite": "从个人收藏中移除",
   "libIsFavorite": "个人收藏",

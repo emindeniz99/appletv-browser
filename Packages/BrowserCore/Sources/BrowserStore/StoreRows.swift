@@ -155,6 +155,8 @@ struct TabRow: Codable, Sendable, Equatable {
     var x: Data?
     /// Tab History's tree (`NavigationTree`), encoded.
     var r: Data?
+    /// The bookmark whose app the tab holds (C32, `WebApp`); left out for any other tab.
+    var a: UUID?
 
     /// The tab without its Back and Forward list, session storage and tree: what is written for
     /// a tab opened long ago when the session passes its share.

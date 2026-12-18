@@ -139,6 +139,8 @@ public enum SettingsCatalog {
         "settings.checkVideoStreams":
             "Settings > Advanced, the native player's safety switch: turned off only to try a site whose video breaks. TV only.",
         "settings.showHints": "Not on the Settings screen: the one-time hints (UI tests turn them off).",
+        "settings.launchApp":
+            "On Launch's app (C32): the phone sets it through On Launch's choices (`restoreTabs`), one per app favourite.",
         "settings.privateBrowsing": "Webby's old switch, read once at launch and removed.",
         "settings.iCloudSync": "A removed switch, deleted at launch.",
         "settings.siteZooms": "The old per-site zoom list, read once and removed.",

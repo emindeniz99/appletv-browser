@@ -32,8 +32,9 @@ public enum LibraryCommand: Sendable, Equatable {
     /// A typed address as a bookmark, or a favourite (`bm` with `op: add`); the TV reads the
     /// address as the address bar does, and an empty title becomes the site's name.
     case addBookmark(address: String, title: String, favorite: Bool)
-    /// A bookmark's new title and address (`bm` with `op: edit`).
-    case editBookmark(UUID, title: String, address: String)
+    /// A bookmark's new title and address (`bm` with `op: edit`), and a favourite's Open as App
+    /// when the message has `app` (C32); without it Open as App stays as it is.
+    case editBookmark(UUID, title: String, address: String, opensAsApp: Bool?)
     case deleteBookmarks([UUID])
     /// Make Favorite (`on`) or Remove from Favorites (`bm` with `op: favorite`).
     case favorite([UUID], on: Bool)
@@ -102,7 +103,12 @@ public enum LibraryCommand: Sendable, Equatable {
                 guard let id = Self.uuid(message["id"]), let address = RemoteCommand.text(message["url"]),
                     !address.isEmpty, let title = Self.optionalTitle(message["title"])
                 else { return nil }
-                self = .editBookmark(id, title: title, address: Self.oneLine(address))
+                var opensAsApp: Bool?
+                if let app = message["app"] {
+                    guard let on = Self.bool(app) else { return nil }
+                    opensAsApp = on
+                }
+                self = .editBookmark(id, title: title, address: Self.oneLine(address), opensAsApp: opensAsApp)
             case "delete":
                 guard let ids = Self.ids(message["ids"]) else { return nil }
                 self = .deleteBookmarks(ids)

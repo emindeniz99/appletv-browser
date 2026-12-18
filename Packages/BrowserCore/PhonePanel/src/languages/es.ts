@@ -148,6 +148,8 @@ const es: Record<Key, Text> = {
   "libAddress": "Dirección",
   "libName": "Nombre",
   "libNameHint": "Si lo dejas vacío, se usa el nombre del sitio.",
+  "libOpenAsApp": "Abrir como app",
+  "libOpenAsAppAbout": "Se abre a pantalla completa en su propia pestaña, sin la barra de herramientas. Atrás vuelve a mostrar la barra.",
   "libMakeFavorite": "Convertir en favorito",
   "libRemoveFavorite": "Eliminar de favoritos",
   "libIsFavorite": "Favorito",
