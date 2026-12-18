@@ -24,8 +24,9 @@ const listed = ['PageIsolationTests/testA', 'PageIsolationTests/testB', 'PopupWi
 
 let runs = 0;
 /** Runs the step on a Mac that is quiet or busy throughout, where each only.sh run gives the next
- *  outcome: `pass`, `fail:<test>` (that case fails, exit 1) or `skip:<test>` (that case prints
- *  nothing, exit 0, as a renamed case does). Returns its exit status and output, every pool and
+ *  outcome: `pass`, `fail:<test>` (that case fails on the same assertion every run, exit 1),
+ *  `flake:<test>` (that case fails on an assertion that names the run, as a timeout's wait does)
+ *  or `skip:<test>` (that case prints nothing, exit 0, as a renamed case does). Returns its exit status and output, every pool and
  *  only.sh call, and the kept logs. */
 function smoke(load: 'quiet' | 'busy', outcomes: string[], options: { config?: string; claim?: 'fails' } = {}) {
   const dir = join(scratch, String(++runs));
@@ -60,6 +61,10 @@ for arg in "$@"; do
     if [ "$outcome" = "skip:$name" ]; then continue; fi
     echo "Test Case '-[BrowserUITests.$class $name]' started."
     if [ "$outcome" = "fail:$name" ]; then
+      echo "/src/BrowserUITests/$class.swift:42: error: -[BrowserUITests.$class $name] : XCTAssertEqual failed: (\"[getGamepads]\") is not equal to (\"[]\")"
+      echo "Test Case '-[BrowserUITests.$class $name]' failed (4.250 seconds)."; status=1
+    elif [ "$outcome" = "flake:$name" ]; then
+      echo "/src/BrowserUITests/$class.swift:42: error: -[BrowserUITests.$class $name] : XCTAssertTrue failed - no answer after $(wc -l < '${calls}') s"
       echo "Test Case '-[BrowserUITests.$class $name]' failed (4.250 seconds)."; status=1
     else
       echo "Test Case '-[BrowserUITests.$class $name]' passed (12.500 seconds)."
@@ -128,13 +133,23 @@ describe('ui-smoke-step.sh', () => {
     expect(g.calls.indexOf('release SIM-1 coordinator-ui-smoke')).toBeLessThan(g.calls.lastIndexOf('claim coordinator-ui-smoke'));
   });
 
-  test('two busy failures fail the step, say neither is a verdict, and stop there', () => {
-    const g = smoke('busy', ['fail:testB', 'fail:testB', 'pass']);
+  test('two busy failures on different assertions fail the step, say neither is a verdict, and stop there', () => {
+    const g = smoke('busy', ['flake:testB', 'flake:testB', 'pass']);
     expect(g.status).toBe(1);
     expect(g.out).toContain('UI SMOKE FAILED twice, each time while the Mac was busy: not yet a verdict');
     expect(g.only).toHaveLength(2);
     expect(g.kept).toHaveLength(2);
     expect(g.calls.filter((c) => c.startsWith('release'))).toHaveLength(2);
+  });
+
+  test('two busy failures on the same assertion are the branch\'s, and the step says so with the assertion', () => {
+    const g = smoke('busy', ['fail:testB', 'fail:testB', 'pass']);
+    expect(g.status).toBe(1);
+    expect(g.out).toContain('UI SMOKE FAILED twice with the same assertions: the branch\'s, though the Mac was busy: PageIsolationTests/testB');
+    expect(g.out).toContain('-[BrowserUITests.PageIsolationTests testB] : XCTAssertEqual failed');
+    expect(g.out).not.toContain('not yet a verdict');
+    expect(g.only).toHaveLength(2);
+    expect(g.kept).toHaveLength(2);
   });
 
   test('a listed case that did not run fails the step, even though xcodebuild passed, with no rerun', () => {
