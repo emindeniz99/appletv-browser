@@ -1513,6 +1513,23 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         page shows the same layout from its first frame. Close that tab
         afterwards.
 
+119. **JSON and text answers** (2026-12-18, simulator only; about ten
+     minutes; [engine.md](engine.md#json-and-text)). Test page 56 over
+     the Mac's address, in a private tab.
+     a. `data.json` opens as a tree of four rows under Tree, Pretty and
+        Raw, readable from the sofa at the default page zoom. Down walks
+        the rows; Select opens `items`, and Show More at its end draws
+        the next 100. Pretty and Raw show the whole answer, wrapped.
+     b. `large.json` (20 MB): the page shows wrapped text with the note
+        within a few seconds, and the toolbar, Back and the sidebar
+        answer meanwhile. The log line `Text viewer on …: too-large`
+        follows.
+     c. `notes.txt` reads as prose in the system font; `server.log`
+        stays monospace. Both wrap without a sideways scroll.
+     d. On a JSON page: Back, Reload, the address bar, Send to Phone
+        (the phone gets the address) and Find on Page in Raw work as on
+        any page.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2

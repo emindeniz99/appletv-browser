@@ -8737,6 +8737,71 @@ checked: the Apple TV (device checklist 71), tvOS 26 (no runtime on this
 Mac), a locked PDF, a large scanned document's drawing time and the web
 content process's memory on the TV, VoiceOver.
 
+## JSON and text
+
+Built on 2026-12-18
+([`roadmap/done/2026-12-18-json-text-viewer.md`](roadmap/done/2026-12-18-json-text-viewer.md)).
+
+**What WebKit shows.** A main-frame `application/json` or `text/plain`
+answer becomes a text document: one `<pre>` in a body, in a small
+monospace font. On the TV a large JSON answer is a wall of small text with
+no structure.
+
+**Which answers get the viewer.** `TextViewer.kind` in BrowserCore (tested
+there) reads the main frame's answer in
+`decidePolicyForNavigationResponse:` (`BrowserTab`,
+`willShowMainFrameAnswer`):
+
+- `application/json`, `text/json`, `application/x-json`, `text/x-json`
+  and any `+json` type: JSON.
+- `text/plain` under a `.json` address: JSON if it parses, else text.
+- Other `text/plain`: text.
+- Anything else, a subframe, and an HTML page whatever its text: nothing.
+  Only the declared type counts, never the bytes.
+
+**What it does.** When the page has loaded, `BrowserTab.showTextViewer`
+gives the document `text-viewer.css` as a user style sheet for that
+document only (a page's `Content-Security-Policy` cannot refuse one), then
+runs `text-viewer.js` (`Browser/Resources/TextViewer`) in WebKit's default
+client world, which shares the DOM and none of the page's JavaScript. The
+script checks `document.contentType` and the text document's shape again,
+so a page that is not WebKit's text document is left alone. A WebKit
+without the client world shows the raw text, since the script would
+otherwise run in the page's world.
+
+- **JSON:** Tree, Pretty and Raw buttons over a tree. The top level is
+  open, every object and array below it is a folded `<details>` row
+  showing `{count}` or `[count]`, and every value is a row with
+  `tabindex=0`, so smart focus walks the rows and Select opens one. Once
+  the tree is drawn the tab asks for a fresh first highlight
+  (`tabDidRedrawPage`), which lands on Tree: the one placed at load time
+  had only WebKit's `<pre>` to choose from. A
+  row's children are drawn the first time it opens, 100 at a time, with a
+  Show More button after each hundred. Pretty writes the value with two
+  spaces a level; Raw is WebKit's own `<pre>`, as the server sent it. An
+  integer past 2^53 keeps its digits where the engine's `JSON.parse`
+  gives a reviver the source text.
+- **Past 10 million characters** (`TextViewer.maximumTreeCharacters`),
+  or when an answer that says JSON does not parse, the text wraps in
+  monospace under a one-line note. WebKit has drawn the text by then; the
+  cap bounds what one `JSON.parse` holds in the web content process, which
+  is where all of this runs: the app's process never reads the answer.
+- **Plain text** wraps at 15 pixels in monospace when it reads as code or
+  a log (a source or log file name, or a third of its first 200 lines
+  indented or starting with a time, or one character in 25 a bracket or
+  operator), else at 18 pixels in the system font in a column of 46 em.
+  Sizes are CSS pixels, so the page zoom scales them.
+
+**What stays the same.** The answer is WebKit's page: Back, Forward,
+Reload, the address bar, history, Send to Phone and Find on Page work as
+on any page. Find on Page searches what is drawn, so in Tree it misses the
+rows of folded objects; Raw holds all of it. The log line `Text viewer on
+<page>: <mode>` says what the script did (`tree`, `text`, `too-large`,
+`not-json`, `left`).
+
+**Checked** in the tvOS 27.2 simulator by `TextViewerTests` (test page
+56). Not checked: the Apple TV (device checklist 119).
+
 ## The scroll edge effect under the toolbar
 
 tvOS 26's `UIScrollView.topEdgeEffect` with the soft style, and a
