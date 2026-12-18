@@ -41,3 +41,7 @@ switch is in Advanced.
 Not checked: the drawing's look and the touch dot on the TV (the simulator
 sends no clickpad touches), and a recording made with it (device checklist
 113).
+
+Commits:
+
+- `38af849f` feat(remote): draw the Siri Remote and light each press for recordings

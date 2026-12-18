@@ -45,3 +45,7 @@ scopes for the feed.
 
 Not checked: the serif face and a real blog's feed on the TV (device
 checklist 114).
+
+Commits:
+
+- `d051e840` feat(reader): add a serif face and the site's feed in Reader
