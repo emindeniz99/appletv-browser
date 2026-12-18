@@ -80,7 +80,9 @@ describe('test launch arguments', () => {
     };
     relaunch('UDID', 'app', ['-a', '1'], tools);
     expect(launched).toEqual(['simctl', 'launch', 'UDID', 'app', ...testLaunchArgs, '-a', '1']);
-    expect(testLaunchArgs).toEqual(['-settings.searchSuggestions', 'NO', '-WBTestNoRemoteGuide', 'YES']);
+    expect(testLaunchArgs).toEqual([
+      '-settings.searchSuggestions', 'NO', '-WBTestNoRemoteGuide', 'YES', '-settings.hideIdlePointer', 'NO',
+    ]);
   });
 });
 

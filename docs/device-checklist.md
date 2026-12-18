@@ -1242,6 +1242,55 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        the page menu while the ad plays. Note whether the film is the
        first row, how long the sheet takes, and whether the film plays
        from its start.
+101. **Page players' subtitle lists and Skip Intro in a player frame**
+    (2026-12-18, simulator only; about fifteen minutes;
+    [engine.md](engine.md#video), "Caption lists of page players";
+    [The page menu](engine.md#the-page-menu)). In a private tab, with
+    the test server reachable from the TV:
+    a. Test page 2s (`/player-captions?player=jw&framed=1`), then
+       `player=videojs` and `player=playerjs`: Play Video. The player
+       starts on Türkçe ("Turkish player line"), and its Subtitles menu
+       lists English and Türkçe once each; English shows "English player
+       line". The log says `the page's player (jw) lists 2 subtitle
+       file(s); 2 offered`.
+    b. The film site, with Full Screen Like an iPhone on: start a film
+       with Turkish and English subtitles from the site's play button.
+       The Subtitles menu lists both languages once, by the site's names,
+       and English shows its lines. Note what the log says after
+       `the page's player`; if it lists nothing, the site's player is not
+       a JW Player the reader finds.
+    c. Test page 2l with `?framed=1`: open the page menu. Skip Intro and
+       Next Episode are offered, no Skip Ad; Skip Intro reports
+       `pressed=frame-intro`.
+    d. An episode on the film site at its intro, or at its end screen:
+       open the page menu. Skip Intro or Next Episode is offered when the
+       site's player shows one, and pressing it skips (with Trusted
+       Clicks on, then off in Settings > Siri Remote; put it back).
+102. **Pointer Mode Keyboard** (2026-12-18, simulator only; about ten
+     minutes; [remote-controls.md](remote-controls.md#keyboard-mode)).
+     Test page 52 (`/keys?focus=button`), then a site with its own TV
+     layout. This Site > Pointer Mode > Keyboard.
+     a. Each arrow lists one keydown and one keyup. Hold Down for 2 s:
+        note how fast the keydowns come and whether the page runs on
+        after the release (it must not).
+     b. Swipe slowly and quickly: each 260 touch points is one arrow. Note
+        whether that is too much or too little travel for a TV layout.
+     c. Select: an Enter that clicks the focused button. Play/Pause
+        raises the toolbar, Back works, a held Select brings the pointer
+        with a toast, and the next page of the site is in Keyboard again.
+     d. On the TV layout site: move around its grid with the arrows and
+        open an item with Select. Note the site's kind (no name) and
+        whether it needed trusted keys (Trusted Clicks on) to react.
+103. **Hide Pointer When Idle** (2026-12-18, simulator only; about five
+     minutes; [remote-controls.md](remote-controls.md#pointer-auto-hide)).
+     Test page 52 (`/keys`), Pointer Mode Pointer, the setting on.
+     a. Leave the remote for 5 s: the pointer fades out over about half a
+        second. Note whether 5 s feels too short while reading a page.
+     b. Press Select: the pointer comes back and the button's count stays
+        the same; the next Select clicks it. The log says `Select brought
+        the faded pointer back, no click`.
+     c. Fade it again, then touch the clickpad: it comes back as the
+        thumb moves. Open the page menu and wait 10 s: no fade under it.
 104. **Third-Party Requests** (2026-12-18, simulator only; about fifteen
      minutes; [engine.md](engine.md#third-party-requests)). Launch once
      with `-WBThirdPartyProbe YES` after the block lists are ready.
@@ -1277,31 +1326,6 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         blocked screen. On the phone's Settings page, turning the switch
         off asks for the PIN on the phone. Turn it off and delete the
         test profile.
-
-101. **Page players' subtitle lists and Skip Intro in a player frame**
-    (2026-12-18, simulator only; about fifteen minutes;
-    [engine.md](engine.md#video), "Caption lists of page players";
-    [The page menu](engine.md#the-page-menu)). In a private tab, with
-    the test server reachable from the TV:
-    a. Test page 2s (`/player-captions?player=jw&framed=1`), then
-       `player=videojs` and `player=playerjs`: Play Video. The player
-       starts on Türkçe ("Turkish player line"), and its Subtitles menu
-       lists English and Türkçe once each; English shows "English player
-       line". The log says `the page's player (jw) lists 2 subtitle
-       file(s); 2 offered`.
-    b. The film site, with Full Screen Like an iPhone on: start a film
-       with Turkish and English subtitles from the site's play button.
-       The Subtitles menu lists both languages once, by the site's names,
-       and English shows its lines. Note what the log says after
-       `the page's player`; if it lists nothing, the site's player is not
-       a JW Player the reader finds.
-    c. Test page 2l with `?framed=1`: open the page menu. Skip Intro and
-       Next Episode are offered, no Skip Ad; Skip Intro reports
-       `pressed=frame-intro`.
-    d. An episode on the film site at its intro, or at its end screen:
-       open the page menu. Skip Intro or Next Episode is offered when the
-       site's player shows one, and pressing it skips (with Trusted
-       Clicks on, then off in Settings > Siri Remote; put it back).
 
 ## Results
 

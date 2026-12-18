@@ -9,4 +9,10 @@
 // partway through it. A fresh install also opens on a short guide to the remote, which would take
 // the run's first press: `-WBTestNoRemoteGuide YES` keeps it away. These are launch arguments: they
 // hold for that launch only, and nothing is written to the profile or the device.
-export const testLaunchArgs = ['-settings.searchSuggestions', 'NO', '-WBTestNoRemoteGuide', 'YES'];
+//
+// Hide Pointer When Idle is on by default since 2026-12-18: the pointer fades after 5 still
+// seconds and the next Select only brings it back. A run that waits on a loaded Mac and then
+// presses Select would lose that click. The UI tests of the fade turn it on themselves.
+export const testLaunchArgs = [
+  '-settings.searchSuggestions', 'NO', '-WBTestNoRemoteGuide', 'YES', '-settings.hideIdlePointer', 'NO',
+];

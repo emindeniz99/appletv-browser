@@ -65,11 +65,12 @@ import Testing
         #expect(PageMenu.row(of: .showHiddenItems) == .hideItems)
     }
 
-    @Test("Pointer Mode offers Smart Focus, Pointer and Clicks Only, and nothing else")
+    @Test("Pointer Mode offers Smart Focus, Pointer, Clicks Only and Keyboard, and nothing else")
     func pointerMode() {
         #expect(
             PageMenuRow.pointerMode.actions() == [
                 .sitePointerMode(.smartFocus), .sitePointerMode(.pointer), .sitePointerMode(.clicksOnly),
+                .sitePointerMode(.keys),
             ])
         #expect(PageMenu.row(of: .sitePointerMode(.clicksOnly)) == .pointerMode)
     }

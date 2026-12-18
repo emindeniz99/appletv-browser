@@ -337,7 +337,7 @@ enum SettingsDescription {
         case .pointerMode:
             var item = choice(
                 id, String(localized: "Pointer Mode"), s, \.pointerMode,
-                PointerMode.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+                PointerMode.profileChoices.map { ($0.localizedName, $0) }, wire: \.rawValue)
             item.about = String(
                 localized:
                     "Smart Focus moves a highlight between links, buttons and fields; Pointer moves a pointer with your thumb, and Click Only with the arrows. Hold Select on a page to switch it to the pointer and back."
@@ -351,6 +351,13 @@ enum SettingsDescription {
             return toggle(
                 id, String(localized: "Snap to Links"), s, \.snapToLinks,
                 about: String(localized: "When the pointer stops near a link or button, it moves onto it."))
+        case .hideIdlePointer:
+            return toggle(
+                id, String(localized: "Hide Pointer When Idle"), s, \.hideIdlePointer,
+                about: String(
+                    localized:
+                        "The pointer fades after 5 seconds without a move. A move brings it back; so does the next press of Select, which then clicks nothing."
+                ))
         case .tapToClick:
             return toggle(
                 id, String(localized: "Tap to Click"), s, \.tapToClick,

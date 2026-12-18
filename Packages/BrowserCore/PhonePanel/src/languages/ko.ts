@@ -290,6 +290,7 @@ const ko: Record<Key, Text> = {
   "smartFocus": "스마트 포커스",
   "pointerChoice": "포인터",
   "clicksOnly": "클릭 전용",
+  "keys": "키보드",
   "iPhone": "iPhone",
   "iPad": "iPad",
   "desktop": "데스크탑",

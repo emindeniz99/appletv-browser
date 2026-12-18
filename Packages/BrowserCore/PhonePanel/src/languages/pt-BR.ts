@@ -304,6 +304,7 @@ const ptBR: Record<Key, Text> = {
   "smartFocus": "Foco Inteligente",
   "pointerChoice": "Ponteiro",
   "clicksOnly": "Apenas Clicar",
+  "keys": "Teclado",
   "iPhone": "iPhone",
   "iPad": "iPad",
   "desktop": "Computador",

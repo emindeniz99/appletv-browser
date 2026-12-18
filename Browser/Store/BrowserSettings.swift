@@ -108,6 +108,9 @@ final class BrowserSettings {
     /// What the clickpad's edges and a keyboard's arrow keys do while the pointer shows.
     /// Snap to Links: a pointer coming to rest beside something clickable eases onto it.
     var snapToLinks: Bool { didSet { defaults.set(snapToLinks, forKey: Keys.snapToLinks) } }
+    /// Hide Pointer When Idle: the pointer fades after a few still seconds, and the first Select
+    /// after that only brings it back (`PointerIdle`, C3).
+    var hideIdlePointer: Bool { didSet { defaults.set(hideIdlePointer, forKey: Keys.hideIdlePointer) } }
     /// Tap to Click: a light tap on the clickpad does what Select does, on a page in Pointer or
     /// smart focus (`TapToClick`). Off by default: Apple keeps the press for Select because a
     /// resting thumb taps by accident (docs/research/2026-11-15-pin-entry-and-clickpad-touch.md).
@@ -327,6 +330,7 @@ final class BrowserSettings {
         static let arrowButtons = "settings.arrowButtons"
         static let pointerMode = "settings.pointerMode"
         static let snapToLinks = "settings.snapToLinks"
+        static let hideIdlePointer = "settings.hideIdlePointer"
         static let tapToClick = "settings.tapToClick"
         static let defaultZoom = "settings.defaultZoom"
         static let fitNarrowPages = "settings.fitNarrowPages"
@@ -403,6 +407,7 @@ final class BrowserSettings {
             // Putting the pointer back as the default is this one line.
             Keys.pointerMode: PointerMode.smartFocus.rawValue,
             Keys.snapToLinks: true,
+            Keys.hideIdlePointer: true,
             Keys.tapToClick: false,
             Keys.defaultZoom: ZoomSteps.defaultPageZoom,
             Keys.fitNarrowPages: false,
@@ -456,9 +461,13 @@ final class BrowserSettings {
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
+        hideIdlePointer = defaults.bool(forKey: Keys.hideIdlePointer)
         tapToClick = defaults.bool(forKey: Keys.tapToClick)
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
-        pointerMode = PointerMode(rawValue: defaults.string(forKey: Keys.pointerMode) ?? "") ?? .smartFocus
+        // Keyboard mode is a site's choice only (`PointerMode.profileChoices`).
+        pointerMode =
+            PointerMode(rawValue: defaults.string(forKey: Keys.pointerMode) ?? "")
+            .flatMap { PointerMode.profileChoices.contains($0) ? $0 : nil } ?? .smartFocus
         // A value from a build with other lists becomes the nearest choice, so no row shows blank.
         defaultZoom = ZoomSteps.defaultPageZoom(stored: defaults.object(forKey: Keys.defaultZoom))
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
@@ -569,6 +578,7 @@ final class BrowserSettings {
         take(\.scrollSpeed)
         take(\.edgeScrolling)
         take(\.snapToLinks)
+        take(\.hideIdlePointer)
         take(\.tapToClick)
         take(\.arrowButtons)
         take(\.pointerMode)
@@ -853,6 +863,11 @@ extension PointerMode {
             String(
                 localized: "Click Only",
                 comment: "Pointer Mode: the pointer shows, the surface only clicks (tvOS Settings' Clickpad word)")
+        case .keys:
+            String(
+                localized: "Keyboard",
+                comment: "Pointer Mode, a site's choice: the remote's arrows and Select reach the page as keyboard keys"
+            )
         }
     }
 
@@ -861,6 +876,7 @@ extension PointerMode {
         case .smartFocus: "square.dashed"
         case .pointer: "cursorarrow"
         case .clicksOnly: "hand.tap"
+        case .keys: "keyboard"
         }
     }
 }

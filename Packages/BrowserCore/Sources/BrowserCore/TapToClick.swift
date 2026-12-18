@@ -76,7 +76,8 @@ public struct TapToClick: Sendable {
         case .page(let mode, let isDragging, let isMediaPlaying):
             guard !isDragging, !isMediaPlaying else { return .nothing }
             switch mode {
-            case .pointer, .smartFocus: return .pageSelect
+            // In Keyboard mode a tap is Enter, as Select is.
+            case .pointer, .smartFocus, .keys: return .pageSelect
             case .clicksOnly: return .nothing
             }
         case .focused: return .activateFocused

@@ -26,6 +26,7 @@ enum TestMode {
     static let tabs = 0
     static let tabPages: String? = nil
     static let idleTabSeconds: TimeInterval? = nil
+    static let pointerIdleSeconds: TimeInterval? = nil
     static let freshUpdates = false
     static let noRemoteGuide = false
     static let webGPU = false

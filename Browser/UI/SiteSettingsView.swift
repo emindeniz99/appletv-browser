@@ -313,7 +313,7 @@ struct SiteSettingsForm: View {
             ChoiceRow(
                 "Pointer Mode", selection: preference(\.pointer), choices: pointerChoices,
                 about:
-                    "How the remote works on this site's pages: Smart Focus moves between links, Pointer moves with your thumb, Click Only moves it with the arrows."
+                    "How the remote works on this site's pages: Smart Focus moves between links, Pointer moves with your thumb, Click Only moves it with the arrows, and Keyboard sends the arrows and Select to the page as keys."
             )
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.pointer")

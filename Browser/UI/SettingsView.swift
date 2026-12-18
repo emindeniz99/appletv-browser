@@ -678,7 +678,7 @@ struct SettingsView: View {
             .accessibilityIdentifier("settings.arrowButtons")
             ChoiceRow(
                 "Pointer Mode", selection: $settings.pointerMode,
-                choices: PointerMode.allCases.map { ($0.localizedName, $0) },
+                choices: PointerMode.profileChoices.map { ($0.localizedName, $0) },
                 about:
                     "Smart Focus moves a highlight between links, buttons and fields; Pointer moves a pointer with your thumb, and Click Only with the arrows. Hold Select on a page to switch it to the pointer and back."
             )
@@ -693,6 +693,12 @@ struct SettingsView: View {
                 about: "When the pointer stops near a link or button, it moves onto it."
             )
             .accessibilityIdentifier("settings.snapToLinks")
+            SettingToggle(
+                "Hide Pointer When Idle", isOn: $settings.hideIdlePointer,
+                about:
+                    "The pointer fades after 5 seconds without a move. A move brings it back; so does the next press of Select, which then clicks nothing."
+            )
+            .accessibilityIdentifier("settings.hideIdlePointer")
             SettingToggle(
                 "Tap to Click", isOn: $settings.tapToClick,
                 about:

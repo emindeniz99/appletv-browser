@@ -45,7 +45,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     case clickThroughLayers, blockRedirects, cookieBanners
     case restoreTabs, tabSwitchMedia
     case blockAds, blockUnsafeSites
-    case cursorSpeed, scrollSpeed, arrowButtons, pointerMode, edgeScrolling, snapToLinks, pageHover
+    case cursorSpeed, scrollSpeed, arrowButtons, pointerMode, edgeScrolling, snapToLinks, hideIdlePointer, pageHover
     case tapToClick, trustedClicks, pictureText
     case historyLimit, clearHistoryOnExit, httpsOnly, globalPrivacyControl, hideNowPlaying, blockAllCookies
     case allowedSitesOnly, allowedSites
@@ -81,8 +81,8 @@ public enum SettingID: String, Sendable, CaseIterable {
             .general
         case .restoreTabs, .tabSwitchMedia: .tabs
         case .blockAds, .blockUnsafeSites: .adBlocking
-        case .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode, .edgeScrolling, .snapToLinks, .pageHover,
-            .tapToClick, .trustedClicks, .pictureText:
+        case .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode, .edgeScrolling, .snapToLinks, .hideIdlePointer,
+            .pageHover, .tapToClick, .trustedClicks, .pictureText:
             .siriRemote
         case .historyLimit, .clearHistoryOnExit, .httpsOnly, .globalPrivacyControl, .hideNowPlaying, .blockAllCookies,
             .allowedSitesOnly, .allowedSites:

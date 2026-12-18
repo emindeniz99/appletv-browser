@@ -83,6 +83,13 @@ enum TestMode {
         return value > 0 ? value : nil
     }()
 
+    /// `-WBPointerIdleSeconds <n>`: Hide Pointer When Idle fades the pointer after `n` seconds,
+    /// instead of five (`PointerIdle.delay`), so a check need not wait.
+    static let pointerIdleSeconds: TimeInterval? = {
+        let value = LaunchArguments.current.double("WBPointerIdleSeconds")
+        return value > 0 ? value : nil
+    }()
+
     /// `-WBTestFreshUpdates YES`: the update check starts this launch from nothing (no request
     /// made, nothing shown or skipped), as on a new install, so each UI test of it starts the same
     /// (`UpdateCheckTests`).

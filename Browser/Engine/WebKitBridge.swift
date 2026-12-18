@@ -642,6 +642,16 @@ enum WebKitRuntime {
         guard #available(tvOS 27.0, *) else { return nil }
         return clickInteraction
     }
+
+    /// The interaction class for Keyboard mode' trusted keys (`KeyDelivery.webKit` in BrowserCore):
+    /// the same parts as `clickInteraction`, and an interaction that takes the key's name
+    /// (`setText:`, with the key press action, 26.4 in WebKit's headers).
+    static var keyInteraction: WebKitTextExtractionInteraction.Type? {
+        guard let interaction = clickInteraction,
+            class_getInstanceMethod(interaction, NSSelectorFromString("setText:")) != nil
+        else { return nil }
+        return interaction
+    }
 }
 
 // MARK: - Classes we call
@@ -786,6 +796,9 @@ enum WebKitRuntime {
 @objc protocol WebKitTextExtractionInteraction: NSObjectProtocol {
     @objc(initWithAction:) init(action: Int)
     @objc(setLocation:) func setLocation(_ location: CGPoint)
+    /// The text to type, or the key to press with the key press action (`PageKey.webKitName`).
+    /// Optional: `WebKitRuntime.keyInteraction` checks it.
+    @objc(setText:) optional func setText(_ text: String?)
 }
 
 /// `_WKTextExtractionInteractionResult` (_WKTextExtraction.h), what `_performInteraction:`

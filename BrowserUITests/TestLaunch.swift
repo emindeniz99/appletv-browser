@@ -18,7 +18,13 @@
 //  test's first press. `-WBTestNoRemoteGuide YES` keeps it away; the guide's own test passes `NO`
 //  after these, and the last value wins.
 //
+//  Hide Pointer When Idle is on by default since 2026-12-18: the pointer fades after 5 still
+//  seconds and the next Select only brings it back, so a test that waits on a loaded Mac and then
+//  presses Select would lose that click. `PointerFadeTests` turns it on after these arguments.
+//
 
 nonisolated enum TestLaunch {
-    static let arguments = ["-settings.searchSuggestions", "NO", "-WBTestNoRemoteGuide", "YES"]
+    static let arguments = [
+        "-settings.searchSuggestions", "NO", "-WBTestNoRemoteGuide", "YES", "-settings.hideIdlePointer", "NO",
+    ]
 }

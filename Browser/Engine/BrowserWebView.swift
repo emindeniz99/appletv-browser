@@ -1215,6 +1215,32 @@ final class BrowserWebView: UIView {
 
     private static var hoverFailureLogged = false
 
+    /// Keyboard mode (`KeyDelivery.webKit` in BrowserCore): WebKit presses `key` itself, through
+    /// `_performInteraction:` with the key press action (private API). The page gets a trusted
+    /// keydown and keyup at its focused element, and WebKit's default action follows. True when
+    /// WebKit pressed it; false when this WebKit cannot or reported an error, and the caller
+    /// then sends it by script.
+    func pressKeyAsUser(_ key: PageKey) async -> Bool {
+        guard let interactionClass = WebKitRuntime.keyInteraction,
+            let performer = (engine as AnyObject) as? WebKitWebViewInteraction
+        else { return false }
+        let interaction = interactionClass.init(action: PageKey.keyPressAction)
+        interaction.setText?(key.webKitName)
+        return await withCheckedContinuation { continuation in
+            performer.performInteraction(interaction) { result in
+                let error = (result as? WebKitTextExtractionInteractionResult)?.error
+                if let error, !Self.keyFailureLogged {
+                    // Once per launch: a held arrow would log ten times a second.
+                    Self.keyFailureLogged = true
+                    Diagnostics.log(.input, "Key press failed: \(String(describing: error))")
+                }
+                continuation.resume(returning: result != nil && error == nil)
+            }
+        }
+    }
+
+    private static var keyFailureLogged = false
+
     /// Runs `script` in `frame` (nil for the main frame) in WebKit's default client world, as
     /// `evaluateIsolated(_:)` does: the world the client scripts live in. A frame that has gone
     /// away, or a WebKit without content worlds, gives nil.
