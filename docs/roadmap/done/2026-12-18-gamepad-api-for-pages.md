@@ -47,3 +47,4 @@ checklist 117), and whether WebKit's own path is ever open there.
 Commits:
 
 - `2317fa82` feat(input): drive pages with a game controller, and give its games one
+- `74eaa2df` fix(input): ready the gamepad bridge only once a controller is used

@@ -44,3 +44,5 @@ controller on, so its buttons made no remote presses there.
 Commits:
 
 - `2317fa82` feat(input): drive pages with a game controller, and give its games one
+- `eaa26004` docs(testing): make the game controller page test page 54
+- `74eaa2df` fix(input): ready the gamepad bridge only once a controller is used
