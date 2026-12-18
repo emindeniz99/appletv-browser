@@ -94,6 +94,47 @@ enum PageScripts {
           var ids = new WeakMap(), next = 1, native = new WeakSet(), encrypted = new WeakSet();
           // The subtitle files this frame's script read (`FetchedSubtitles`), the newest last.
           var fetched = [], keepFetched = \#(FetchedSubtitles.keep);
+          // The caption list of the player around each video (`PlayerCaptions`): asked of the shim
+          // when the video loads, plays or is read, answered later; a PlayerJS setup's list is
+          // read from the frame's scripts here.
+          var playerLists = new WeakMap(), playerAsked = new WeakMap(), playerAsks = {}, nextPlayerAsk = 1;
+          var playerJSConfig = \#(PlayerCaptions.playerJSConfig), playerJS = null, playerJSScripts = -1;
+          var playerAskType = \#(JavaScript.stringLiteral(channel + "player-captions"));
+          function askPlayer(v) {
+            var now = Date.now();
+            if (!v || !v.isConnected || now - (playerAsked.get(v) || 0) < 1000) { return; }
+            playerAsked.set(v, now);
+            var n = String(nextPlayerAsk++);
+            playerAsks[n] = v;
+            setTimeout(function() { delete playerAsks[n]; }, 10000);
+            try { v.dispatchEvent(new CustomEvent(playerAskType, {detail: n, composed: true, cancelable: true})); } catch (err) {}
+          }
+          window.addEventListener(playerAskType + '-list', function(e) {
+            e.stopImmediatePropagation();
+            var detail = typeof e.detail === 'string' ? e.detail : '', space = detail.indexOf(' ');
+            var v = playerAsks[detail.slice(0, space)], list = [];
+            if (!v) { return; }
+            delete playerAsks[detail.slice(0, space)];
+            try { list = JSON.parse(detail.slice(space + 1)); } catch (err) { return; }
+            if (!Array.isArray(list)) { return; }
+            var before = JSON.stringify(playerLists.get(v) || []);
+            playerLists.set(v, list);
+            if (JSON.stringify(list) !== before && native.has(v)) { lateSoon(v); }
+          }, true);
+          function playerTracks(v) {
+            askPlayer(v);
+            var count = document.scripts ? document.scripts.length : 0;
+            if (count !== playerJSScripts) {
+              playerJSScripts = count;
+              try { playerJS = playerJSConfig(document); } catch (err) { playerJS = []; }
+            }
+            return (playerLists.get(v) || []).concat(playerJS || []);
+          }
+          function playerEvent(e) { var t = e.target; if (t && t.localName === 'video') { askPlayer(t); } }
+          function watchPlayer(root) {
+            ['loadstart', 'loadedmetadata', 'play'].forEach(function(type) { root.addEventListener(type, playerEvent, true); });
+          }
+          watchPlayer(document);
           // Subtitles that reach a video while the native player shows it (`LateSubtitles`): the
           // video as it is now, posted 300 ms after the last change.
           var lateWatched = new WeakSet(), watchLate = \#(LateSubtitles.watch), lateVideos = [], lateTimer = null;
@@ -130,7 +171,8 @@ enum PageScripts {
                     duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended, rate: v.playbackRate || 1,
                     title: document.title || '', tracks: collectTracks(v, Date.now, \#(PageTextTrack.cueBudget)), preload: v.preload || '',
                     pageCaptionsOn: !!document.querySelector(\#(JavaScript.stringLiteral(PageVideo.pageCaptionsSelector))),
-                    encrypted: !!(v.mediaKeys || v.webkitKeys) || encrypted.has(v), fetched: fetched.slice()};
+                    encrypted: !!(v.mediaKeys || v.webkitKeys) || encrypted.has(v), fetched: fetched.slice(),
+                    player: playerTracks(v)};
           }
           // Enlarged elements of this document (the in-page full screen), with their old style.
           var enlarged = [], savedOverflow = null;
@@ -174,7 +216,7 @@ enum PageScripts {
           // The other scripts of this world that listen inside the shadow roots the sweeps find
           // (`watchRoots`): media events are not composed, so at the document they hear nothing of a
           // web component's video.
-          var rootWatchers = [];
+          var rootWatchers = [watchPlayer];
           var restoreEnlarged = \#(PageFunctions.restoreEnlarged), fullscreenEvent = \#(PageFunctions.fullscreenEvent);
           var reattachStep = \#(HandbackReattach.step), collectTracks = \#(PageTextTrack.collect);
           // The videos of `win` and of its same-origin frames, shadow roots included
@@ -906,8 +948,9 @@ enum PageScripts {
     /// covered, not disabled; under a modal only the modal's): each button or link whose name
     /// (`PageFunctions.linkName`) is at most 40 characters and starts with one of the kinds' names
     /// in any language (`PageControl.nameFilter`), with its middle and, for a link, where it goes,
-    /// as `PageControlScan` JSON. That is a first pass; `PageControl.kind(named:)` decides.
-    /// Nothing on the page changes: the ring's own list (`__wbLinks`) is left alone. `path` names
+    /// as `PageControlScan` JSON. That is a first pass; `PageControl.kind(named:)` decides. It also
+    /// says whether the frame holds a film's player (`PageControlScan.holdsPlayer`), which lets
+    /// another site's frame be asked. Nothing on the page changes: the ring's own list (`__wbLinks`) is left alone. `path` names
     /// a frame from another origin; nil is the main frame, in the pointer world like the click.
     static func pageControls(path: String?) -> String {
         """
@@ -925,7 +968,15 @@ enum PageScripts {
             var el = res.els[i], h = el.tagName === 'A' ? String(el.href || '') : '';
             out.push({n: n, x: (m.l + m.r) / 2, y: (m.t + m.b) / 2, h: h});
           }
-          return JSON.stringify({vw: window.innerWidth, sx: window.scrollX, sy: window.scrollY, items: out, frames: res.frames});
+          var player = false, vids = (\(PageFunctions.deepVideos))(document), isAd = \(PageFunctions.looksLikeAdVideo);
+          var area = window.innerWidth * window.innerHeight;
+          for (var j = 0; j < vids.length && !player; j++) {
+            var r = vids[j].getBoundingClientRect(), v = vids[j];
+            player = area > 0 && r.width * r.height >= \(PageControlScan.playerShare) * area && !!(v.currentSrc || v.src)
+              && !isAd(v);
+          }
+          return JSON.stringify({vw: window.innerWidth, vh: window.innerHeight, sx: window.scrollX, sy: window.scrollY,
+            player: player, items: out, frames: res.frames});
         })(\(path.map(JavaScript.stringLiteral) ?? "null"));
         """
     }

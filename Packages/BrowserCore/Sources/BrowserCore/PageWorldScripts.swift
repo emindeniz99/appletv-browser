@@ -18,7 +18,8 @@ public enum PageWorldScripts {
     /// handlers can be caught only in its world, so the shim replaces the video and full-screen
     /// methods (`PageFunctions.fullscreenRequests`) and `setActionHandler`
     /// (`PageFunctions.mediaSessionChain`, with `sessionChain`: where the browser's world runs the
-    /// media session's own handlers). It leaves no name on `window` and no message handler in the
+    /// media session's own handlers). When the bridge asks, it reads the caption list of the player around
+    /// a video (`PlayerCaptions.reader`), replacing nothing. It leaves no name on `window` and no message handler in the
     /// page's world (so no `window.webkit`): each call is told to the browser's world with an event
     /// whose type starts with `channel` at the video or element in question, composed so it leaves
     /// a shadow root, and that world stops it before any listener of the page's. The channel is
@@ -51,6 +52,7 @@ public enum PageWorldScripts {
           // The readers are replaced only once the bridge says this frame has a video
           // (`FetchedSubtitles.whenVideo`), so a page without one finds them all WebKit's own.
           var CE = window.CustomEvent, TD = window.TextDecoder, U8 = window.Uint8Array;
+          var describe = Object.getOwnPropertyDescriptor;
           var decoder = TD ? new TD('utf-8') : null, decode = decoder && TD.prototype.decode;
           var byteLength = window.ArrayBuffer && Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength');
           function head(buffer) {
@@ -63,6 +65,21 @@ public enum PageWorldScripts {
                 apply(dispatch, window, [new CE(channel + 'subtitle', {detail: detail})]);
               });
             listen('subtitle-hook', function() { if (hookReaders) { var install = hookReaders; hookReaders = null; install(); } });
+          }
+          // The caption list of the player around a video (`PlayerCaptions.reader`), asked by the
+          // bridge with an event of the channel at that video, the request's number as its detail;
+          // the answer goes back at the window as "<number> <json>".
+          if (CE) {
+            var targetOf = describe(E.prototype, 'target'), detailOf = describe(CE.prototype, 'detail');
+            var readPlayer = (\(PlayerCaptions.reader))(window, function(n, json) {
+              apply(dispatch, window, [new CE(channel + 'player-captions-list', {detail: n + ' ' + json})]);
+            });
+            apply(add, window, [channel + 'player-captions', function(e) {
+              apply(stop, e, []);
+              var node = targetOf && targetOf.get ? apply(targetOf.get, e, []) : e.target;
+              var n = detailOf && detailOf.get ? apply(detailOf.get, e, []) : e.detail;
+              if (typeof n === 'string') { readPlayer(node, n); }
+            }, true]);
           }
           (\(PageFunctions.fullscreenRequests))(\(webKitFullscreen ? "null" : "window.HTMLVideoElement && HTMLVideoElement.prototype"),
             window.Element && Element.prototype, window.Document && Document.prototype, tell);

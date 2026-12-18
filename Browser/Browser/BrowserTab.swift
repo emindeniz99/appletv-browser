@@ -1282,8 +1282,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// The site's own Skip Intro, Skip Recap, Skip Ad and Next Episode controls on screen (C23),
     /// in page coordinates, each kind once: from the main frame and its same-origin frames, and
-    /// from up to `linkFramesAsked` frames from other origins of the page's own site. Another
-    /// site's frame is an ad's creative, whose own "Skip" opens the ad, so it is never asked.
+    /// from up to `linkFramesAsked` frames from other origins, nested ones included
+    /// (`PageControl.access`): every kind from a frame of the page's own site; from another site's
+    /// frame only when it holds the page's player (a film site's player embedded from another
+    /// site), and then not Skip Ad. Any other frame from another site is an ad's creative, whose
+    /// own "Skip" opens the ad, so its controls are never taken.
     func pageControls() async -> [PageControl] {
         guard
             let top = PageControlScan(
@@ -1291,12 +1294,28 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         else { return [] }
         let pageHost = (committedPage ?? url)?.host(percentEncoded: false)
         var controls = top.controls(pageHost: pageHost, mainScroll: top.scroll)
-        for frame in top.frames.prefix(Self.linkFramesAsked) {
-            guard let (info, answer) = await runInFrame(path: frame.path, PageScripts.pageControls(path: frame.path)),
-                PageControl.accepts(frameHost: info.securityOrigin.host, pageHost: pageHost),
+        var queue = top.frames.map { (path: $0.path, box: $0.box) }
+        var asked = 0
+        while !queue.isEmpty, asked < Self.linkFramesAsked {
+            let (path, box) = queue.removeFirst()
+            asked += 1
+            guard let (info, answer) = await runInFrame(path: path, PageScripts.pageControls(path: path)),
                 let scan = PageControlScan(json: answer)
             else { continue }
-            controls += scan.controls(pageHost: pageHost, box: frame.box, mainScroll: top.scroll)
+            queue += scan.frames.map {
+                (path: $0.path, box: LinkTargets.map($0.box, fromFrameOf: scan.viewportWidth, into: box))
+            }
+            let frameHost = info.securityOrigin.host
+            switch PageControl.access(
+                frameHost: frameHost, pageHost: pageHost, holdsPlayer: scan.holdsPlayer, frameSize: box.size)
+            {
+            case .none: continue
+            case .all: controls += scan.controls(pageHost: pageHost, box: box, mainScroll: top.scroll).filter(top.shows)
+            case .player:
+                controls += scan.controls(
+                    pageHost: pageHost, box: box, mainScroll: top.scroll, playerFrameHost: frameHost
+                ).filter(top.shows)
+            }
         }
         var kinds = Set<PageControl.Kind>()
         return controls.filter { kinds.insert($0.kind).inserted }

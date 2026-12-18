@@ -109,6 +109,7 @@ def index(handler, query):
             ("/wrapped-player?decoy=1", "A page that asks full screen for its wrapper around another site's player frame (?anyclick=1, ?nested=1)"),
             ("/late-subtitles", "A player whose subtitles come 1 s after its video starts (?kind=fetch|track|begin|both)"),
             ("/fetched-subtitles", "A player that fetches its subtitle file by script and draws it itself (?via=xhr, ?file=vtt|srt, ?track=1, ?framed=1)"),
+            ("/player-captions", "Stand-ins of JW Player, video.js and PlayerJS that keep their subtitle list to themselves (?player=jw|videojs|playerjs, ?framed=1)"),
             ("/iphone-subtitles", "A player that adds its <track> only on an iPhone (touch, both fullscreenEnabled flags false, webkitEnterFullscreen) and draws the subtitles itself anywhere else (Full Screen Like an iPhone)"),
             ("/wk-fullscreen","WebKit's own video full screen probe (-WBWebKitFullscreen): a button that calls webkitEnterFullscreen, each media event and the video's text tracks to /test-state \"wk-fullscreen\" (?src=hls: HLS with a subtitle rendition; &webkit-subs=refuse: its subtitles refused to WebKit's own player)"),
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
@@ -1116,6 +1117,19 @@ def skip_controls(handler, query):
     # mentions the next episode. Pressing reports `pressed=<what>`.
     port = handler.server.server_port
     other = f"//{other_host(handler)}:{port}"
+    if query.get("framed", [""])[0] == "1":
+        # A film site whose player is embedded from another site, with Skip Intro and Next Episode
+        # in that frame (C23, 2026-12-18), its own Skip Ad (not offered: an ad's creative draws
+        # one too), and an ad's small frame from the same other site whose video fills it, with a
+        # Next Episode button that must not be offered either.
+        # Both frames sit at the top, so the whole player frame is in the viewport at any zoom.
+        return page(
+            "Skip controls in another site's player frame",
+            f'<iframe src="{other}/skip-player-frame" width=640 height=360 '
+            'style="border:0;position:absolute;left:0;top:0"></iframe>'
+            f'<iframe src="{other}/skip-ad-video-frame" width=300 height=250 '
+            'style="border:0;position:absolute;left:660px;top:0"></iframe>',
+        )
     return page(
         "Skip controls",
         "<h2>Next episode airs on Friday</h2>"
@@ -1137,6 +1151,127 @@ def skip_ad_frame(handler, query):
         "<!doctype html><html><body style='margin:0;background:#fc0'>"
         f"<button style='font-size:30px;margin:40px' onclick=\"{pack_report('skip-controls', 'pressed=ad')}\">Skip Ad</button>"
         "</body></html>"
+    )
+
+
+@route("/skip-player-frame")
+def skip_player_frame(handler, query):
+    button = "position:absolute; font-size:30px"
+    return (
+        "<!doctype html><html><body style='margin:0;background:#000'>"
+        "<video src='/test.mp4' preload=metadata playsinline muted style='position:absolute;inset:0;width:100%;height:100%'>"
+        "</video>"
+        f"<button style='{button}; right:30px; bottom:30px' onclick=\"{pack_report('skip-controls', 'pressed=frame-intro')}\">"
+        "Skip Intro</button>"
+        f"<button style='{button}; left:30px; bottom:30px' onclick=\"{pack_report('skip-controls', 'pressed=frame-next')}\">"
+        "Next Episode</button>"
+        f"<button style='{button}; left:30px; top:30px' onclick=\"{pack_report('skip-controls', 'pressed=frame-ad')}\">"
+        "Skip Ad</button></body></html>"
+    )
+
+
+@route("/skip-ad-video-frame")
+def skip_ad_video_frame(handler, query):
+    return (
+        "<!doctype html><html><body style='margin:0;background:#fc0'>"
+        "<video src='/test.mp4' preload=metadata playsinline muted style='position:absolute;inset:0;width:100%;height:100%'>"
+        "</video>"
+        "<button style='position:absolute;font-size:20px;left:10px;bottom:10px' "
+        f"onclick=\"{pack_report('skip-controls', 'pressed=ad-next')}\">Next Episode</button></body></html>"
+    )
+
+
+# C14: stand-ins of three players' public APIs, each drawing its subtitles itself from the one file
+# it fetched, with its full list only in the player (JW Player's `getPlaylistItem().tracks`,
+# video.js's `textTracks()`, PlayerJS's `subtitle` setup string). English and Turkish, the Turkish
+# file at a tokenised address with no language in it, so only the player's name says what it is.
+PLAYER_STANDINS = {
+    "jw": (
+        "<div id=player></div><script>(function () {"
+        " var made = {};"
+        " window.jwplayer = function (id) {"
+        "  if (typeof id !== 'string') { return {}; }"
+        "  if (made[id]) { return made[id]; }"
+        "  var box = document.getElementById(id), api = {};"
+        "  api.setup = function (config) {"
+        "   var item = config.playlist[0], current = 0;"
+        "   box.className = 'jwplayer jw-reset';"
+        "   var media = document.createElement('div'); media.className = 'jw-media';"
+        "   var v = document.createElement('video'); v.id = 'v'; v.controls = true; v.playsInline = true; v.width = 640;"
+        "   v.src = item.file; media.appendChild(v); box.appendChild(media);"
+        "   var captions = [{id: 'off', label: 'Off'}];"
+        "   item.tracks.forEach(function (t, i) { if (t.kind === 'captions') { captions.push({id: String(i), label: t.label});"
+        "    if (t['default']) { current = captions.length - 1; } } });"
+        "   api.getPlaylistItem = function () { return item; };"
+        "   api.getCaptionsList = function () { return captions; };"
+        "   api.getCurrentCaptions = function () { return current; };"
+        "   draw(v, item.tracks[current - 1].file);"
+        "   return api; };"
+        "  made[id] = api; return api; };"
+        " })();"
+        " jwplayer('player').setup({playlist: [{file: '/test.mp4?subs=player', tracks: ["
+        "  {file: '/player-subs/en.vtt', label: 'English', kind: 'captions'},"
+        "  {file: '/player-subs/s?token=TOKEN', label: 'Türkçe', kind: 'captions', 'default': true},"
+        "  {file: '/player-subs/thumbs.vtt', kind: 'thumbnails'}]}]});"
+        "</script>"
+    ),
+    "videojs": (
+        "<div id=player class='video-js'><video id=v controls playsinline width=640 src='/test.mp4?subs=player'></video></div>"
+        "<script>(function () {"
+        " var box = document.getElementById('player'), v = document.getElementById('v');"
+        " var tracks = [{src: '/player-subs/s?token=TOKEN', kind: 'subtitles', label: 'Türkçe', language: 'tr', mode: 'showing'},"
+        "  {src: '/player-subs/en.vtt', kind: 'subtitles', label: 'English', language: 'en', mode: 'disabled'}];"
+        " function TrackList() { var self = this; tracks.forEach(function (t, i) {"
+        "  Object.defineProperty(self, i, {get: function () { return t; }}); });"
+        "  Object.defineProperty(this, 'length', {get: function () { return tracks.length; }}); }"
+        " box.player = {textTracks: function () { return new TrackList(); }};"
+        " window.videojs = function () { return box.player; };"
+        " videojs.getPlayer = function (el) { return el && el.player; };"
+        " draw(v, tracks[0].src);"
+        "})();</script>"
+    ),
+    "playerjs": (
+        "<div id=player></div><script>"
+        "function Playerjs(o) { var box = document.getElementById(o.id), v = document.createElement('video');"
+        " v.id = 'v'; v.controls = true; v.playsInline = true; v.width = 640; v.src = o.file; box.appendChild(v);"
+        " var chosen = null; o.subtitle.split(',').forEach(function (s) { var m = /\\[(.*)\\](.*)/.exec(s);"
+        "  if (m && m[1] === o.default_subtitle) { chosen = m[2]; } });"
+        " this.api = function () {}; if (chosen) { draw(v, chosen); } }"
+        "</script><script>"
+        'var player = new Playerjs({id:"player", file:"/test.mp4?subs=player",'
+        ' subtitle:"[English]/player-subs/en.vtt,[Türkçe]/player-subs/s?token=TOKEN", default_subtitle:"Türkçe"});'
+        "</script>"
+    ),
+}
+
+
+@route("/player-captions")
+def player_captions(handler, query):
+    # C14: a page player that keeps its subtitle list to itself (?player=jw|videojs|playerjs) and
+    # draws the shown language from the one file it fetched. ?framed=1 puts it in a frame from the
+    # server's other name, as a film site embeds its player. Reports go to /player-captions/report
+    # (/test-state "player-captions"), each subtitle file request to "player-subs" with its Referer.
+    port = handler.server.server_port
+    if query.get("framed", [""])[0] == "1":
+        rest = "&".join(f"{k}={quote(v[0])}" for k, v in query.items() if k != "framed")
+        return page(
+            "A page player's subtitles, in a frame",
+            f'<iframe src="//{other_host(handler)}:{port}/player-captions?{rest}" width=900 height=620'
+            ' style="border:0" allow="fullscreen"></iframe>',
+        )
+    kind = query.get("player", ["jw"])[0]
+    standin = PLAYER_STANDINS.get(kind, PLAYER_STANDINS["jw"]).replace("TOKEN", os.urandom(6).hex())
+    return page(
+        f"A page player's subtitles ({kind})",
+        "<div id=drawn style='font-size:28px;color:#fff;background:#000;min-height:40px'></div>"
+        "<script>"
+        "function report(q) { fetch('/player-captions/report?' + q); }"
+        "function draw(v, file) { fetch(file).then(function (r) { return r.text(); }).then(function (text) {"
+        " var m = /([\\d:.]+) --> ([\\d:.]+)\\n(.*)/.exec(text);"
+        " report('event=drawn&tracks=' + v.textTracks.length);"
+        " v.addEventListener('timeupdate', function () {"
+        "  document.getElementById('drawn').textContent = m ? m[3] : ''; }); }); }"
+        "</script>" + standin,
     )
 
 
@@ -7354,7 +7489,28 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
-        if url.path in ("/wrapped-player/report", "/fetched-subtitles/report", "/late-subtitles/report"):
+        if url.path.startswith("/player-subs/"):
+            STATE.setdefault("player-subs", []).append(
+                {
+                    "path": url.path,
+                    "host": self.headers.get("Host") or "",
+                    "referer": self.headers.get("Referer") or "",
+                    "at": round(time.time(), 2),
+                }
+            )
+            del STATE["player-subs"][:-100]
+            if url.path.endswith("/thumbs.vtt"):
+                return self.send(
+                    200, "WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n/sprite.jpg#xywh=0,0,160,90\n", "text/vtt"
+                )
+            line = "English player line" if url.path.endswith("/en.vtt") else "Turkish player line"
+            return self.send(200, f"WEBVTT\n\n00:00:00.000 --> 00:01:00.000\n{line}\n", "text/vtt")
+        if url.path in (
+            "/wrapped-player/report",
+            "/fetched-subtitles/report",
+            "/late-subtitles/report",
+            "/player-captions/report",
+        ):
             name = url.path.split("/")[1]
             STATE.setdefault(name, []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")

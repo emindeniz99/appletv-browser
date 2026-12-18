@@ -177,4 +177,52 @@ import Testing
         #expect(controls == [PageControl(kind: .nextEpisode, point: CGPoint(x: 340, y: 120))])
         #expect(PageControlScan(json: #"{"kind":"wrongFrame"}"#) == nil)
     }
+
+    /// A film site embeds its player from another site, and its Skip Intro and Next Episode live
+    /// in that frame (C23, 2026-12-18). The frame counts when it holds the page's player; an ad's
+    /// frame from another site, with or without a video of its own, still does not.
+    @Test("Another site's frame is asked only when it holds the player, and then never for Skip Ad")
+    func playerFrame() throws {
+        let player = CGSize(width: 960, height: 540)
+        func access(_ host: String, _ page: String?, _ holds: Bool, _ size: CGSize = player) -> PageControl.FrameAccess
+        {
+            PageControl.access(frameHost: host, pageHost: page, holdsPlayer: holds, frameSize: size)
+        }
+        #expect(access("player.example", "films.example", true) == .player)
+        #expect(access("ads.example", "films.example", false) == .none)
+        // An ad's creative that fills its own 300 by 250 frame with its video.
+        #expect(access("ads.example", "films.example", true, CGSize(width: 300, height: 250)) == .none)
+        #expect(access("cdn.films.example", "films.example", false, .zero) == .all)
+        #expect(access("player.example", nil, true) == .none)
+        let json = """
+            {"vw": 960, "sx": 0, "sy": 0, "player": true, "items": [
+              {"n": "Skip Ad", "x": 100, "y": 100, "h": ""},
+              {"n": "Next Episode", "x": 300, "y": 500, "h": "https://ads.example/click"},
+              {"n": "Sonraki Bölüm", "x": 400, "y": 500, "h": "https://player.example/watch/2"},
+              {"n": "Skip Intro", "x": 800, "y": 500, "h": ""}
+            ]}
+            """
+        let scan = try #require(PageControlScan(json: json))
+        #expect(scan.holdsPlayer)
+        let box = CGRect(x: 0, y: 0, width: 960, height: 540)
+        let controls = scan.controls(
+            pageHost: "films.example", box: box, mainScroll: .zero, playerFrameHost: "player.example")
+        #expect(controls.map(\.kind) == [.nextEpisode, .skipIntro])
+        #expect(controls.first?.point == CGPoint(x: 400, y: 500))
+        #expect(PageControlScan(json: #"{"vw": 960, "items": []}"#)?.holdsPlayer == false)
+    }
+
+    /// A frame checks "on screen" in its own viewport only. A player frame running below the main
+    /// viewport reported a Skip Intro there, and the press clicked nothing (2026-12-18): the main
+    /// frame keeps the controls in its own viewport, scrolled or not.
+    @Test("A frame's control below the main viewport is not offered")
+    func belowTheViewport() throws {
+        let top = try #require(PageControlScan(json: #"{"vw": 1100, "vh": 620, "sx": 0, "sy": 300, "items": []}"#))
+        #expect(top.shows(PageControl(kind: .skipIntro, point: CGPoint(x: 900, y: 880))))
+        #expect(!top.shows(PageControl(kind: .skipIntro, point: CGPoint(x: 900, y: 1016))))
+        #expect(!top.shows(PageControl(kind: .skipIntro, point: CGPoint(x: 900, y: 250))))
+        #expect(!top.shows(PageControl(kind: .skipIntro, point: CGPoint(x: 1200, y: 400))))
+        let unknown = try #require(PageControlScan(json: #"{"vw": 1100, "items": []}"#))
+        #expect(unknown.shows(PageControl(kind: .skipIntro, point: CGPoint(x: 900, y: 5000))))
+    }
 }

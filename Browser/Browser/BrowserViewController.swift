@@ -4042,8 +4042,10 @@ final class BrowserViewController: UIViewController {
                 // The user's click, as Select would send it: pop-ups, redirects and the native
                 // player treat it so.
                 tab.noteUserClick()
-                _ = await tab.click(x: Double(control.point.x), y: Double(control.point.y), detail: 1)
-                Diagnostics.log(.input, "Pressed the site's \(kind.rawValue) from the page menu")
+                let answer = await tab.click(x: Double(control.point.x), y: Double(control.point.y), detail: 1)
+                let landed = TrustedClick.kind(ofClickResult: answer) ?? "nothing"
+                Diagnostics.log(
+                    .input, "Pressed the site's \(kind.rawValue) from the page menu; the click found \(landed)")
             }
         case .allowRedirect:
             guard let target = tab.stoppedRedirect else { return }
@@ -5136,13 +5138,14 @@ final class BrowserViewController: UIViewController {
         }
         // A video's text tracks belong to the video's own frame. Cues WebKit has loaded are shown
         // as they are; a file is fetched only for a track without them (`inlineTimeline`). Files
-        // the frame's script fetched and drew itself come the same way, with the frame's Referer
-        // (`FetchedSubtitles`); with no label of their own, two of the same name get a number.
+        // the frame's script fetched and drew itself, and those of the page's player's list, come
+        // the same way, with the frame's Referer (`FetchedSubtitles`, `PlayerCaptions`); two with
+        // no label of their own and the same name get a number.
         func playerSubtitles(_ tracks: [PageTextTrack], besides names: [String]) -> [NativeVideoPlayer.Subtitles] {
             var names = names
             return tracks.map { track in
                 var name = track.localizedDisplayName
-                if track.isFetched {
+                if track.isFetched || (track.isFromPlayer && track.label.isEmpty) {
                     let count = names.filter { $0 == name || $0.hasPrefix(name + " ") }.count
                     if count > 0 { name += " \(count + 1)" }
                 }
@@ -5154,7 +5157,8 @@ final class BrowserViewController: UIViewController {
                             for: $0, page: shown, frameURL: videoFrameURL, cookies: storedCookies,
                             userAgent: userAgent)
                     },
-                    cues: track.inlineTimeline, readsAnyFormat: track.isFetched, key: LateSubtitles.key(of: track))
+                    cues: track.inlineTimeline, readsAnyFormat: track.isFetched || track.isFromPlayer,
+                    key: LateSubtitles.key(of: track))
             }
         }
         let subtitles = playerSubtitles(video?.subtitleTracks ?? [], besides: [])
@@ -5164,6 +5168,14 @@ final class BrowserViewController: UIViewController {
                 .video,
                 "Native player: the page fetched \(video.fetchedFiles.count) subtitle file(s); \(offered) offered "
                     + "beside \(video.subtitleTracks.count - offered) track(s) of its own")
+        }
+        if let video, !video.playerTracks.isEmpty {
+            let players = Set(video.playerTracks.map(\.player)).sorted().joined(separator: ", ")
+            let offered = video.subtitleTracks.filter(\.isFromPlayer).count
+            Diagnostics.log(
+                .video,
+                "Native player: the page's player (\(players)) lists \(video.playerTracks.count) subtitle file(s); "
+                    + "\(offered) offered beside \(video.subtitleTracks.count - offered) other track(s)")
         }
         // A normal tab remembers where each video stopped; a private tab neither reads nor writes it,
         // in Picture in Picture too.

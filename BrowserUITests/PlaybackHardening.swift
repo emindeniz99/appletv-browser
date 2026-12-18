@@ -1465,6 +1465,28 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(waitForReport("skip-controls") { _ in true }?["pressed"], "intro", "Skip Intro was not pressed")
     }
 
+    /// C23 in another site's frame (2026-12-18): a film site embeds its player from another
+    /// site, and its Skip Intro and Next Episode live in that frame. The page menu offers both and
+    /// presses Skip Intro there, as the user's click (Trusted Clicks). Not that frame's Skip Ad,
+    /// and not the Next Episode of an ad's small frame from the same other site whose video fills
+    /// it: an ad's creative draws both.
+    @MainActor
+    func testPageMenuPressesSkipIntroInAnotherSitesPlayerFrame() throws {
+        resetState()
+        let app = launch(page: "/skip-controls?framed=1")
+        openPageMenu(app)
+        let intro = app.buttons["page.offer.skipIntro"].firstMatch
+        XCTAssertTrue(intro.waitForExistence(timeout: 6), "the page menu does not offer the player frame's Skip Intro")
+        XCTAssertTrue(app.buttons["page.offer.nextEpisode"].exists, "the player frame's Next Episode is not offered")
+        XCTAssertFalse(app.buttons["page.offer.skipAd"].exists, "a Skip Ad in another site's frame is offered")
+        let container = clearAppLog()
+        moveFocus(app, to: intro)
+        XCUIRemote.shared.press(.select)
+        let pressed = waitForReport("skip-controls") { _ in true }?["pressed"]
+        let log = appLog(container).split(separator: "\n").filter { $0.contains(" input ") }
+        XCTAssertEqual(pressed, "frame-intro", "the player frame's Skip Intro was not pressed: \(log)")
+    }
+
     // MARK: Video Streams (C20)
 
     /// A film site's page loads the film, a trailer and, last, a pre-roll, and Play Video would
@@ -1880,6 +1902,54 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(
             log.contains("Native player: the page fetched 1 subtitle file(s); 0 offered beside 1 track(s) of its own"),
             "the fetched file was offered beside the page's own track")
+    }
+
+    // MARK: Caption lists of page players (C14)
+
+    /// JW Player, video.js and PlayerJS draw the language shown from the one file they fetched and
+    /// keep the rest of their list to themselves (2026-12-18). Each stand-in, in a frame from
+    /// another site, shows Turkish and fetched only that file; with English remembered, the native
+    /// player starts on the English file only the player's list names, fetched with the frame's
+    /// Referer. Before, it had the fetched Turkish file alone, with no name.
+    @MainActor
+    func testCaptionsOfAFramedJWLikePlayerReachTheNativePlayer() throws {
+        try expectPlayerCaptions(player: "jw")
+    }
+
+    @MainActor
+    func testCaptionsOfAFramedVideoJSLikePlayerReachTheNativePlayer() throws {
+        try expectPlayerCaptions(player: "videojs")
+    }
+
+    @MainActor
+    func testCaptionsOfAFramedPlayerJSSetupReachTheNativePlayer() throws {
+        try expectPlayerCaptions(player: "playerjs")
+    }
+
+    @MainActor
+    private func expectPlayerCaptions(player: String) throws {
+        resetState()
+        let app = launch(page: "/player-captions?player=\(player)&framed=1", arguments: Self.englishStreamSubtitles)
+        let container = clearAppLog()
+        let drawn = waitForList("player-captions") { $0["event"] == "drawn" }
+        XCTAssertEqual(drawn?["tracks"], "0", "the stand-in gave its video a track: \(list("player-captions"))")
+        XCTAssertFalse(
+            list("player-subs").contains { $0["path"] == "/player-subs/en.vtt" },
+            "the page fetched the English file itself: \(list("player-subs"))")
+        openNativePlayer(app)
+        XCTAssertTrue(
+            app.staticTexts["English player line"].firstMatch.waitForExistence(timeout: 8),
+            "the English file of the player's list did not start: \(list("player-subs"))")
+        pressMenu(app, until: [Self.surface])
+        let log = appLog(container)
+        XCTAssertTrue(
+            log.contains("Native player: the page's player (\(player)) lists 2 subtitle file(s); 2 offered"),
+            "the player's list did not reach the native player")
+        let english = list("player-subs").filter { $0["path"] == "/player-subs/en.vtt" }
+        let frameHost = english.first?["host"] ?? "-"
+        XCTAssertTrue(
+            english.last?["referer"]?.contains("\(frameHost)/player-captions") ?? false,
+            "not the frame's Referer: \(english)")
     }
 
     @MainActor
