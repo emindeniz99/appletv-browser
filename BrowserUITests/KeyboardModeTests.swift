@@ -74,7 +74,8 @@ nonisolated final class KeyboardModeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(downs.count, 3, "a held Down did not repeat: \(seen)")
         XCTAssertEqual(downs.first?["repeat"], "false", "\(seen)")
         XCTAssertEqual(Set(downs.dropFirst().map { $0["repeat"] }), ["true"], "\(seen)")
-        XCTAssertEqual(Self.keyups(seen).map { $0["key"] }, ["ArrowDown"], "a held arrow let go more than once: \(seen)")
+        XCTAssertEqual(
+            Self.keyups(seen).map { $0["key"] }, ["ArrowDown"], "a held arrow let go more than once: \(seen)")
     }
 
     /// The remote's way out: Play/Pause raises the toolbar and never reaches the page as a key;
