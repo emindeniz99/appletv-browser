@@ -1520,12 +1520,10 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      a. Open a YouTube video that SponsorBlock lists with a sponsor read
         (a tech or science channel's recent video usually has one) and
         play it in the native player with Play Video. When playback
-        reaches the read, it jumps past it and "Skipped Sponsor. Undo"
-        shows at the bottom right for about 8 s. Note whether the whole
-        title shows or scrolls (the simulator cut it after "Skipped
-        Spons"). The log says
-        `SponsorBlock: skipped sponsor from …`.
-     b. Choose the notice: the video goes back to the read's start and
+        reaches the read, it jumps past it: Undo Skip shows at the bottom
+        right and "Skipped: Sponsor" at the top right, both for about
+        8 s. The log says `SponsorBlock: skipped sponsor from …`.
+     b. Choose Undo Skip: the video goes back to the read's start and
         plays it to the end without skipping again.
      c. Scrub with the transport bar into the middle of another marked
         part, or the same one after closing and opening the player: it

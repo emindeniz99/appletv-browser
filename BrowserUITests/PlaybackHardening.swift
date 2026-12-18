@@ -932,12 +932,17 @@ nonisolated final class PlaybackHardening: XCTestCase {
                 ($0["query"] ?? "").contains("dQw4w9WgXcQ") || ($0["path"] ?? "").contains("dQw4w9WgXcQ")
             },
             "the video's id reached the server")
-        // The notice is the player's contextual action, which takes focus as it shows (seen in a
+        // AVKit cuts a long action title, so the kind skipped is named in the badge, not in Undo Skip.
+        let badge = app.staticTexts["player.skipBadge"]
+        XCTAssertTrue(badge.waitForExistence(timeout: 3), "no badge names what was skipped")
+        XCTAssertEqual(badge.label, "Skipped: Sponsor")
+        // Undo Skip is the player's contextual action, which takes focus as it shows (seen in a
         // screenshot; XCUI does not list AVKit's contextual actions), so Select chooses it.
         Thread.sleep(forTimeInterval: 1)
         XCUIRemote.shared.press(.select)
         text = waitForAppLog(container, containing: "SponsorBlock: undone, back to 8 s", timeout: 5)
         XCTAssertTrue(text.contains("SponsorBlock: undone, back to 8 s"), "Undo did not play the read")
+        XCTAssertFalse(badge.exists, "the badge outlived Undo Skip")
         // Played again from 8 s, the read is not skipped a second time.
         Thread.sleep(forTimeInterval: 3)
         XCTAssertEqual(appLog(container).components(separatedBy: "SponsorBlock: skipped").count - 1, 1)

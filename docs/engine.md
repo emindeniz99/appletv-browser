@@ -6986,8 +6986,11 @@ Unpaid or Self Promotion and Interaction Reminder by default; Settings >
 General lists the others), and the player skips each one as playback
 reaches it (`SponsorBlock`, `SponsorSkipper` and `SponsorSegmentCache` in
 BrowserCore; `SponsorBlockLookup`; `NativeVideoPlayer.skipSponsorSegments`).
-The notice "Skipped Sponsor. Undo" is the player's contextual action for
-8 s; choosing it goes back to the segment's start and plays it. A segment
+The player's contextual action "Undo Skip" shows for 8 s, with a badge at
+the top right that names the kind skipped ("Skipped: Sponsor"); choosing
+Undo Skip goes back to the segment's start and plays it. AVKit fits about
+210 points of title and cuts the rest without scrolling, so the kind is
+not in the title. A segment
 the viewer seeks into plays, a segment's last second is never skipped,
 and back-to-back segments go in one jump. One lookup per video per run,
 8 s at most; a failure is not asked again for 5 minutes. The page's own

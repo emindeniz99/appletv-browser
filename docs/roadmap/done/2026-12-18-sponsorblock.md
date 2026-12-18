@@ -23,10 +23,11 @@ prefix of the video id.
   and stays watched for the session. Nothing is skipped in a segment's
   last second. A segment that arrives while it plays (a slow lookup) is
   still skipped, since the player feeds the skipper from its first sample.
-- **The notice and Undo.** "Skipped Sponsor. Undo" is the player's
-  contextual action, the control Apple's Skip Intro uses, for 8 s.
-  Choosing it goes back to the segment's start and plays it; it is not
-  skipped again.
+- **The notice and Undo.** "Undo Skip" is the player's contextual
+  action, the control Apple's Skip Intro uses, for 8 s, with a badge at
+  the top right naming what went: "Skipped: Sponsor". Choosing Undo Skip
+  goes back to the segment's start and plays it; it is not skipped again.
+  The title carries no kind because AVKit cuts it (below).
 - **Settings.** Settings > General > Skip Sponsored Segments, and under
   it, while on, a switch per kind: Sponsor, Unpaid or Self Promotion,
   Interaction Reminder (on), Intermission or Intro, End Cards or Credits,
@@ -56,6 +57,36 @@ browser extension sends 4. Four makes the bucket 16 times larger, so the
 server learns less, and the answer stays small: on 2026-12-18 the bucket
 `5f6b` with every category came to 52 KB in 0.2 s from the Mac, well under
 the 1 MB cap.
+
+## The notice's title: Undo Skip, and a badge
+
+AVKit draws a contextual action's title in about 210 points (420 pixels
+of a 4K screenshot) and cuts the rest with a fade; it does not scroll it,
+focused or not. Measured in the tvOS 27.2 simulator by setting one title
+after another on the playing player and taking a screenshot of each:
+
+| Title | Shown |
+| --- | --- |
+| Skipped Sponsor | "Skipped Spons" |
+| Interaction Reminder, Unpaid or Self Promotion | "Interaction Rem", "Unpaid or Self" |
+| Atlamayı Geri Al (tr) | "Atlamayı Geri A" |
+| スキップを取り消す (ja) | "スキップを取り" |
+| Undo Skip, Annuler le saut, Deshacer salto, スキップ取消 | whole; the last three with no room to spare |
+| Ongedaan maken, Отменить пропуск | cut |
+
+`UIAction.subtitle` draws nothing there: a title with a subtitle looked
+the same as the title alone. The choices:
+
+| Choice | For | Against |
+| --- | --- | --- |
+| "Undo Skip" with the kind in a badge at the top right (chosen) | Fits in every language; says what Select does; the badge has room for the longest kind ("Skipped: Unpaid or Self Promotion") | Two places to look |
+| A title per kind ("Undo Sponsor") | One place | "Undo Interaction Reminder" and every Turkish and Japanese kind are cut |
+| The kind alone with the undo arrow | Short in English | Long kinds are still cut, and a kind's name does not say that Select undoes |
+
+The badge is the speed badge's twin (`player.skipBadge`): the same place,
+font and `badge-disc`. It leaves with Undo Skip, and a speed hold hides it.
+The Dutch and Russian titles are the system's plain Undo ("Herstel",
+"Отменить"), since "Ongedaan maken" and "Отменить пропуск" are cut.
 
 ## The licence
 
@@ -110,13 +141,10 @@ leave a sought segment), not from its source.
   focus today). The rules in `SponsorSkipper` apply as they are.
 - **YouTube embeds** on other sites (`/embed/` in a frame): the page's
   address is not YouTube's, so nothing is asked.
-- **The notice's width.** In the 27.2 simulator AVKit drew the contextual
-  action with room for about 13 characters: "Skipped Spons…". Whether the
-  focused button scrolls its title on the TV is device checklist 120a; if
-  it does not, the title needs to shrink to the kind's name and the icon.
 - The Apple TV and real YouTube videos: device checklist item 120.
 
 Commits:
 
 - `bbf7066c` feat(video): skip SponsorBlock segments of YouTube videos in the player
 - the docs commit after it: docs(video): document Skip Sponsored Segments and its licence
+- the fix after that: fix(video): fit the SponsorBlock notice by naming the kind in a badge

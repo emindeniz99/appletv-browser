@@ -1450,7 +1450,7 @@ def sponsorblock(handler, query):
         "SponsorBlock",
         '<video id=v controls playsinline width=960 src="/test.mp4"></video>'
         "<p>Expect: in the native player, the video jumps from 8 s to 16 s and the notice "
-        "\"Skipped Sponsor. Undo\" shows; choosing it plays from 8 s. The intro at 20 s plays.</p>",
+        "Undo Skip and \"Skipped: Sponsor\" show; choosing Undo Skip plays from 8 s. The intro at 20 s plays.</p>",
     )
 
 
