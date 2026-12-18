@@ -19,6 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Message, State } from './channel.mts';
+import { defineLive } from './e2e-panel.mts';
 
 interface SendPage {
   run(js: string): Promise<any>;
@@ -64,7 +65,7 @@ export async function checkSendToPhone({ page, watcher, check, act, sim, bundle,
     await act({ t: 'key', key: 'menu' });
   };
   try {
-    await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
+    await defineLive(page);
     // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
     watcher.close();
     watcher.state = null;

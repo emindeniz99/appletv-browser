@@ -24,7 +24,7 @@ import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { recordScreens, type Message } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
-import { click as panelClick, typeInto as panelType } from './e2e-panel.mts';
+import { click as panelClick, defineLive, typeInto as panelType } from './e2e-panel.mts';
 
 interface Script { id: string; name: string; on: boolean; edited: boolean }
 interface Site { site: string; css: string; hidden: { id: string; sel: string }[] }
@@ -221,7 +221,7 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
   const screens = recordScreens(watcher);
   try {
     await clean();
-    await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
+    await defineLive(page);
     await load();
     // Tabs > Library > Add-ons.
     await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-layers')).click(); return true;");
