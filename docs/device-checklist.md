@@ -1385,6 +1385,20 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         page, "Protected connection · N ms" over the Home Screen copy.
         Note N for both, near the router and two rooms away; the row
         shows no address.
+113. **Show Remote Presses** (2026-12-18, simulator only; about ten
+     minutes; [remote-controls.md](remote-controls.md#show-remote-presses)).
+     Settings > Advanced > Show Remote Presses on, then a screen recording
+     of the TV from a Mac (QuickTime, the TV as the camera).
+     a. Each of Up, Down, Left, Right, Select, Back and Play/Pause lights
+        its own button once, over a page, Settings, a sheet and the native
+        player. Held Select and held Back get the thicker outline.
+     b. A finger on the clickpad shows a dot that follows it and leaves
+        when the finger lifts; a swipe that scrolls a page still scrolls.
+     c. TV, Siri and volume stay dark and do what they always do.
+     d. Focus moves and pages respond exactly as with the switch off; the
+        drawing is legible over a white page and a black one.
+     e. A private tab's cover (leave the app with a private tab open)
+        hides the drawing too.
 
 ## Results
 

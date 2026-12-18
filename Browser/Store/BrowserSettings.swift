@@ -201,6 +201,14 @@ final class BrowserSettings {
     var checkVideoStreams: Bool {
         didSet { defaults.set(checkVideoStreams, forKey: Keys.checkVideoStreams) }
     }
+    /// Settings > Advanced > Show Remote Presses (C52): a drawn Siri Remote in the corner lights up
+    /// each press, for screen recordings (`RemoteVisualizerWindow`). Off by default.
+    var showRemotePresses: Bool {
+        didSet {
+            defaults.set(showRemotePresses, forKey: Keys.showRemotePresses)
+            RemoteVisualizerWindow.refresh()
+        }
+    }
     /// Block Automatic Redirects: a page's navigation to another site that no user action started
     /// is stopped (`RedirectGuard`). Off by default (owner, 2026-11-15); a site may choose its own.
     var blockRedirects: Bool {
@@ -364,6 +372,7 @@ final class BrowserSettings {
         static let clickThroughLayers = "settings.clickThroughLayers"
         static let blockRedirects = "settings.blockRedirects"
         static let checkVideoStreams = "settings.checkVideoStreams"
+        static let showRemotePresses = "settings.showRemotePresses"
         static let rememberSubtitleLanguage = "settings.rememberSubtitleLanguage"
         static let rememberAudioLanguage = "settings.rememberAudioLanguage"
         static let rememberSpeed = "settings.rememberSpeed"
@@ -435,6 +444,7 @@ final class BrowserSettings {
             Keys.clickThroughLayers: false,
             Keys.blockRedirects: false,
             Keys.checkVideoStreams: true,
+            Keys.showRemotePresses: false,
             Keys.rememberSubtitleLanguage: true,
             Keys.rememberAudioLanguage: true,
             Keys.rememberSpeed: RememberSpeed.perSite.rawValue,
@@ -515,6 +525,7 @@ final class BrowserSettings {
         clickThroughLayers = defaults.bool(forKey: Keys.clickThroughLayers)
         blockRedirects = defaults.bool(forKey: Keys.blockRedirects)
         checkVideoStreams = defaults.bool(forKey: Keys.checkVideoStreams)
+        showRemotePresses = defaults.bool(forKey: Keys.showRemotePresses)
         rememberSubtitleLanguage = defaults.bool(forKey: Keys.rememberSubtitleLanguage)
         rememberAudioLanguage = defaults.bool(forKey: Keys.rememberAudioLanguage)
         rememberSpeed = RememberSpeed(rawValue: defaults.string(forKey: Keys.rememberSpeed) ?? "") ?? .perSite
@@ -613,6 +624,7 @@ final class BrowserSettings {
         take(\.clickThroughLayers)
         take(\.blockRedirects)
         take(\.checkVideoStreams)
+        take(\.showRemotePresses)
         take(\.rememberSubtitleLanguage)
         take(\.rememberAudioLanguage)
         take(\.rememberSpeed)

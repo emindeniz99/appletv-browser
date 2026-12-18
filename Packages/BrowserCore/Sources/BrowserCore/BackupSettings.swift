@@ -109,6 +109,7 @@ public enum BackupSettings {
         "settings.clickThroughLayers": .flag,
         "settings.blockRedirects": .flag,
         "settings.checkVideoStreams": .flag,
+        "settings.showRemotePresses": .flag,
         "settings.rememberSubtitleLanguage": .flag,
         "settings.rememberAudioLanguage": .flag,
         "settings.rememberSpeed": .choice(RememberSpeed.allCases.map(\.rawValue)),

@@ -964,6 +964,14 @@ struct SettingsView: View {
                 Text("Native Player")
             }
         }
+        Section {
+            SettingToggle("Show Remote Presses", isOn: $settings.showRemotePresses, about: About.showRemotePresses)
+                .accessibilityIdentifier("settings.showRemotePresses")
+        } header: {
+            FormNote {
+                Text("Screen Recordings")
+            }
+        }
         BlockingInternals(settings: settings, library: BlocklistLibrary.shared)
         AddOnInternals(scripts: UserscriptLibrary.shared, extensions: ExtensionLibrary.shared)
     }
@@ -1273,6 +1281,8 @@ enum About {
     static let boldText: LocalizedStringKey = "Thickens thin text and darkens faint text."
     static let hideStickyBars: LocalizedStringKey =
         "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
+    static let showRemotePresses: LocalizedStringKey =
+        "A Siri Remote drawn in the corner lights up each button you press, for screen recordings. TV, Siri and volume stay dark: the Apple TV keeps those presses."
     static let checkVideoStreams: LocalizedStringKey =
         "The Native Player loads each video through the browser, so a video's playlist can name only web addresses. Turn it off if a site's video stops playing."
     static let fullScreenLikeIPhone: LocalizedStringKey =

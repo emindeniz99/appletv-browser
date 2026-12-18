@@ -18,6 +18,8 @@ Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolat
 Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated { self?.keepGeneratedSubtitlesOff() }
 # systemPrefersReducedResourceUsageDidChangeNotification observer, queue: .main.
 Browser/App/SystemResources.swift | assume-isolated | MainActor.assumeIsolated { update() }
+# UIWindow.didBecomeKeyNotification, NotificationObservation (queue: .main).
+Browser/App/RemoteVisualizerWindow.swift | assume-isolated | MainActor.assumeIsolated { watch(scene?.keyWindow) }
 # Timer.scheduledTimer from main-actor code: the main run loop fires it.
 Browser/Extensions/ExtensionBackground.swift | assume-isolated | MainActor.assumeIsolated { self?.checkIdle() }
 # The extensions' inserted style sheets: an addOnsDidChange observer, queue: .main.

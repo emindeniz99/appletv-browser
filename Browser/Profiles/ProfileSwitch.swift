@@ -75,6 +75,8 @@ enum ProfileSwitch {
         if !locked, Profiles.shared.list.profile(id)?.hasPIN == true { ProfilePIN.markUnlocked(id) }
         let browser = BrowserViewController()
         window.rootViewController = browser
+        // Show Remote Presses is the profile's (C52).
+        RemoteVisualizerWindow.refresh()
         if locked {
             browser.presentProfilePicker(.locked(active: id), animated: false)
             Diagnostics.log(.storage, "Profile \(Profiles.shared.number(of: id)) opened locked behind the picker")

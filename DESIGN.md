@@ -1479,9 +1479,10 @@ more, **Advanced**. Advanced holds what describes the engine and not a
 choice: list and rule counts, compile times, digests, the diagnostics log,
 userscript and extension internals, My Filters. Reason: Apple's settings
 show choices; the old screen showed SHA-256 values and orange engine
-warnings between them. One switch is there on purpose: Check Video
+warnings between them. Two switches are there on purpose: Check Video
 Streams, a safety switch of the native player that stays on and is
-turned off only to try a site whose video breaks (owner, 2026-12-04).
+turned off only to try a site whose video breaks (owner, 2026-12-04),
+and Show Remote Presses, for making screen recordings of the app (C52).
 
 ### Focus, selected and the other states
 

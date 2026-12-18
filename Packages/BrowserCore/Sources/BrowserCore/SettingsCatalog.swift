@@ -138,6 +138,8 @@ public enum SettingsCatalog {
         "settings.designGlass": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
         "settings.checkVideoStreams":
             "Settings > Advanced, the native player's safety switch: turned off only to try a site whose video breaks. TV only.",
+        "settings.showRemotePresses":
+            "Settings > Advanced, a drawing of the remote for screen recordings made on the TV. TV only.",
         "settings.showHints": "Not on the Settings screen: the one-time hints (UI tests turn them off).",
         "settings.launchApp":
             "On Launch's app (C32): the phone sets it through On Launch's choices (`restoreTabs`), one per app favourite.",
@@ -188,6 +190,8 @@ public enum SettingsCatalog {
         "myFilters": "My Filters and the lists added by address have their own page in the Library (`filters`).",
         "clearLog": "An action on the diagnostics log: TV only.",
         "checkVideoStreams": "Settings > Advanced, the native player's safety switch: TV only.",
+        "showRemotePresses":
+            "Settings > Advanced, a drawing of the remote for screen recordings made on the TV. TV only.",
         "profile": "Profiles, their PINs and locks: TV only.",
         "addProfile": "Profiles, their PINs and locks: TV only.",
         "askAtLaunch": "Profiles, their PINs and locks: TV only.",

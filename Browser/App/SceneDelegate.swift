@@ -39,6 +39,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         PressLog.start(in: window)
         TapToClickInput.start(in: window)
+        RemoteVisualizerWindow.start(in: window)
         // The update check, once the window shows: its notice waits for the browser.
         UpdateChecker.shared.start()
         // Siri's list of favourite names, after an install or update that changed none of them.
