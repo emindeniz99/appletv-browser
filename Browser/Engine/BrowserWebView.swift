@@ -195,6 +195,10 @@ final class BrowserWebView: UIView {
     private var pageWorldNames: PageWorldNames
     /// The names the user scripts WebKit holds were made with.
     private var appliedNames: PageWorldNames
+
+    /// The channel of the page-world scripts WebKit holds (`PageWorldNames.channel`), for the events
+    /// the bridge's world sends them (`PageScripts.gamepadState`).
+    var pageChannel: String { appliedNames.channel }
     /// Makes the base scripts for a channel (`BaseScripts`).
     private let makeBaseScripts: (String) -> BaseScripts
 

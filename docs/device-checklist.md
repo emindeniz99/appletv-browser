@@ -1443,6 +1443,42 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         replaced".
      e. Clear History and Website Data on the phone, scan again: the TV
         lists it twice now (the cookie went too). Remove the old row.
+116. **A game controller on a page** (2026-12-18, simulator only, with a
+     made-up controller; about fifteen minutes;
+     [remote-controls.md](remote-controls.md#game-controllers)). Pair an
+     Xbox or DualSense controller with the TV (Settings > Remotes and
+     Devices). Then open test page 53 (`/gamepad`).
+     a. The left stick moves the pointer, slowly at a small push, fast
+        at a full one; a released stick leaves it still, also after a
+        minute (no drift). The right stick scrolls a long page.
+     b. A clicks under the pointer; a held A opens the link menu over a
+        link. B goes back. The d-pad moves the pointer as the remote's
+        arrows do. Note in the log whether a press of A ever reaches the
+        app as anything but Select, and whether a lean of the left stick
+        logs a dropped arrow.
+     c. X opens a new tab without raising the toolbar; Y opens Tab
+        History; LB and RB step through the tabs; LT and RT zoom. Note
+        which of X and Y logs `Dropped tvOS's playPause copy`.
+     d. In a menu, Settings and the start page the pad moves focus as the
+        remote does, and the sticks and X, Y do nothing.
+     e. A site in Keyboard mode: the left stick sends arrow keys.
+        Smart focus: the stick switches the page to the pointer.
+117. **A page game gets the controller** (2026-12-18, simulator only;
+     about ten minutes; [engine.md](engine.md#gamepad-api)). The same
+     controller.
+     a. Connect it with the app open. The log says `Game controller
+        connected` and whether WebKit's own path is `open` or `closed`;
+        expected `closed`.
+     b. Test page 53 with `?poll=1`: after a press of A it lists one pad,
+        `mapping` standard, named after the controller; the axes follow
+        both sticks. The stick leaves the pointer where it was, and B
+        stays on the page.
+     c. A browser game that takes a controller (any HTML5 game listing
+        "gamepad support") plays with it. Leave the game's tab: within
+        a second of the game stopping its reads, the stick moves the
+        pointer again.
+     d. Turn the controller off: the page's list empties. The Siri
+        Remote's Back and Select work throughout.
 
 ## Results
 

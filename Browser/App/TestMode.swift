@@ -90,6 +90,13 @@ enum TestMode {
         return value > 0 ? value : nil
     }()
 
+    /// `-WBTestGamepad <script>`: a made-up game controller (`GamepadScript`) stands in for a real
+    /// one, its script starting once the first page has loaded, for the UI tests of C2 and C46: the
+    /// simulator passes no controller on (docs/testing.md). Read from the arguments, not
+    /// UserDefaults. A script that does not parse gives no controller, and the test's checks
+    /// fail on a pointer that never moved.
+    static let gamepadScript = LaunchArguments.current.values("WBTestGamepad").first.flatMap(GamepadScript.init)
+
     /// `-WBTestFreshUpdates YES`: the update check starts this launch from nothing (no request
     /// made, nothing shown or skipped), as on a new install, so each UI test of it starts the same
     /// (`UpdateCheckTests`).

@@ -293,6 +293,13 @@ final class BrowserViewController: UIViewController {
     /// the pointer has gone since (`PointerKeys`).
     /// One entry per press, so a lost release can be found (`HeldPresses`, `releaseLostArrows`).
     private var heldArrows = HeldPresses<UIPress, UIPress.PressType>()
+    /// A paired game controller (C2, C46): its input, what it does on a page, and the presses tvOS
+    /// makes of it that the browser drops.
+    private let gamepad = GamepadInput(script: TestMode.gamepadScript)
+    private var gamepadDriver = GamepadDriver()
+    private var gamepadPresses = GamepadPresses()
+    /// When the left stick last moved the pointer: it pushes against an edge as a held arrow does.
+    private var lastStickMove: CFTimeInterval = 0
     private var arrowHoldStart: CFTimeInterval = 0
     private var arrowTravelled: Double = 0
     /// Takes back and holds off the touch moves of a thumb that brushes the surface while it
@@ -640,6 +647,8 @@ final class BrowserViewController: UIViewController {
         }
 
         PhoneRemote.shared.attach(to: self)
+
+        gamepad.connectionChanged = { [weak self] connected in self?.gamepadConnectionChanged(connected) }
 
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
@@ -1497,7 +1506,7 @@ final class BrowserViewController: UIViewController {
 
     /// Also the phone's Select over a page (`PhoneRemote`).
     @objc func handleSelectTap() {
-        guard !isPageCovered else { return }
+        guard !isPageCovered, !dropsGamepadCopy(.select) else { return }
         switch mode {
         case .drag:
             pointerFreeze.release()
@@ -1550,7 +1559,7 @@ final class BrowserViewController: UIViewController {
             return
         default: return
         }
-        guard !isPageCovered, let tab = currentTab else { return }
+        guard !isPageCovered, let tab = currentTab, !dropsGamepadCopy(.select) else { return }
         // A held Select on a faded pointer only brings it back too: no link menu, no grab.
         if mode == .normal, !isSmartFocus, revealRestingPointer() { return }
         pointerFreeze.release()
@@ -1742,6 +1751,7 @@ final class BrowserViewController: UIViewController {
     /// comes up as for any press, and the first press's pause or play is put back
     /// (`MediaDoublePress`).
     @objc private func handlePlayPauseTap() {
+        guard !dropsGamepadCopy(.playPause) else { return }
         let lasted = playPauseTap.pressDuration
         if PlayPauseHold.isHold(pressLasted: lasted) {
             PressLog.note("Play/Pause tap lasted " + String(format: "%.2f", lasted ?? 0) + " s: a hold")
@@ -1857,7 +1867,7 @@ final class BrowserViewController: UIViewController {
         PressLog.note(
             "Play/Pause hold \(RemotePressLog.gestureStateName(gesture.state.rawValue)), media playing: "
                 + (isMediaPlaying ? "yes" : "no"))
-        guard gesture.state == .began else { return }
+        guard gesture.state == .began, !dropsGamepadCopy(.playPause) else { return }
         performPlayPauseHold()
     }
 
@@ -1966,6 +1976,10 @@ final class BrowserViewController: UIViewController {
         {
             return false
         }
+        // tvOS's copies of a game controller's input that the browser takes itself, or that a
+        // page's game owns (`GamepadPresses`).
+        if type == .menu, dropsGamepadCopy(.back) { return true }
+        if Self.linkDirection(of: type) != nil, gamepadOnPage, dropsGamepadCopy(.arrow) { return true }
         switch type {
         case .menu:
             if back(in: tab) { return true }
@@ -3289,6 +3303,7 @@ final class BrowserViewController: UIViewController {
         repeatHeldKey(at: link.timestamp)
         repeatHeldVideoSkip(at: link.timestamp)
         restPointerIfIdle(at: link.timestamp)
+        stepGamepad(at: link.timestamp, dt: link.targetTimestamp - link.timestamp)
         guard presentedViewController == nil, !isPageCovered else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
@@ -3300,7 +3315,8 @@ final class BrowserViewController: UIViewController {
         }
 
         // Edge scrolling: push the pointer against an edge to scroll that way.
-        if (isTouching && touchMovesPointer) || !heldArrows.isEmpty, settings.edgeScrolling {
+        let stickMovesPointer = link.timestamp - lastStickMove < 0.1
+        if (isTouching && touchMovesPointer) || !heldArrows.isEmpty || stickMovesPointer, settings.edgeScrolling {
             let margin: CGFloat = 70
             let bounds = view.bounds
             let p = cursor.hotspot
@@ -3362,6 +3378,95 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(.input, "The pointer faded after \(pointerIdle.wait.formatted()) s without a move")
         }
         cursor.isResting = pointerIdle.isHidden
+    }
+
+    // MARK: Game controllers (C2, C46)
+
+    /// Whether the controller drives the page now: a page on screen with nothing over it, the
+    /// toolbar and the sidebar down. Elsewhere tvOS's own handling of the controller stays (its
+    /// A, B and d-pad move focus as the remote's buttons do).
+    private var gamepadOnPage: Bool {
+        presentedViewController == nil && !isPageCovered && !isToolbarRaisedOverPage && !isToolbarFocused
+            && toolbar.state != .expandedWithSidebar && !isPicking && !isStartPageVisible
+            && currentTab?.webView != nil
+    }
+
+    /// One frame of the controller (`GamepadDriver`). While the page's game polls
+    /// `getGamepads()` (`GamepadOwner`), the pad is the page's: the pointer stays, the browser's
+    /// buttons do nothing, and the state goes to the page (`BrowserTab.sendGamepad`).
+    private func stepGamepad(at now: CFTimeInterval, dt: Double) {
+        guard GamepadInput.isConnected else { return }
+        if gamepad.isScriptWaiting, let tab = currentTab, tab.url != nil, !tab.isLoading {
+            gamepad.startScript(at: now)
+        }
+        let state = gamepad.read(at: now)
+        gamepadPresses.note(state, at: now)
+        guard let tab = currentTab else { return }
+        if tab.gamepadOwner.pageOwns(at: now) {
+            gamepadDriver.reset(held: state)
+            tab.sendGamepad(state)
+            return
+        }
+        guard gamepadOnPage else {
+            gamepadDriver.reset(held: state)
+            return
+        }
+        let out = gamepadDriver.step(
+            state, now: now, dt: dt, stick: isKeyMode ? .keys : .pointer, pointerScale: arrowScale,
+            scrollScale: settings.scrollSpeed)
+        if out.pointer != .zero {
+            // In smart focus the stick is a pointer, as the phone's touchpad is: the page switches.
+            if isSmartFocus, !UIAccessibility.isVoiceOverRunning { switchPage(tab, to: .pointer) }
+            if !isSmartFocus {
+                moveCursor(by: CGPoint(x: out.pointer.dx, y: out.pointer.dy))
+                lastStickMove = now
+            }
+        }
+        for key in out.keys { sendKey(PageKey(key), .tap) }
+        if out.scroll != .zero { scroll(by: CGPoint(x: out.scroll.dx, y: out.scroll.dy), animated: false) }
+        for action in out.actions { runGamepadAction(action, in: tab) }
+    }
+
+    private func runGamepadAction(_ action: GamepadDriver.Action, in tab: BrowserTab) {
+        switch action {
+        case .newTab: run(.newTab)
+        case .history: run(.history)
+        case .zoomIn: run(.zoomIn)
+        case .zoomOut: run(.zoomOut)
+        case .previousTab, .nextTab:
+            guard let id = tabManager.order.neighbor(of: tab.id, step: action == .nextTab ? 1 : -1),
+                let next = tabManager.tabs.first(where: { $0.id == id })
+            else { return }
+            tabManager.select(next)
+            pageChosen()
+        }
+    }
+
+    /// Whether `press` is tvOS's copy of the controller's input that the browser drops
+    /// (`GamepadPresses`). The controller is read again first: the press may come before this
+    /// frame's reading.
+    private func dropsGamepadCopy(_ press: GamepadPresses.Press) -> Bool {
+        guard GamepadInput.isConnected else { return false }
+        let now = CACurrentMediaTime()
+        gamepadPresses.note(gamepad.read(at: now), at: now)
+        let owned = currentTab?.gamepadOwner.pageOwns(at: now) == true
+        guard gamepadPresses.drops(press, pageOwnsPad: owned, at: now) else { return false }
+        if press != .arrow || owned {
+            let why = owned ? ", the page's game has it" : ""
+            Diagnostics.log(.input, "Dropped tvOS's \(press) copy of the game controller\(why)")
+        }
+        return true
+    }
+
+    /// A controller came after the page started: the page's bridge is ready from its next load,
+    /// and the page on screen gets it now in its main frame (`BrowserTab.hookGamepads`).
+    private func gamepadConnectionChanged(_ connected: Bool) {
+        guard let tab = currentTab else { return }
+        if connected {
+            tab.hookGamepads()
+        } else {
+            tab.sendGamepadGone()
+        }
     }
 
     // MARK: Page interaction
