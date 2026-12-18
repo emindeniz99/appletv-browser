@@ -44,6 +44,11 @@ HLS_ENCRYPTED = os.path.join(ASSETS, "hls-encrypted")
 # The test video as two HLS streams, its picture alone and its sound alone (make_hls_split), for a
 # master with separate audio playlists (/playlist-schemes?kind=named-txt).
 HLS_SPLIT = os.path.join(ASSETS, "hls-split")
+# The test video as an on-demand DASH packager lays it out (make_hls_byterange): one fMP4 file for the
+# picture and one for the sound, each with its initialization and its segments as byte ranges
+# (#EXT-X-MAP with BYTERANGE, #EXT-X-BYTERANGE), the HLS a DASH-to-HLS converter would write
+# (/playlist-schemes?kind=byterange; docs/research/2026-12-18-videos-the-native-player-cannot-take.md).
+HLS_BYTERANGE = os.path.join(ASSETS, "hls-byterange")
 # The film site's source B as a test stream, an hour long, with an I-frame playlist of byte ranges
 # (make_iframe_seek, /iframe-seek; docs/bugs/2026-12-05-film-source-stalls-after-seek.md).
 IFRAME_SEEK = os.path.join(ASSETS, "iframe-seek")
@@ -122,7 +127,7 @@ def index(handler, query):
             ("/small-targets", "Eleven small buttons in a row across the middle of the screen, 14 points wide and 27 apart, that report which one a click hit (the Magnifier)"),
             ("/video-end", "A 6-second video for the native player's end of playback (the player closes, the page sees ended)"),
             ("/iframe-seek", "An hour-long stream with an AUDIO playlist, two renditions and an I-frame playlist of byte ranges (long seeks in the native player)"),
-            ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
+            ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4, byterange; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
             ("/frame-rate", "A 25 frames a second video (?fps=30: the usual 30) for Match Frame Rate"),
@@ -7150,10 +7155,14 @@ def playlist_schemes(handler, query):
     # variant on the other name at the HTTPS port, which plays only when upgraded to https.
     # player-only: a master its server refuses to anything but AVFoundation's own request, so it
     # fails through the browser's loader and plays with Play Without Checking.
+    # byterange: a master with separate picture and sound playlists whose segments are byte ranges
+    # of one fMP4 file each, as a DASH on-demand stream stores them; the ranges must reach the
+    # server through the loader's segment redirect.
     kind = query.get("kind", ["files"])[0]
     sources = {
         "disguised": "/schemes/master.mp4", "data-key": "/schemes/key.m3u8",
         "live": "/schemes/live/index.m3u8", "mp4": "/schemes/film.mp4",
+        "byterange": "/schemes/br/master.m3u8",
     }
     for name, (root, _) in NAMED_PLAYLISTS.items():
         sources[f"named-{name}"] = f"/schemes/named/{name}/{root}"
@@ -7180,7 +7189,7 @@ def playlist_schemes(handler, query):
         f'<video id=v playsinline controls {"autoplay muted" if kind == "mp4" else "preload=none"} width=640 src="{html.escape(source)}"></video>{middle}'
         "<p>Expect: /test-state's <code>media</code> list shows no request marked <code>via=file-</code>: "
         "the player never reads a file a playlist names. The files, subtitles, disguised and redirect-file kinds "
-        "play nothing or only the http parts; data-key does not play; stream-subtitles, live and mp4 play.</p>",
+        "play nothing or only the http parts; data-key does not play; stream-subtitles, live, mp4 and byterange play.</p>",
     )
 
 
@@ -8417,6 +8426,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_live(name)
         if url.path.startswith("/schemes/named/"):
             return self.send_named(url.path, other)
+        if url.path.startswith("/schemes/br/"):
+            # make_hls_byterange's playlists and its two fMP4 files, answering byte ranges.
+            path = os.path.join(HLS_BYTERANGE, name)
+            if not re.fullmatch(r"(master|v|a)\.m3u8|[va]\.mp4", name) or not os.path.isfile(path):
+                return self.send(404, "No byte-range HLS copy; run the server once with ffmpeg on PATH.", "text/plain")
+            if name.endswith(".m3u8"):
+                with open(path) as f:
+                    return self.send(200, f.read(), hls_type)
+            return self.send_video(path)
         if name in ("master.m3u8", "master.mp4"):
             index = os.path.join(HLS, "index.m3u8")
             if not os.path.isfile(index):
@@ -9173,6 +9191,39 @@ def make_hls_split():
         print(f"No split HLS copy ({error}); /playlist-schemes?kind=named-* will not load.", file=sys.stderr)
 
 
+def make_hls_byterange():
+    """The test video as byte-range HLS (/playlist-schemes?kind=byterange): ffmpeg's single-file
+    fMP4 HLS, picture (v.m3u8 over v.mp4) and sound (a.m3u8 over a.mp4) apart, and a master that
+    lists the sound as an AUDIO rendition. The layout of a DASH on-demand stream (one file per
+    representation, a sidx-indexed run of fragments) written as HLS."""
+    if os.path.exists(os.path.join(HLS_BYTERANGE, "master.m3u8")) or not os.path.exists(VIDEO):
+        return
+    os.makedirs(HLS_BYTERANGE, exist_ok=True)
+    try:
+        for stream, track in (("v", "0:v"), ("a", "0:a")):
+            subprocess.run(
+                [
+                    "ffmpeg", "-loglevel", "error", "-y", "-i", VIDEO, "-map", track, "-c", "copy", "-f", "hls",
+                    "-hls_time", "4", "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4",
+                    "-hls_flags", "single_file", "-hls_segment_filename", os.path.join(HLS_BYTERANGE, f"{stream}.mp4"),
+                    os.path.join(HLS_BYTERANGE, f"{stream}.m3u8"),
+                ],
+                check=True,
+            )
+        master = (
+            "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n"
+            '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Main",DEFAULT=YES,AUTOSELECT=YES,URI="a.m3u8"\n'
+            '#EXT-X-STREAM-INF:BANDWIDTH=300000,CODECS="avc1.64001f,mp4a.40.2",RESOLUTION=1280x720,AUDIO="a"\n'
+            "v.m3u8\n"
+        )
+        with open(os.path.join(HLS_BYTERANGE, "master.m3u8.part"), "w") as f:
+            f.write(master)
+        os.replace(os.path.join(HLS_BYTERANGE, "master.m3u8.part"), os.path.join(HLS_BYTERANGE, "master.m3u8"))
+        print(f"Rendered {HLS_BYTERANGE}")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No byte-range HLS copy ({error}); /playlist-schemes?kind=byterange will not load.", file=sys.stderr)
+
+
 def iframe_ranges(path):
     """The key frames of an MPEG-TS file: (offset, length, PTS in seconds) for each, the range
     running from the TS packet that starts the key frame's PES packet to the next video PES packet,
@@ -9445,6 +9496,7 @@ def main():
     make_hls()
     make_hls_encrypted()
     make_hls_split()
+    make_hls_byterange()
     make_mkv()
     if args.now_playing_sim:
         watch_now_playing(args.now_playing_sim)
