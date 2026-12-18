@@ -89,6 +89,26 @@ private func records(_ change: BookmarkBatch.Change<LibraryMark>) -> [LibraryMar
         #expect(records(BookmarkBatch.editing(all, id: b.id, title: "", url: url))?[1].title == "news.example")
     }
 
+    @Test("An edit changes only the fields it names: a phone's older copy of the list cannot undo a newer change")
+    func editKeepsWhatItDoesNotName() throws {
+        // Another phone (or the TV) renamed b and turned Open as App on after this phone read the
+        // list; this phone then changes only the address. The rename and the switch stay.
+        var newer = all
+        newer[0].opensAsApp = true
+        newer[1].title = "Renamed elsewhere"
+        let url = URL(string: "https://moved.example/")!
+        let moved = try #require(records(BookmarkBatch.editing(newer, id: b.id, url: url)))
+        #expect(moved[1].title == "Renamed elsewhere" && moved[1].url == url)
+        // Open as App alone: the name and address stay as the TV has them.
+        let app = try #require(records(BookmarkBatch.editing(newer, id: a.id, opensAsApp: false)))
+        #expect(app[0].opensAsApp == nil && app[0].title == newer[0].title && app[0].url == newer[0].url)
+        #expect(app[1] == newer[1])
+        // A title alone that is empty takes the name of the address the bookmark has.
+        #expect(records(BookmarkBatch.editing(newer, id: b.id, title: ""))?[1].title == "b.example")
+        // A new address alone is still checked against the others.
+        #expect(BookmarkBatch.editing(newer, id: b.id, url: URL(string: "http://www.a.example")!) == .exists)
+    }
+
     @Test("Open as App rides on the phone's edit: a favourite takes it and gives it back; a plain bookmark never does")
     func editOpenAsApp() throws {
         let on = try #require(

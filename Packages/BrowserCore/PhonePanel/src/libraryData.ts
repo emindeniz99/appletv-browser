@@ -5,6 +5,7 @@
 // keep suite).
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { OwnEdits } from './edits';
 import { listen, send, useStore } from './store';
 import type { Message } from './types';
 
@@ -83,10 +84,22 @@ export function useLibrary(): Lists {
 
 const array = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
+/** The bookmarks as the TV sent them last, and this phone's edits it does not show yet. */
+let tvBookmarks: LibraryBookmark[] | null = null;
+const ownEdits = new OwnEdits<LibraryBookmark>((bookmark) => bookmark.id);
+const showBookmarks = () => update({ bookmarks: tvBookmarks && ownEdits.over(tvBookmarks) });
+
 listen((message: Message) => {
+  if (message.t === 'notice' && message.warn !== false) {
+    ownEdits.clear();
+    if (tvBookmarks) showBookmarks();
+    return;
+  }
   if (message.t !== 'lib') return;
-  if (message.op === 'bookmarks') update({ bookmarks: array<LibraryBookmark>(message.items) });
-  else if (message.op === 'websites') update({ websites: array<Website>(message.items) });
+  if (message.op === 'bookmarks') {
+    tvBookmarks = array<LibraryBookmark>(message.items);
+    showBookmarks();
+  } else if (message.op === 'websites') update({ websites: array<Website>(message.items) });
   else if (message.op === 'saved') update({ saved: array<SavedPage>(message.items) });
   else if (message.op === 'history') {
     // An answer to an older search is dropped; a later page joins the one shown.
@@ -114,6 +127,14 @@ export function moreHistory(): void {
   if (loading) return;
   update({ history: { ...lists.history, loading: true } });
   send({ t: 'lib', op: 'history', q, from: items.length, count: HISTORY_PAGE });
+}
+
+/** Edit…'s save: only the fields the user changed go to the TV, which keeps the rest as it has
+ *  them, and the list here shows them at once (edits.ts). */
+export function editBookmark(bookmark: LibraryBookmark, fields: Partial<Pick<LibraryBookmark, 'title' | 'url' | 'app'>>): void {
+  if (!Object.keys(fields).length || !send({ t: 'bm', op: 'edit', id: bookmark.id, ...fields })) return;
+  ownEdits.put(bookmark, fields);
+  showBookmarks();
 }
 
 /** A many-item edit: one command, or one per MAX_IDS ids for a larger selection. */

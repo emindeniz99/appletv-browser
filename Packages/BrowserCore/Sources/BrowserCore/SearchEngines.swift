@@ -321,11 +321,12 @@ public struct SearchEngines: Equatable, Sendable {
         return commit(records + [record]).map { newID }
     }
 
-    /// A custom engine's new name, address and keyword; a built-in engine's keyword only (`name`
-    /// and `template` nil).
-    public mutating func edit(id: String, name: String?, template: String?, keyword: String) -> Refusal? {
+    /// A custom engine's new name, address or keyword; a built-in engine's keyword only (`name`
+    /// and `template` nil). Nil keeps what the engine has, so the phone sends only what it changed.
+    public mutating func edit(id: String, name: String?, template: String?, keyword: String?) -> Refusal? {
         if let engine = SearchEngine(rawValue: id) {
             guard name == nil, template == nil else { return .builtIn }
+            guard let keyword else { return nil }
             let normalized: String?
             switch SearchKeyword.normalized(keyword) {
             case .success(let value): normalized = value
@@ -338,9 +339,10 @@ public struct SearchEngines: Equatable, Sendable {
             }
             return commit(next).failure
         }
-        guard let index = records.firstIndex(where: { $0.id == id }) else { return .gone }
-        guard let name, let template else { return .name }
-        switch checked(id: id, name: name, template: template, keyword: keyword) {
+        guard let index = records.firstIndex(where: { $0.id == id }),
+            let name = name ?? records[index].name, let template = template ?? records[index].template
+        else { return .gone }
+        switch checked(id: id, name: name, template: template, keyword: keyword ?? records[index].keyword ?? "") {
         case .success(let record):
             var next = records
             next[index] = record

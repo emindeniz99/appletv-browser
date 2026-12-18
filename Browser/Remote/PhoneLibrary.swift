@@ -119,14 +119,21 @@ final class PhoneLibrary {
                 notice(favorite ? BookmarkNotice.added : Notice.bookmarkAdded, to: client)
             }
         case .editBookmark(let id, let title, let address, let opensAsApp):
-            guard let url = BookmarkBatch.address(address) else { return notice(Notice.bookmarkInvalid, to: client) }
+            // Only what the phone changed: a field it left out stays as the TV has it.
+            var url: URL?
+            if let address {
+                guard let typed = BookmarkBatch.address(address) else {
+                    return notice(Notice.bookmarkInvalid, to: client)
+                }
+                url = typed
+            }
             var change = BookmarkBatch.editing(
                 library.bookmarks, id: id, title: title, url: url, opensAsApp: opensAsApp)
             if case .done(var records) = change, let index = records.firstIndex(where: { $0.id == id }),
                 let old = library.bookmarks.first(where: { $0.id == id })
             {
                 // The large icon is the old site's; a new title replaces the short name it showed.
-                if !FavoriteIcon.applies(to: url, page: old.url) {
+                if !FavoriteIcon.applies(to: records[index].url, page: old.url) {
                     records[index].icon = nil
                 } else if records[index].title != old.title {
                     records[index].icon?.name = nil

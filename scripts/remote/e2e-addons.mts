@@ -313,9 +313,18 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     await page.until("$live('#addOnSiteCSS') && !$live('#addOnSiteCSS').disabled", 5000);
     await click('#addOnSiteCSS');
     await page.until("$live('#addOnCSS')", 5000);
-    await typeInto('#addOnCSS', '#css-box { color: rgb(0, 128, 0) !important; }');
+    const css = '#css-box { color: rgb(0, 128, 0) !important; }';
+    await typeInto('#addOnCSS', css);
     await click('#addOnCSSSave');
     const savedAt = Date.now();
+    // Opened again at once, before the TV lists the site, the page starts from the CSS just saved
+    // (docs/bugs/2026-12-18-phone-edit-sends-stale-bookmark.md).
+    await toRoot();
+    await page.until("$live('#addOnSiteCSS') && !$live('#addOnSiteCSS').disabled", 5000);
+    await click('#addOnSiteCSS');
+    await page.until("$live('#addOnCSS')", 5000);
+    const reopened = await page.run("return $live('#addOnCSS').value;");
+    check('the site\'s CSS page opened again right after Save shows the CSS just saved', reopened === css, String(reopened));
     const site = await until(list, (l) => l.sites.some((s) => s.css.includes('css-box')));
     const green = await shows('css=rgb(0,128,0)');
     check('CSS for the TV\'s site, saved on the phone, changes the open page at once, without a reload',

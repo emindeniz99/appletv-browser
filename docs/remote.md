@@ -873,11 +873,11 @@ Phone to TV (`t`), over either transport:
 | `fav` | `id` | opens a favorite in the tab on screen |
 | `fav` | `op`: `add`; `rename` with `id` and `title` (1 to 200 characters once white space is collapsed); `move` with `id` and `to` (0 to 10,000, a place among the favourites); `delete` with `id` | changes the active profile's favourites ([Bookmarks on the phone](#bookmarks-on-the-phone)); the panel sends `add` and `move`, the Library's Edit and Delete replaced `rename` and `delete` |
 | `lib` | `op`: `bookmarks`; `history` with `q` (the search, may be empty), `from` (0 to 1,000,000) and `count` (1 to 500, default 50); `websites` | reads one of the Library's lists, answered to this phone only ([The Library on the phone](#the-library-on-the-phone)) |
-| `bm` | `op`: `add` with `url`, `title` (may be empty) and `fav`; `edit` with `id`, `title`, `url` and, for a favourite, `app` (Open as App; left out, the switch stays as it is); `delete` with `ids`; `favorite` with `ids` and `on`; `sort`; `deleteAll` with `scope` (`favorites` or `all`) | changes the bookmarks; `ids` holds 1 to 300 ids, applied together |
+| `bm` | `op`: `add` with `url`, `title` (may be empty) and `fav`; `edit` with `id` and one or more of `title`, `url` and, for a favourite, `app` (Open as App): only what the phone changed, as a field left out stays as the TV has it; `delete` with `ids`; `favorite` with `ids` and `on`; `sort`; `deleteAll` with `scope` (`favorites` or `all`) | changes the bookmarks; `ids` holds 1 to 300 ids, applied together |
 | `hist` | `op`: `delete` with `ids`; `site` with `id` (an entry of the site); `clear` with `range` (`hour`, `today`, `yesterday`, `all`) | deletes from the profile's history |
 | `web` | `op: reset` with `sites` (1 to 200), or with `site` and `kind` (a `WebsiteSettingsIndex.Kind` name) | resets whole sites, or one setting of one site |
 | `set` | `op`: `get`; `set` with `id` (at most 64 ASCII letters, digits, `.`, `-`, `_`) and `value` (a JSON boolean for a switch, else a string of one line) | reads the settings' description for this phone only, or changes one setting ([Settings on the phone](#settings-on-the-phone)) |
-| `engine` | `op`: `add` with `name`, `url` (with `%s`) and `keyword` (may be left out); `edit` with `id`, `keyword` and, for a custom engine, `name` and `url` together; `delete` with `id` | edits the active profile's search engines |
+| `engine` | `op`: `add` with `name`, `url` (with `%s`) and `keyword` (may be left out); `edit` with `id` and one or more of `keyword` and, for a custom engine, `name` and `url`: only what the phone changed; `delete` with `id` | edits the active profile's search engines |
 | `import` | `id` (1 to 32 letters, digits, `-`, `_`), `seq` (from 0), `data`, `last` | one part of a bookmark file; the server puts the parts together |
 | `import` | `id`, `op`: `add` or `cancel` | adds what the preview of that file listed, or forgets the file |
 | `export` | | the active profile's bookmarks as a bookmark file, for this phone only |
@@ -900,6 +900,17 @@ Phone to TV (`t`), over either transport:
 | `press` | `id` or `label`, `index`, `settle` | agent access only: activates that element |
 | `key` | `key`: `playpause`, `menu`, `tap`; `settle` | agent access only: Play/Pause (the toolbar since design stage 6a), closes the panel on top, or a clickpad tap as Tap to Click takes it (the error says why one did nothing) |
 | `vision` | `level` (`accurate`, the default, or `fast`), `width` (64 to 3,840 points; the page's own width by default) | agent access only: reads the current page's text with Vision and answers, in `result`, what it cost and each line with its box in screen points ([research](research/2026-11-16-vision-smart-focus.md)); refused in a private tab, and answers `locked` while a profile waits for its PIN (the page is behind the picker) |
+
+An edit of a record the TV keeps (`bm`, `engine` and `prof` with `op:
+edit`) names only the fields the phone changed; the TV keeps every field
+it leaves out. The phone's editor starts from its copy of the record,
+which can be older than the TV's: the TV sends a list again a moment after
+it changed, and another phone or the TV may change the record while the
+editor is open. The phone shows its own edit in its copy at once, until
+the TV's list shows it (`edits.ts`; [the
+bug](bugs/2026-12-18-phone-edit-sends-stale-bookmark.md)). A site's CSS
+(`addons` with `op: css`) is one text, sent whole, and shows at once the
+same way.
 
 The iPhone's own Apple TV keyboard does not go through this server; it is
 tvOS's remote text session (see `testing.md`, Typing from the iPhone

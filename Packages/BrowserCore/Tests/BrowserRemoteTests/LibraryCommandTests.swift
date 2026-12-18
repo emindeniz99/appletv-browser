@@ -75,13 +75,22 @@ import Testing
         #expect(
             command(["t": "bm", "op": "edit", "id": a.uuidString, "title": "New", "url": "https://n.example/"])
                 == .editBookmark(a, title: "New", address: "https://n.example/", opensAsApp: nil))
-        // Open as App rides on the edit (C32); a message without it leaves the switch alone.
+        // An edit carries only what the phone changed: a field left out stays as the TV has it, so a
+        // phone with an older copy of the list sends nothing back it did not change (the stale
+        // bookmark bug). Open as App rides on the edit (C32), alone or with the others.
         #expect(
-            command(["t": "bm", "op": "edit", "id": a.uuidString, "url": "https://n.example/", "app": true])
-                == .editBookmark(a, title: "", address: "https://n.example/", opensAsApp: true))
+            command(["t": "bm", "op": "edit", "id": a.uuidString, "app": true])
+                == .editBookmark(a, title: nil, address: nil, opensAsApp: true))
         #expect(
             command(["t": "bm", "op": "edit", "id": a.uuidString, "url": "https://n.example/", "app": false])
-                == .editBookmark(a, title: "", address: "https://n.example/", opensAsApp: false))
+                == .editBookmark(a, title: nil, address: "https://n.example/", opensAsApp: false))
+        #expect(
+            command(["t": "bm", "op": "edit", "id": a.uuidString, "title": " Renamed "])
+                == .editBookmark(a, title: "Renamed", address: nil, opensAsApp: nil))
+        #expect(
+            command(["t": "bm", "op": "edit", "id": a.uuidString, "title": ""])
+                == .editBookmark(a, title: "", address: nil, opensAsApp: nil), "an empty title asks for the site's name"
+        )
         #expect(
             command(["t": "bm", "op": "delete", "ids": [a.uuidString, b.uuidString, a.uuidString]])
                 == .deleteBookmarks([a, b]), "a repeated id counts once")
@@ -93,7 +102,9 @@ import Testing
         #expect(command(["t": "bm", "op": "deleteAll", "scope": "all"]) == .deleteAllBookmarks(favoritesOnly: false))
     }
 
-    @Test("Malformed bookmark edits are refused: a list with one bad id, too many ids, no address, a number for on")
+    @Test(
+        "Malformed bookmark edits are refused: a list with one bad id, too many ids, an edit of nothing, a number for on"
+    )
     func badBookmarkEdits() {
         let tooMany = (0...LibraryCommand.maxIDs).map { _ in UUID().uuidString }
         for message: [String: Any] in [
@@ -107,7 +118,10 @@ import Testing
             ["t": "bm", "op": "add", "url": ""],
             ["t": "bm", "op": "add", "url": 5],
             ["t": "bm", "op": "add", "url": "x", "title": String(repeating: "t", count: 201)],
-            ["t": "bm", "op": "edit", "id": a.uuidString, "title": "x"],
+            ["t": "bm", "op": "edit", "id": a.uuidString],
+            ["t": "bm", "op": "edit", "id": a.uuidString, "url": ""],
+            ["t": "bm", "op": "edit", "id": a.uuidString, "url": 5, "title": "x"],
+            ["t": "bm", "op": "edit", "id": a.uuidString, "title": 5],
             ["t": "bm", "op": "edit", "id": "x", "title": "x", "url": "https://a.example"],
             ["t": "bm", "op": "deleteAll"],
             ["t": "bm", "op": "deleteAll", "scope": "everything"],

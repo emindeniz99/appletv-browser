@@ -4,6 +4,7 @@
 // keeps what the phone sent last and how far the TV got with it (`request`), and the editor's code.
 
 import { useSyncExternalStore } from 'react';
+import { OwnEdits } from './edits';
 import { listen, parts, send, sendParts } from './store';
 import type { Message } from './types';
 
@@ -96,7 +97,23 @@ const array = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[])
 /** The editor's code from the TV, in parts. */
 let incoming: { id: string; parts: string[] } | null = null;
 
+/** The list as the TV sent it last, and this phone's saved CSS it does not show yet (edits.ts). */
+let tvList: AddOnList | null = null;
+const ownCSS = new OwnEdits<SiteItem>((item) => item.site);
+function showList(): void {
+  if (!tvList) return update({ list: null });
+  // A site's first CSS: the TV lists the site only once it has some.
+  const listed = new Set(tvList.sites.map((item) => item.site));
+  const added = ownCSS.keys().filter((site) => !listed.has(site)).map((site) => ({ site, css: '', hidden: [] }));
+  const sites = ownCSS.over([...tvList.sites, ...added]).filter((item) => listed.has(item.site) || item.css);
+  update({ list: { ...tvList, sites } });
+}
+
 listen((message: Message) => {
+  if (message.t === 'notice' && message.warn !== false) {
+    ownCSS.clear();
+    if (tvList) showList();
+  }
   const request = addOns.request;
   // The request's own fields, with a new phase.
   const base = request ? { id: request.id, kind: request.kind, name: request.name } : null;
@@ -113,7 +130,8 @@ listen((message: Message) => {
   }
   if (message.t !== 'addons') return;
   if (message.op === 'list') {
-    update({ list: { scripts: array(message.scripts), extensions: array(message.extensions), sites: array(message.sites) } });
+    tvList = { scripts: array(message.scripts), extensions: array(message.extensions), sites: array(message.sites) };
+    showList();
   } else if (message.op === 'sheet' && base && ours) {
     update({ request: message.open === true ? { ...base, phase: 'open' }
       : { ...base, phase: 'closed', installed: typeof message.installed === 'string' ? message.installed : null } });
@@ -231,7 +249,12 @@ export async function saveCode(id: string | null, name: string, text: string): P
   await upload(uploadID, text, id ? { purpose: 'save', script: id } : { purpose: 'new' }, request);
 }
 
-export const saveCSS = (site: string, css: string) => send({ t: 'addons', op: 'css', site, css });
+/** A site's CSS, whole: it shows here at once, so the page opened again starts from it. */
+export function saveCSS(site: SiteItem, css: string): void {
+  if (!send({ t: 'addons', op: 'css', site: site.site, css })) return;
+  ownCSS.put(site, { css });
+  showList();
+}
 
 export function unhide(site: string, ids: string[] | 'all'): void {
   send(ids === 'all' ? { t: 'addons', op: 'unhide', site, all: true } : { t: 'addons', op: 'unhide', site, ids });

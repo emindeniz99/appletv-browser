@@ -7,8 +7,7 @@ import Testing
 /// The Settings page on the phone (docs/remote.md, Settings on the phone): what a message may carry
 /// is checked here, before the app sees it. The TV then holds the id and the value to its own
 /// description, so these only pin down the shape: a switch takes a JSON boolean and nothing that
-/// merely looks like one, ids are plain ASCII, an engine's edit names its name and address together
-/// or neither.
+/// merely looks like one, ids are plain ASCII, an engine's edit names only what changed.
 @Suite struct SettingsCommandTests {
     private func command(_ message: [String: Any]) -> SettingsCommand? {
         guard case .settings(let command) = RemoteCommand(message) else { return nil }
@@ -63,7 +62,7 @@ import Testing
         }
     }
 
-    @Test("Engines: add with name, address and keyword; edit a custom engine whole or a built-in's keyword; delete")
+    @Test("Engines: add with name, address and keyword; edit what changed of an engine; delete")
     func engines() {
         #expect(
             command(["t": "engine", "op": "add", "name": "Films", "url": "https://films.example/?q=%s", "keyword": "f"])
@@ -81,15 +80,24 @@ import Testing
         #expect(
             command(["t": "engine", "op": "edit", "id": "google", "keyword": "gg"])
                 == .editEngine(id: "google", name: nil, template: nil, keyword: "gg"))
+        // The phone sends only what it changed; the rest stays as the TV has it, so an engine
+        // another phone changed meanwhile keeps that change.
+        #expect(
+            command(["t": "engine", "op": "edit", "id": "custom-0a1b2c3d", "name": "F"])
+                == .editEngine(id: "custom-0a1b2c3d", name: "F", template: nil, keyword: nil))
+        #expect(
+            command(["t": "engine", "op": "edit", "id": "custom-0a1b2c3d", "url": "https://f.example/%s"])
+                == .editEngine(id: "custom-0a1b2c3d", name: nil, template: "https://f.example/%s", keyword: nil))
         #expect(
             command(["t": "engine", "op": "delete", "id": "custom-0a1b2c3d"]) == .deleteEngine(id: "custom-0a1b2c3d"))
     }
 
-    @Test("An engine edit with only a name or only an address, a bad id, or no name is refused")
+    @Test("An engine edit of nothing, with a field that is no text, or a bad id is refused")
     func badEngines() {
         for message: [String: Any] in [
-            ["t": "engine", "op": "edit", "id": "custom-0a1b2c3d", "name": "F", "keyword": ""],
-            ["t": "engine", "op": "edit", "id": "custom-0a1b2c3d", "url": "https://f.example/%s"],
+            ["t": "engine", "op": "edit", "id": "custom-0a1b2c3d"],
+            ["t": "engine", "op": "edit", "id": "custom-0a1b2c3d", "name": 5],
+            ["t": "engine", "op": "edit", "id": "custom-0a1b2c3d", "url": "https://f.example/%s", "keyword": 7],
             ["t": "engine", "op": "edit", "id": "custom/0a1b", "keyword": "x"],
             ["t": "engine", "op": "edit", "keyword": "x"],
             ["t": "engine", "op": "add", "url": "https://f.example/%s"],
