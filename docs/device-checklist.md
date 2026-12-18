@@ -1500,6 +1500,19 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      d. Turn the controller off: the page's list empties. The Siri
         Remote's Back and Select work throughout.
 
+117. **The first page opens at the page zoom** (2026-12-18, simulator only;
+     about five minutes;
+     [`2026-12-18-first-page-parsed-at-100.md`](bugs/2026-12-18-first-page-parsed-at-100.md)).
+     Default Page Zoom at 175%.
+     a. In a new private tab, open a site with a phone layout (Wikipedia,
+        BBC News): its first frame already shows the layout it keeps. It
+        never shows a wide layout that then shrinks or jumps.
+     b. This step needs a normal tab, since private tabs are not restored.
+        Open the same site in a new normal tab, quit the app from the app
+        switcher (On Launch: Restore Tabs) and open it again: the restored
+        page shows the same layout from its first frame. Close that tab
+        afterwards.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2

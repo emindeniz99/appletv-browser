@@ -150,8 +150,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// the close already removed.
     @ObservationIgnored private(set) var isClosed = false
 
-    /// The page's zoom: WebKit's view scale from each commit on, where it has one (the page
-    /// reflows), else CSS zoom on the root after every load (`ZoomStyle`).
+    /// The page's zoom: WebKit's view scale from the web view's creation and each commit on, where
+    /// it has one (the page reflows), else CSS zoom on the root after every load (`ZoomStyle`).
     var zoom: Double
     /// How many zooms the owner chose in this tab (`applyZoom`): the automatic fit leaves a load
     /// alone once this moved, even when Default put the level back to the one the page loaded at.
@@ -369,6 +369,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.delegate = self
         view.fillsScreen = settings.pageMargins == .fullScreen
+        // The zoom goes on before the first load, so the first document is parsed and laid out at
+        // it. Set at the first commit, as for later documents, it came too late: the page's
+        // scripts read a 1,920-pixel viewport at 175%
+        // (docs/bugs/2026-12-18-first-page-parsed-at-100.md).
+        if view.zoomStyle == .reflow {
+            zoom = ZoomSteps.clamped(settings.zoom(for: pendingURL ?? url, isPrivate: isPrivate))
+            view.viewScale = zoom
+        }
         webView = view
         keepsNoHistory = false
         if !mediaSuspensions.isEmpty { view.setMediaSuspended(true) }
