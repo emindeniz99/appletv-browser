@@ -61,6 +61,7 @@ Browser/Remote/PhoneScreen.swift | assume-isolated | ) { _ in MainActor.assumeIs
 Browser/Engine/ContentBlocker.swift | unchecked-sendable | private struct MainThreadValue<Value>: @unchecked Sendable {
 Browser/Extensions/ExtensionRules.swift | unchecked-sendable | private struct OnMain<Value>: @unchecked Sendable {
 Browser/Engine/PDFViewerEngine.swift | unchecked-sendable | private struct OnMain<Value>: @unchecked Sendable {
+Browser/Engine/ThirdPartyBlocker.swift | unchecked-sendable | private struct OnMain<Value>: @unchecked Sendable {
 # AVFoundation's loading requests are not marked Sendable. The native player's loader touches each
 # one only on its serial queue: the delegate's queue, where its streams deliver and its answers go.
 Browser/Video/PlaybackLoader.swift | unchecked-sendable | nonisolated struct PendingLoad: @unchecked Sendable {

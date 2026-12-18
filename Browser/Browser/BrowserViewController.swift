@@ -4514,7 +4514,9 @@ final class BrowserViewController: UIViewController {
                     self?.dismiss(animated: true) {
                         if let view = tab?.webView { ExtensionHost.run(command, in: view) }
                     }
-                })
+                },
+                thirdPartyBlocked: tab.thirdPartyBlocked.sites,
+                videoHosts: { [weak tab] in await tab?.videoHosts() ?? [] })
             presentPanel(
                 WebsiteSettingsPanel(
                     site: site, url: url, isPrivate: tab.isPrivate, page: page,

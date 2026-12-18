@@ -29,6 +29,10 @@ struct SitePageActions {
     /// The page's extensions' menu items and toolbar buttons, and what presses one.
     var extensionCommands: [ExtensionHost.Command] = []
     var runExtensionCommand: (ExtensionHost.Command) -> Void = { _ in }
+    /// The sites the page's third-party list blocked, most blocked first (C26).
+    var thirdPartyBlocked: [String] = []
+    /// The video sites preset's hosts, from what the page's player loaded (`VideoHostInference`).
+    var videoHosts: () async -> [String] = { [] }
 }
 
 /// The panel over a page. Back on its first page closes it, and the page reloads if a choice

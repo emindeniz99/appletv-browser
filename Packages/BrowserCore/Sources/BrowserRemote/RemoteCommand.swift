@@ -404,7 +404,7 @@ public enum RemoteCommand: Sendable, Equatable {
 /// takes nil, its Default; a switch is always on or off.
 public enum SiteSetting: String, Sendable, CaseIterable {
     case requestAs, dark, pointer, autoplay, popups, javaScript
-    case blocking, cookieBanners, trackingParameters
+    case blocking, thirdParty, cookieBanners, trackingParameters
     case minimumFontSize, textSize, boldText, hideStickyBars
 
     /// The values other than Default. Autoplay and JavaScript have no Default of their own: nil is
@@ -417,6 +417,8 @@ public enum SiteSetting: String, Sendable, CaseIterable {
         case .autoplay: ["block"]
         case .popups: ["block", "allow"]
         case .javaScript: ["off"]
+        // Block, and Block, Allow Video (`ThirdPartyMode`); the site's own allowed hosts stay on the TV.
+        case .thirdParty: ["block", "video"]
         case .blocking, .cookieBanners, .trackingParameters: ["on", "off"]
         // CSS pixels (0 being Off) and percent: lists of BrowserCore's `ReadingScale`, which this
         // library does not link. The TV sends them in the state (`RemoteState.Site.Setting.choices`)

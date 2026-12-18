@@ -105,6 +105,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Which compiled lists blocked the last few loads, so a blocked page can say which list
     /// stopped it (`PageBlocker`, C25). Memory only.
     @ObservationIgnored private var blockReports = BlockReports()
+    /// What the page's third-party list blocked (C26), for This Site's host list; memory only.
+    @ObservationIgnored private(set) var thirdPartyBlocked = ThirdPartyBlockedLoads()
     /// Reader shows the page's article over the page, which stays underneath where it was
     /// (`showReader`, `ReaderScript`). Per tab and per document: a new document ends it.
     private(set) var isReaderActive = false
@@ -2205,6 +2207,23 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    /// The hosts the video sites preset allows for this page (C26): its player's streams and the
+    /// frames they came from, its large frames (a player is usually one), and blocked stream files.
+    func videoHosts() async -> [String] {
+        guard let page = url else { return [] }
+        let script = """
+            JSON.stringify([...document.querySelectorAll('iframe')].filter((frame) => {
+              const box = frame.getBoundingClientRect();
+              return box.width * box.height >= innerWidth * innerHeight * 0.2;
+            }).map((frame) => frame.src).filter(Boolean))
+            """
+        let frames =
+            await evaluate(script).flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) }?
+            .compactMap(URL.init(string:)) ?? []
+        return VideoHostInference.hosts(
+            page: page, streams: streams.entries, frames: frames, blocked: thirdPartyBlocked.addresses)
+    }
+
     /// The error screen for a page Allowed Websites Only kept out. After the decision, as a
     /// refused redirect's cancellation reaches the tab first.
     private func refuseNotAllowed(_ target: URL) {
@@ -2357,6 +2376,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webViewDidBlockLoad(_ webView: BrowserWebView, url: URL, list: String) {
         blockReports.record(url: url, list: list)
+        if list.hasPrefix(ThirdPartyRules.identifierPrefix) { thirdPartyBlocked.record(url) }
         blockedLoads.record(url: url.absoluteString, list: list)
         blockedCount = blockedLoads.count
     }
@@ -2668,6 +2688,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         popupGuard.committed()
         stoppedRedirect = nil
         blockReports.reset()
+        thirdPartyBlocked = ThirdPartyBlockedLoads()
         // Reflow zoom goes on before the new document's first layout, so a page of a zoomed site
         // never lays out at the old site's width first (CSS zoom waits for the load as before).
         // Reader belonged to the old document.

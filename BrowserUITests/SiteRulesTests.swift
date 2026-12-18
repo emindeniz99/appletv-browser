@@ -2,10 +2,12 @@
 //  SiteRulesTests.swift
 //  BrowserUITests
 //
-//  Allowed Websites Only (C36), docs/privacy.md. With only
+//  Allowed Websites Only (C36) and Third-Party Requests (C26), docs/privacy.md. With only
 //  127.0.0.1 on the list a page there opens, and a link to the server's other name (localhost,
 //  another site) gets the browser's own "This Website Isn't Allowed" screen without the page ever
-//  reaching the server.
+//  reaching the server. With Third-Party Requests on Block for 127.0.0.1, `/third-party`'s
+//  picture, script, fetch and playlist from localhost are all stopped; on Block, Allow Video the
+//  playlist goes through and the rest stays blocked.
 //
 //  Needs the test server: `/usr/bin/python3 scripts/test-server.py --port 8200`
 //  (TEST_RUNNER_WB_SERVER overrides the address; `mise run ui:only` starts one). Simulator only.
@@ -61,7 +63,58 @@ nonisolated final class SiteRulesTests: XCTestCase {
         app.terminate()
     }
 
+    // MARK: Third-Party Requests (C26)
+
+    /// Block for 127.0.0.1 stops the picture, the script, the fetch and the playlist from localhost.
+    @MainActor
+    func testBlockStopsEveryLoadFromAnotherSite() {
+        resetState()
+        let app = launch("/third-party", arguments: sitePreferences(#"{"entries":[{"s":"127.0.0.1","tp":"block"}]}"#))
+        let report = waitForReport("third-party", timeout: 20) { _ in true }
+        XCTAssertEqual(report?["img"], "blocked", "picture: \(report ?? [:])")
+        XCTAssertEqual(report?["script"], "blocked", "script: \(report ?? [:])")
+        XCTAssertEqual(report?["fetch"], "blocked", "fetch: \(report ?? [:])")
+        XCTAssertEqual(report?["stream"], "blocked", "playlist: \(report ?? [:])")
+        app.terminate()
+    }
+
+    /// Block, Allow Video lets the playlist through and still stops the rest; a host on the
+    /// site's list (here localhost itself) opens everything again.
+    @MainActor
+    func testTheVideoPresetLetsStreamsThroughAndAnAllowedHostLetsAllThrough() {
+        resetState()
+        var app = launch("/third-party", arguments: sitePreferences(#"{"entries":[{"s":"127.0.0.1","tp":"video"}]}"#))
+        var report = waitForReport("third-party", timeout: 20) { _ in true }
+        XCTAssertEqual(report?["stream"], "ok", "playlist: \(report ?? [:])")
+        XCTAssertEqual(report?["img"], "blocked", "picture: \(report ?? [:])")
+        XCTAssertEqual(report?["script"], "blocked", "script: \(report ?? [:])")
+        app.terminate()
+        resetState()
+        app = launch(
+            "/third-party",
+            arguments: sitePreferences(#"{"entries":[{"s":"127.0.0.1","tp":"block","ah":["localhost"]}]}"#))
+        report = waitForReport("third-party", timeout: 20) { _ in true }
+        XCTAssertEqual(report, ["fetch": "ok", "img": "ok", "script": "ok", "stream": "ok"], "allowed host")
+        app.terminate()
+    }
+
+    /// Without a choice for the site nothing is blocked (the switch is off by default).
+    @MainActor
+    func testOffByDefault() {
+        resetState()
+        let app = launch("/third-party")
+        let report = waitForReport("third-party", timeout: 20) { _ in true }
+        XCTAssertEqual(report?["img"], "ok", "\(report ?? [:])")
+        XCTAssertEqual(report?["script"], "ok", "\(report ?? [:])")
+        XCTAssertEqual(report?["fetch"], "ok", "\(report ?? [:])")
+        app.terminate()
+    }
+
     // MARK: Helpers
+
+    private func sitePreferences(_ json: String) -> [String] {
+        ["-settings.sitePreferences", "<" + json.utf8.map { String(format: "%02x", $0) }.joined() + ">"]
+    }
 
     private var server: String {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"

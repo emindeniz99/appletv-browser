@@ -903,24 +903,41 @@ final class BrowserWebView: UIView {
     /// page it loads (`ruleListsFor`), and WebKit judges every load by the document that makes it.
     /// A WebKit that cannot do that gets the lists only while the page being loaded has blocking
     /// on, as before 2026-12-04, when the page on screen took that page's choice for its own loads.
+    /// Third-Party Requests' lists (`ThirdPartyBlocker`) work the same way: all of them stay on,
+    /// and a page turns on only its own; without per-page lists only the loading page's is on.
     private func attachRuleLists() {
         guard let ruleLists else { return }
         let perPage = WebKitRuntime.canChooseRuleListsPerPage
+        let thirdParty =
+            perPage
+            ? ThirdPartyBlocker.ruleLists()
+            : ThirdPartyBlocker.identifier(for: blockingPage, isPrivate: isPrivate).map { own in
+                ThirdPartyBlocker.ruleLists().filter { $0.identifier == own }
+            } ?? []
         let wanted =
             (perPage || !ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate)
                 ? ContentBlocker.activeRuleLists : [])
-            + ExtensionRules.ruleLists(isPrivate: isPrivate)
+            + ExtensionRules.ruleLists(isPrivate: isPrivate) + thirdParty
         for list in wanted where !attachedRuleLists.contains(where: { $0 === list }) { ruleLists.add(list) }
         for list in attachedRuleLists where !wanted.contains(where: { $0 === list }) { ruleLists.remove(list) }
         attachedRuleLists = wanted
     }
 
+    /// The lists again, after a third-party list a navigation waited for has compiled.
+    fileprivate func attachRuleListsNow() { attachRuleLists() }
+
     /// Whether the block lists apply to the page at `url`, for the navigation that loads it: not
     /// where blocking is off for its site, and the extensions' network rules apply either way, as
-    /// exceptions to that choice.
+    /// exceptions to that choice. Of the third-party lists only the page's own applies, whatever
+    /// blocking does (`ThirdPartyRules.pageLists`).
     fileprivate func ruleListsFor(_ url: URL?) -> (enabled: Bool, exceptions: Set<String>) {
-        guard ContentBlocker.isBlockingOff(for: url, isPrivate: isPrivate) else { return (true, []) }
-        return (false, Set(ExtensionRules.ruleLists(isPrivate: isPrivate).map(\.identifier)))
+        ThirdPartyRules.pageLists(
+            blocking: !ContentBlocker.isBlockingOff(for: url, isPrivate: isPrivate),
+            thirdParty: ThirdPartyBlocker.identifier(for: url, isPrivate: isPrivate),
+            thirdPartyLists: attachedRuleLists.map(\.identifier).filter {
+                $0.hasPrefix(ThirdPartyRules.identifierPrefix)
+            },
+            extensionLists: ExtensionRules.ruleLists(isPrivate: isPrivate).map(\.identifier))
     }
 
     /// Gives the page loading now its scripts beyond the base ones (`PageAddOns`): the block
@@ -1340,6 +1357,41 @@ final class BrowserWebView: UIView {
             decisionHandler: @escaping (Int, AnyObject) -> Void
         ) {
             let allow = decide(action)
+            let isMain = action.targetFrame?.isMainFrame == true
+            // A page whose site blocks third-party loads waits for its list, a few milliseconds
+            // the first time, so its first loads are judged too (`ThirdPartyBlocker`). WebKit
+            // compiles one list at a time, so behind a block list group's compile (seconds, on a
+            // first launch) the wait ends after `ThirdPartyBlocker.navigationWait` and the page
+            // loads; the list attaches when it is ready.
+            if allow, isMain, let owner,
+                ThirdPartyBlocker.needsCompile(for: action.request.url, isPrivate: owner.isPrivate)
+            {
+                let url = action.request.url
+                let isPrivate = owner.isPrivate
+                Task { await ThirdPartyBlocker.prepare(for: url, isPrivate: isPrivate) }
+                Task {
+                    let deadline = ContinuousClock.now + ThirdPartyBlocker.navigationWait
+                    while ThirdPartyBlocker.needsCompile(for: url, isPrivate: isPrivate), ContinuousClock.now < deadline
+                    {
+                        try? await Task.sleep(for: .milliseconds(10))
+                    }
+                    if ThirdPartyBlocker.needsCompile(for: url, isPrivate: isPrivate) {
+                        Diagnostics.log(.engine, "Third-party list not ready: the page loads without it")
+                    }
+                    owner.attachRuleListsNow()
+                    self.finish(action, allow: true, preferences: preferences, decisionHandler: decisionHandler)
+                }
+                return
+            }
+            finish(action, allow: allow, preferences: preferences, decisionHandler: decisionHandler)
+        }
+
+        /// The rest of the decision: the page's JavaScript, rule lists, HTTPS, GPC, site privacy and
+        /// platform, then WebKit's answer.
+        private func finish(
+            _ action: WebKitNavigationAction, allow: Bool, preferences: AnyObject,
+            decisionHandler: @escaping (Int, AnyObject) -> Void
+        ) {
             let isMain = action.targetFrame?.isMainFrame == true
             // A subframe belongs to the page on screen, never to a page still loading.
             if allow, WebKitRuntime.canTurnOffJavaScript, let owner, let delegate = owner.delegate,

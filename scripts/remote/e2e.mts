@@ -633,7 +633,7 @@ const setting = (key: string) => site()?.settings.find((entry) => entry.key === 
 phone.send({ t: 'open', text: pageURL, newTab: false });
 state = await phone.until((s) => s.page?.url === pageURL && s.site && s.page.title === 'ready', 15000);
 check('the Page tab names the page\'s site, with its zoom and This Site\'s choices',
-  !!state && state.site!.name === macAddress && state.site!.settings.length === 13 && state.site!.zoom > 0,
+  !!state && state.site!.name === macAddress && state.site!.settings.length === 14 && state.site!.zoom > 0,
   JSON.stringify(phone.state?.site)?.slice(0, 160));
 // Pages open at Default Page Zoom, 175% since design stage 1; this page fits the screen, so the
 // automatic fit leaves it there. Zoom In goes one level up, and Default puts it back.

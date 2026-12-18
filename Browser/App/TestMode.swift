@@ -59,6 +59,12 @@ enum TestMode {
     /// (`ToolbarDownCatcher`): XCUIRemote cannot swipe.
     static let downAsSwipe = LaunchArguments.current.bool("WBTestDownAsSwipe")
 
+    /// `-WBThirdPartyProbe YES`: at the first web view, compiles the two ways of Third-Party
+    /// Requests (a small list per choice, and one list for every site with `if-domain`) at a few
+    /// sizes in a store of its own, logs each compile time, and deletes the store (C26's numbers,
+    /// docs/engine.md, Third-party requests).
+    static let thirdPartyProbe = LaunchArguments.current.bool("WBThirdPartyProbe")
+
     /// `-WBTestTabs <n>`: at launch, new tabs (start pages) until the side the launch opened on has
     /// n, the last one current; private ones with `-WBTestPrivate`. For UI tests of a long All Tabs
     /// (`AllTabsTests`): XCUIRemote opens a few tabs a minute. 0 without the flag.

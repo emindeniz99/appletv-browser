@@ -207,6 +207,8 @@ const en = {
   libKindClickThrough: 'Let Clicks Through',
   libKindRedirects: 'Automatic Redirects',
   libKindReader: 'Use Reader Automatically',
+  libKindThirdParty: 'Third-Party Requests',
+  thirdParty: 'Third-Party Requests',
   libKindBlockingOff: 'Ad blocking off',
   libKindBannersOff: 'Cookie banners not answered',
   libKindParametersKept: 'Tracking parameters kept',
@@ -218,6 +220,7 @@ const en = {
   libValuePage: 'Play in the Page',
   libValueOrigin: 'Origin Only',
   libValueNone: 'None',
+  libValueVideoSites: 'Block, Allow Video',
   // Tabs
   tabs: 'Tabs',
   tabHistory: 'Tab History',

@@ -68,6 +68,7 @@ Browser/Browser/BrowserTab.swift | siteHasZoom: self.settings.hasSiteZoom(for: s
 # --- The engine's page being loaded (`blockingPage`).
 
 Browser/Engine/BrowserWebView.swift | (perPage || !ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate) | only on a WebKit without `_setContentRuleListsEnabled:exceptions:`: there the lists follow the page being loaded, as before 2026-12-04; with it, each page's navigation chooses (`ruleListsFor`)
+Browser/Engine/BrowserWebView.swift | : ThirdPartyBlocker.identifier(for: blockingPage, isPrivate: isPrivate).map { own in | the same fallback for Third-Party Requests' lists: without per-page lists only the loading page's own list is attached, as for the block lists
 Browser/Engine/BrowserWebView.swift | blockingPage.map { PageAddOns.scripts(for: $0, isPrivate: isPrivate, log: log, names: names) } ?? [] | the next document's scripts: those that go into frames check the frame's own address (userscripts, extensions' content scripts) or are the same on every site (Now Playing's title); the rest are main frame only, and the page on screen's main document already has its own
 Browser/Engine/BrowserWebView.swift | challengeHost: space.host, pageHost: owner?.blockingPage?.host()) | a challenge may be the loading page's own document request, which must be able to ask; the prompt names the host that asks and the answer goes only there
 

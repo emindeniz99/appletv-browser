@@ -161,6 +161,7 @@ def index(handler, query):
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/allowed-sites", "A link to a page on the other name, for Allowed Websites Only (C36)"),
+            ("/third-party", "A picture, a script, a fetch and a playlist from the other name, for Third-Party Requests (C26)"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
             ("/http-error", "Main-frame answers with an error status: an empty 503 (?kind=blank, own, late, canvas, markup, ok-empty; &status=N)"),
             ("/typed-leak", "A page that listens for what is typed in the browser while it is open: it replaces String.prototype.toLowerCase and others and reports any string holding wbtyped"),
@@ -2139,6 +2140,54 @@ def allowed_sites_target(handler, query):
         "Allowed sites target",
         f"<p id=landed>The page outside the list loaded</p><script>{pack_report('allowed-sites', 'landed=1')};</script>",
     )
+
+
+@route("/third-party")
+def third_party(handler, query):
+    # Third-Party Requests (C26). The page loads a picture, a script, a fetch and a stream
+    # playlist from the server's other name (another site) and reports which arrived, each `ok`
+    # or `blocked`: /test-state "third-party" `fetch=`, `img=`, `script=`, `stream=`. Fetches go
+    # with no-cors, so only a block (a TypeError) reads as blocked.
+    port = handler.server.server_port
+    other = f"//{other_host(handler)}:{port}/third-party"
+    script = (
+        "<script>var seen = {}, left = 4;"
+        "function mark(k, ok) { if (k in seen) return; seen[k] = ok ? 'ok' : 'blocked';"
+        " document.getElementById(k).textContent = k + ': ' + seen[k];"
+        " if (--left === 0) fetch('/third-party/report?' + Object.keys(seen).sort().map(function (k) {"
+        " return k + '=' + seen[k]; }).join('&')); }"
+        f"fetch('{other}/data.json', {{mode: 'no-cors'}}).then(function () {{ mark('fetch', true); }},"
+        " function () { mark('fetch', false); });"
+        f"fetch('{other}/clip.m3u8', {{mode: 'no-cors'}}).then(function () {{ mark('stream', true); }},"
+        " function () { mark('stream', false); });</script>"
+    )
+    return page(
+        "Third-party requests",
+        "<p id=fetch>fetch: …</p><p id=stream>stream: …</p><p id=img>img: …</p><p id=script>script: …</p>"
+        f'<img src="{other}/pixel.png" onload="mark(\'img\', true)" onerror="mark(\'img\', false)">'
+        + script
+        + f'<script src="{other}/script.js" onload="mark(\'script\', true)" onerror="mark(\'script\', false)"></script>',
+    )
+
+
+@route("/third-party/pixel.png")
+def third_party_pixel(handler, query):
+    return handler.send(200, png(8, (40, 120, 200), (40, 120, 200)), "image/png")
+
+
+@route("/third-party/script.js")
+def third_party_script(handler, query):
+    return handler.send(200, "window.wbThirdParty = 1;", "text/javascript")
+
+
+@route("/third-party/data.json")
+def third_party_data(handler, query):
+    return handler.send(200, "{}", "application/json")
+
+
+@route("/third-party/clip.m3u8")
+def third_party_clip(handler, query):
+    return handler.send(200, "#EXTM3U\n", "application/vnd.apple.mpegurl")
 
 
 @route("/trusted-rules")
@@ -7622,6 +7671,7 @@ class Handler(BaseHTTPRequestHandler):
             "/redirects/report",
             "/blocked-page/report",
             "/allowed-sites/report",
+            "/third-party/report",
             "/skip-controls/report",
             "/audio/report",
             "/frame-video/report",
