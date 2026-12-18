@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.8.0](https://github.com/emindeniz99/appletv-browser/compare/v0.7.0...v0.8.0) (2026-12-18)
+
+
+### Features
+
+* **blocking:** block third-party requests per site, with a video preset ([8056301](https://github.com/emindeniz99/appletv-browser/commit/8056301e57b2939b80992d8504770fe5c6376eb3))
+* **engine:** visit a site anyway after a certificate error ([e568c9f](https://github.com/emindeniz99/appletv-browser/commit/e568c9fd899081d2c03642df94234fa4dfe267ec))
+* **input:** add a Keyboard pointer mode for sites with their own layout ([4dec86b](https://github.com/emindeniz99/appletv-browser/commit/4dec86ba1e52287b0137853c7e5067d2b362a05e))
+* **input:** fade the idle pointer; the next Select only shows it ([63359df](https://github.com/emindeniz99/appletv-browser/commit/63359df528e67ab01159f894a6bb0aac86f5af96))
+* **input:** open a short remote guide on the install's first launch ([15ab3bf](https://github.com/emindeniz99/appletv-browser/commit/15ab3bf0a59919cad2dd861a7a08478f5cf0caba))
+* **page-menu:** press Skip Intro in another site's player frame ([7192707](https://github.com/emindeniz99/appletv-browser/commit/7192707c471ea7812b5a0387aa9719713158d99f))
+* **profiles:** open only a profile's listed websites, behind its PIN ([1115fdc](https://github.com/emindeniz99/appletv-browser/commit/1115fdcda506a47148aee6de11e35e6d1f6d2093))
+* **profiles:** set a PIN or a pattern while adding a profile ([1c44e8a](https://github.com/emindeniz99/appletv-browser/commit/1c44e8a1d68a76dde45320ca543ed724a83528f2))
+* **remote:** give the typed pairing code its own, slower schedule ([233e9c6](https://github.com/emindeniz99/appletv-browser/commit/233e9c6ca803b05718c9eb4188001eb50fd6b3b0))
+* **remote:** let the phone type into the TV's search screen ([04ea6ca](https://github.com/emindeniz99/appletv-browser/commit/04ea6ca1a29dc2ade2a67de2b3dc8d77a43c8a1e))
+* **remote:** play a stream address from the phone ([0bec7c0](https://github.com/emindeniz99/appletv-browser/commit/0bec7c042af93c8d9d9082e55cb373e3aeba5484))
+* **search:** complete addresses from history and offer edit address ([dc8baa3](https://github.com/emindeniz99/appletv-browser/commit/dc8baa39cdcc084457353adcbc4559d2146da94a))
+* **video:** choose the film among the streams a page loaded ([f17f6a7](https://github.com/emindeniz99/appletv-browser/commit/f17f6a760fe727bf83f7a34bceb081a2d8598f3a))
+* **video:** close the native player when the video ends ([78e25f8](https://github.com/emindeniz99/appletv-browser/commit/78e25f8515ded5de3727c1dc121423f33ededd37))
+* **video:** log captured streams and the app's memory ([577e0fa](https://github.com/emindeniz99/appletv-browser/commit/577e0faf695cbdee0facb10e2350d66e0697ef3f))
+* **video:** offer the page player's subtitle list in the native player ([78b184b](https://github.com/emindeniz99/appletv-browser/commit/78b184b281793ff62e6badb76561c5ba6b0c97ce))
+* **video:** say why a video stays with the site's player ([21f537c](https://github.com/emindeniz99/appletv-browser/commit/21f537cb913cecc0a03eba404d2d2519dd092bd5))
+
+
+### Bug Fixes
+
+* **gate:** run the scripts' tests in the merge gate ([aff9474](https://github.com/emindeniz99/appletv-browser/commit/aff94749738a356540d8153fe2b70a666405e47f))
+* **input:** give Keyboard its own word on the phone, list it in Pointer Mode ([dea2dc4](https://github.com/emindeniz99/appletv-browser/commit/dea2dc465c93d9379af471055dd5245cb0338316))
+* **privacy:** show no source of the page-world replacements ([59d540e](https://github.com/emindeniz99/appletv-browser/commit/59d540e0d8362c4a76753703109e84a438ad64fa))
+* **profiles:** guard Allowed Websites Only with the owner's PIN first ([aa0d709](https://github.com/emindeniz99/appletv-browser/commit/aa0d709360e43c9bf46c1ae9d40a1cf88598f513))
+* **profiles:** redraw the open sidebar when the profiles change ([a0c7ad2](https://github.com/emindeniz99/appletv-browser/commit/a0c7ad20eaeb2bfee3624ada2e29be7e4acded56))
+* **remote:** keep a session on the code on screen when a grace ends ([01ccc38](https://github.com/emindeniz99/appletv-browser/commit/01ccc384d933084de50a93964905c9b723e1ef9a))
+* **remote:** leave the empty Paired Phones line out of the phone's settings ([87d1dc9](https://github.com/emindeniz99/appletv-browser/commit/87d1dc9322e52136bb93841dcca1dd8981753de8))
+* **remote:** show Forget All Phones only while a phone is paired ([723590c](https://github.com/emindeniz99/appletv-browser/commit/723590c64389065a72294386ffbb5482b1a2bf4c))
+* **smart-focus:** keep a Text in Pictures reading through a fragment change ([77f505e](https://github.com/emindeniz99/appletv-browser/commit/77f505ed36b69bad35ab9acbc213d986538cc6d1))
+* **smart-focus:** keep the ring when only the address's fragment changes ([f716e6b](https://github.com/emindeniz99/appletv-browser/commit/f716e6b43c799ec28ecce67578017b6165626e93))
+* **smart-focus:** move the ring to the field a click focused elsewhere ([0fc7546](https://github.com/emindeniz99/appletv-browser/commit/0fc754689f71d94871b4aa5a627983eecaf9cd63))
+* **video:** click the play icon inside its container for a source ([2b4cbfc](https://github.com/emindeniz99/appletv-browser/commit/2b4cbfc6049b782cc22c83c68830f021a32006c7))
+* **video:** find shadow-root videos for Now Playing and the phone ([4274f30](https://github.com/emindeniz99/appletv-browser/commit/4274f30e6e43254009c78b680e5d26d2eee35722))
+* **video:** refuse a segment the player asks for in a loop ([1cabb3c](https://github.com/emindeniz99/appletv-browser/commit/1cabb3c838af55741bdf4b308471d2b961874fb8))
+* **video:** render the I-frame test stream on first use, on two threads ([e314a60](https://github.com/emindeniz99/appletv-browser/commit/e314a607d268a439d2a2564ba1adb6e55c11d6e0))
+
 ## [0.7.0](https://github.com/emindeniz99/appletv-browser/compare/v0.6.0...v0.7.0) (2026-12-17)
 
 
