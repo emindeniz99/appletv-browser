@@ -7170,6 +7170,9 @@ optional bridge method; `HTTPSignIn` in BrowserCore decides):
   and logs only `HTTP sign-in asked by <host>` (no host for a private tab).
   There is no Keychain save: nothing in the app's storage rules needs one
   yet.
+- **A certificate the user accepted** with Visit This Website Anyway
+  (below) passes for its host and port: the handler answers the server
+  trust challenge with that trust (`URLCredential(trust:)`).
 - **Everything else**, the certificate check (server trust) first, gets
   WebKit's own handling.
 
@@ -7178,12 +7181,77 @@ A certificate WebKit refuses ends the load with an error
 valid, a client certificate asked for, or a failed handshake). Unless the
 https-first fallback above applies (a bare typed host, or HTTPS-Only), the
 tab goes back to what it showed (the start page for a new tab) and "This
-Connection Is Not Secure" names the host and what failed, with Go Back
-only; a tab in the background, or under a screen, gets a toast. There is
-no way to open the page anyway: the app had no policy for a certificate
-override, and the comparison's candidate (C24) puts one behind a second
-confirmation, never in private tabs or under HTTPS-Only; that is a design
-decision for the owner, not part of this fix.
+Connection Is Not Secure" names the host and what failed, with Go Back;
+a tab in the background, or under a screen, gets a toast.
+
+### Visit This Website Anyway
+
+For a NAS, router or printer on the home network that serves https with
+a certificate it made itself (C24, 2026-12-18;
+[`roadmap/candidates/c24-http-auth-prompts-certificate.md`](roadmap/candidates/c24-http-auth-prompts-certificate.md)
+compares the other browsers). The screen above then also offers Show
+Details. Go Back keeps the focus, so a stray Select opens nothing. Show
+Details opens "Visit This Website Anyway?": the certificate's subject,
+the warning that someone posing as the host could read and change what
+is sent and shown, and how far the exception reaches, with Go Back
+focused and Visit This Website Anyway. That button records the exception
+and loads the address again.
+
+Show Details appears only when all of these hold
+(`CertificateExceptions.refusal` in BrowserCore; the log names the
+reason when one fails, never the host):
+
+- **A normal tab.** A private tab gets Go Back only, and the handler
+  never applies an exception in a private tab, even one granted in a
+  normal tab.
+- **HTTPS-Only is off.** Turning it on also stops exceptions granted
+  before.
+- **The certificate is the problem**: untrusted, an unknown authority,
+  expired or not yet valid. A client certificate or a failed handshake
+  has no certificate to accept.
+- **WebKit's error names the certificate**
+  (`NSURLErrorFailingURLPeerTrustErrorKey`, or the older
+  `NSErrorPeerCertificateChainKey`). The exception holds for that
+  certificate's SHA-256, so a certificate that changes asks again.
+- **The host is not known to use HSTS** (`CertificateSession.knownHSTS`).
+  WebKit has no public call for it, so two checks run, and either one
+  missing from a tvOS release refuses: CFNetwork's private
+  `_CFNetworkIsKnownHSTSHostWithSession` with no session, which answers
+  from the preload list (true for `.dev` and `.app` names, github.com
+  and paypal.com on macOS 27.2; false for example.com, IP addresses and
+  `.local` names), and the profile store's HSTS records
+  (`_WKWebsiteDataTypeHSTSCache`), which hold the hosts that sent
+  Strict-Transport-Security. WebKit lists those by site, so a site any
+  of whose hosts sent the header counts for all of them.
+- **WebKit can end its network process** (the private
+  `-[WKWebsiteDataStore _terminateNetworkProcess]`, below).
+
+The exception (`CertificateSession`, memory only) covers one host and
+port with that one certificate. Nothing is written to disk. It ends when
+the app quits, at a profile switch (`ProfileContext.activate`), and with
+Clear Cookies & Website Data and Clear History & Website Data
+(`DataCleaner`). While a page's host and port have one, the toolbar, the
+pointer's pill and the autofill prompt show it as not secure, whatever
+the scheme. The log writes `Certificate exception for <host>:<port>`.
+
+The delegate is asked about a certificate only when a connection opens.
+Removing the exception alone left the connection it had opened in
+WebKit's network process, and the page went on loading over it: in the
+simulator the test server, which keeps connections alive, served four
+more loads in the eight seconds after Clear History & Website Data. So
+when exceptions end and there was one, the app also ends the network
+process. WebKit starts a new one for the next load, whose connection asks
+again. One network process serves every store, so private tabs lose
+their sign-ins at that moment too. That happens only in a run that used
+Visit This Website Anyway.
+
+In the simulator (tvOS 27.2, Debug, 2026-12-18), against the test
+server's `/cert-visit` on its self-signed port, `PlayerAndSignIn`'s C24
+tests: Show Details and Visit This Website Anyway opened the page, its
+own fetch passed and the toolbar read Not Secure; the same page under
+`localhost` failed and asked again; a private tab offered Go Back only;
+after a relaunch the address failed again; after Clear History & Website
+Data a page that opened itself every two seconds stopped.
 
 In the simulator (tvOS 27.2, Release, 2026-11-08), against the test
 server's `/auth/basic`, `/auth/digest` and its self-signed HTTPS port:

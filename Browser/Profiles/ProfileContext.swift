@@ -49,6 +49,9 @@ final class ProfileContext {
     /// memory for the old profile goes here: its stores, private session, extension background
     /// pages and per-site lists.
     static func activate(_ id: String) {
+        // Visit This Website Anyway's exceptions belong to the profile that granted them; first,
+        // while its store still answers.
+        CertificateSession.end()
         WebsiteData.releaseStores()
         ExtensionHost.stopAllBackgrounds()
         ExtensionRules.reset()

@@ -184,7 +184,8 @@ final class PageEntryViewController: UIViewController {
     /// The page's host with a lock, or a warning on plain http, so the user sees where the
     /// values go before typing a password.
     private func makeSiteRow() -> UIView {
-        let secure = AutoFillSite.isSecure(site)
+        // A host opened with Visit This Website Anyway is not secure either.
+        let secure = AutoFillSite.isSecure(site) && !CertificateSession.exceptions.covers(site, isPrivate: false)
         let icon = UIImageView(
             image: UIImage(
                 systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill",

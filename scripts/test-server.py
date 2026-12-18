@@ -166,6 +166,7 @@ def index(handler, query):
             ("/advanced-css/a", "A page that looks for the block lists' CSS rules (test rules from -WBTestAdvancedRules) in every style sheet it can reach and tries to undo them (?undo=1), leaves (?go=) and comes back"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
+            ("/cert-visit", "Visit This Website Anyway: over the self-signed HTTPS port, reports its host, scheme and a same-origin fetch to /test-state (?next=<https address>: then moves there; ?again=1: opens itself again every 2 s, counting in n)"),
             ("/article", "An article long enough for Reader"),
             ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
             ("/browser-names", "A page that looks for the names the browser's own scripts leave in its world, on window, in webkit.messageHandlers, in window.open and its style sheets (?click=open, ?click=blank: one window or tab on Select)"),
@@ -3038,6 +3039,30 @@ def profile_data(handler, query):
         "  get.onsuccess = function() { var found = get.result || ''; tx.oncomplete = function() { done(found); }; };"
         "};"
         "</script>",
+    )
+
+
+@route("/cert-visit")
+def cert_visit(handler, query):
+    # Visit This Website Anyway (C24): opened over the self-signed HTTPS port after the user
+    # accepted its certificate. It reports its host and scheme, and a fetch of its own origin
+    # shows a request after the page's own also passes, as a device's scripts and styles must.
+    # ?next=<address>: once reported, it moves there (another host whose certificate must still
+    # fail). ?again=1: it opens itself again every two seconds with n one higher, so a test sees
+    # when the exception stops working (Clear History & Website Data).
+    target = query.get("next", [""])[0]
+    raw = query.get("n", ["0"])[0]
+    count = int(raw) if raw.isdigit() else 0
+    then = f"location.href = {json.dumps(target)};" if target.startswith("https://") else ""
+    if "again" in query:
+        then = f"location.href = '/cert-visit?again=1&n={count + 1}';"
+    return page(
+        "Certificate exception",
+        "<p id=state>Loaded.</p>"
+        "<script>fetch('/cert-visit/report?host=' + encodeURIComponent(location.host)"
+        f" + '&scheme=' + location.protocol.replace(':', '') + '&fetch=1&n={count}')"
+        ".then(function () { document.getElementById('state').textContent = 'Reported.';"
+        f" setTimeout(function () {{ {then} }}, {2000 if 'again' in query else 1000}); }});</script>",
     )
 
 
@@ -7491,6 +7516,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(204, "")
         if url.path in (
             "/reattach/report",
+            "/cert-visit/report",
             "/click-catcher/report",
             "/visibility/report",
             "/script-cues/report",

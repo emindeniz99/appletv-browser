@@ -8,7 +8,8 @@
 //  (docs/bugs/2026-11-08-http-sign-in-errors.md), and agent access answering "no window" while the
 //  native player is full screen (docs/bugs/2026-11-08-agent-no-window.md). Each test reads what the
 //  page did from the test server (`/test-state`), because nothing of the page shows while the
-//  player or an alert covers it.
+//  player or an alert covers it. Visit This Website Anyway (C24) adds its own tests: two presses
+//  open the page, for that host only, never in a private tab, and not after a relaunch.
 //
 //  Needs the test server with its self-signed HTTPS port one above the HTTP one:
 //  `/usr/bin/python3 scripts/test-server.py --port 8200` (TEST_RUNNER_WB_SERVER overrides the
@@ -150,13 +151,124 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
         let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
         XCTAssertTrue(texts.contains(host), "the screen does not name the host:\n\(texts)")
         XCTAssertTrue(texts.lowercased().contains("not trusted"), "the screen does not say what failed:\n\(texts)")
-        // XCUITest counts two buttons in a tvOS alert with one action; what matters is that no
-        // label offers anything but Go Back.
+        // Go Back and Show Details (Visit This Website Anyway is one screen further). Go Back has
+        // the focus, so a careless Select leaves the page unopened.
         let labels = Set(alert.buttons.allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty })
-        XCTAssertEqual(labels, ["Go Back"], "only Go Back: no way to open the page anyway")
+        XCTAssertEqual(labels, ["Go Back", "Show Details"], "Go Back and Show Details, nothing that opens the page")
+        XCTAssertTrue(waitForFocus(app, on: "Go Back"), "Go Back does not have the focus")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "Go Back did not close the screen")
+        XCTAssertFalse(app.alerts["Visit This Website Anyway?"].exists, "Select went past Go Back")
         expectFocus(app, notOn: Self.surface, "the start page after Go Back")
+        XCTAssertNil(certificateVisit(), "the page opened without Visit This Website Anyway")
+    }
+
+    // MARK: Visit This Website Anyway (C24)
+
+    /// A home-network device with a certificate of its own opens after Show Details and Visit
+    /// This Website Anyway: the page and a request to its own origin load over https, and the
+    /// toolbar calls the page not secure. After a relaunch the same address fails again: the
+    /// exception was never written down.
+    @MainActor
+    func testVisitAnywayOpensThePageUntilTheAppCloses() throws {
+        let https = try XCTUnwrap(httpsServer, "no HTTPS address for \(server)")
+        let url = try XCTUnwrap(URL(string: https))
+        resetState()
+        let app = launch(page: nil, opening: https + "/cert-visit")
+        visitAnyway(app)
+        let report = try XCTUnwrap(waitForCertificateVisit(), "the page did not open after Visit This Website Anyway")
+        XCTAssertEqual(report["scheme"], "https")
+        XCTAssertEqual(report["host"], "\(url.host ?? ""):\(url.port ?? 0)")
+        XCTAssertEqual(report["fetch"], "1", "the page's own request to its origin did not pass")
+        ToolbarPath.raise(app)
+        let address = app.buttons["toolbar.address"].firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 5), "no toolbar address")
+        XCTAssertTrue(address.label.hasSuffix("Not Secure"), "the toolbar calls the page secure: \(address.label)")
+
+        app.terminate()
+        resetState()
+        let again = launch(page: nil, opening: https + "/cert-visit")
+        XCTAssertTrue(again.alerts.firstMatch.waitForExistence(timeout: 15), "the relaunched app kept the exception")
+        XCTAssertNil(certificateVisit(), "the page opened after a relaunch without asking")
+    }
+
+    /// The exception holds for the one host: the same server and certificate under another name
+    /// (localhost for 127.0.0.1) still fails its check and asks again.
+    @MainActor
+    func testVisitAnywayCoversOnlyThatHost() throws {
+        let https = try XCTUnwrap(httpsServer, "no HTTPS address for \(server)")
+        let url = try XCTUnwrap(URL(string: https))
+        let other = "https://localhost:\(url.port ?? 0)/cert-visit"
+        XCTAssertNotEqual(url.host, "localhost", "the test server must be named by another host than localhost")
+        resetState()
+        let app = launch(page: nil, opening: https + "/cert-visit?next=" + other)
+        visitAnyway(app)
+        let report = try XCTUnwrap(waitForCertificateVisit(), "the first host did not open")
+        XCTAssertEqual(report["host"], "\(url.host ?? ""):\(url.port ?? 0)")
+        let alert = app.alerts["This Connection Is Not Secure"].firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 15), "localhost opened on 127.0.0.1's exception")
+        let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
+        XCTAssertTrue(texts.contains("localhost"), "the second screen does not name localhost:\n\(texts)")
+        XCTAssertEqual(certificateVisit()?["host"], report["host"], "localhost's page reported")
+    }
+
+    /// Clear History & Website Data ends the exception at once: the page that opened itself again
+    /// every two seconds under it stops, because its next load fails the check again, even over
+    /// a connection WebKit may still hold open.
+    @MainActor
+    func testClearHistoryAndWebsiteDataEndsTheException() throws {
+        let https = try XCTUnwrap(httpsServer, "no HTTPS address for \(server)")
+        resetState()
+        let app = launch(page: nil, opening: https + "/cert-visit?again=1")
+        visitAnyway(app)
+        XCTAssertNotNil(
+            waitForCertificateVisit { (Int($0["n"] ?? "") ?? 0) >= 1 },
+            "the page did not open itself again under the exception")
+        ToolbarPath.openSettings(app)
+        let privacy = NSPredicate(format: "hasFocus == true AND (label == 'Privacy' OR label BEGINSWITH 'Privacy,')")
+        XCTAssertTrue(press(.down, app, until: privacy, presses: 14), "Settings has no Privacy page")
+        XCUIRemote.shared.press(.select)
+        let clear = NSPredicate(
+            format:
+                "hasFocus == true AND (identifier == 'settings.clearAll.destructive' OR label == 'Clear History & Website Data')"
+        )
+        if !press(.down, app, until: clear, presses: 40) {
+            print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
+        }
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(clear).firstMatch.exists,
+            "Privacy has no Clear History & Website Data")
+        XCUIRemote.shared.press(.select)
+        let confirm = app.alerts.firstMatch
+        if !app.alerts.buttons["Clear"].firstMatch.waitForExistence(timeout: 5) {
+            print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
+        }
+        XCTAssertTrue(app.alerts.buttons["Clear"].firstMatch.exists, "Clear History & Website Data asked nothing")
+        pressAlertButton(app, "Clear")
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "the question stayed")
+        // One load may already be on its way when the clear lands.
+        Thread.sleep(forTimeInterval: 3)
+        let cleared = Int(certificateVisit()?["n"] ?? "") ?? 0
+        Thread.sleep(forTimeInterval: 8)
+        let later = Int(certificateVisit()?["n"] ?? "") ?? 0
+        XCTAssertLessThanOrEqual(
+            later - cleared, 1, "the page kept opening after the exception ended (n \(cleared) to \(later))")
+    }
+
+    /// A private tab never offers Visit This Website Anyway: Go Back only.
+    @MainActor
+    func testPrivateTabOffersNoVisitAnyway() throws {
+        let https = try XCTUnwrap(httpsServer, "no HTTPS address for \(server)")
+        resetState()
+        let app = launch(page: nil, opening: https + "/cert-visit", arguments: ["-WBTestPrivate", "YES"])
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 15), "no certificate error screen in the private tab")
+        let labels = Set(alert.buttons.allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty })
+        XCTAssertEqual(labels, ["Go Back"], "a private tab offers a way to open the page anyway")
+        XCTAssertTrue(waitForFocus(app, on: "Go Back"), "Go Back does not have the focus")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "Go Back did not close the screen")
+        XCTAssertNil(certificateVisit(), "the private tab opened the page")
     }
 
     // MARK: Helpers
@@ -182,7 +294,9 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
         // These tests aim with the pointer, which starts in the middle of the screen; smart focus,
         // the default since stage 6c, has its own tests (SmartFocusTests).
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer"]
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer",
+            ]
             + PhoneClient.portArguments + arguments
         // TEST_RUNNER_WB_LAUNCH_ARGS adds arguments (space-separated), as in FocusTransitions:
         // `-WBScriptMediaPause YES` turns the media suspension off, and the watchdog test must fail.
@@ -238,6 +352,80 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
         XCTAssertTrue(key.hasFocus, "the keyboard's \(label) has no focus")
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Show Details on the certificate screen, then Visit This Website Anyway on the next. Go
+    /// Back has the focus on both, so each takes a move before Select.
+    @MainActor
+    private func visitAnyway(_ app: XCUIApplication) {
+        let first = app.alerts["This Connection Is Not Secure"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 15), "no certificate error screen")
+        XCTAssertTrue(waitForFocus(app, on: "Go Back"), "Go Back does not have the focus")
+        pressAlertButton(app, "Show Details")
+        let second = app.alerts["Visit This Website Anyway?"].firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 5), "Show Details did not lead to the confirmation")
+        XCTAssertTrue(waitForFocus(app, on: "Go Back"), "Go Back does not have the focus")
+        pressAlertButton(app, "Visit This Website Anyway")
+    }
+
+    /// Up to `timeout` seconds for the focused element's label to be `label`. XCUITest reports an
+    /// alert's buttons twice, and only one copy says it has focus, so the label is what counts.
+    @MainActor
+    private func waitForFocus(_ app: XCUIApplication, on label: String, timeout: TimeInterval = 3) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if FocusLook.focused(app)?.label == label { return true }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        return false
+    }
+
+    /// Moves focus to the alert button labelled `label` and presses it. Two buttons sit side by
+    /// side (Go Back on the left), more stack; the move follows the frames.
+    @MainActor
+    private func pressAlertButton(_ app: XCUIApplication, _ label: String) {
+        let target = app.alerts.buttons[label].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "no \(label) in the alert")
+        for _ in 0..<6 {
+            guard let from = FocusLook.focused(app), from.label != label else { break }
+            let dx = target.frame.midX - from.frame.midX
+            let dy = target.frame.midY - from.frame.midY
+            XCUIRemote.shared.press(abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up))
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        if FocusLook.focused(app)?.label != label { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
+        XCTAssertEqual(FocusLook.focused(app)?.label, label, "could not move focus to \(label)")
+        XCUIRemote.shared.press(.select)
+    }
+
+    /// Presses `button` until an element matching `predicate` exists, at most `presses` times.
+    @MainActor
+    private func press(_ button: XCUIRemote.Button, _ app: XCUIApplication, until predicate: NSPredicate, presses: Int)
+        -> Bool
+    {
+        let match = app.descendants(matching: .any).matching(predicate).firstMatch
+        for _ in 0..<presses {
+            if match.exists { return true }
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        return match.exists
+    }
+
+    /// What `/cert-visit` reported, or nil.
+    private func certificateVisit() -> [String: String]? {
+        (state()?["cert-visit"] as? [String: Any])?.compactMapValues { $0 as? String }
+    }
+
+    private func waitForCertificateVisit(
+        timeout: TimeInterval = 15, _ accepts: ([String: String]) -> Bool = { _ in true }
+    ) -> [String: String]? {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let report = certificateVisit(), accepts(report) { return report }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return nil
     }
 
     // MARK: Test server state

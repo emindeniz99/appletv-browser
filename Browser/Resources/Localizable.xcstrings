@@ -17657,6 +17657,76 @@
         }
       }
     },
+    "Certificate: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikat: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificado: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificato: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "証明書: %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인증서: %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificaat: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificado: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сертификат: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sertifika: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "证书：%@"
+          }
+        }
+      }
+    },
     "Change Keyword" : {
       "localizations" : {
         "de" : {
@@ -45238,6 +45308,76 @@
         }
       }
     },
+    "Open it only if you know this device, such as a router, NAS or printer at home. Someone posing as %@ could read and change what you send and see." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne sie nur, wenn du dieses Gerät kennst, etwa einen Router, ein NAS oder einen Drucker zu Hause. Wer sich als %@ ausgibt, könnte lesen und ändern, was du sendest und siehst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ábrela solo si conoces este dispositivo, como un router, un NAS o una impresora de casa. Alguien que se haga pasar por %@ podría leer y cambiar lo que envías y ves."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne l’ouvrez que si vous connaissez cet appareil, comme un routeur, un NAS ou une imprimante chez vous. Quelqu’un qui se fait passer pour %@ pourrait lire et modifier ce que vous envoyez et voyez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprila solo se conosci questo dispositivo, come un router, un NAS o una stampante di casa. Chi si spaccia per %@ potrebbe leggere e modificare ciò che invii e vedi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーター、NAS、自宅のプリンタなど、知っているデバイスの場合にのみ開いてください。%@になりすました第三者が、送信内容や表示内容を読み取ったり変更したりできる可能性があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라우터, NAS, 집에 있는 프린터처럼 아는 기기일 때만 여세요. %@을(를) 사칭하는 사람이 보내고 보는 내용을 읽고 바꿀 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open hem alleen als je dit apparaat kent, zoals een router, NAS of printer thuis. Iemand die zich voordoet als %@ kan lezen en wijzigen wat je verstuurt en ziet."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra apenas se você conhece este dispositivo, como um roteador, NAS ou impressora de casa. Alguém se passando por %@ poderia ler e alterar o que você envia e vê."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывайте, только если Вы знаете это устройство, например роутер, NAS или принтер дома. Тот, кто выдает себя за %@, сможет читать и менять то, что Вы отправляете и видите."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca bu aygıtı tanıyorsanız açın; örneğin evdeki bir yönlendirici, NAS ya da yazıcı. Kendini %@ gibi gösteren biri gönderdiklerinizi ve gördüklerinizi okuyup değiştirebilir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有在你认识这台设备时才打开，例如家里的路由器、NAS 或打印机。冒充 %@ 的人可能会读取和更改你发送和看到的内容。"
+          }
+        }
+      }
+    },
     "Open on Your Phone" : {
       "localizations" : {
         "de" : {
@@ -60528,6 +60668,76 @@
         }
       }
     },
+    "Show Details" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details einblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar detalles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les détails"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra dettagli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세부사항 보기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon details"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar Detalhes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать подробнее"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayrıntıları Göster"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示详细信息"
+          }
+        }
+      }
+    },
     "Show Hidden Elements Again (%lld)" : {
       "localizations" : {
         "de" : {
@@ -71784,6 +71994,76 @@
         }
       }
     },
+    "This lasts for %@ and this certificate until the app closes, you switch profiles or you clear website data. Private tabs never use it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das gilt für %@ und dieses Zertifikat, bis die App geschlossen wird, du das Profil wechselst oder Websitedaten löschst. Private Tabs nutzen es nie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vale para %@ y este certificado hasta que se cierre la app, cambies de perfil o borres los datos de sitios web. Las pestañas privadas nunca lo usan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela vaut pour %@ et ce certificat jusqu’à la fermeture de l’app, un changement de profil ou l’effacement des données de sites web. Les onglets privés ne l’utilisent jamais."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vale per %@ e per questo certificato finché l’app non si chiude, non cambi profilo o non cancelli i dati dei siti web. I pannelli privati non lo usano mai."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これは%@とこの証明書に対して、Appを閉じるか、プロファイルを切り替えるか、Webサイトデータを消去するまで有効です。プライベートタブでは使用されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱을 닫거나, 프로필을 전환하거나, 웹 사이트 데이터를 지울 때까지 %@ 및 이 인증서에 적용됩니다. 개인 정보 보호 탭에서는 사용되지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit geldt voor %@ en dit certificaat totdat de app sluit, je van profiel wisselt of websitegegevens wist. Privétabbladen gebruiken het nooit."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vale para %@ e este certificado até o app fechar, você trocar de perfil ou apagar os dados de sites. Abas privadas nunca o usam."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это действует для %@ и этого сертификата, пока приложение не закроется, Вы не смените профиль или не удалите данные сайтов. Частные вкладки его не используют."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu; uygulama kapanana, profil değiştirene ya da web sitesi verilerini silene kadar %@ ve bu sertifika için geçerlidir. Özel sekmeler bunu hiç kullanmaz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在关闭 App、切换描述文件或清除网站数据之前，此设置对 %@ 和此证书有效。无痕浏览标签页从不使用它。"
+          }
+        }
+      }
+    },
     "This network:" : {
       "localizations" : {
         "de" : {
@@ -77430,6 +77710,146 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "视频"
+          }
+        }
+      }
+    },
+    "Visit This Website Anyway" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Website trotzdem besuchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visitar este sitio web de todos modos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulter ce site web quand même"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visita comunque questo sito web"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このWebサイトを閲覧"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그래도 이 웹 사이트 방문"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezoek deze website toch"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visitar Este Site Mesmo Assim"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все равно посетить этот веб-сайт"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yine de Bu Web Sitesini Ziyaret Et"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍然访问此网站"
+          }
+        }
+      }
+    },
+    "Visit This Website Anyway?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Website trotzdem besuchen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Visitar este sitio web de todos modos?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulter ce site web quand même ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visitare comunque questo sito web?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このWebサイトを閲覧しますか?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그래도 이 웹 사이트를 방문하겠습니까?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze website toch bezoeken?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visitar Este Site Mesmo Assim?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все равно посетить этот веб-сайт?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yine de Bu Web Sitesi Ziyaret Edilsin mi?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍然访问此网站？"
           }
         }
       }

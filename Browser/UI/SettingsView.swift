@@ -1591,6 +1591,9 @@ struct FirstLaunchGuideView: View {
 /// and goes when the last private tab closes.
 enum DataCleaner {
     static func clearWebsiteData() async {
+        // Visit This Website Anyway's exceptions: a cleared browser trusts no certificate it
+        // was told to (Clear History & Website Data runs this too).
+        CertificateSession.end()
         // The Keychain copy of the cookies goes first, so no backup can bring them back.
         CookieVault.deleteBackup()
         // Pages: cookies, caches, local storage, IndexedDB and service workers in WebKit's

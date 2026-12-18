@@ -76,7 +76,10 @@ protocol BrowserTabDelegate: AnyObject {
     /// credential, or nil to go on without one.
     func tab(_ tab: BrowserTab, asksSignIn prompt: HTTPSignIn.Prompt, answer: OnceReply<URLCredential?>)
     /// `url` failed its certificate check, so it did not open; the tab shows what it had before.
-    func tab(_ tab: BrowserTab, failedCertificateCheckOf url: URL?, problem: CertificateProblem)
+    /// `certificate` is the one the server showed, when WebKit's error names it.
+    func tab(
+        _ tab: BrowserTab, failedCertificateCheckOf url: URL?, problem: CertificateProblem,
+        certificate: ServerCertificate?)
 }
 
 @Observable
@@ -2137,7 +2140,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 "Certificate check failed on \(DiagnosticsLog.page(failed, isPrivate: isPrivate)): \(nsError.code)")
             typedInput = nil
             showPageAfterIntercept()
-            delegate?.tab(self, failedCertificateCheckOf: failed, problem: problem)
+            delegate?.tab(
+                self, failedCertificateCheckOf: failed, problem: problem,
+                certificate: CertificateSession.certificate(in: nsError))
             return
         }
         Diagnostics.log(
@@ -2353,6 +2358,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             "HTTP sign-in asked\(isPrivate ? "" : " by \(prompt.host)")\(prompt.isRetry ? " again" : "")")
         guard let delegate else { return answer.reply(nil) }
         delegate.tab(self, asksSignIn: prompt, answer: answer)
+    }
+
+    /// Visit This Website Anyway: only the certificate the user accepted for this host and port,
+    /// never in a private tab or under HTTPS-Only (`CertificateExceptions.allows`).
+    func webView(_ webView: BrowserWebView, acceptsServerTrust trust: SecTrust, host: String, port: Int) -> Bool {
+        guard !isPrivate, !CertificateSession.exceptions.isEmpty,
+            let place = CertificateExceptions.Place(scheme: "https", host: host, port: port == 0 ? nil : port),
+            let fingerprint = CertificateSession.fingerprint(of: trust)
+        else { return false }
+        return CertificateSession.exceptions.allows(
+            fingerprint, at: place, isPrivate: isPrivate, httpsOnly: settings.httpsOnly)
     }
 
     /// The page's process ended. The tab on screen reloads twice in a burst of endings, and at
