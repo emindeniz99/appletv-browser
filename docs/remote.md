@@ -597,9 +597,17 @@ three directions of the
   "Private tab" over one, "Start Page" without a page), the connection's
   state when it is not open, and aA at its right for This Site (a sheet).
   A tap on the pill opens This phone: Home or Shared and what each
-  protects against, the status, pointer speed, Rename and Add to Home
-  Screen, which lives only there (owner, 2026-11-08: no chip on the main
-  screen, nothing pushes it). Under the pill, the yellow "Not protected"
+  protects against, the status, the connection, pointer speed, Rename and
+  Add to Home Screen, which lives only there (owner, 2026-11-08: no chip
+  on the main screen, nothing pushes it). The connection (C43,
+  2026-12-18) is the path and the round trip, "Home network · 7 ms" or
+  "Protected connection · 7 ms": the time from a keepalive with a probe
+  number to the TV sending the same number back, timed on the phone when
+  the socket opens, when This phone opens and every 15 s. The answer
+  comes from the server's own queue, not the TV's main thread, so it
+  measures the network and the TV's network stack, not a busy page. It
+  names no address or host: the TV's address is in the page's own URL
+  already, and a screenshot of the sheet should not carry it. Under the pill, the yellow "Not protected"
   banner on the TV's own page (a tap opens This phone) and "Name this
   phone" once after pairing.
 - **"Not protected" closes for good** with its ✕ (owner, 2026-11-08:
@@ -652,10 +660,16 @@ three directions of the
   that. While the TV shows a screen without the pointer, the screen list
   takes the trackpad's place (title, the line under it, value; the TV's
   focus as a tint, a selected choice as a check, destructive buttons last
-  and in red, dimmed rows with a dashed edge). Under both, A's round
-  Back, Menu, Home and Select, in four equal columns; a long label wraps
-  into two balanced lines and hyphenates in the page's language rather
-  than widen its column.
+  and in red, dimmed rows with a dashed edge). On a computer (the page's
+  main pointer hovers and is precise; C39, 2026-12-18) the pad follows
+  the mouse: moving over it moves the TV's pointer, a click clicks, the
+  wheel scrolls, and the hint says so. Capture Mouse, at the pad's lower
+  left, takes the mouse with Pointer Lock: the page's own pointer stops
+  and every move goes to the TV, until Esc
+  ([research](research/2026-12-18-desktop-mouse-mode.md)). Under both,
+  A's round Back, Menu, Home and Select, in four equal columns; a long
+  label wraps into two balanced lines and hyphenates in the page's
+  language rather than widen its column.
 - **Scroll:** a one-finger scroll surface, Page Up and Page Down (one
   scroll command of 500 points each, the most one carries; the protocol
   has no page step), and Zoom Out, the zoom level, Zoom In and Fit to
@@ -881,7 +895,7 @@ Phone to TV (`t`), over either transport:
 | `profile` | `id` (`default`, `guest` or 8 hex digits) | switches profile ([Profiles](#profiles)) |
 | `pin` | `digit` (0–9), or `delete: true`, or `cancel: true`; exactly one | one key of the PIN pad on the TV, only while one is up |
 | `prof` | `op`: `add` with `name`, `symbol` and `color`; `edit` with `id` and one or more of `name`, `symbol`, `color`; `delete` with `id`; `preview` with `from` and `to`; `copy` with `from`, `to`, `sections` (1 to 16 names) and `mode` (`merge` or `replace`); `unlock` with `id` and `pin` (four ASCII digits, or a pattern of 4 to 6 of `U`, `D`, `L` and `R`) | manages profiles ([Profiles on the phone](#profiles-on-the-phone)) |
-| `k` | | keepalive, every 15 s |
+| `k` | `p` (a whole number, 0 to 2³⁰; may be left out) | keepalive, every 15 s; with `p`, the TV answers `{"t":"k","p":…}` with the same number to this phone at once, for the round trip in This phone |
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
 | `press` | `id` or `label`, `index`, `settle` | agent access only: activates that element |
 | `key` | `key`: `playpause`, `menu`, `tap`; `settle` | agent access only: Play/Pause (the toolbar since design stage 6a), closes the panel on top, or a clickpad tap as Tap to Click takes it (the error says why one did nothing) |
@@ -914,6 +928,7 @@ with `warn: false`, when it finished (`cleared`, `reset`, `home-set`,
 `websites-reset`, `engine-added`, `diag-cleared`, `profile-added`,
 `profile-saved`, `profile-deleted`, `profile-copied`, and `opened` for a
 shared link).
+`k` with `p` answers a keepalive that carried one, to that phone only.
 `sent` goes to every phone that may see the active profile when the TV's
 Share menu sends a page ([Send to Phone](#send-to-phone)). To the phone that
 asked: `import` (a bookmark file's `preview`, `done` or `failed`),
@@ -937,8 +952,14 @@ queued behind a busy main thread, once summed to a push that kept the page
 scrolling ([bug](bugs/2026-11-15-edge-scroll-keeps-going.md)). The panel
 sends at most one move and one scroll per animation frame, as whole
 points, and keeps the fraction for the next frame (Nebula rounded each
-frame's sum, so slow moves were lost). A tap is under 200 ms and 10 px; a
-second tap within 300 ms sends `d`. Two fingers scroll. The playhead is
+frame's sum, so slow moves were lost). Moves and scrolls together keep
+to 100 messages a second (`RATE` in `motion.ts`): a frame that finds the
+budget spent keeps adding up and sends on a later frame, so the pointer
+gets fewer, larger moves and none is dropped by the TV's 120 a second.
+A click or a button sends what waits first, whatever the budget
+(`motion.test.mts`). A tap is under 200 ms and 10 px; a mouse press on a
+computer clicks however long it is held; a second tap within 300 ms
+sends `d`. Two fingers scroll. The playhead is
 sent only when the phone's own estimate would be off by more than a
 second (a pause, a seek, a new rate); the panel moves it on in between.
 The loader reconnects with a jittered backoff from 0.5 s to 10 s; the TV

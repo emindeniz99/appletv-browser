@@ -49,6 +49,9 @@ export interface Snapshot {
   importing: Importing | null;
   /** 'waiting' between Export and the TV's answer. */
   exported: Exported | 'waiting' | null;
+  /** The last round trip to the TV in whole milliseconds, null until one came back on this
+   *  connection (`measureRoundTrip`). */
+  roundTrip: number | null;
 }
 
 const remote = (window as unknown as { tvRemote: TVRemote }).tvRemote;
@@ -62,8 +65,12 @@ let snapshot: Snapshot = {
   share: { host: remote.share?.host ?? '', status: remote.share?.status ?? 'idle' },
   importing: null,
   exported: null,
+  roundTrip: null,
 };
 const listeners = new Set<() => void>();
+/** The keepalive probe last sent, and `performance.now()` when it went (`measureRoundTrip`). */
+let probe = 0;
+let probeSent = 0;
 
 function update(fields: Partial<Snapshot>): void {
   snapshot = { ...snapshot, ...fields };
@@ -102,10 +109,16 @@ export function listen(reader: (message: Message) => void): () => void {
   return () => readers.delete(reader);
 }
 
-remote.onstatus = (status) => update({ status });
+remote.onstatus = (status) => {
+  update({ status, roundTrip: null });
+  if (status === 'open') measureRoundTrip();
+};
 remote.onmessage = (message) => {
   for (const reader of readers) reader(message);
-  if (message.t === 'state') {
+  if (message.t === 'k') {
+    // The TV's answer to the last probe; an older one, from before a reconnect, is not timed.
+    if (message.p === probe && probeSent) update({ roundTrip: Math.max(0, Math.round(performance.now() - probeSent)) });
+  } else if (message.t === 'state') {
     update({ state: message as State, stateAt: performance.now() });
   } else if (message.t === 'notice' && typeof message.code === 'string') {
     toast(known(message.code) ? t(message.code) : message.code, message.warn !== false);
@@ -123,8 +136,20 @@ remote.onmessage = (message) => {
 if (remote.home) remote.home.onchange = () => update({ homeAddress: remote.home?.address ?? '' });
 if (remote.share) remote.share.onchange = () => update({ share: { host: remote.share.host, status: remote.share.status } });
 
-// The TV closes a phone that has been silent for 45 s.
-setInterval(() => send({ t: 'k' }), 15000);
+// ---- Keepalive and round trip ----------------------------------------------------------------
+// The TV closes a phone that has been silent for 45 s, so a keepalive goes every 15 s. Each carries
+// a probe number the TV sends straight back (`k` with `p`, RemoteServer.keepAliveEcho), which
+// times the round trip This phone shows ("Home network · 7 ms", C43) over the connection the
+// panel already has: no other request, and no address of the TV shown.
+
+/** Sends a keepalive with a new probe: at every connection, when This phone opens, every 15 s. */
+export function measureRoundTrip(): void {
+  probe = (probe % 1_000_000) + 1;
+  probeSent = send({ t: 'k', p: probe }) ? performance.now() : 0;
+}
+
+setInterval(measureRoundTrip, 15000);
+if (remote.status === 'open') measureRoundTrip();
 
 // ---- Bookmark files --------------------------------------------------------------------------
 

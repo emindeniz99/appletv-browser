@@ -887,6 +887,9 @@ public final class RemoteServer: @unchecked Sendable {
                 let name = RemoteKeys.name(object["name"])
                 return name.isEmpty ? () : onEvent(.phoneNamed(id: id, name: name))
             }
+            // The panel's round trip ("Home network · 7 ms", C43): answered here, on the server's
+            // queue, so it measures the network and the server, not the app's main thread.
+            if kind == "k", let echo = Self.keepAliveEcho(object) { reply(echo, to: link) }
             let agentAccess = agentPhone == id
             guard let command = RemoteCommand(object, agentAccess: agentAccess, phone: id) else {
                 // A shared link the TV would not open: the phone hears so, the app nothing.
@@ -927,6 +930,19 @@ public final class RemoteServer: @unchecked Sendable {
             if command != .keepAlive { enqueue(command, from: link) }
         }
     }
+
+    /// The answer to a keepalive that carries a probe, `{"t":"k","p":<n>}`: the same, so the phone
+    /// times the round trip over the connection it already has. Only a whole number from 0 to
+    /// `maxProbe` comes back, so nothing else the phone sends is echoed; a plain keepalive gets
+    /// nothing, as before.
+    public static func keepAliveEcho(_ object: [String: Any]) -> [String: any Sendable]? {
+        guard object["t"] as? String == "k", let probe = object["p"] as? Int, (0...maxProbe).contains(probe) else {
+            return nil
+        }
+        return ["t": "k", "p": probe]
+    }
+
+    public static let maxProbe = 1 << 30
 
     /// A part of a bookmark file: the app gets the whole file once its last part is in, and only
     /// then; a file that fails is answered here, once.

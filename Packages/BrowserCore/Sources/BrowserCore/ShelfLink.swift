@@ -2,7 +2,9 @@
 //  ShelfLink.swift
 //  BrowserCore
 //
-//  Deep links from Top Shelf items into the app.
+//  The app's links from outside: Top Shelf items, launchers and other apps (README, Links into the
+//  app). `appletvbrowser://open?url=<address>` opens a web page, `appletvbrowser://search?q=<words>`
+//  searches with the profile's search engine.
 //
 
 import Foundation
@@ -27,6 +29,22 @@ public enum ShelfLink {
         guard target(of: link) != nil else { return false }
         return URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?
             .contains { $0.name == "resume" && $0.value == "1" } == true
+    }
+
+    /// What a link from outside opens: the page of an `open` link, or the results page of a
+    /// `search` link with `engine`. Nil for anything else, so a crafted link opens nothing.
+    public static func target(of link: URL, engine: any WebSearch) -> URL? {
+        target(of: link) ?? query(of: link).flatMap { SpokenInput.search($0, engine: engine) }
+    }
+
+    /// The words of an `appletvbrowser://search?q=…` link; nil for another link or no words.
+    public static func query(of link: URL) -> String? {
+        guard link.scheme == urlScheme, link.host == "search",
+            let value = URLComponents(url: link, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "q" })?.value,
+            !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return nil }
+        return value
     }
 
     /// The website a `appletvbrowser://open?url=…` link points at.

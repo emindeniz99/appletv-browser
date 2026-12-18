@@ -103,6 +103,64 @@ import Testing
         #expect(tree.route(to: b) == .backForward(2, url: url("b")))
     }
 
+    /// C9: a single-page site pushes an entry per view, so Back walks its views one by one. Leave
+    /// This Site goes to the page before the site in one step, along the same parents Back uses.
+    private func entries(_ addresses: [String]) -> [NavigationTree.Entry] {
+        addresses.map { NavigationTree.Entry(url: URL(string: $0)!, title: $0) }
+    }
+
+    @Test("Leave This Site skips every view a single-page site pushed, to the page before the site")
+    func siteExitSkipsPushedViews() throws {
+        var tree = NavigationTree()
+        let visited = [
+            "https://news.example/front", "https://www.video.example/", "https://www.video.example/watch?v=1",
+            "https://m.video.example/watch?v=2", "https://www.video.example/watch?v=3",
+        ]
+        for count in 1...visited.count {
+            tree.sync(list: entries(Array(visited.prefix(count))), current: count - 1, at: start + Double(count))
+        }
+        let exit = try #require(tree.siteExit)
+        #expect(tree.node(exit.node)?.url == URL(string: "https://news.example/front"))
+        #expect(exit.backs == 4, "four Backs walk the site's views; the step is one press")
+        #expect(tree.route(to: exit.node) == .backForward(-4, url: URL(string: "https://news.example/front")!))
+    }
+
+    @Test(
+        "No step where one Back already leaves the site, or where the tab began on the site",
+        arguments: [
+            ["https://news.example/", "https://video.example/"],
+            ["https://video.example/", "https://video.example/a", "https://video.example/b"],
+            ["https://video.example/", "https://news.example/a", "https://video.example/b"],
+        ])
+    func noSiteExit(addresses: [String]) {
+        var tree = NavigationTree()
+        for count in 1...addresses.count {
+            tree.sync(list: entries(Array(addresses.prefix(count))), current: count - 1, at: start + Double(count))
+        }
+        #expect(tree.siteExit == nil)
+    }
+
+    @Test("The step follows Back's parents, not WebKit's list, after a page chosen on another branch")
+    func siteExitFollowsTree() throws {
+        var tree = NavigationTree()
+        let a = "https://news.example/"
+        let b = "https://video.example/b"
+        let c = "https://other.example/c"
+        let d = "https://video.example/d"
+        tree.sync(list: entries([a]), current: 0, at: start)
+        tree.sync(list: entries([a, b]), current: 1, at: start + 1)
+        tree.sync(list: entries([a, b, d]), current: 2, at: start + 2)
+        tree.sync(list: entries([a, b, d]), current: 0, at: start + 3)
+        tree.sync(list: entries([a, c]), current: 1, at: start + 4)
+        // D from Tab History: WebKit's list is A, C, D, but D's parents are B, then A.
+        let dNode = try #require(tree.nodes.first { $0.url.absoluteString == d })
+        #expect(tree.choose(dNode.id) == .load(URL(string: d)!))
+        tree.sync(list: entries([a, c, d]), current: 2, at: start + 5)
+        let exit = try #require(tree.siteExit)
+        #expect(tree.node(exit.node)?.url == URL(string: a), "C is WebKit's previous entry, but Back goes to B, then A")
+        #expect(exit.backs == 2)
+    }
+
     @Test("Back to a parent WebKit's list no longer holds loads it, and it comes back as the same node")
     func backLoadsParent() throws {
         var tree = NavigationTree()

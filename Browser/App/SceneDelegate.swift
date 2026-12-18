@@ -23,7 +23,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         Theme.applyAppearance(to: window)
         // A link that came with the launch waits for the profile (`ProfileSwitch.pendingTarget`).
         if let url = connectionOptions.urlContexts.first?.url {
-            ProfileSwitch.pendingTarget = ShelfLink.target(of: url)
+            ProfileSwitch.pendingTarget = ShelfLink.target(of: url, engine: BrowserSettings.shared.searchEngine)
             ProfileSwitch.pendingResume = ShelfLink.resumes(url)
         }
         // The iCloud copy's observers, before the first profile opens and takes iCloud's changes.
@@ -102,7 +102,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
-    /// Top Shelf favourites open as `appletvbrowser://open?url=…`.
+    /// Top Shelf favourites open as `appletvbrowser://open?url=…`; launchers and other apps also
+    /// send `appletvbrowser://search?q=…` (`ShelfLink`).
     func scene(_ scene: UIScene, openURLContexts urlContexts: Set<UIOpenURLContext>) {
         open(urlContexts)
     }
@@ -206,9 +207,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     /// Opens in the active profile; with the picker up (at launch, or locked), it waits for the
-    /// profile chosen next, and never opens a profile with a PIN without it.
+    /// profile chosen next, and never opens a profile with a PIN without it. A search uses the search
+    /// engine of the profile in front when the link comes, as Siri's does.
     private func open(_ contexts: Set<UIOpenURLContext>) {
-        guard let url = contexts.first?.url, let target = ShelfLink.target(of: url) else { return }
+        guard let url = contexts.first?.url,
+            let target = ShelfLink.target(of: url, engine: BrowserSettings.shared.searchEngine)
+        else { return }
         guard let browser = window?.rootViewController as? BrowserViewController, !ProfileLockState.isLocked
         else {
             ProfileSwitch.pendingTarget = target

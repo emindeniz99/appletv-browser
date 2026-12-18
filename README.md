@@ -216,6 +216,32 @@ the full list opens from the sidebar.
   reach your other Apple TVs. History and tabs stay on the TV.
 - Seven search engines, and your own with keywords.
 
+### Links into the app
+
+Another app on the Apple TV, such as a launcher, opens a page or a search
+in the browser with a link:
+
+| Link | Opens |
+| --- | --- |
+| `appletvbrowser://open?url=<address>` | The address, percent-encoded. Only `http` and `https` pages open. With `&resume=1`, the page's video plays from where it stopped, as from Continue Watching. |
+| `appletvbrowser://search?q=<words>` | A search for the words, percent-encoded, with the search engine of the profile in front. |
+
+The page opens in the tab on the start page, or else in a new tab. While
+the profile picker is up, it waits for the profile chosen next; a profile
+with a PIN opens it only after the PIN. Any other link, or an `open`
+address that is not a web page, opens nothing. From the Mac, in a
+simulator:
+
+```bash
+xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=https%3A%2F%2Fexample.com%2F"
+xcrun simctl openurl <sim-udid> "appletvbrowser://search?q=weather%20today"
+```
+
+An app opens them with `UIApplication.shared.open(_:)`. tvOS has no
+Shortcuts app. On the iPhone, the phone remote's Open on TV Shortcut sends
+a link to the TV ([`docs/remote.md`](docs/remote.md#shared-links)), and
+Siri's App Shortcuts are listed in [`docs/engine.md`](docs/engine.md#siri).
+
 ## Install
 
 The app is not in the App Store: it loads WebKit, which is not public API
@@ -292,7 +318,8 @@ Without the TV, run it in a tvOS 27.2 simulator: build with
 `-destination 'platform=tvOS Simulator,id=<sim-udid>'`, then
 `xcrun simctl install <sim-udid> <path/to/Browser.app>` and
 `xcrun simctl launch <sim-udid> "$(scripts/bundle-id.sh)"`. A link opens in the app
-with `xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=<encoded-url>"`.
+with `xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=<encoded-url>"`
+([Links into the app](#links-into-the-app)).
 
 ### A free Apple account
 

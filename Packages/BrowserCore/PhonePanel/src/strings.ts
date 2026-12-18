@@ -31,6 +31,7 @@ const en = {
   whichNetworkText: 'The TV decides, in Settings > Phone Remote > This Network. Home (private network) needs no internet and is faster; Shared or public network protects you on networks you don’t own.',
   thisPhone: 'This phone',
   connection: 'Connection',
+  roundTripMs: '{0} ms',
   status: 'Status',
   renamePhone: 'Rename This Phone',
   unpairHint: 'To unpair, remove this phone on the TV: Settings > Phone Remote.',
@@ -65,6 +66,10 @@ const en = {
   // Pointer
   trackpad: 'Trackpad',
   padHint: 'Drag to move · tap to click · two fingers or the right edge to scroll',
+  padHintMouse: 'Move the mouse to move the pointer · click to click · wheel to scroll',
+  captureMouse: 'Capture Mouse',
+  captureHint: 'The mouse moves only the TV’s pointer now. Press Esc to release it.',
+  captureFailed: 'This browser can’t capture the mouse',
   back: 'Back',
   menu: 'Toolbar',
   home: 'Home',

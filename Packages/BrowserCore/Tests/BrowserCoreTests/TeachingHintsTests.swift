@@ -96,4 +96,20 @@ import Testing
         #expect(first)
         #expect(!again)
     }
+
+    /// C9: Back on a single-page site walks its views one by one. The hint names the one-press way
+    /// out only where it saves presses: two Backs to leave are no worse than the step.
+    @Test(
+        "Leave This Site is taught on a Back with three or more Backs to leave, never in Guest or locked",
+        arguments: [
+            (Int?.none, false, false, false),
+            (2, false, false, false),
+            (3, false, false, true),
+            (9, false, false, true),
+            (9, true, false, false),
+            (9, false, true, false),
+        ])
+    func leaveSiteHint(backs: Int?, isGuest: Bool, isLocked: Bool, shows: Bool) {
+        #expect(LeaveSiteHint.mayShow(backsToLeave: backs, isGuest: isGuest, isLocked: isLocked) == shows)
+    }
 }

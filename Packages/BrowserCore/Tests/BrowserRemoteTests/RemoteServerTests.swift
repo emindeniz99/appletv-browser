@@ -608,6 +608,38 @@ private final class Received: Sendable {
         #expect(received.events.withLock { $0 }.contains(.refused("message refused: replay")))
     }
 
+    /// C43: the panel shows "Home network · 7 ms", timed with the keepalive it already sends every
+    /// 15 s. The server must answer it on the same connection, with the phone's number, and never
+    /// pass it to the app or echo anything else.
+    @Test("A keepalive with a probe comes back with the same number; a plain one or a bad probe gets nothing")
+    func keepAliveRoundTrip() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        client.send(frame(["t": "k"], challenge: challenge, counter: 1))
+        client.send(frame(["t": "k", "p": "<b>"], challenge: challenge, counter: 2))
+        client.send(frame(["t": "k", "p": -1], challenge: challenge, counter: 3))
+        client.send(frame(["t": "k", "p": 41], challenge: challenge, counter: 4))
+        var echo: [String: Any]?
+        for _ in 0..<6 where echo == nil {
+            guard let next = await client.nextFrame(), let message = open(next.payload) else { break }
+            if message["t"] as? String == "k" { echo = message }
+        }
+        #expect(echo?["p"] as? Int == 41, "the first answer is the valid probe's: the others got none")
+        client.send(frame(["t": "c"], challenge: challenge, counter: 5))
+        let commands = await waitFor(received, count: 1)
+        #expect(commands == [.click], "no keepalive reached the app")
+    }
+
+    @Test("Only a whole probe from 0 to maxProbe is echoed", arguments: [0, 7, RemoteServer.maxProbe])
+    func keepAliveEchoValues(probe: Int) {
+        let echo = RemoteServer.keepAliveEcho(["t": "k", "p": probe])
+        #expect(echo?["t"] as? String == "k" && echo?["p"] as? Int == probe)
+        #expect(RemoteServer.keepAliveEcho(["t": "k", "p": RemoteServer.maxProbe + 1]) == nil)
+        #expect(RemoteServer.keepAliveEcho(["t": "m", "p": probe]) == nil)
+        #expect(RemoteServer.keepAliveEcho(["t": "k", "p": 1.5]) == nil)
+    }
+
     @Test("A shared link reaches the app with the phone that shared it; one the TV would not open gets share-invalid")
     func share() async throws {
         let (server, port, received) = try await start()

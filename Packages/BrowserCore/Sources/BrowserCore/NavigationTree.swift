@@ -231,6 +231,32 @@ public struct NavigationTree: Codable, Equatable, Sendable {
         return parent
     }
 
+    /// Leave This Site (C9): the page before this site, for a site that pushed history of its own.
+    /// A single-page site adds an entry for every view it shows (`history.pushState`), so Back walks
+    /// its views one by one; this is the first page up the current page's line of parents (the
+    /// pages Back goes to, `backTarget`) on another site, with the number of Backs it would take.
+    /// A site is a registrable domain (`MediaRequest.site(of:)`), so `www.` and `m.` are one site.
+    /// Nil when one Back already leaves the site, when nothing before it is on another site, or
+    /// for a page that is not on a site.
+    public var siteExit: (node: Int, backs: Int)? {
+        guard let current, let site = Self.site(of: current.url) else { return nil }
+        var node = current
+        var backs = 0
+        // Parents come before their children, so the walk ends; the bound keeps a damaged record
+        // from looping.
+        while backs < nodes.count, let parentID = node.parent, let parent = self.node(parentID) {
+            backs += 1
+            if Self.site(of: parent.url) != site { return backs >= 2 ? (parent.id, backs) : nil }
+            node = parent
+        }
+        return nil
+    }
+
+    private static func site(of url: URL) -> String? {
+        guard let host = url.host(percentEncoded: false), !host.isEmpty else { return nil }
+        return MediaRequest.site(of: host)
+    }
+
     /// Forward: the current page's child the tab visited most recently. Nil when it has none,
     /// where the tab falls back to WebKit's own Forward.
     public var forwardTarget: Int? {

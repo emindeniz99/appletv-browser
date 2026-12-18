@@ -2079,10 +2079,26 @@ final class BrowserViewController: UIViewController {
             return true
         }
         if tab.canGoBack || tab.webView?.canGoBack == true {
+            let backsToLeave = tab.navigationTree.siteExit?.backs
             tab.goBack()
+            showLeaveSiteHintIfDue(backsToLeave: backsToLeave)
             return true
         }
         return false
+    }
+
+    /// "To leave this site at once…", once per profile, on a Back that walks a site's own pages
+    /// with more of them behind it (`LeaveSiteHint`, `TeachingHint.leaveSiteFromTabHistory`).
+    private func showLeaveSiteHintIfDue(backsToLeave: Int?) {
+        guard
+            LeaveSiteHint.mayShow(
+                backsToLeave: backsToLeave, isGuest: ProfileContext.current.isGuest,
+                isLocked: ProfileLockState.isLocked),
+            TeachingHintStore.takeFirstTime(.leaveSiteFromTabHistory)
+        else { return }
+        let text = String(
+            localized: "To leave this site at once, hold Select on Back in the toolbar, then Leave This Site")
+        toast.show(text, for: MotionToken.hintVisible.value)
     }
 
     /// The phone's Back over the page: the raised toolbar goes whatever raised it, since the phone's

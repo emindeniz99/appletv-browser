@@ -17,7 +17,10 @@
 //   one with a PIN asks for it on the phone's pad before an edit (e2e-profiles.mts); Tabs > Library adds the TV's page, imports a bookmark
 //   file and edits, exports and deletes favourites (checkBookmarks); Type's address field fills
 //   with the TV's address on a tap, and an edited one sent with Open loads on the TV, while over a
-//   private tab it stays empty (checkEditAddress, e2e-address.mts); and outside the quick tier
+//   private tab it stays empty (checkEditAddress, e2e-address.mts); This phone shows the path and
+//   round trip over both transports (checkRoundTrip, e2e-round-trip.mts); on a computer the pad
+//   follows hover, the wheel and a captured mouse (checkMouseMode, e2e-mouse.mts); and outside the
+//   quick tier
 //   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts),
 //   and so do Settings and its search engines (checkSettings, e2e-settings.mts), My Filters:
 //   rules saved from the phone block and hide on a test page, a list added by address blocks,
@@ -56,6 +59,8 @@ import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
 import { checkEditAddress } from './e2e-address.mts';
+import { checkRoundTrip } from './e2e-round-trip.mts';
+import { checkMouseMode } from './e2e-mouse.mts';
 import { pickLanguage } from '../../Packages/BrowserCore/Loader/src/language.ts';
 import { installFakeTV, type FakeTVScenario } from './fake-tv.mts';
 import { group } from './e2e-panel.mts';
@@ -880,6 +885,10 @@ timing.section('secure transport');
     await phoneGroup('site CSS that loads an address', () => checkSiteCSSRefusal({ watcher, check }));
     timing.section('the search screen from the phone');
     await phoneGroup('the search screen from the phone', () => checkSearchPrompt(page));
+    timing.section('the round trip');
+    await phoneGroup('the round trip in This phone', () => checkRoundTrip({ page, check, secure: true }));
+    timing.section('mouse mode');
+    await phoneGroup('mouse mode on a computer', () => checkMouseMode({ page, watcher, check, origin: loaderOrigin }));
     if (!quick) {
       timing.section('the Library');
       await phoneGroup('the Library', () => checkLibrary({ page, watcher, check, origin: loaderOrigin }));
@@ -975,6 +984,7 @@ timing.section('own copy');
     check('it says it is not protected against the network',
       /not protected/i.test(await page.run("return (document.getElementById('unprotected') || {}).textContent || '';")));
     await pressMenu(page, 'WebSocket');
+    await group(check, 'the round trip over the WebSocket', () => checkRoundTrip({ page, check, secure: false }));
     // Not in the quick tier: the scroll strip, "Not protected" with This Network, Add to Home Screen.
     if (!quick) {
       timing.section('own copy: more');

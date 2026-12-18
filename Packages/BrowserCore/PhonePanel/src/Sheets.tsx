@@ -1,10 +1,10 @@
 // This Site (from "aA" in the status pill), This phone (from the pill itself), Add to Home Screen,
 // and the one-time "Name this phone" card.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Form, Input, Label, ListBox, ListBoxItem, Popover, Select, SelectValue, Switch, TextField } from 'react-aria-components';
 import { ChevronDown, House, ListFilter, Scan, Share, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { send, toast, transport, useStore } from './store';
+import { measureRoundTrip, send, toast, transport, useStore } from './store';
 import { known, t, type Key } from './strings';
 import type { Setting } from './types';
 import { Confirm, Sheet } from './ui';
@@ -133,8 +133,13 @@ export function PhoneSheet({ isOpen, onClose, speed, setSpeed, onRename, onHome,
   isOpen: boolean; onClose: () => void; speed: number; setSpeed: (value: number) => void; onRename: () => void; onHome: () => void;
   onShortcut: () => void;
 }) {
-  const { status } = useStore();
+  const { status, roundTrip } = useStore();
   const home = !transport.secure;
+  // A fresh round trip each time the sheet opens, rather than one up to 15 s old.
+  useEffect(() => {
+    if (isOpen) measureRoundTrip();
+  }, [isOpen]);
+  const path = home ? t('homeNetwork') : t('protectedConnection');
   return (
     <Sheet title={t('thisPhone')} isOpen={isOpen} onClose={onClose} id="phoneSheet">
       <div className={`banner${home ? '' : ' ok'}`}>
@@ -148,6 +153,10 @@ export function PhoneSheet({ isOpen, onClose, speed, setSpeed, onRename, onHome,
       <div className="card glass">
         <div className="row between"><span className="muted small">{t('status')}</span>
           <span className="small">{status === 'open' ? t('connected') : status === 'connecting' ? t('connecting') : t('offline')}</span></div>
+        {status === 'open' && (
+          <div className="row between"><span className="muted small">{t('connection')}</span>
+            <span className="small tabular" id="roundTrip">{roundTrip === null ? path : `${path} · ${t('roundTripMs', roundTrip)}`}</span></div>
+        )}
         <label className="speed">
           <span className="row between"><span>{t('pointerSpeed')}</span><span className="muted small tabular">{speed}×</span></span>
           <input type="range" min={1} max={5} step={0.5} value={speed} onChange={(event) => setSpeed(Number(event.target.value))} />
