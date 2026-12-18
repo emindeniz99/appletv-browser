@@ -2384,8 +2384,15 @@ The mechanism is WebKit's view scale, `-[WKWebView _setViewScale:]`
 and tvOS WebKit divides the viewport's layout width by it and multiplies the
 initial scale by it, so the scroll view's `zoomScale` becomes the zoom and
 WebKit re-renders the page at that scale. It stays on the web view across
-loads; the tab sets it at each main-frame commit, before the new document's
-first layout, and when the zoom changes. `ZoomStyle` (BrowserCore) picks it
+loads. The tab sets it when it makes a web view, from the address it is
+about to load; when a main frame's answer arrives, from the answer's
+address, before WebKit starts on the document; at each main-frame commit,
+for a page that had no answer (one from the back-forward cache); and when
+the zoom changes. A load that ends before its commit puts the page's own
+zoom back. Set only at the commit, the scale reached the web process after
+the document had begun, and its scripts read the previous page's width
+([`2026-12-18-cross-site-navigation-parsed-at-old-zoom.md`](bugs/2026-12-18-cross-site-navigation-parsed-at-old-zoom.md)).
+`ZoomStyle` (BrowserCore) picks it
 and splits a zoom into the view scale and the CSS zoom, exactly one of which
 carries it.
 
@@ -6620,7 +6627,12 @@ own AVPlayerViewController
     own redirects are AVFoundation's: it refuses one to `file:` (-1102),
     and one to another host keeps the Referer, as a segment did before. An
     initialization section is fetched by the loader (AVFoundation takes it
-    as data).
+    as data). A segment named as a byte range (`#EXT-X-BYTERANGE`) keeps
+    its range across the redirect: AVFoundation asks the target for exactly
+    that range, and the loader fetches an `#EXT-X-MAP` range as a resource
+    (simulator, tvOS 27.2, 2026-12-18,
+    `PlaybackHardening.testByteRangeSegmentsKeepTheirRangesThroughTheRedirect`;
+    [research](research/2026-12-18-videos-the-native-player-cannot-take.md#4-measured-2026-12-18)).
   - **Segments on several hosts** (2026-12-13,
     [bug](bugs/2026-12-13-segment-mirror-rate-limited.md)). A film site's
     embedded player spreads one media playlist's segments over nine hosts
@@ -6977,6 +6989,25 @@ is unchanged. The simulator has no YouTube app, so the test opener
 `youtube://www.youtube.com/watch?v=dQw4w9WgXcQ`, and the same address from
 a timer opened nothing (`testYouTubeOpenAppButtonOpensTheApp`). The real
 app is not tried.
+
+Skip Sponsored Segments (2026-12-18, SponsorBlock): when the native player
+opens a YouTube video page's video, the browser asks SponsorBlock's server
+for the bucket of the first four hex digits of the SHA-256 of the video's
+id, keeps this video's skip segments of the kinds that are on (Sponsor,
+Unpaid or Self Promotion and Interaction Reminder by default; Settings >
+General lists the others), and the player skips each one as playback
+reaches it (`SponsorBlock`, `SponsorSkipper` and `SponsorSegmentCache` in
+BrowserCore; `SponsorBlockLookup`; `NativeVideoPlayer.skipSponsorSegments`).
+The player's contextual action "Undo Skip" shows for 8 s, with a badge at
+the top right that names the kind skipped ("Skipped: Sponsor"); choosing
+Undo Skip goes back to the segment's start and plays it. AVKit fits about
+210 points of title and cuts the rest without scrolling, so the kind is
+not in the title. A segment
+the viewer seeks into plays, a segment's last second is never skipped,
+and back-to-back segments go in one jump. One lookup per video per run,
+8 s at most; a failure is not asked again for 5 minutes. The page's own
+player skips nothing yet
+([done entry](roadmap/done/2026-12-18-sponsorblock.md)).
 
 ### Picture in Picture
 

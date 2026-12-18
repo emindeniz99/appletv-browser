@@ -296,6 +296,16 @@ enum SettingsDescription {
                     "Per Site starts videos on a site at the speed you chose there last. All Sites uses the last speed everywhere."
             )
             return item
+        case .sponsorBlock:
+            return toggle(
+                id, String(localized: "Skip Sponsored Segments"), s, \.sponsorBlock,
+                about: SponsorCategory.settingAbout)
+        case .sponsorBlockSponsor, .sponsorBlockSelfPromo, .sponsorBlockInteraction, .sponsorBlockIntro,
+            .sponsorBlockOutro, .sponsorBlockPreview, .sponsorBlockHook, .sponsorBlockFiller, .sponsorBlockMusic:
+            let category = SponsorCategory.allCases.first { $0.settingID == id } ?? .sponsor
+            var item = toggle(id, category.localizedName, s, \.[skips: category])
+            item.enabled = s.sponsorBlock
+            return item
         case .blockRedirects:
             return toggle(
                 id, String(localized: "Block Automatic Redirects"), s, \.blockRedirects,

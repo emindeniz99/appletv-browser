@@ -1513,6 +1513,20 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         page shows the same layout from its first frame. Close that tab
         afterwards.
 
+118. **A page of another site opens at its own zoom** (2026-12-18, simulator
+     only; about five minutes;
+     [`2026-12-18-cross-site-navigation-parsed-at-old-zoom.md`](bugs/2026-12-18-cross-site-navigation-parsed-at-old-zoom.md)).
+     In a private tab, so the zoom stays out of the owner's list.
+     a. On Wikipedia, set This Site > Zoom to 300%. Its articles switch to
+        the phone layout.
+     b. From an article, follow a link to another site with a phone layout
+        (BBC News): its first frame shows the layout for 175% and keeps it.
+        It never shows Wikipedia's narrow phone layout first.
+     c. Back: the article shows the phone layout from its first frame.
+        Forward: BBC News shows the 175% layout again.
+     d. Type a Wikipedia address in the toolbar from BBC News: the article
+        opens in the phone layout.
+
 119. **JSON and text answers** (2026-12-18, simulator only; about ten
      minutes; [engine.md](engine.md#json-and-text)). Test page 56 over
      the Mac's address, in a private tab.
@@ -1529,6 +1543,29 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      d. On a JSON page: Back, Reload, the address bar, Send to Phone
         (the phone gets the address) and Find on Page in Raw work as on
         any page.
+
+120. **Skip Sponsored Segments** (2026-12-18, simulator only; about ten
+     minutes;
+     [`2026-12-18-sponsorblock.md`](roadmap/done/2026-12-18-sponsorblock.md)).
+     In a private tab, with Settings > General > Skip Sponsored Segments
+     on (the default):
+     a. Open a YouTube video that SponsorBlock lists with a sponsor read
+        (a tech or science channel's recent video usually has one) and
+        play it in the native player with Play Video. When playback
+        reaches the read, it jumps past it: Undo Skip shows at the bottom
+        right and "Skipped: Sponsor" at the top right, both for about
+        8 s. The log says `SponsorBlock: skipped sponsor from …`.
+     b. Choose Undo Skip: the video goes back to the read's start and
+        plays it to the end without skipping again.
+     c. Scrub with the transport bar into the middle of another marked
+        part, or the same one after closing and opening the player: it
+        plays.
+     d. Turn Skip Sponsored Segments off and play the same video: nothing
+        is skipped, and the log has no `SponsorBlock` line. Put the switch
+        back.
+     e. Play the video in the page (YouTube's own player, without Play
+        Video): note whether the read plays. The page's player is not
+        covered yet (the done entry, What is left).
 
 ## Results
 

@@ -41,6 +41,7 @@ rule ([`engine.md`](engine.md#the-apps-own-requests)).
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > General > Extensions | The extension's server | same |
 | An extension's background `fetch` | An extension's background page fetches an http(s) address the hosts it holds cover: those its manifest requires, and optional ones only once you turned them on (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address, with the browser's user agent (the Request Websites As choice); no cookies. A redirect is followed only to an address the same hosts cover | not per tab |
 | Now Playing image | The native player opens in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
+| Skip Sponsored Segments (SponsorBlock) | Settings > General > Skip Sponsored Segments is on (the default) and the native player opens a YouTube video page's video; once per video per run, and after a failure not again for 5 minutes | `sponsor.ajay.app`, SponsorBlock's server: `GET /api/skipSegments/<prefix>` with the first 4 hex digits of the SHA-256 of the video's id, never the id; the categories and `skip` in the query; the app's user agent, no cookies, 8 s at most, 1 MB at most. The answer lists every video in that bucket, and the app keeps only this one's segments ([Skip Sponsored Segments](#skip-sponsored-segments)) | same; the answer is kept in memory only |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. It carries the Referer a browser would send (strict-origin-when-cross-origin) from the document that loaded the video, which is the video's frame when it sits in one: that document's full address for its own origin, its origin alone (scheme, host, port) for any other origin, another site included, and nothing for http from an https page. The tab's cookies for that URL go only when the video, its frame and the page are one site, and not over http from an https page. The user agent is the page's own. Subtitle files follow the same rules from the video's frame. With Check Video Streams on (Settings > Advanced, the default), the browser fetches the video, every playlist, key and initialization section itself with the same headers, and a playlist may name only http(s) addresses; plain http in an https playlist is upgraded to https (refused when its host is an IP address), so nothing of an https stream goes over http; the stream's segments are fetched by AVPlayer with the same headers. When such a video fails and nothing else recovers it, the player tries once more without the check, by itself (since 2026-12-13; before, you pressed Play Without Checking): AVPlayer fetches everything as with the setting off, plain http from an https playlist included, with the same Referer and the cookies that are not Secure; it does not do this once the browser refused part of the stream. After an expired address the player may reload the page you are on, under the player, to take the video's new address from it. The video's first 1 KB is read once to tell a playlist from a file. With it off, AVPlayer fetches everything, and an address whose path names no media type is read once first (its first 1 KB, same headers), to tell an HLS playlist served as text from a file. Before playing, the browser asks for the video's first byte once, with the same headers, to see whether the address redirects to another host; no media request carries an `Origin`, and after a redirect to another host none carries the Referer or the first host's cookies (the subtitle and 1 KB requests on every hop) | same, with the private tab's in-memory cookies; nothing reaches disk |
 
 Because the update check runs at every return to the front, GitHub can
@@ -63,6 +64,22 @@ does for uBlock's lists. The request names no page, tab or profile.
 Nothing asks a service about the addresses you open; that is why the app
 has no Safe Browsing lookup
 ([comparison](research/2026-12-17-malware-phishing-lists.md#privacy)).
+
+### Skip Sponsored Segments
+
+Skip Sponsored Segments is on by default, as the owner prefers friendly
+defaults, because the lookup does not name the video. The server gets four
+hex digits of the video id's SHA-256, a bucket shared with about one video
+in 65,536, and answers with every video in it; the app picks its own
+video from the answer. What SponsorBlock still learns is the TV's IP
+address, that this TV opened a YouTube video in the native player at that
+time, and the bucket. The request carries no cookie, page, tab or profile,
+and private tabs send the same request, so the server cannot tell them
+apart. The answer is kept in memory for the run and nothing is written. A
+page's own player, and every page that is not a YouTube video page, send
+nothing. Turning the switch off stops the request; the data comes from
+SponsorBlock's community under CC BY-NC-SA 4.0 (Settings credits it under
+the switch).
 
 ### Send Feedback
 

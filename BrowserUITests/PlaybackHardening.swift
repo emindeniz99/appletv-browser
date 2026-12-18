@@ -543,6 +543,56 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(playlist["session"], "", "AVFoundation loaded the subtitle playlist itself: \(playlist)")
     }
 
+    /// A stream laid out as a DASH on-demand packager stores it, one fMP4 file per track whose
+    /// segments are byte ranges (`#EXT-X-BYTERANGE`, `#EXT-X-MAP` with `BYTERANGE`), plays
+    /// through the loader with every range intact. AVFoundation takes a segment from the loader
+    /// only as a redirect; if the redirect lost the segment's range, AVFoundation would fetch the
+    /// whole file for each segment, and a DASH-to-HLS converter could not name segments as ranges
+    /// of one file (docs/research/2026-12-18-videos-the-native-player-cannot-take.md).
+    @MainActor
+    func testByteRangeSegmentsKeepTheirRangesThroughTheRedirect() throws {
+        var maps: [String: String] = [:]
+        var segments: [String: [String]] = [:]
+        for (track, file) in [("v", "/schemes/br/v.mp4"), ("a", "/schemes/br/a.mp4")] {
+            let url = try XCTUnwrap(URL(string: server + "/schemes/br/\(track).m3u8"))
+            let playlist = try String(contentsOf: url, encoding: .utf8)
+            maps[file] = Self.rangeHeader(playlist.firstMatch(of: /BYTERANGE="(\d+)@(\d+)"/)?.output)
+            segments[file] = playlist.matches(of: /#EXT-X-BYTERANGE:(\d+)@(\d+)/).map { Self.rangeHeader($0.output) }
+            XCTAssertGreaterThan(segments[file]?.count ?? 0, 1, "\(track).m3u8 has no byte-range segments: \(playlist)")
+        }
+        let app = launch(page: "/playlist-schemes?kind=byterange")
+        resetState()
+        openNativePlayer(app)
+        // AVFoundation's own requests carry its session header; the loader's do not.
+        let seen = try waitForMedia(timeout: 30) { requests in
+            segments.allSatisfy { file, ranges in
+                ranges.allSatisfy { range in
+                    requests.contains { $0["path"] == file && $0["range"] == range && $0["session"] != "" }
+                }
+            }
+        }
+        Thread.sleep(forTimeInterval: 4)
+        pressMenu(app, until: [Self.surface])
+        for (file, map) in maps {
+            XCTAssertTrue(
+                seen.contains { $0["path"] == file && $0["range"] == map && $0["session"] == "" },
+                "the loader did not fetch \(file)'s initialization range \(map): \(seen)")
+        }
+        let whole = seen.filter { request in
+            let path = request["path"] ?? ""
+            return path.hasPrefix("/schemes/br/") && path.hasSuffix(".mp4") && request["range"] == ""
+        }
+        XCTAssertEqual(whole, [], "a segment was fetched without its range")
+        let back = waitForReport("playlist-schemes") { (Double($0["t"] ?? "") ?? 0) >= 2 }
+        XCTAssertNotNil(back, "the byte-range stream did not play: \(state()?["playlist-schemes"] ?? "nothing")")
+    }
+
+    /// `bytes=<first>-<last>` for an HLS byte range's length and offset.
+    private static func rangeHeader(_ match: (Substring, Substring, Substring)?) -> String {
+        guard let match, let length = Int(match.1), let offset = Int(match.2) else { return "" }
+        return "bytes=\(offset)-\(offset + length - 1)"
+    }
+
     /// A live playlist grows: the player loads it again and again, each time through the browser,
     /// and moves on to newer segments.
     @MainActor
@@ -909,6 +959,71 @@ nonisolated final class PlaybackHardening: XCTestCase {
             back,
             "\(page) did not play past \(seconds) s: \(state()?["faults"] ?? "nothing"), \(state()?["media"] ?? "")")
         return container
+    }
+
+    // MARK: Skip Sponsored Segments (test page 57)
+
+    /// A sponsor read the SponsorBlock community marked is skipped in the native player, the
+    /// lookup sends only the hash prefix (never the video's id), and the notice's Undo plays the
+    /// read: a viewer who wanted it must get it back with one press. The stub marks 8 s to 16 s.
+    @MainActor
+    func testSponsorSegmentIsSkippedAndCanBeUndone() throws {
+        let app = launch(page: "/sponsorblock?v=dQw4w9WgXcQ", arguments: ["-WBTestSponsorBlock", server])
+        resetState()
+        let container = clearAppLog()
+        openNativePlayer(app)
+        let skipped = "SponsorBlock: skipped sponsor from 8 s to 16 s"
+        var text = waitForAppLog(container, containing: skipped, timeout: 20)
+        XCTAssertTrue(text.contains(skipped), "the sponsor read was not skipped")
+        let asked = (state()?["sponsorblock"] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }
+        XCTAssertEqual(asked.map { $0["path"] ?? "" }, ["/api/skipSegments/5f6b"], "not one lookup by the prefix")
+        XCTAssertFalse(
+            asked.contains {
+                ($0["query"] ?? "").contains("dQw4w9WgXcQ") || ($0["path"] ?? "").contains("dQw4w9WgXcQ")
+            },
+            "the video's id reached the server")
+        // AVKit cuts a long action title, so the kind skipped is named in the badge, not in Undo Skip.
+        let badge = app.staticTexts["player.skipBadge"]
+        XCTAssertTrue(badge.waitForExistence(timeout: 3), "no badge names what was skipped")
+        XCTAssertEqual(badge.label, "Skipped: Sponsor")
+        // Undo Skip is the player's contextual action, which takes focus as it shows (seen in a
+        // screenshot; XCUI does not list AVKit's contextual actions), so Select chooses it.
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        text = waitForAppLog(container, containing: "SponsorBlock: undone, back to 8 s", timeout: 5)
+        XCTAssertTrue(text.contains("SponsorBlock: undone, back to 8 s"), "Undo did not play the read")
+        XCTAssertFalse(badge.exists, "the badge outlived Undo Skip")
+        // Played again from 8 s, the read is not skipped a second time.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertEqual(appLog(container).components(separatedBy: "SponsorBlock: skipped").count - 1, 1)
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// With Skip Sponsored Segments off nothing is asked and nothing skipped: the switch is the
+    /// viewer's way to keep every request to a third party away.
+    @MainActor
+    func testSponsorSegmentsOffAsksNothing() throws {
+        let app = launch(
+            page: "/sponsorblock?v=dQw4w9WgXcQ",
+            arguments: ["-WBTestSponsorBlock", server, "-settings.sponsorBlock", "NO"])
+        resetState()
+        let container = clearAppLog()
+        openNativePlayer(app)
+        let text = waitForAppLog(container, containing: "SponsorBlock: skipped", timeout: 15)
+        XCTAssertFalse(text.contains("SponsorBlock: skipped"), "a segment was skipped with the switch off")
+        XCTAssertNil(state()?["sponsorblock"], "the switch was off, yet SponsorBlock was asked")
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// The app's log once it holds `text`, or after `timeout`.
+    private func waitForAppLog(_ container: URL?, containing text: String, timeout: TimeInterval) -> String {
+        let deadline = Date().addingTimeInterval(timeout)
+        var log = ""
+        repeat {
+            Thread.sleep(forTimeInterval: 0.5)
+            log = logFiles(container).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
+        } while !log.contains(text) && Date() < deadline
+        return log
     }
 
     // MARK: The app's diagnostics log, as ClosedPagesTests reads it

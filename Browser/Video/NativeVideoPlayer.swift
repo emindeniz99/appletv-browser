@@ -206,6 +206,15 @@ final class NativeVideoPlayer: NSObject {
     /// Called every 10 s of playback with the position to keep (`PlaybackResume.Checkpoints`) and
     /// the duration when known, so a crash or a kill of the app does not lose it.
     var onCheckpoint: ((Double, Double?) -> Void)?
+    /// Skip Sponsored Segments: which marked segment to skip as the time moves. It sees the time
+    /// from the start, so segments that arrive late (`skipSponsorSegments`) are judged by how
+    /// playback reached them.
+    private var sponsorSkipper = SponsorSkipper()
+    /// Takes the skip notice down after `undoDuration`.
+    private var sponsorNoticeTask: Task<Void, Never>?
+    /// What the last skip left out ("Skipped: Sponsor"), shown with the notice: AVKit's contextual
+    /// action fits about 210 points of title and cuts the rest, so the action says only Undo Skip.
+    private let skipBadge = PaddedLabel()
     private var checkpoints = PlaybackResume.Checkpoints()
     /// A failure waiting for the player to be on screen (`PlaybackFailure.Pending`).
     private var failures = PlaybackFailure.Pending()
@@ -307,6 +316,7 @@ final class NativeVideoPlayer: NSObject {
         controller.delegate = self
         installSubtitleView()
         installSpeedHold()
+        installSkipBadge()
         // A file sent from the phone for this video was chosen for it: it wins over the page's.
         selectSubtitles(source.subtitleFile != nil ? subtitles.count - 1 : source.initialSubtitles)
         startedSubtitles = selectedSubtitles
@@ -1034,6 +1044,84 @@ final class NativeVideoPlayer: NSObject {
         }
     }
 
+    // MARK: Skip Sponsored Segments
+
+    /// How long the skip notice, with its Undo, stays on screen.
+    private static let undoDuration: Duration = .seconds(8)
+
+    /// SponsorBlock's segments for this video arrived: those of `categories` are skipped from
+    /// now on (`SponsorSkipper`).
+    func skipSponsorSegments(_ segments: [SponsorSegment], categories: Set<SponsorCategory>) {
+        sponsorSkipper.set(segments: segments, categories: categories)
+        Diagnostics.log(
+            .video, "SponsorBlock: \(sponsorSkipper.segments.count) of \(segments.count) segment(s) to skip")
+    }
+
+    private func skipSponsorSegment(at time: Double) {
+        guard let skip = sponsorSkipper.observe(time: time, wall: CACurrentMediaTime(), rate: Double(player.rate))
+        else { return }
+        Diagnostics.log(
+            .video,
+            "SponsorBlock: skipped \(skip.segment.category.rawValue) from \(Int(time)) s to \(Int(skip.to.rounded())) s"
+        )
+        player.seek(
+            to: CMTime(seconds: skip.to, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        offerUndo(of: skip.segment)
+    }
+
+    /// The notice of a skip, as the system's contextual action (the "Skip Intro" control): it
+    /// names what was skipped, and choosing it goes back to the segment's start and plays it.
+    private func offerUndo(of segment: SponsorSegment) {
+        let undo = UIAction(
+            title: String(
+                localized: "Undo Skip",
+                comment: "Native player: the button after a SponsorBlock skip; choosing it plays the part skipped"),
+            image: UIImage(systemName: "arrow.uturn.backward")
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.controller.contextualActions = []
+            self.skipBadge.isHidden = true
+            let start = self.sponsorSkipper.undo(segment)
+            Diagnostics.log(.video, "SponsorBlock: undone, back to \(Int(start)) s")
+            self.player.seek(
+                to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        controller.contextualActions = [undo]
+        sponsorNoticeTask?.cancel()
+        sponsorNoticeTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.undoDuration)
+            guard !Task.isCancelled, let self, self.controller.contextualActions.first === undo else { return }
+            self.controller.contextualActions = []
+            self.skipBadge.isHidden = true
+        }
+        skipBadge.text = String(
+            localized: "Skipped: \(segment.category.localizedName)",
+            comment: "Native player: what a SponsorBlock skip left out, shown beside Undo Skip")
+        skipBadge.isHidden = false
+    }
+
+    /// The badge that names what a skip left out, in the speed badge's place and style (top right,
+    /// on `badge-disc`). A speed hold takes the place: it hides this badge as it starts.
+    private func installSkipBadge() {
+        guard let overlay = controller.contentOverlayView else { return }
+        skipBadge.font = .preferredFont(forTextStyle: .headline)
+        skipBadge.adjustsFontForContentSizeCategory = true
+        skipBadge.textColor = UIColor(Theme.color(.primary, in: .dark))
+        skipBadge.backgroundColor = Theme.uiColor(.badgeDisc)
+        skipBadge.layer.cornerCurve = .continuous
+        skipBadge.clipsToBounds = true
+        skipBadge.isHidden = true
+        // Agent access and the UI tests find the badge by this; XCUI does not list AVKit's
+        // contextual actions.
+        skipBadge.accessibilityIdentifier = "player.skipBadge"
+        skipBadge.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(skipBadge)
+        NSLayoutConstraint.activate([
+            skipBadge.topAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.topAnchor, constant: 20),
+            skipBadge.trailingAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+        ])
+    }
+
     /// The item's duration, nil while unknown and for a live stream.
     private var knownDuration: Double? {
         player.currentItem?.duration.seconds.nonZeroFinite
@@ -1264,6 +1352,7 @@ extension NativeVideoPlayer {
             let canPlayFast = player.currentItem?.canPlayFastForward ?? false
             guard let rate = heldSpeed.began(rate: player.rate, canPlayFast: canPlayFast) else { return }
             player.rate = rate
+            skipBadge.isHidden = true
             speedBadge.isHidden = false
             Diagnostics.log(.video, "Native player: \(PlaybackSpeed.name(of: rate)) while Select is held")
         case .ended, .cancelled, .failed:
@@ -1299,6 +1388,7 @@ extension NativeVideoPlayer {
     /// finished video again, say), which shows AVKit's short progress bar without a report.
     private func playbackTimeChanged(to time: Double) {
         if let itemStart, time.isFinite, time >= itemStart - 1 { self.itemStart = nil }
+        skipSponsorSegment(at: time)
         showSubtitles(at: time)
         if let position = checkpoints.position(
             at: CACurrentMediaTime(), time: time, duration: knownDuration, isPlaying: player.rate != 0)

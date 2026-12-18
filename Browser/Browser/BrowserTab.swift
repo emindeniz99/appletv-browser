@@ -2219,9 +2219,19 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     func webView(_ webView: BrowserWebView, willShowMainFrameAnswer response: URLResponse) {
+        let status = (response as? HTTPURLResponse)?.statusCode
         errorAnswer = HTTPErrorPage(
-            status: (response as? HTTPURLResponse)?.statusCode, expectedLength: response.expectedContentLength,
-            isMainFrame: true)
+            status: status, expectedLength: response.expectedContentLength, isMainFrame: true)
+        // The next document's zoom goes on with its answer, before WebKit starts on it. Set at the
+        // commit, it reached the web process after the document had begun, so a page of a site
+        // zoomed otherwise than the page before it read the old width as it was parsed
+        // (docs/bugs/2026-12-18-cross-site-navigation-parsed-at-old-zoom.md). Earlier, at the
+        // navigation's start, the page on screen would reflow while the next one downloads. 204 and
+        // 205 leave the page where it is; a load that ends before its commit puts the zoom back
+        // (`didFailLoad`).
+        if webView.zoomStyle == .reflow, status != 204, status != 205 {
+            webView.viewScale = ZoomSteps.clamped(settings.zoom(for: response.url, isPrivate: isPrivate))
+        }
         textViewerKind = TextViewer.kind(mimeType: response.mimeType, url: response.url, isMainFrame: true)
     }
 
@@ -2332,6 +2342,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     func webView(_ webView: BrowserWebView, didFailLoad error: any Error) {
+        // A load that took the next page's zoom with its answer and never committed: the page on
+        // screen gets its own back. After a commit `zoom` is already the page's.
+        if webView.zoomStyle == .reflow { webView.viewScale = zoom }
         redirectGuard.loadEnded()
         popupGuard.loadEnded()
         syncFromEngine()
@@ -2912,9 +2925,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         stoppedRedirect = nil
         blockReports.reset()
         thirdPartyBlocked = ThirdPartyBlockedLoads()
-        // Reflow zoom goes on before the new document's first layout, so a page of a zoomed site
-        // never lays out at the old site's width first (CSS zoom waits for the load as before).
-        // Reader belonged to the old document.
+        // Reflow zoom went on with the document's answer (`willShowMainFrameAnswer`); a page with
+        // no answer of its own (from the back-forward cache, a data: address) gets it here. CSS
+        // zoom waits for the load as before. Reader belonged to the old document.
         if isReaderActive {
             isReaderActive = false
             suspendMedia(false, for: .reader)

@@ -238,6 +238,11 @@ enum TestMode {
     /// `-WBTestAppOpener YES`: a fake stands in for opening another app (`AppOpener`).
     static let fakeAppOpener = LaunchArguments.current.bool("WBTestAppOpener")
 
+    /// `-WBTestSponsorBlock <address>`: Skip Sponsored Segments asks this server (the test
+    /// server's stub API) instead of SponsorBlock's, and a page on its host and port with
+    /// `?v=<id>` counts as a YouTube video page (`SponsorBlockLookup`).
+    static let sponsorBlockServer = LaunchArguments.current.string("WBTestSponsorBlock")
+
     /// `-WBScriptMediaPause YES`: media pauses with a script even on a WebKit that can suspend it
     /// (`BrowserTab.suspendMedia`, `BrowserWebView.pauseAllMedia`), for testing that path.
     static let scriptMediaPause = LaunchArguments.current.bool("WBScriptMediaPause")

@@ -5727,6 +5727,17 @@ final class BrowserViewController: UIViewController {
             }
         }
         player.onOpenInInfuse = { [weak self] link in self?.openInInfuse(link) }
+        // Skip Sponsored Segments: a YouTube video's marked parts, asked for by a hash prefix of its
+        // id (`SponsorBlock`). A stream the viewer chose may be another video, so it asks nothing.
+        if profileSettings.sponsorBlock, !profileSettings.sponsorBlockCategories.isEmpty, chosen == nil,
+            let videoID = SponsorBlockLookup.videoID(onPage: pageURL)
+        {
+            let categories = profileSettings.sponsorBlockCategories
+            Task { [weak player] in
+                guard let segments = await SponsorBlockLookup.segments(for: videoID), let player else { return }
+                player.skipSponsorSegments(segments, categories: categories)
+            }
+        }
         // Video Streams (C20) in the transport bar, when the page loaded another stream to pick.
         if StreamChooser.offers(tab.streams, playing: url) {
             player.onChooseStream = { [weak self, weak tab] in

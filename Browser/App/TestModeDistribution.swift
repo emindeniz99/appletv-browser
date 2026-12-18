@@ -51,6 +51,7 @@ enum TestMode {
     static let advancedRules: [String] = []
     static let openURL: URL? = nil
     static let fakeAppOpener = false
+    static let sponsorBlockServer: String? = nil
     static let scriptMediaPause = false
     static let scaleZoom = false
     static let pageProbe: String? = nil
