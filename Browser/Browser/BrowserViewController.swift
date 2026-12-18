@@ -2458,7 +2458,8 @@ final class BrowserViewController: UIViewController {
 
     /// Whether the ring's drawn label is still where the reading saw it: same page, scroll and zoom.
     private func drawnFocusHolds(_ tab: BrowserTab, webView: BrowserWebView) -> Bool {
-        guard let focus = visionFocus, focus.tab === tab, focus.url == tab.url, let reading = visionReading else {
+        guard let focus = visionFocus, focus.tab === tab, Self.samePage(focus.url, tab.url), let reading = visionReading
+        else {
             return false
         }
         return reading.shows(
@@ -2821,7 +2822,8 @@ final class BrowserViewController: UIViewController {
     /// Whether the ring's page is still the one shown: the same address, the fragment aside
     /// (`PopupGuard.sameAddress`). YouTube's search box adds #searching, and a page that writes its
     /// reading place into the fragment does so every few seconds; each took the ring away
-    /// (2026-12-17). A new path or query is another page, `pushState` included.
+    /// (2026-12-17). A new path or query is another page, `pushState` included. A Text in Pictures
+    /// reading follows the same rule (`VisionText.Reading.shows`).
     private static func samePage(_ a: URL?, _ b: URL?) -> Bool {
         a == b || PopupGuard.sameAddress(a, b)
     }

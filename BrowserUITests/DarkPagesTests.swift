@@ -37,7 +37,9 @@ nonisolated final class DarkPagesTests: XCTestCase {
         XCTAssertLessThan(screen.brightness(Spot.background), 0.25, "the page's background is not dark")
         XCTAssertGreaterThan(screen.brightness(Spot.text), 0.6, "text in the default colour is not light")
         XCTAssertGreaterThan(screen.brightness(Spot.ink), 0.6, "the black box is not light")
-        for (name, spot) in [("picture", Spot.photo), ("shadow root's", Spot.shadowPhoto), ("shorthand's", Spot.shorthandPhoto)] {
+        for (name, spot) in [
+            ("picture", Spot.photo), ("shadow root's", Spot.shadowPhoto), ("shorthand's", Spot.shorthandPhoto),
+        ] {
             XCTAssertTrue(screen.isPaleYellow(spot), "the \(name) picture changed: \(screen.colour(spot))")
         }
     }
@@ -52,7 +54,9 @@ nonisolated final class DarkPagesTests: XCTestCase {
         XCTAssertGreaterThan(screen.brightness(Spot.text), 0.6, "text in the default colour is not light")
         XCTAssertGreaterThan(screen.brightness(Spot.ink), 0.6, "the black box is not light")
         // Inverted twice, a picture comes back close to its colours, not exactly.
-        for (name, spot) in [("picture", Spot.photo), ("shadow root's", Spot.shadowPhoto), ("shorthand's", Spot.shorthandPhoto)] {
+        for (name, spot) in [
+            ("picture", Spot.photo), ("shadow root's", Spot.shadowPhoto), ("shorthand's", Spot.shorthandPhoto),
+        ] {
             let c = screen.colour(spot)
             XCTAssertTrue(screen.brightness(spot) > 0.7 && c.red > c.blue, "the \(name) picture is a negative: \(c)")
         }
@@ -126,7 +130,10 @@ nonisolated final class DarkPagesTests: XCTestCase {
     private func launch(page: String, _ extra: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBAppearance", "dark", "-WBOpenURL", server + page]
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBAppearance", "dark", "-WBOpenURL",
+                server + page,
+            ]
             + extra
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

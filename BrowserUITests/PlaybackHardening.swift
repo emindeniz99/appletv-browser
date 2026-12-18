@@ -1557,7 +1557,8 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCUIRemote.shared.press(.select)
         let film = streamRow(app, "1:30:")
         XCTAssertTrue(
-            film.waitForExistence(timeout: 8), "Video Streams over the player does not list the film: \(sheetRows(app))")
+            film.waitForExistence(timeout: 8), "Video Streams over the player does not list the film: \(sheetRows(app))"
+        )
         let ad = streamRow(app, "0:30")
         XCTAssertTrue(ad.exists, "the ad playing now is not listed")
         XCTAssertTrue(ad.label.hasSuffix("Playing now"), "the ad's row does not say it plays now: \(ad.label)")

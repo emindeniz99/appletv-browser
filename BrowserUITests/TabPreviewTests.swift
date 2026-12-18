@@ -90,7 +90,8 @@ extension ProfileTests {
     @MainActor
     private func launchRestoring(profile: String?, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "YES"] + arguments
+        app.launchArguments =
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "YES"] + arguments
         if let profile { app.launchArguments += ["-WBProfile", profile] }
         app.launch()
         return app

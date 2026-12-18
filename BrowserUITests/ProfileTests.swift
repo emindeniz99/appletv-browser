@@ -549,7 +549,8 @@ nonisolated final class ProfileTests: XCTestCase {
     @discardableResult
     func launch(profile: String?, page: String? = nil, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + arguments
+        app.launchArguments =
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + arguments
         if let profile { app.launchArguments += ["-WBProfile", profile] }
         if let page {
             clearReport()

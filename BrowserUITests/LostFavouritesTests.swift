@@ -75,7 +75,8 @@ nonisolated final class LostFavouritesTests: XCTestCase {
             empty
                 || !app.buttons.matching(
                     NSPredicate(
-                        format: "label CONTAINS %@ AND label CONTAINS '127.0.0.1' AND NOT (identifier BEGINSWITH 'sidebar.')",
+                        format:
+                            "label CONTAINS %@ AND label CONTAINS '127.0.0.1' AND NOT (identifier BEGINSWITH 'sidebar.')",
                         "Hop \($0)")
                 ).firstMatch.exists
         }

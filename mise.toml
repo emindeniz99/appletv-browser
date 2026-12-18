@@ -61,7 +61,7 @@ depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "li
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
-run = "xcrun swift-format lint --strict --recursive Browser TopShelf Packages scripts"
+run = "xcrun swift-format lint --strict --recursive Browser BrowserUITests TopShelf Packages scripts"
 
 [tasks."lint:pending-page"]
 description = "A site's choice read for the tab's address, which names a load the page may have started while it stays on screen, only where pending-page.allow says why (scripts/lint/pending-page.py)"

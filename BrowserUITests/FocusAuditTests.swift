@@ -36,7 +36,8 @@ nonisolated final class FocusAuditTests: XCTestCase {
         let app = XCUIApplication()
         let surface = smartFocus ? [] : ["-settings.pointerMode", "pointer"]
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + surface + PhoneClient.portArguments
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + surface
+            + PhoneClient.portArguments
             + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         app.launchEnvironment = Monkey.appEnvironment()

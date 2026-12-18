@@ -166,7 +166,8 @@ nonisolated final class SidebarTests: XCTestCase {
             XCUIRemote.shared.press(.left)
             Thread.sleep(forTimeInterval: 1)
         }
-        let landed = expectLanded(app, levelWith: highlight.midY, within: nil, "the sidebar after Left at the leading edge")
+        let landed = expectLanded(
+            app, levelWith: highlight.midY, within: nil, "the sidebar after Left at the leading edge")
         let current = app.buttons.matching(identifier: "sidebar.tab")
             .matching(NSPredicate(format: "selected == true")).firstMatch.frame
         XCTAssertNotEqual(landed.midY, current.midY, "the test needs the current tab's row elsewhere: \(current)")
@@ -183,7 +184,8 @@ nonisolated final class SidebarTests: XCTestCase {
         let app = launch(tabs: 5)
         let tile = app.descendants(matching: .any)["start.first"].firstMatch.frame
         XCUIRemote.shared.press(.left)
-        let landed = expectLanded(app, levelWith: tile.midY, within: 40, "the sidebar after Left from the start page's first item")
+        let landed = expectLanded(
+            app, levelWith: tile.midY, within: 40, "the sidebar after Left from the start page's first item")
         let current = app.buttons.matching(identifier: "sidebar.tab")
             .matching(NSPredicate(format: "selected == true")).firstMatch.frame
         XCTAssertNotEqual(landed.midY, current.midY, "the test needs the current tab's row elsewhere: \(current)")
@@ -237,7 +239,8 @@ nonisolated final class SidebarTests: XCTestCase {
         path = focusPath(app, "the profile row after Left from the toolbar on the start page") {
             $0.hasPrefix("sidebar.")
         }
-        XCTAssertEqual(path, ["sidebar.profile"], "Left from the start page's toolbar did not land on the top row alone")
+        XCTAssertEqual(
+            path, ["sidebar.profile"], "Left from the start page's toolbar did not land on the top row alone")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: "toolbar.sidebar", "the start page's Sidebar button after Back")
     }
@@ -356,13 +359,18 @@ nonisolated final class SidebarTests: XCTestCase {
         }
         _ = focusPath(app, "the sidebar after Left from a lower tile") { $0.hasPrefix("sidebar.") }
         XCUIRemote.shared.press(.right)
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["sidebar.newTab"])
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.buttons["sidebar.newTab"])
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Right did not close the sidebar")
         Thread.sleep(forTimeInterval: 1)
         let back = FocusLook.focused(app)
         XCTAssertNotEqual(back?.identifier, "start.first", "Right returned to the first tile")
-        XCTAssertEqual(Double(back?.frame.midY ?? 0), Double(tile.midY), accuracy: 4, "Right did not return to the tile: \(String(describing: back?.frame)), not \(tile)")
-        XCTAssertEqual(Double(back?.frame.midX ?? 0), Double(tile.midX), accuracy: 4, "Right returned to another tile on the shelf")
+        XCTAssertEqual(
+            Double(back?.frame.midY ?? 0), Double(tile.midY), accuracy: 4,
+            "Right did not return to the tile: \(String(describing: back?.frame)), not \(tile)")
+        XCTAssertEqual(
+            Double(back?.frame.midX ?? 0), Double(tile.midX), accuracy: 4, "Right returned to another tile on the shelf"
+        )
 
         // Back returns there too.
         XCUIRemote.shared.press(.left)
@@ -373,7 +381,8 @@ nonisolated final class SidebarTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 5), .completed, "Back did not close the sidebar")
         Thread.sleep(forTimeInterval: 1)
         let afterBack = FocusLook.focused(app)?.frame ?? .zero
-        XCTAssertEqual(Double(afterBack.midY), Double(tile.midY), accuracy: 4, "Back did not return to the tile: \(afterBack)")
+        XCTAssertEqual(
+            Double(afterBack.midY), Double(tile.midY), accuracy: 4, "Back did not return to the tile: \(afterBack)")
     }
 
     /// Up from New Private Tab enters the switch on its selected segment, Private, as tvOS enters a
@@ -660,7 +669,9 @@ nonisolated final class SidebarTests: XCTestCase {
     {
         let app = XCUIApplication()
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO", "-WBTestSidebar", width]
+            TestLaunch.arguments + [
+                "-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO", "-WBTestSidebar", width,
+            ]
             + PhoneClient.portArguments + arguments + ["-WBOpenURL", server + page]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

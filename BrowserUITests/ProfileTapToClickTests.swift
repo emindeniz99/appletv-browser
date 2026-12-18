@@ -33,7 +33,8 @@ extension ProfileTests {
                 XCTAssertEqual(dots.value as? String, "1 of 4 digits entered", "a tap did not type the digit")
             } else {
                 XCTAssertEqual(error, "Tap to Click is off")
-                XCTAssertEqual(dots.value as? String, "0 of 4 digits entered", "a tap typed a digit with the setting off")
+                XCTAssertEqual(
+                    dots.value as? String, "0 of 4 digits entered", "a tap typed a digit with the setting off")
             }
             // Back takes the digit off, then cancels Set PIN.
             XCUIRemote.shared.press(.menu)
@@ -56,7 +57,8 @@ extension ProfileTests {
         let setPattern = NSPredicate(format: "hasFocus == true AND label == 'Set Pattern'")
         XCTAssertTrue(pressDown(app, until: setPattern, presses: 30), "Edit Profile has no Set Pattern")
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.buttons["profiles.pattern.length.4"].waitForExistence(timeout: 5), "Set Pattern asked no length")
+        XCTAssertTrue(
+            app.buttons["profiles.pattern.length.4"].waitForExistence(timeout: 5), "Set Pattern asked no length")
         focusInDialog(app, "profiles.pattern.length.4")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.descendants(matching: .any)["pattern.area"].waitForExistence(timeout: 5), "no pattern pad")

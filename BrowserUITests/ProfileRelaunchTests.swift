@@ -40,7 +40,8 @@ extension ProfileTests {
         // Past Lock After: the picker, on the profile's own card, and the PIN opens it.
         Thread.sleep(forTimeInterval: 4)
         app = launch(profile: nil, arguments: ["-WBProfileLockSeconds", "2"])
-        expectFocus(app, on: "profiles.card.\(Self.beta)", "the picker past Lock After, on the profile's card", timeout: 10)
+        expectFocus(
+            app, on: "profiles.card.\(Self.beta)", "the picker past Lock After, on the profile's card", timeout: 10)
         XCUIRemote.shared.press(.select)
         typePIN(app, "1357")
         expectFocus(app, on: "start.first", "the start page after the PIN", timeout: 10)
@@ -76,7 +77,9 @@ extension ProfileTests {
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 2)
         app.activate()
-        expectFocus(app, on: "profiles.card.\(Self.beta)", "the locked picker after a sleep, on the profile's card", timeout: 10)
+        expectFocus(
+            app, on: "profiles.card.\(Self.beta)", "the locked picker after a sleep, on the profile's card", timeout: 10
+        )
         XCUIRemote.shared.press(.select)
         typePIN(app, "1357")
         expectFocus(app, on: "start.first", "the start page after the PIN", timeout: 10)

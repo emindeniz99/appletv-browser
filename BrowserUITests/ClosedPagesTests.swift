@@ -283,7 +283,8 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         let titled = waitFor(seconds: 10) {
             self.nowPlaying().contains { $0["title"] as? String == "Secret Song" }
         }
-        XCTAssertTrue(titled, "Now Playing never showed the page's title: the check cannot tell a cleared title from none")
+        XCTAssertTrue(
+            titled, "Now Playing never showed the page's title: the check cannot tell a cleared title from none")
 
         XCUIRemote.shared.press(.home)
         try await Task.sleep(for: .seconds(4))
@@ -444,7 +445,8 @@ nonisolated final class ClosedPagesTests: XCTestCase {
             return
         }
         let found = logText(in: container).split(separator: "\n").last { $0.contains(prefix) } ?? ""
-        XCTAssertTrue(found.contains(prefix + "0 of "), "a closed page's web view is still in memory: \(found)", line: line)
+        XCTAssertTrue(
+            found.contains(prefix + "0 of "), "a closed page's web view is still in memory: \(found)", line: line)
     }
 
     /// Up to `seconds` for `check` to hold, asked every half second.
@@ -488,8 +490,9 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     nonisolated func files(in container: URL, changedSince start: Date, before end: Date) -> [String] {
         let root = container.standardizedFileURL.path + "/"
         return files(in: container).compactMap { file in
-            guard let changed = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate, changed >= start, changed < end
+            guard
+                let changed = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
+                    .contentModificationDate, changed >= start, changed < end
             else { return nil }
             return file.standardizedFileURL.path.replacingOccurrences(of: root, with: "")
         }
@@ -509,9 +512,10 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     func waitForStillPreferences(in container: URL) {
         let folder = container.appending(path: "Library/Preferences")
         _ = waitFor(seconds: 15) {
-            let newest = self.files(in: folder).compactMap {
-                (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            }.max() ?? .distantPast
+            let newest =
+                self.files(in: folder).compactMap {
+                    (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                }.max() ?? .distantPast
             return Date().timeIntervalSince(newest) > 3
         }
     }

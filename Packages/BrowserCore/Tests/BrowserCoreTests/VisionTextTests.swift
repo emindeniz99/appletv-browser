@@ -70,6 +70,12 @@ import Testing
         #expect(!reading.holds(tab: tab, url: url, offset: CGPoint(x: 0, y: 300), zoom: 1.75, time: 105), "zoomed")
         #expect(!reading.holds(tab: UUID(), url: url, offset: CGPoint(x: 0, y: 300), zoom: 1.5, time: 105))
         #expect(!reading.holds(tab: tab, url: nil, offset: CGPoint(x: 0, y: 300), zoom: 1.5, time: 105))
+        // A page that writes its place into the fragment is still the page that was read; a new
+        // path or query is another page.
+        let fragment = URL(string: "https://example.com/game#level-2")
+        #expect(reading.holds(tab: tab, url: fragment, offset: CGPoint(x: 0, y: 300), zoom: 1.5, time: 105))
+        let query = URL(string: "https://example.com/game?level=2")
+        #expect(!reading.holds(tab: tab, url: query, offset: CGPoint(x: 0, y: 300), zoom: 1.5, time: 105), "query")
         #expect(!reading.holds(tab: tab, url: url, offset: CGPoint(x: 0, y: 300), zoom: 1.5, time: 111), "too old")
         // After a click the next move reads again, while the highlight still clicks where it is.
         reading.expire()

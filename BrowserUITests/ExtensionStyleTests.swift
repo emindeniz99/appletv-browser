@@ -70,7 +70,8 @@ nonisolated final class ExtensionStyleTests: XCTestCase {
         XCTAssertEqual(inserted["all-frames"], Colour.allFrames, "insertCSS into every frame, top: \(inserted)")
         XCTAssertEqual(inserted["frame-all-frames"], Colour.allFrames, "insertCSS into every frame, frame: \(inserted)")
         XCTAssertEqual(inserted["content-css"], Colour.content, "a content script's CSS: \(inserted)")
-        XCTAssertEqual(inserted["frame-content-css"], Colour.content, "all_frames content CSS in the frame: \(inserted)")
+        XCTAssertEqual(
+            inserted["frame-content-css"], Colour.content, "all_frames content CSS in the frame: \(inserted)")
         XCTAssertEqual(inserted["commit-css"], Colour.commit, "the CSS that goes in at commit: \(inserted)")
         // …removeCSS takes out the sheet it names, and only that one…
         XCTAssertEqual(inserted["removed"], Colour.none, "removeCSS left its sheet: \(inserted)")

@@ -59,10 +59,11 @@ nonisolated final class TrustedClickTests: XCTestCase {
         XCTAssertNotNil(reports(reset: true), "No test server answers at \(server); start scripts/test-server.py")
         let app = XCUIApplication()
         // The page's button sits where the pointer starts; smart focus has its own tests.
-        app.launchArguments = TestLaunch.arguments + [
-            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer",
-            "-WBOpenURL", server + "/trusted-click?center=1&open=0",
-        ] + (trustedClicks.map { ["-settings.trustedClicks", $0 ? "YES" : "NO"] } ?? [])
+        app.launchArguments =
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer",
+                "-WBOpenURL", server + "/trusted-click?center=1&open=0",
+            ] + (trustedClicks.map { ["-settings.trustedClicks", $0 ? "YES" : "NO"] } ?? [])
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         let surface = app.descendants(matching: .any)["browser.surface"].firstMatch

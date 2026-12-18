@@ -960,7 +960,9 @@ nonisolated final class PageIsolationTests: XCTestCase {
         let app = XCUIApplication()
         let profile = extra.contains("-WBProfile") ? [] : ["-WBProfile", "default"]
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page] + profile
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page,
+            ] + profile
             + extra
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

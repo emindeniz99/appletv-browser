@@ -1475,7 +1475,8 @@ nonisolated final class FocusTransitions: XCTestCase {
             if paired == nil { try await Task.sleep(for: .milliseconds(500)) }
         }
         XCTAssertNotNil(paired, "no phone could pair with the code")
-        XCTAssertTrue(forgetAll.waitForExistence(timeout: 5), "a phone paired, and the open screen offers no Forget All")
+        XCTAssertTrue(
+            forgetAll.waitForExistence(timeout: 5), "a phone paired, and the open screen offers no Forget All")
 
         choose(app, "phoneRemote.forgetAll.destructive")
         let forget = app.alerts.buttons["Forget"].firstMatch
@@ -1485,7 +1486,8 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(gone("phoneRemote.forgetAll.destructive"), "Forget All stays with every phone forgotten")
         choose(app, "phoneRemote.done")
         XCTAssertTrue(
-            app.staticTexts["settings.noPairedPhones"].waitForExistence(timeout: 5), "Settings lists a phone after Forget All")
+            app.staticTexts["settings.noPairedPhones"].waitForExistence(timeout: 5),
+            "Settings lists a phone after Forget All")
         XCTAssertFalse(app.buttons["settings.forgetPairedPhones.destructive"].exists)
     }
 
@@ -1900,7 +1902,8 @@ nonisolated final class FocusTransitions: XCTestCase {
         // test of smart focus, the default since stage 6c, passes its own Pointer Mode.
         let surface = arguments.contains("-settings.pointerMode") ? [] : ["-settings.pointerMode", "pointer"]
         app.launchArguments =
-            TestLaunch.arguments + ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO"] + surface
+            TestLaunch.arguments + ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO"]
+            + surface
             + PhoneClient.portArguments + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""

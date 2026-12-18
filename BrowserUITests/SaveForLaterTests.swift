@@ -22,10 +22,11 @@ nonisolated final class SaveForLaterTests: XCTestCase {
     @MainActor
     func testSaveFromShareShowsOnTheShelfAndOpens() {
         let app = XCUIApplication()
-        app.launchArguments = TestLaunch.arguments + [
-            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", "5a5a5f01",
-            "-WBOpenURL", server + "/hop?p=later",
-        ]
+        app.launchArguments =
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", "5a5a5f01",
+                "-WBOpenURL", server + "/hop?p=later",
+            ]
         app.launch()
         XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Hop later", timeout: 20), "the page did not open")
 
@@ -38,12 +39,17 @@ nonisolated final class SaveForLaterTests: XCTestCase {
         ToolbarPath.raise(app)
         choose(app, "toolbar.newTab")
         let cell = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "(identifier == 'start.saved' OR identifier == 'start.first') AND label CONTAINS %@", "Hop later"))
+            .matching(
+                NSPredicate(
+                    format: "(identifier == 'start.saved' OR identifier == 'start.first') AND label CONTAINS %@",
+                    "Hop later")
+            )
             .firstMatch
         // The shelf sits under Favorites and Frequently Visited, and its grid makes its cells only
         // once it scrolls into view: Down until it does.
         XCTAssertTrue(
-            app.staticTexts["Save for Later"].waitForExistence(timeout: 5), "the start page has no Save for Later shelf")
+            app.staticTexts["Save for Later"].waitForExistence(timeout: 5), "the start page has no Save for Later shelf"
+        )
         for _ in 0..<6 where !cell.exists {
             XCUIRemote.shared.press(.down)
             Thread.sleep(forTimeInterval: 0.4)
@@ -51,7 +57,8 @@ nonisolated final class SaveForLaterTests: XCTestCase {
         XCTAssertTrue(cell.waitForExistence(timeout: 3), "the saved page is not on the start page's shelf")
         moveFocus(app, to: cell)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Hop later", timeout: 15), "the saved page did not open")
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "Hop later", timeout: 15), "the saved page did not open")
 
         // Opened from Save for Later, it is read: Share now offers to remove it, and a new tab's
         // shelf no longer lists it.
