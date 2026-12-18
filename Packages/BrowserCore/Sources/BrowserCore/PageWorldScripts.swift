@@ -31,8 +31,12 @@ public enum PageWorldScripts {
     /// navigation (`PageWorldNames`), and nothing the shim tells counts as an act of the user's
     /// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). Until 2026-12-01 the whole video
     /// bridge ran here. `webKitFullscreen` (the app's `-WBWebKitFullscreen` test mode) leaves the
-    /// video methods WebKit's.
-    public static func videoShim(channel: String, sessionChain: Bool, webKitFullscreen: Bool) -> String {
+    /// video methods WebKit's. The Gamepad API bridge (`PageFunctions.gamepadBridge`, C46) waits
+    /// here too, and replaces `getGamepads` at once only with `gamepads` (a game controller was in
+    /// use when the page started); otherwise only when the browser's world says one is now.
+    public static func videoShim(
+        channel: String, sessionChain: Bool, webKitFullscreen: Bool, gamepads: Bool = false
+    ) -> String {
         """
         (function(){
           'use strict';
@@ -86,6 +90,18 @@ public enum PageWorldScripts {
           if (\(sessionChain)) {
             (\(PageFunctions.mediaSessionChain))(window.MediaSession && MediaSession.prototype, window, tell, listen, later);
           }
+          // The Gamepad API bridge (C46): what the browser's world sends comes as the event's
+          // detail, a string.
+          var perf = window.performance, pnow = perf && perf.now, dnow = Date.now;
+          var padDetail = CE && describe(CE.prototype, 'detail');
+          (\(PageFunctions.gamepadBridge))(window.Navigator && Navigator.prototype, window, tell, function(kind, then) {
+            apply(add, window, [channel + kind, function(e) {
+              apply(stop, e, []);
+              return then(padDetail && padDetail.get ? apply(padDetail.get, e, []) : e.detail);
+            }, true]);
+          }, later, function() {
+            return typeof pnow === 'function' ? apply(pnow, perf, []) : apply(dnow, Date, []);
+          }, \(gamepads));
         })();
         """
     }

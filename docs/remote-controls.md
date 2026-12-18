@@ -242,6 +242,10 @@ GPL-3.0, idea only):
   Phone:395, Phone:513); the page's zoom and This Site's choices in the Page
   tab (PPage:55 to PPage:120); and the buttons and the screen list below.
   See [`remote.md`](remote.md).
+- **Game controller** (Xbox, DualSense, MFi): on a page, the sticks move the
+  pointer and scroll, and its buttons open tabs, history and zoom; A, B and
+  the d-pad are Select, Back and the arrows as tvOS makes them. See
+  [Game controllers](#game-controllers).
 
 ### The phone's buttons
 
@@ -441,6 +445,67 @@ and off ([`c06-magnifier.md`](roadmap/candidates/c06-magnifier.md)).
   Under VoiceOver the row is dimmed: the page is in smart focus and nobody
   aims the pointer.
 
+## Game controllers
+
+Built 2026-12-18 (candidates C2 and C46). A paired extended gamepad (Xbox,
+DualSense, MFi) drives a page; the Siri Remote, a micro gamepad, is left
+alone.
+
+| Input | On a page | Where it comes from |
+| --- | --- | --- |
+| Left stick | Moves the pointer: round dead zone 0.2, then squared, up to 1500 points a second at the default Pointer Speed. In smart focus it switches the page to the pointer, as the phone's touchpad does. In Keyboard mode it sends arrow keys, repeating as a held arrow does | The browser (`GamepadDriver`) |
+| Right stick | Scrolls the page under the pointer, up to 2400 points a second at the default Scroll Speed | The browser |
+| A | Select, with its hold (the link menu, Drag), its Enter in Keyboard mode and its reveal of a faded pointer | tvOS: a Select press |
+| B | Back | tvOS: a Menu press |
+| D-pad | The arrows, as the remote's | tvOS: arrow presses |
+| X | New tab | The browser; tvOS's Play/Pause copy of it is dropped |
+| Y | Tab History | The browser; tvOS's Play/Pause copy, if any, is dropped |
+| LB, RB | The previous or next tab of the same side (normal or private), round the end | The browser |
+| LT, RT | Zoom out, zoom in | The browser |
+| Menu, Options, Home | Left to tvOS | tvOS |
+
+- **Only on the page:** nothing presented over it, the toolbar down and
+  not focused, no sidebar. On every focus screen (menus, Settings, the
+  start page, the sidebar) tvOS's own handling stays: its A, B and d-pad
+  move focus as the remote's buttons do, and the sticks and other buttons
+  do nothing.
+- **tvOS's copies:** tvOS turns a controller's input into events sent
+  through the responder chain unless an app opts out
+  ([Apple's Game Controller programming guide](https://developer.apple.com/library/archive/documentation/ServicesDiscovery/Conceptual/GameControllerPG/ControllingInputontvOS/ControllingInputontvOS.html)),
+  and the HIG has A activate and B go back. An open-source tvOS browser
+  logged which: A as Select, B as Menu, the d-pad and the left stick as
+  arrows, X as Play/Pause ([shishiv30/tvOSBrowser](https://github.com/shishiv30/tvOSBrowser),
+  `docs/input-signals.md`; ideas only, it has no licence). Opting out
+  (`GCEventViewController`) takes the Siri Remote's presses from UIKit too,
+  so the browser keeps tvOS's copies and works with them. The browser
+  drops an arrow press while the left stick leans (0.3 s), unless the d-pad
+  is down, and a Play/Pause within 0.6 s of X or Y (`GamepadPresses`). A
+  remote's own presses outside those windows pass.
+- **Read each frame, no handlers:** the browser reads the controller's
+  state on the display link and sets no handler on it: WebKit sets its own
+  on the same buttons once a page uses the Gamepad API, and each would
+  replace the other's.
+- **A page's game owns the pad** while it polls `navigator.getGamepads()`:
+  two reads within a second, the last under a second ago
+  (`GamepadOwner`). Then the sticks leave the pointer still, X, Y, the
+  bumpers and the triggers do nothing, and tvOS's A, B and d-pad presses
+  made from the pad are dropped too, so B does not leave the game. The
+  Siri Remote still works. The ownership ends a second after the last read
+  and with the page. A toggle was the other option: it asks the viewer to
+  know which pages read the pad, and the polling says it already.
+- **What the page sees** (C46): WebKit on tvOS builds the Gamepad API but
+  gives a pad's input only to a web view whose content view is the first
+  responder ([`engine.md`, Gamepad API](engine.md#gamepad-api)), which this
+  app's never is. So the browser bridges it: `navigator.getGamepads()`
+  lists the pad in the W3C standard mapping, named `<vendor> Extended
+  Gamepad` as WebKit names it, after the first button press, with
+  `gamepadconnected` and `gamepaddisconnected` (`PageFunctions.gamepadBridge`).
+  The bridge comes in once the controller is used (a button down or a
+  stick pushed), not when it connects, and goes with it: a paired pad
+  nobody holds, and the controller the tvOS simulator reports with nothing
+  attached, change no page. A page that started earlier gets it in its
+  main frame when it is on screen, its other frames at their next load.
+
 ## Link actions
 
 Built 2026-11-16 (candidate C5). A held Select over a link opens a menu of
@@ -610,6 +675,16 @@ Read from their code or READMEs (2026-11-07); nothing was taken.
 | Eugene's AppleTVBrowser (README) | Double click toggles cursor and scroll | Press: quick menu. Double: side menu | Back; on a tab's first page offers to quit | Edge presses skip 10 s; swipe down shows -10, play, +10 |
 | HSBTVBrowser / Tanghulu (README) | Double click cycles Click, Scroll, Touch and Drag | Press: play or pause the page video. Double: advanced menu. Held: full screen. Its README notes tvOS takes the first press while a video plays | Back | Left and Right seek the page's video |
 | TV Bro, Android (`CursorDrawerDelegate.kt`, `ShortcutMgr.kt`) | A long OK press opens a cursor menu | Media keys go to the page | Back; held B on a game controller only | Every key can be bound as a short or a long press |
+
+For a game controller, Microsoft Edge on Xbox
+([its guide](https://www.microsoft.com/en-us/edge/learning-center/how-to-use-microsoft-edge-on-xbox),
+read through a search summary on 2026-12-18) moves a cursor with the left
+stick and scrolls with the right; B goes back, X opens a new tab, Y shows
+history, and the bumpers switch tabs. This app's mapping (C2) is the same,
+with the triggers for zoom. shishiv30/tvOSBrowser has a Game Mode that
+drops every press, the remote's too, while a page game plays; here only
+the pad's presses are dropped. Downloader and Sofa TV, also named in the
+C2 row, were not read.
 
 None of them maps a held Back on a TV remote to anything, which fits tvOS
 keeping it. Only TV Bro lets people bind keys themselves.

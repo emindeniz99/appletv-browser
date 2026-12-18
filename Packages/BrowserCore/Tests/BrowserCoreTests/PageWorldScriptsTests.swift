@@ -59,13 +59,20 @@ import Testing
         "XMLHttpRequest.prototype.response (get)": "the same, through `response`",
     ]
 
+    /// What the Gamepad API bridge replaces (`PageFunctions.gamepadBridge`), only once a game
+    /// controller is in use: a page in a tvOS where nobody used one finds `getGamepads` WebKit's own.
+    static let gamepadBridge: [String: String] = [
+        "Navigator.prototype.getGamepads":
+            "a paired controller reaches a page's game (C46); WebKit gives this app's pages none"
+    ]
+
     private static let channel = "wbtestchannel"
 
     /// Stand-ins for the WebKit surface the scripts touch, with the members tvOS 27 WebKit has, and
     /// a list of every function reachable the way `/browser-names` looks (each global's own
     /// properties and its prototype's, `window`'s, and the media session's).
     private static let standIns = """
-        var window = this;
+        var window = this, nativePads = [];
         (function() {
           var listeners = new WeakMap();
           function EventTarget() {}
@@ -111,9 +118,24 @@ import Testing
             ['fullscreenEnabled', 'webkitFullscreenEnabled', 'fullscreenElement', 'webkitFullscreenElement']);
           function MediaSession() { made.add(this); }
           define(MediaSession.prototype, ['setActionHandler', 'setPositionState']);
+          // WebKit's list holds what `nativePads` holds (empty, as in this app: docs/engine.md,
+          // Gamepad API).
+          function Navigator() { made.add(this); }
+          define(Navigator.prototype, [], ['userAgent']);
+          Navigator.prototype.getGamepads = function() { brand(this); return nativePads.slice(); };
+          function Gamepad() { throw new TypeError('Illegal constructor'); }
+          define(Gamepad.prototype, [], ['id', 'index', 'connected', 'timestamp', 'mapping', 'axes', 'buttons']);
+          function GamepadButton() { throw new TypeError('Illegal constructor'); }
+          define(GamepadButton.prototype, [], ['pressed', 'touched', 'value']);
+          function GamepadEvent(type) { Event.call(this, type); }
+          GamepadEvent.prototype = Object.create(Event.prototype);
+          define(GamepadEvent.prototype, [], ['gamepad']);
+          var nav = new Navigator();
+          nav.mediaSession = new MediaSession();
           var standIns = {EventTarget: EventTarget, Event: Event, CustomEvent: CustomEvent, DOMException: DOMException,
             Response: Response, XMLHttpRequest: XMLHttpRequest, Element: Element, HTMLVideoElement: HTMLVideoElement,
-            Document: Document, MediaSession: MediaSession, navigator: {mediaSession: new MediaSession()},
+            Document: Document, MediaSession: MediaSession, Navigator: Navigator, Gamepad: Gamepad,
+            GamepadButton: GamepadButton, GamepadEvent: GamepadEvent, navigator: nav,
             queueMicrotask: function(f) { Promise.resolve().then(f); }};
           if (typeof window.TextDecoder !== 'function') { standIns.TextDecoder = TextDecoder; }
           Object.keys(standIns).forEach(function(name) {
@@ -189,9 +211,15 @@ import Testing
         return (set(start), set(later))
     }
 
-    private static func shim(sessionChain: Bool = true, webKitFullscreen: Bool = false) -> String {
-        PageWorldScripts.videoShim(channel: channel, sessionChain: sessionChain, webKitFullscreen: webKitFullscreen)
+    private static func shim(sessionChain: Bool = true, webKitFullscreen: Bool = false, gamepads: Bool = false)
+        -> String
+    {
+        PageWorldScripts.videoShim(
+            channel: channel, sessionChain: sessionChain, webKitFullscreen: webKitFullscreen, gamepads: gamepads)
     }
+
+    /// The browser's world saying a controller was used after the page started.
+    private static let padHook = "EventTarget.prototype.dispatchEvent.call(window, new Event('\(channel)pad-hook'));"
 
     @Test("At document start the page-world scripts replace exactly the allowed built-ins, and add no name")
     func documentStart() throws {
@@ -221,6 +249,7 @@ import Testing
         let video = "EventTarget.prototype.dispatchEvent.call(window, new Event('\(Self.channel)subtitle-hook'));"
         let context = try started([Self.shim(), PageWorldScripts.iPhoneFullScreen])
         context.evaluateScript(video, withSourceURL: Self.scriptURL)
+        context.evaluateScript(Self.padHook, withSourceURL: Self.scriptURL)
         let script = """
             (function() {
               var found = replacedFunctions(before, snapshot()), toString = Function.prototype.toString, out = [];
@@ -242,7 +271,7 @@ import Testing
     @Test("No replacement shows its source: a page reads native code, as for any proxy of WebKit's")
     func noSource() throws {
         let view = try pageView()
-        #expect(view.count == Self.allowed.count + Self.readersWithAVideo.count)
+        #expect(view.count == Self.allowed.count + Self.readersWithAVideo.count + Self.gamepadBridge.count)
         let native = /^function [^(]*\(\) \{\s+\[native code\]\s+\}$/
         for line in view {
             let parts = line.components(separatedBy: " | ")
@@ -288,5 +317,118 @@ import Testing
         let found = try replaced(by: [Self.shim(), PageWorldScripts.iPhoneFullScreen], then: video)
         #expect(found.start.isDisjoint(with: Self.readersWithAVideo.keys), "the readers were replaced before a video")
         #expect(found.later == Set(Self.allowed.keys).union(Self.readersWithAVideo.keys))
+    }
+
+    // MARK: The Gamepad API bridge (C46)
+
+    @Test("A controller connected at the start replaces getGamepads at once, and nothing else")
+    func gamepadAtStart() throws {
+        let found = try replaced(by: [Self.shim(gamepads: true), PageWorldScripts.iPhoneFullScreen]).start
+        #expect(found == Set(Self.allowed.keys).union(Self.gamepadBridge.keys))
+    }
+
+    @Test("Without one, getGamepads stays WebKit's until the browser's world says a controller came")
+    func gamepadLater() throws {
+        let found = try replaced(by: [Self.shim(), PageWorldScripts.iPhoneFullScreen], then: Self.padHook)
+        #expect(found.start.isDisjoint(with: Self.gamepadBridge.keys), "replaced with no controller")
+        #expect(found.later == Set(Self.allowed.keys).union(Self.gamepadBridge.keys))
+    }
+
+    /// The shim with a controller, and a page script's helpers: `send(json)` as the browser's world
+    /// sends a state, `pads()` the page's `getGamepads()` as JSON, `reads` the shim's 'pad-read'
+    /// tells and `events` the window's gamepad events.
+    private func padPage() throws -> JSContext {
+        let context = try started([Self.shim(gamepads: true)])
+        context.evaluateScript(
+            """
+            var reads = 0, events = [];
+            EventTarget.prototype.addEventListener.call(window, '\(Self.channel)pad-read', function() { reads++; });
+            ['gamepadconnected', 'gamepaddisconnected'].forEach(function(type) {
+              EventTarget.prototype.addEventListener.call(window, type, function(e) {
+                events.push(type + ' ' + e.gamepad.index + ' ' + (e instanceof GamepadEvent));
+              });
+            });
+            function send(json) {
+              EventTarget.prototype.dispatchEvent.call(window, new CustomEvent('\(Self.channel)pad-state', {detail: json}));
+            }
+            function pads() {
+              return JSON.stringify(navigator.getGamepads().map(function(p) {
+                return p && {id: p.id, index: p.index, mapping: p.mapping, connected: p.connected, gamepad: p instanceof Gamepad,
+                  axes: p.axes, pressed: p.buttons.map(function(b) { return b.pressed ? 1 : 0; }).join(''),
+                  value0: p.buttons[0].value, button: p.buttons[0] instanceof GamepadButton};
+              }));
+            }
+            """, withSourceURL: URL(string: "https://page.example/game.js"))
+        #expect(context.exception == nil, "threw: \(String(describing: context.exception))")
+        return context
+    }
+
+    private func evaluate(_ context: JSContext, _ script: String) -> String {
+        let value = context.evaluateScript(script)?.toString() ?? ""
+        #expect(context.exception == nil, "threw: \(String(describing: context.exception))")
+        return value
+    }
+
+    private static func state(a: Double = 0, lx: Double = 0) -> String {
+        var state = GamepadState(vendor: "Pad Maker", leftX: lx)
+        state[.a] = a
+        return state.pageJSON
+    }
+
+    @Test("A page sees the pad in the standard mapping, but only after a button was pressed, as WebKit shows one")
+    func padAfterAPress() throws {
+        let context = try padPage()
+        _ = evaluate(context, "send('\(Self.state(lx: 1))')")
+        #expect(evaluate(context, "pads()") == "[]", "a pad nobody pressed a button on is shown")
+        _ = evaluate(context, "send('\(Self.state(a: 1, lx: 1))')")
+        let pads = evaluate(context, "pads()")
+        #expect(pads.contains("\"id\":\"Pad Maker Extended Gamepad\""), "\(pads)")
+        #expect(pads.contains("\"index\":0,\"mapping\":\"standard\",\"connected\":true,\"gamepad\":true"), "\(pads)")
+        // Right is positive on axis 0; GameController's up becomes the standard mapping's down-positive axis 1.
+        #expect(pads.contains("\"axes\":[1,0,0,0]"), "\(pads)")
+        #expect(pads.contains("\"pressed\":\"10000000000000000\""), "\(pads)")
+        #expect(pads.contains("\"button\":true"), "\(pads)")
+        #expect(evaluate(context, "events.join('|')") == "gamepadconnected 0 true")
+    }
+
+    @Test("A press let go between two reads reads as pressed once, so a game's frame does not miss a quick tap")
+    func quickTapLatches() throws {
+        let context = try padPage()
+        _ = evaluate(context, "send('\(Self.state(a: 1))'); send('\(Self.state(a: 0))')")
+        let first = "(function() { var p = JSON.parse(pads())[0]; return p.pressed[0] + ' ' + p.value0; })()"
+        #expect(evaluate(context, first) == "1 1", "the tap was lost")
+        #expect(evaluate(context, "JSON.parse(pads())[0].pressed[0]") == "0", "the tap stayed down after a read")
+    }
+
+    @Test("Reads are told to the browser's world at most every 0.2 s, which is how it knows a game polls")
+    func readsAreTold() throws {
+        let context = try padPage()
+        #expect(evaluate(context, "pads(); pads(); pads(); reads") == "1")
+    }
+
+    @Test("Where WebKit's own list has a standard pad, the bridge adds none")
+    func webKitsOwnPadWins() throws {
+        let context = try padPage()
+        _ = evaluate(context, "nativePads = [{mapping: 'standard', id: 'own'}]; send('\(Self.state(a: 1))')")
+        #expect(evaluate(context, "navigator.getGamepads().length") == "1")
+        #expect(evaluate(context, "navigator.getGamepads()[0].id") == "own")
+    }
+
+    @Test("A pad that goes away leaves the list and is announced")
+    func padGoesAway() throws {
+        let context = try padPage()
+        _ = evaluate(context, "send('\(Self.state(a: 1))'); send('\(GamepadState.disconnectedJSON)')")
+        #expect(evaluate(context, "pads()") == "[]")
+        #expect(evaluate(context, "events.join('|')") == "gamepadconnected 0 true|gamepaddisconnected 0 true")
+    }
+
+    @Test("A call on something that is not a navigator throws WebKit's own error")
+    func refusesOtherReceivers() throws {
+        let context = try padPage()
+        let thrown = evaluate(
+            context,
+            "(function() { try { navigator.getGamepads.call({}); return 'returned'; } catch (e) { return e.name; } })()"
+        )
+        #expect(thrown == "TypeError")
     }
 }

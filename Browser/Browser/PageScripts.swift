@@ -45,7 +45,25 @@ enum PageScripts {
     /// (`PageWorldScripts.videoShim`, where its text and what it replaces are described).
     static func videoShim(channel: String, sessionChain: Bool) -> String {
         PageWorldScripts.videoShim(
-            channel: channel, sessionChain: sessionChain, webKitFullscreen: TestMode.webKitFullscreen)
+            channel: channel, sessionChain: sessionChain, webKitFullscreen: TestMode.webKitFullscreen,
+            gamepads: GamepadInput.isInUse)
+    }
+
+    /// What the video bridge posts when the page's world tells it the page read the game
+    /// controller (`PageFunctions.gamepadBridge`, C46).
+    static let gamepadReadMessage = #"{"pad":"read"}"#
+
+    /// Hands the controller's state to the page-world bridge of the frame it runs in, from the
+    /// bridge's world (`BrowserWebView.evaluateVideo`): `json` is `GamepadState.pageJSON`.
+    static func gamepadState(channel: String, json: String) -> String {
+        "window.dispatchEvent(new CustomEvent(\(JavaScript.stringLiteral(channel + "pad-state")), "
+            + "{detail: \(JavaScript.stringLiteral(json))})); 'sent'"
+    }
+
+    /// Readies the page-world bridge of the frame it runs in, for a controller that came after
+    /// the page started.
+    static func gamepadHook(channel: String) -> String {
+        "window.dispatchEvent(new Event(\(JavaScript.stringLiteral(channel + "pad-hook")))); 'hooked'"
     }
 
     /// The script message handler the video bridge posts a video's full-screen request, and each
@@ -482,6 +500,12 @@ enum PageScripts {
           var subtitleSweep = (\#(FetchedSubtitles.whenVideo))(document, deepVideos, function() {
             window.dispatchEvent(new Event(\#(JavaScript.stringLiteral(channel + "subtitle-hook")), {cancelable: true}));
           });
+          // The page read the game controller (`PageFunctions.gamepadBridge`, C46): the shim tells
+          // with an event of the channel, stopped here before any listener of the page's.
+          window.addEventListener(\#(JavaScript.stringLiteral(channel + "pad-read")), function(e) {
+            e.stopImmediatePropagation();
+            try { handler.postMessage(\#(JavaScript.stringLiteral(gamepadReadMessage))); } catch (err) {}
+          }, true);
           // A video in a shadow root starts unheard at the document (media events are not
           // composed), so each shadow root gets the same listeners: those there at
           // DOMContentLoaded and load, and after each click, those a player made for it: looked

@@ -57,6 +57,17 @@ public struct TabOrder: Equatable, Sendable {
         current.flatMap(side(of:)) ?? .normal
     }
 
+    /// The tab `step` places after `id` on its own side (before it for a negative step), round
+    /// from the last to the first: a game controller's bumpers (C2). Nil when `id` is not a tab
+    /// here or is alone on its side.
+    public func neighbor(of id: UUID, step: Int) -> UUID? {
+        guard let side = side(of: id) else { return nil }
+        let ids = ids(on: side)
+        guard ids.count > 1, let index = ids.firstIndex(of: id) else { return nil }
+        let count = ids.count
+        return ids[((index + step) % count + count) % count]
+    }
+
     /// Moves tab `id` to `position` among its own side's tabs (0 is the first). The other side's
     /// order does not change, and a position past the end puts the tab last. False when `id` is not
     /// a tab here.

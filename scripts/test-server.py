@@ -621,6 +621,45 @@ def small_targets(handler, query):
     )
 
 
+# A game controller on a page (C2) and a page game reading it (C46). The button sits right of the
+# middle, away from where the pointer starts, so only a pointer moved onto it hovers it (`over`) and
+# a Select there clicks it (`clicks`). With ?poll=1 the page reads navigator.getGamepads() every
+# frame, as a game does, and reports the first pad it sees: `pads` (how many), `id`, `mapping`,
+# `axes` and `pressed` (the pressed buttons' indexes), and `connected` (gamepadconnected events).
+# Everything is /test-state "gamepad".
+@route("/gamepad")
+def gamepad(handler, query):
+    poll = query.get("poll", ["0"])[0] == "1"
+    return page(
+        "Game controller",
+        '<button id=b style="position:fixed;left:62%;top:25%;width:30%;height:50%;font-size:40px">'
+        "Clicks: <span id=n>0</span></button>"
+        "<p id=p>Pads: none</p>"
+        "<script>var s = {clicks: 0, over: 0, pads: 0, id: '', mapping: '', axes: '', pressed: '', connected: 0},"
+        " sent = '', b = document.getElementById('b');"
+        " function report() { var q = Object.keys(s).map(function (k) { return k + '=' + encodeURIComponent(s[k]); }).join('&');"
+        " if (q === sent) return; sent = q; fetch('/gamepad/report?' + q); }"
+        " b.addEventListener('click', function () { s.clicks++; document.getElementById('n').textContent = s.clicks; report(); });"
+        " b.addEventListener('mouseover', function () { s.over = 1; report(); });"
+        " addEventListener('gamepadconnected', function () { s.connected++; report(); });"
+        + (
+            " function read() { var list = navigator.getGamepads(), first = null, count = 0;"
+            " for (var i = 0; i < list.length; i++) if (list[i]) { count++; if (!first) first = list[i]; }"
+            " s.pads = count; if (first) { s.id = first.id; s.mapping = first.mapping;"
+            " s.axes = first.axes.map(function (v) { return Math.round(v * 100) / 100; }).join(',');"
+            " s.pressed = first.buttons.map(function (x, i) { return x.pressed ? i : -1; })"
+            ".filter(function (i) { return i >= 0; }).join(','); }"
+            " document.getElementById('p').textContent = 'Pads: ' + count + ' ' + s.id + ' ' + s.axes;"
+            " report(); requestAnimationFrame(read); } requestAnimationFrame(read);"
+            if poll
+            else ""
+        )
+        + " report(); setInterval(function () { sent = ''; report(); }, 1000);</script>"
+        "<p>Expect: the left stick moves the pointer onto the button and A clicks it. With ?poll=1 the "
+        "page lists the controller as a standard gamepad and the stick leaves the pointer still.</p>",
+    )
+
+
 @route("/video-end")
 def video_end(handler, query):
     # C60: a video played to its end in the native player. The 6-second video ends soon after Play
@@ -8031,6 +8070,7 @@ class Handler(BaseHTTPRequestHandler):
             "/small-targets/report",
             "/lazy-video/report",
             "/keys/report",
+            "/gamepad/report",
             "/hostile-range/report",
             "/faults/report",
             "/wk-fullscreen/report",

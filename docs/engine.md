@@ -8764,6 +8764,55 @@ take the page's text out from behind the labels. Whether it ships, and
 what to do about fixed headers, is the owner's pick in stage 7; the
 comparison shots are outside the repository.
 
+## Gamepad API
+
+Read in WebKit's source (main, 2026-12-18) for candidate C46: whether a
+paired game controller reaches `navigator.getGamepads()` in this app's web
+views. It does not, so the browser bridges it.
+
+- **Built and on.** `ENABLE_GAMEPAD` is 1 on every Cocoa platform but
+  watchOS (`Source/WTF/wtf/PlatformEnableCocoa.h`, lines 416 to 417), and
+  the `GamepadsEnabled` preference is on by default for WebKit, off in
+  Lockdown Mode (`Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml`,
+  line 2954). A web view needs no setting: `getGamepads` is there, and
+  Strict Security takes it away (above).
+- **Only for the first responder.** On iOS and tvOS the UI process passes
+  a controller's input to a page only when the key window's first
+  responder is that web view's `WKContentView`
+  (`UIGamepadProvider::platformWebPageProxyForGamepadInput`,
+  `Source/WebKit/UIProcess/Gamepad/ios/UIGamepadProviderIOS.mm`, lines 38
+  to 44); with no such page it does not even start watching controllers
+  (`UIGamepadProvider.cpp`, lines 175 to 201). This app never makes the
+  content view first responder: focus belongs to the browser's own
+  surface, which takes the remote's presses. So pages get an empty list,
+  as luna-atv's README reports for its WKWebView and the web platform
+  probe found ([`2026-11-15-web-platform-support.md`](research/2026-11-15-web-platform-support.md):
+  present, 0 pads). Another tvOS project reported the Siri Remote in the
+  list ([`2026-12-08-tracked-sources.md`](research/2026-12-08-tracked-sources.md)),
+  which fits an app whose content view is first responder: WebKit does
+  not leave the Siri Remote out.
+- **The bridge** (`PageFunctions.gamepadBridge`, in the page world's video
+  shim, only once a controller has been used) gives `getGamepads()` what
+  WebKit would: one pad in the standard mapping, its `id` the vendor's
+  name and ` Extended Gamepad` as `GameControllerGamepad.mm` line 86 makes
+  it, shown after its first button press as WebKit shows pads, with
+  `gamepadconnected` and `gamepaddisconnected` events. A press let go
+  between two reads still reads once as pressed. Where WebKit's own list
+  has a standard pad, the bridge adds none. Reads are told to the
+  browser's world at most every 0.2 s; that tells the browser a game
+  polls, and the browser then sends the state to the frames that read.
+  How the pad and the pointer share the controller is in
+  [`remote-controls.md`](remote-controls.md#game-controllers).
+- **Why the browser reads the controller rather than setting handlers:**
+  WebKit sets `valueChangedHandler` on every button and axis of the pad
+  when it watches it, and sets them to nil when it stops
+  (`GameControllerGamepad.mm`, lines 110 to 213). Handlers of the
+  browser's on the same elements would be replaced by WebKit's or wiped.
+- **On the TV:** the log says on each connection whether a content view
+  is first responder (`WebKit's own Gamepad API path: open` or `closed`),
+  so a TV run shows whether WebKit's path could ever carry a pad here
+  (device checklist 116).
+
 ## WebGPU (a probe)
 
 tvOS's WebKit has WebGPU built in but off: `+[WKPreferences _features]`

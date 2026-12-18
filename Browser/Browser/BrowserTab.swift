@@ -230,6 +230,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var mediaFrames: [String: WebKitFrameInfo] = [:]
     /// The frame (`mediaFrames`' key) whose media session last got a Play/Pause command.
     @ObservationIgnored private var lastSessionFrame: String?
+    /// Whether the page's game polls `getGamepads()` (C46, `GamepadOwner`), from the reads its
+    /// frames tell; the page's own, so it ends with the page.
+    @ObservationIgnored private(set) var gamepadOwner = GamepadOwner()
+    /// The frames that read the pad, by `PrerollHold.frameKey`, and when they last did: each gets
+    /// the controller's state while it reads (`sendGamepad`).
+    @ObservationIgnored private var gamepadFrames: [String: (frame: WebKitFrameInfo, read: CFTimeInterval)] = [:]
+    /// The state last sent, so a still controller sends nothing.
+    @ObservationIgnored private var lastGamepadJSON: String?
+    /// The page's main frame was told to ready the bridge (`hookGamepads`).
+    @ObservationIgnored private var gamepadsHooked = false
     /// Where the page was scrolled when its engine was dropped or it was reloaded, put back once
     /// the same page has loaded again (`ScrollRestore`).
     @ObservationIgnored private var scrollRestore: ScrollRestore?
@@ -1024,6 +1034,56 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Runs `script` in the page without waiting for its result.
     func run(_ script: String) {
         Task { await evaluate(script) }
+    }
+
+    // MARK: Game controllers (C46)
+
+    /// A frame's `getGamepads()` was called (told at most every 0.2 s, `PageFunctions.gamepadBridge`).
+    private func gamepadRead(in frame: WebKitFrameInfo) {
+        let now = CACurrentMediaTime()
+        let wasOwned = gamepadOwner.pageOwns(at: now)
+        gamepadOwner.read(at: now)
+        let key = PrerollHold.frameKey(isMainFrame: frame.isMainFrame, documentURL: frame.documentURL)
+        if gamepadFrames[key] == nil { lastGamepadJSON = nil }
+        gamepadFrames[key] = (frame, now)
+        if !wasOwned, gamepadOwner.pageOwns(at: now) {
+            Diagnostics.log(.input, "The page reads the game controller: it goes to the page")
+        }
+    }
+
+    /// Sends the controller's state to each frame that read the pad in the last second, when it
+    /// changed (`GamepadState.pageJSON`).
+    func sendGamepad(_ state: GamepadState) {
+        let json = state.pageJSON
+        guard json != lastGamepadJSON, let webView else { return }
+        lastGamepadJSON = json
+        let now = CACurrentMediaTime()
+        let script = PageScripts.gamepadState(channel: webView.pageChannel, json: json)
+        for (key, entry) in gamepadFrames {
+            guard now - entry.read <= GamepadOwner.window else {
+                gamepadFrames[key] = nil
+                continue
+            }
+            Task { _ = await webView.evaluateVideo(script, in: entry.frame) }
+        }
+    }
+
+    /// The controller went away: the frames that read it hear so.
+    func sendGamepadGone() {
+        guard let webView else { return }
+        let script = PageScripts.gamepadState(channel: webView.pageChannel, json: GamepadState.disconnectedJSON)
+        for entry in gamepadFrames.values { Task { _ = await webView.evaluateVideo(script, in: entry.frame) } }
+        lastGamepadJSON = nil
+    }
+
+    /// The controller was first used after the page started: its main frame's bridge gets ready
+    /// now, once per page; its other frames get it with their next load
+    /// (`PageWorldScripts.videoShim`). A page that started after has it already, and the hook
+    /// finds it installed.
+    func hookGamepads() {
+        guard !gamepadsHooked, let webView, !isLoading else { return }
+        gamepadsHooked = true
+        runVideo(PageScripts.gamepadHook(channel: webView.pageChannel))
     }
 
     /// Runs one of the video bridge's scripts in the main frame, in the bridge's world
@@ -2813,6 +2873,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             webView.viewScale = zoom
         }
         pagePointer = nil
+        gamepadOwner.reset()
+        gamepadFrames = [:]
+        lastGamepadJSON = nil
+        gamepadsHooked = false
         delegate?.tabDidOpenPage(self)
         httpFallback = nil
         httpsOnlyLoad = nil
@@ -2845,6 +2909,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// controls); a video's own request opens the native player either way (`FullScreenPlayer`).
     func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo) {
         guard let json = body as? String else { return }
+        if json == PageScripts.gamepadReadMessage {
+            gamepadRead(in: frame)
+            return
+        }
         if let started = StartedVideo.of(message: json) {
             videoStarted(started, in: webView, frame: frame)
             return
