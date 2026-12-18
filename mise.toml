@@ -321,7 +321,7 @@ run = "uv run --locked --script scripts/touch/atv_deps_check.py"
 [tasks."test:scripts"]
 description = "The scripts' own tests: bun test and unittest over the folders in run below"
 run = [
-  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/bun-pinned.test.mts scripts/lint/issue-forms.test.mts",
+  "bun test scripts/blocklists scripts/pdfjs scripts/text-viewer scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/bun-pinned.test.mts scripts/lint/issue-forms.test.mts",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/touch",
   "python -I -m unittest discover -s scripts/git",

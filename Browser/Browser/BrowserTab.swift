@@ -67,6 +67,9 @@ protocol BrowserTabDelegate: AnyObject {
     /// A new document in the tab: it starts in its site's Pointer Mode, or smart focus
     /// (`pagePointer` is forgotten).
     func tabDidOpenPage(_ tab: BrowserTab)
+    /// The JSON and text viewer drew the page anew after its load (`showTextViewer`): smart focus
+    /// puts its first highlight on it, as on a page that has just loaded.
+    func tabDidRedrawPage(_ tab: BrowserTab)
     /// The page entered or left element full screen, or is on its way.
     func tabFullscreenDidChange(_ tab: BrowserTab)
     /// HTTPS-Only: `url` has no https; offer to open it over http once
@@ -128,6 +131,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The main frame's error answer for the load in progress (`HTTPErrorPage`), from WebKit's
     /// response to the load's end, when the tab looks whether the page shows anything.
     private var errorAnswer: HTTPErrorPage?
+    /// What the JSON and text viewer does with the load in progress (`TextViewer`), from the main
+    /// frame's answer; nil for any other page.
+    private var textViewerKind: TextViewer.Kind?
     /// The looks at an error answer's page after its load (`checkErrorPage`), cancelled when the
     /// next load starts.
     private var errorPageCheck: Task<Void, Never>?
@@ -2206,6 +2212,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         lastError = nil
         failure = nil
         errorAnswer = nil
+        textViewerKind = nil
         errorPageCheck?.cancel()
         errorPageCheck = nil
         syncFromEngine()
@@ -2224,6 +2231,43 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // (`didFailLoad`).
         if webView.zoomStyle == .reflow, status != 204, status != 205 {
             webView.viewScale = ZoomSteps.clamped(settings.zoom(for: response.url, isPrivate: isPrivate))
+        }
+        textViewerKind = TextViewer.kind(mimeType: response.mimeType, url: response.url, isMainFrame: true)
+    }
+
+    /// A JSON or plain text answer gets the viewer (`TextViewer`, docs/engine.md, JSON and text):
+    /// its look as a user style sheet for this document, which a page's Content-Security-Policy
+    /// cannot refuse, then its script in WebKit's client world, which shares the DOM but none of the
+    /// page's JavaScript. A WebKit without the client world shows the raw text as before, since
+    /// the script would otherwise run in the page's world.
+    private func showTextViewer(in webView: BrowserWebView) {
+        guard let kind = textViewerKind else { return }
+        textViewerKind = nil
+        guard WebKitRuntime.contentWorld?.defaultClientWorld != nil, let source = PageScripts.textViewer else {
+            return
+        }
+        if let style = PageScripts.textViewerStyle {
+            _ = webView.insertDocumentStyleSheet(
+                PageStyleSheet(source: style, level: .user, patterns: []), baseURL: nil)
+        }
+        let labels = TextViewer.Labels(
+            tree: String(localized: "Tree", comment: "JSON viewer: shows the answer as a folded tree"),
+            pretty: String(localized: "Pretty", comment: "JSON viewer: shows the answer indented, one value a line"),
+            raw: String(localized: "Raw", comment: "JSON viewer: shows the answer as the server sent it"),
+            more: String(localized: "Show More", comment: "JSON viewer: draws the next 100 rows of a long list"),
+            tooLarge: String(localized: "This JSON is too large to fold, so it shows as text."),
+            notJSON: String(localized: "This answer says it is JSON but is not valid JSON, so it shows as text."))
+        let address = webView.url
+        let isPrivate = isPrivate
+        Task { [weak self, weak webView] in
+            guard let webView, webView.url == address else { return }
+            let mode = await webView.evaluateIsolated(
+                TextViewer.call(source: source, kind: kind, url: address, labels: labels))
+            Diagnostics.log(
+                .navigation,
+                "Text viewer on \(DiagnosticsLog.page(address, isPrivate: isPrivate)): \(mode ?? "no answer")")
+            // The first highlight was placed, or found nothing, before the buttons and rows existed.
+            if mode == "tree", let self { self.delegate?.tabDidRedrawPage(self) }
         }
     }
 
@@ -2268,6 +2312,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func webViewDidFinishLoad(_ webView: BrowserWebView) {
         syncFromEngine()
         checkErrorPage(in: webView)
+        if !isReaderActive { showTextViewer(in: webView) }
         zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
         showZoom(cssEvenAt100: false)
         if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) }

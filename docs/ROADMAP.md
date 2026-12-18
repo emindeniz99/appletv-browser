@@ -1239,7 +1239,8 @@ Proven JavaScript in the page instead of our own code (owner, 2026-11-15:
   native player, which plays fMP4 segments.
   Research: [`research/2026-12-18-videos-the-native-player-cannot-take.md`](research/2026-12-18-videos-the-native-player-cannot-take.md).
 - **A JSON and text viewer**, as Firefox has, so a large JSON answer opens
-  folded and readable instead of as raw text.
+  folded and readable instead of as raw text: done on 2026-12-18
+  ([`roadmap/done/2026-12-18-json-text-viewer.md`](roadmap/done/2026-12-18-json-text-viewer.md)).
 
 FilterLists.com as a third catalog waits until people ask for it.
 

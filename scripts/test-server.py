@@ -167,6 +167,7 @@ def index(handler, query):
             ("/shader-cache?mark=abc123", "A WebGL program named after the mark, compiled, drawn and timed (the GPU process's shared shader cache)"),
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start; ?window=1: window.open instead of a link)"),
             ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large, too many pages"),
+            ("/text-view", "JSON and plain text answers for the viewer: JSON, JSON behind a strict CSP, .json as text/plain, broken JSON, 20 MB, prose, a log, an HTML page of JSON"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/allowed-sites", "A link to a page on the other name, for Allowed Websites Only (C36)"),
@@ -7567,6 +7568,23 @@ PDF_UNREADABLE = {
 }
 
 
+@route("/text-view")
+def text_view_index(handler, query):
+    links = [
+        ("/text-view/data.json", "JSON (application/json): an object with 250 items and an integer past 2^53"),
+        ("/text-view/csp.json", "The same behind Content-Security-Policy: default-src 'none'"),
+        ("/text-view/problem.json", "The same as application/problem+json"),
+        ("/text-view/plain.json", "The same as text/plain under a .json name"),
+        ("/text-view/broken.json", "Broken JSON (application/json, cut short)"),
+        ("/text-view/large.json", "About 20 MB of JSON, past the viewer's cap"),
+        ("/text-view/notes.txt", "Prose (text/plain)"),
+        ("/text-view/server.log", "A log (text/plain)"),
+        ("/text-view/page.html", "An HTML page whose text is JSON"),
+    ]
+    items = "".join(f'<li><a href="{path}">{html.escape(text)}</a></li>' for path, text in links)
+    return page("JSON and text answers", f"<ul>{items}</ul>")
+
+
 @route("/pdf")
 def pdf_index(handler, query):
     # ?only=<file> is one link over the whole page to /pdf/<file>, so a UI test opens it with Select
@@ -7660,6 +7678,57 @@ class Handler(BaseHTTPRequestHandler):
         # A 200 with nothing in it: never an error, the tab stays blank as before.
         "ok-empty": (200, ""),
     }
+
+    # JSON and plain text answers for the viewer (docs/engine.md, JSON and text; test pages row 56).
+    # Nothing here runs a script of its own: a UI test reads the page through a -WBPageProbe that
+    # reports to /text-view/report (/test-state "text-view").
+    TEXT_VIEW_DATA = {
+        "meta": {"source": "test server", "page": 1, "complete": True},
+        "items": [{"n": i, "name": f"item {i}", "even": i % 2 == 0, "note": None} for i in range(250)],
+        "name": "A JSON answer for the viewer",
+    }
+    TEXT_VIEW_LOG = "".join(
+        f"2026-12-18 10:{i // 60:02d}:{i % 60:02d} INFO worker[{i % 4}] handled request {i} in {i % 37} ms\n"
+        for i in range(400)
+    )
+    TEXT_VIEW_PROSE = (
+        "Notes for the film night\n\n"
+        + "Bring the extension cable and the spare remote. The film starts at eight, and the doors open "
+        "half an hour before. Snacks are on the long table by the window; please take the empty cups back "
+        "to the kitchen afterwards. " * 6
+        + "\n\nThanks, and see you there.\n"
+    )
+
+    def send_text_view(self, url):
+        name = url.path.removeprefix("/text-view/")
+        data = json.dumps(self.TEXT_VIEW_DATA)
+        # An integer past 2^53, which JSON.parse alone would round.
+        data = data[:-1] + ', "id": 12345678901234567890}'
+        json_type = "application/json; charset=utf-8"
+        if name == "data.json":
+            return self.send(200, data, json_type)
+        if name == "csp.json":
+            # As an API answers: no style or script may load, only the probe's report.
+            return self.send(200, data, json_type, [("Content-Security-Policy", "default-src 'none'; connect-src 'self'")])
+        if name == "problem.json":
+            return self.send(200, data, "application/problem+json")
+        if name == "plain.json":
+            return self.send(200, data, "text/plain; charset=utf-8")
+        if name == "broken.json":
+            return self.send(200, data[:-20], json_type)
+        if name == "large.json":
+            # About 20 MB: past the viewer's 10 MB cap.
+            row = json.dumps({"n": 0, "text": "x" * 180}) + ","
+            body = "[" + row * (20_000_000 // len(row)) + "0]"
+            return self.send(200, body, json_type)
+        if name == "notes.txt":
+            return self.send(200, self.TEXT_VIEW_PROSE, "text/plain; charset=utf-8")
+        if name == "server.log":
+            return self.send(200, self.TEXT_VIEW_LOG, "text/plain; charset=utf-8")
+        if name == "page.html":
+            # An HTML page whose whole text is JSON: the viewer must leave it alone.
+            return self.send(200, f"<!doctype html><html><body><pre>{html.escape(data)}</pre></body></html>")
+        return self.send(404, "No such text answer", "text/plain")
 
     def send_http_error(self, query):
         kind = query.get("kind", ["empty"])[0]
@@ -8130,6 +8199,7 @@ class Handler(BaseHTTPRequestHandler):
             "/lazy-video/report",
             "/keys/report",
             "/gamepad/report",
+            "/text-view/report",
             "/hostile-range/report",
             "/faults/report",
             "/wk-fullscreen/report",
@@ -8175,6 +8245,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(204, "")
         if url.path == "/http-error":
             return self.send_http_error(parse_qs(url.query))
+        if url.path.startswith("/text-view/") and url.path != "/text-view/report":
+            return self.send_text_view(url)
         if url.path == "/flaky.mp4":
             if "reload=1" in url.query and time.time() < STATE.get("flaky-until", 0):
                 return self.send(503, "Busy.", "text/plain")
