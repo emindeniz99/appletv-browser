@@ -99,39 +99,54 @@ export async function checkLibrary({ page, watcher, check, origin }: {
       ['Lib B', `https://b.example/?lib-${stamp}`, true], ['Lib A', `https://a.example/?lib-${stamp}`, true]]),
     JSON.stringify(ours(added).map((b) => b.title)));
   const idOf = (list: Bookmark[], title: string) => list.find((bookmark) => bookmark.title === title)?.id ?? '';
-  await page.until(`$live('[data-bm="${idOf(added, 'Lib A')}"]')`, 5000);
-  await menu(`[data-bm="${idOf(added, 'Lib A')}"]`, 'edit');
+  const cID = idOf(added, 'Lib A');
+  const address = `https://c.example/?lib-${stamp}`;
+  /** Opens the favourite's Edit as soon as the last one has gone, and reads its name, address and
+   *  Open as App, without waiting for anything else. */
+  const editNow = async (): Promise<[string, string, boolean]> => {
+    await page.until(gone('#libEditDialog'), 3000);
+    await menu(`[data-bm="${cID}"]`, 'edit');
+    await page.until("$live('#libEditApp')", 3000);
+    return page.run(`return [$live('#libEditTitle').value, $live('#libEditURL').value,
+      ((e) => (e.matches('input') ? e : e.querySelector('input')).checked)($live('#libEditApp'))];`);
+  };
+  await page.until(`$live('[data-bm="${cID}"]')`, 5000);
+  await menu(`[data-bm="${cID}"]`, 'edit');
   await page.until("$live('#libEditURL')", 3000);
-  await type('#libEditURL', `https://c.example/?lib-${stamp}`);
+  await type('#libEditURL', address);
   await type('#libEditTitle', '  Lib C ');
   await click('#libEditSave');
-  let edited = await until(bookmarks, (list) => list.some((b) => b.title === 'Lib C'));
+  // Edit opened again at once, before the TV's list comes back, and Open as App (C32) turned on
+  // in it: the dialog shows what was just saved, and the save keeps the name and address
+  // (docs/bugs/2026-12-18-phone-edit-sends-stale-bookmark.md).
+  let fields = await editNow();
+  check('Edit opened right after a save shows the name and address just saved',
+    JSON.stringify(fields) === JSON.stringify(['Lib C', address, false]), JSON.stringify(fields));
+  const edited = await until(bookmarks, (list) => list.some((b) => b.title === 'Lib C'));
   const c = edited.find((bookmark) => bookmark.title === 'Lib C');
-  check('Edit changes a favourite\'s name and address on the TV, by its id', c?.id === idOf(added, 'Lib A')
-    && c?.url === `https://c.example/?lib-${stamp}`, JSON.stringify(c));
-  // Open as App (C32): the switch in a favourite's Edit, read back from the TV, and off again.
-  // The dialog starts from the phone's copy of the list, which reloads a moment after the TV
-  // changed: an Edit opened before that would send the old name back. Reopen until it is current.
-  for (const on of [true, false]) {
-    let current = false;
-    for (let i = 0; i < 20 && !current; i++) {
-      await menu(`[data-bm="${c?.id}"]`, 'edit');
-      await page.until("$live('#libEditApp')", 3000);
-      current = await page.run(`return $live('#libEditTitle').value === 'Lib C'
-        && ((e) => (e.matches('input') ? e : e.querySelector('input')).checked)($live('#libEditApp')) === ${!on};`);
-      if (current) break;
-      await click('#libEditDialog .btns .btn:not(.primary)');
-      await page.until(gone('#libEditDialog'), 3000);
-      await new Promise((done) => setTimeout(done, 300));
-    }
-    await click('#libEditApp');
-    await click('#libEditSave');
-    await page.until(gone('#libEditDialog'), 3000);
-    const app = await until(bookmarks, (list) => list.find((b) => b.id === c?.id)?.app === on);
-    check(`Edit's Open as App turns ${on ? 'on' : 'off'} on the TV, name and address kept`,
-      app.some((b) => b.id === c?.id && b.app === on && b.title === 'Lib C' && b.url === `https://c.example/?lib-${stamp}`),
-      JSON.stringify(app.find((b) => b.id === c?.id)));
-  }
+  check('Edit changes a favourite\'s name and address on the TV, by its id', c?.id === cID && c?.url === address,
+    JSON.stringify(c));
+  await click('#libEditApp');
+  await click('#libEditSave');
+  fields = await editNow();
+  check('Edit opened right after turning Open as App on shows it on, name and address kept',
+    JSON.stringify(fields) === JSON.stringify(['Lib C', address, true]), JSON.stringify(fields));
+  const appOn = await until(bookmarks, (list) => list.find((b) => b.id === cID)?.app === true);
+  check('Edit\'s Open as App turns on on the TV, name and address kept',
+    appOn.some((b) => b.id === cID && b.app === true && b.title === 'Lib C' && b.url === address),
+    JSON.stringify(appOn.find((b) => b.id === cID)));
+  // Another phone changes the address while this Edit is open. Turning Open as App off sends the
+  // switch alone, so the other phone's address stays.
+  const moved = `${address}&v=2`;
+  watcher.send({ t: 'bm', op: 'edit', id: cID, title: 'Lib C', url: moved });
+  await until(bookmarks, (list) => list.find((b) => b.id === cID)?.url === moved);
+  await click('#libEditApp');
+  await click('#libEditSave');
+  await page.until(gone('#libEditDialog'), 3000);
+  const appOff = await until(bookmarks, (list) => list.find((b) => b.id === cID)?.app === false);
+  check('Edit sends only what changed: Open as App turns off, and the address another phone set meanwhile stays',
+    appOff.some((b) => b.id === cID && b.app === false && b.title === 'Lib C' && b.url === moved),
+    JSON.stringify(appOff.find((b) => b.id === cID)));
   await menu(`[data-bm="${c?.id}"]`, 'top');
   const top = await watcher.until((s) => s.favorites[0]?.id === c?.id, 8000);
   check('Move to Top puts the favourite first on the TV\'s start page', !!top, watcher.state?.favorites[0]?.title);
