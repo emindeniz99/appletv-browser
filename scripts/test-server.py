@@ -595,7 +595,8 @@ def keys_frame(handler, query):
 # the pointer). Sizes are in screen points whatever the page zoom: the page is the screen's width,
 # so a point is 100vw / 1920. Each click reports what it hit (`hit=t1`, or `page` between them) and
 # a count to /test-state "small-targets". At half speed three of Click Only's arrow steps reach t1,
-# at full speed t2.
+# at full speed t2. As it is parsed the page reports `w`, the `innerWidth` its script reads (1097 at
+# the default 175% zoom: FirstPageZoomTests).
 @route("/small-targets")
 def small_targets(handler, query):
     def vw(points):
@@ -614,7 +615,7 @@ def small_targets(handler, query):
         " addEventListener('click', function (ev) { n++; "
         + pack_report("small-targets", "hit=' + (ev.target.id || 'page') + '&n=' + n + '&x=' + Math.round(ev.clientX) + '&y=' + Math.round(ev.clientY) + '")
         + "; }); "
-        + pack_report("small-targets", "hit=none&n=0")
+        + pack_report("small-targets", "hit=none&n=0&w=' + innerWidth + '")
         + ";</script>"
         "<p>Expect: with the page menu's Magnifier on, the lens shows these buttons twice their size beside "
         "the pointer, and three steps of the arrows in Click Only reach the next button.</p>",
