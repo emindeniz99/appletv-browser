@@ -806,6 +806,36 @@ settings are stored as they are without a PIN
   the panel's memory until the fourth, go to the TV once over the
   encrypted session, and are forgotten.
 
+## Allowed websites
+
+Settings > Privacy > Allowed Websites Only fences a profile to a list of
+sites, private tabs included ([`engine.md`](engine.md#allowed-websites)).
+It is a household control, as a PIN is a household lock:
+
+- A refused address never reaches the network. The diagnostics log says
+  that a page was refused, with the address as `DiagnosticsLog.page`
+  writes it: scheme, host and path, never the query, and nothing in a
+  private tab.
+- While the switch is on, turning it off or changing the list asks for
+  the profile's PIN, or the owner profile's when the profile has none.
+  Without a PIN on either, anyone at the TV can change it.
+- Guest is outside the fence: it has its own settings, no PIN, and the
+  picker always offers it.
+- The list is a setting of the profile, stored and synced with its other
+  settings.
+
+## Third-party requests
+
+This Site > Third-Party Requests keeps a site's pages from loading
+anything from other sites, except hosts the user allows
+([`engine.md`](engine.md#third-party-requests)). It is off unless a site
+is set. The compiled lists name allowed hosts, never the site that chose
+them (a list is named after a digest of its rules), live in Caches for
+one run, and a private tab's list goes with the last private tab. The
+hosts a page's list blocked are kept in memory with the tab for the
+Hosts row (the last 50 addresses, cleared at each new page), and never
+written.
+
 ## iCloud
 
 With Settings > iCloud > Sync with iCloud on (the default), each
