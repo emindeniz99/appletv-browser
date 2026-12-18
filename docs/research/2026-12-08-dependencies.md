@@ -841,6 +841,8 @@ folder outside the repository; every npm tarball matched the registry's
   right-to-left, a Punycode overflow raises `IDNAError` in place of
   `OverflowError`, and an A-label with a leading hyphen fails as
   non-canonical. It can come in with no further read after that time.
+  **Taken** at 23:06 UTC with `uv lock --script --upgrade-package idna`, on
+  branch `chore/deps-idna-3.22`; the locked wheel's SHA-256 is the one read.
 - **release-please-action 5.0.2.** It runs 5.0.1's code: its `dist/` was
   not rebuilt (2026-12-16 section). The next move is 5.0.3, with a read of
   its release-please 17.12.0 bundle.
@@ -864,7 +866,6 @@ Times are for the usual seven-day rule.
 
 | Dependency | Pinned | Next release past seven days | Why not today |
 | --- | --- | --- | --- |
-| idna (TV scripts' locks) | 3.21 | 3.22, 2026-12-17 23:00 UTC | Passes six days, but the locks' `exclude-newer` holds it to seven (above) |
 | lucide-react | 1.90.0 | 1.91.0, 2026-12-19 06:14 UTC (1.94.0 on 2026-12-24 06:11) | Too new |
 | swift-psl | 1.1.219 | 1.1.220, 2026-12-19 06:52 UTC (1.1.223 on 2026-12-24 18:47) | Too new; data only |
 | uv | 0.13.14 | 0.13.15, 2026-12-19 10:36 UTC (0.13.17 on 2026-12-23 21:39) | Too new |
