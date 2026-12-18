@@ -105,8 +105,10 @@ These are choices or platform limits, not planned work:
 ## In progress
 
 The latest release is
+[0.8.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.8.0)
+(2026-12-18, `ae254764`), after
 [0.7.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.7.0)
-(2026-12-17, `4be885f5`), after
+(2026-12-17) and
 [0.6.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.6.0)
 (2026-12-14); each release's notes list what it brought. Earlier:
 
