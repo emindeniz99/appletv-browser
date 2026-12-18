@@ -61,6 +61,8 @@ struct StartPageView: View {
     /// What Recently Closed lists, newest first (`TabManager.recentlyClosed`); never for a private tab.
     var recentlyClosed: [TabManager.ClosedTab] = []
     let onOpen: (URL) -> Void
+    /// A favourite marked Open as App was chosen (C32): it opens in its own tab, with no toolbar.
+    var onOpenApp: (Bookmark) -> Void = { _ in }
     /// A Continue Watching video was chosen: open its page and play it from where it stopped.
     var onResume: (URL) -> Void = { _ in }
     /// A closed tab was chosen: open it again.
@@ -275,6 +277,8 @@ struct StartPageView: View {
                         // Select drops a carried tile where it is (DESIGN.md, Edit in place).
                         if carry.isLifted(favorite.id) {
                             carry.drop()
+                        } else if favorite.isWebApp {
+                            onOpenApp(favorite)
                         } else {
                             onOpen(favorite.url)
                         }
@@ -288,6 +292,15 @@ struct StartPageView: View {
                             } label: {
                                 Label("Move", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
                             }
+                        }
+                        // Open as App (C32): full screen in its own tab, no toolbar until Back or
+                        // Play/Pause. Checked while on, as a system menu checks a setting.
+                        Button {
+                            library.setOpensAsApp(!favorite.isWebApp, for: favorite.id)
+                        } label: {
+                            Label(
+                                "Open as App",
+                                systemImage: favorite.isWebApp ? "checkmark" : "arrow.up.left.and.arrow.down.right")
                         }
                         Button(role: .destructive) {
                             library.toggleFavorite(favorite)

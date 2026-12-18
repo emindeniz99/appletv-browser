@@ -24,9 +24,14 @@ public struct SavedSession: Equatable, Sendable {
         public var history: TabHistory?
         /// Tab History's tree (`NavigationTree`), encoded; nil when unknown. Only the store keeps it.
         public var tree: Data?
+        /// The bookmark whose app the tab holds (C32, `WebApp`), so the app comes back to its tab
+        /// after a relaunch. Only the store keeps it: after a purge of Caches the tab comes back
+        /// from the fallback as a plain tab, and the app opens a new one.
+        public var app: UUID?
 
         public init(
-            id: UUID, url: URL?, title: String, opened: Int?, history: TabHistory? = nil, tree: Data? = nil
+            id: UUID, url: URL?, title: String, opened: Int?, history: TabHistory? = nil, tree: Data? = nil,
+            app: UUID? = nil
         ) {
             self.id = id
             self.url = url
@@ -34,6 +39,7 @@ public struct SavedSession: Equatable, Sendable {
             self.opened = opened
             self.history = history
             self.tree = tree
+            self.app = app
         }
     }
 

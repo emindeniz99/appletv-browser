@@ -18,6 +18,8 @@ enum ProfileSwitch {
     static var pendingTarget: URL?
     /// The waiting link asks for the page's video to play (a Top Shelf video's Play).
     static var pendingResume = false
+    /// The waiting link is a Top Shelf tile of a favourite marked Open as App (C32).
+    static var pendingAsApp = false
 
     /// True while a switch runs, so a second choice cannot start another.
     private(set) static var isSwitching = false
@@ -82,8 +84,9 @@ enum ProfileSwitch {
             SiriRouter.profileDidOpen(browser)
             if let target = pendingTarget {
                 pendingTarget = nil
-                browser.open(target, resume: pendingResume)
+                browser.open(target, resume: pendingResume, asApp: pendingAsApp)
                 pendingResume = false
+                pendingAsApp = false
             }
         }
         // The probe's identifier store goes once WebKit's stores are up (a profile's store is

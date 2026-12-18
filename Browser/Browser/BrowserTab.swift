@@ -93,6 +93,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The tab's place in the order tabs were opened, higher for newer; kept across relaunches.
     /// When the saved session runs out of room, the lowest go first (`DefaultsBudget.trimmedSession`).
     let opened: Int
+    /// The favourite whose app this tab holds (C32, `WebApp`): its bookmark's id. The browser
+    /// leaves the page alone on screen while the tab shows a page of that favourite's site.
+    /// Kept across relaunches with the session.
+    var webApp: UUID?
     private(set) var title: String = ""
     private(set) var url: URL?
     private(set) var isLoading = false

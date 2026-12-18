@@ -153,6 +153,8 @@ const ptBR: Record<Key, Text> = {
   "libAddress": "Endereço",
   "libName": "Nome",
   "libNameHint": "Se ficar vazio, será usado o nome do site.",
+  "libOpenAsApp": "Abrir como App",
+  "libOpenAsAppAbout": "Abre em tela cheia em uma aba própria, sem a barra de ferramentas. Voltar traz a barra de volta.",
   "libMakeFavorite": "Tornar Preferido",
   "libRemoveFavorite": "Remover dos Preferidos",
   "libIsFavorite": "Preferido",

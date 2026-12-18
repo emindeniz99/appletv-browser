@@ -14,14 +14,24 @@ public enum ShelfLink {
     public static let urlScheme = "appletvbrowser"
 
     /// `appletvbrowser://open?url=…`; with `resume`, `&resume=1`: the page's video plays from
-    /// where it stopped once the page loads, as from the start page's Continue Watching.
-    public static func openLink(for url: URL, resume: Bool = false) -> URL? {
+    /// where it stopped once the page loads, as from the start page's Continue Watching. With
+    /// `asApp`, `&app=1`: a favourite marked Open as App, which opens as the app (`WebApp`) when
+    /// the active profile still has it so.
+    public static func openLink(for url: URL, resume: Bool = false, asApp: Bool = false) -> URL? {
         var components = URLComponents()
         components.scheme = urlScheme
         components.host = "open"
         components.queryItems = [URLQueryItem(name: "url", value: url.absoluteString)]
         if resume { components.queryItems?.append(URLQueryItem(name: "resume", value: "1")) }
+        if asApp { components.queryItems?.append(URLQueryItem(name: "app", value: "1")) }
         return components.url
+    }
+
+    /// Whether a link asks for the favourite's app (`openLink(for:resume:asApp:)`).
+    public static func opensAsApp(_ link: URL) -> Bool {
+        guard target(of: link) != nil else { return false }
+        return URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?
+            .contains { $0.name == "app" && $0.value == "1" } == true
     }
 
     /// Whether a link asks for the page's video to play (`openLink(for:resume:)`).

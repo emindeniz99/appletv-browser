@@ -24,13 +24,21 @@ struct Bookmark: Codable, Identifiable, Hashable, LibraryBookmark {
     /// The site's large icon, colour and short name from its manifest (`FavoriteIconStore`);
     /// nil until the site is visited in a normal tab, and not written while nil.
     var icon: FavoriteIcon?
+    /// Open as App (C32): true or nil, as `BackupBookmark` keeps it. Only a favourite opens as an
+    /// app (`isWebApp`).
+    var opensAsApp: Bool?
 
     /// What the tile shows: the site's short name when its manifest gives one, else the title.
     var tileTitle: String { icon?.name ?? title }
 
+    /// A favourite that opens full screen in a tab of its own (`WebApp`).
+    var isWebApp: Bool { isFavorite && opensAsApp == true }
+
     /// As the keep suite keeps it (`BookmarkRows`).
     var stored: BackupBookmark {
-        BackupBookmark(id: id, title: title, url: url, isFavorite: isFavorite, dateAdded: dateAdded, icon: icon)
+        BackupBookmark(
+            id: id, title: title, url: url, isFavorite: isFavorite, dateAdded: dateAdded, icon: icon,
+            opensAsApp: opensAsApp == true)
     }
 }
 
@@ -38,7 +46,7 @@ extension Bookmark {
     init(_ stored: BackupBookmark) {
         self.init(
             id: stored.id, title: stored.title, url: stored.url, isFavorite: stored.isFavorite,
-            dateAdded: stored.dateAdded, icon: stored.icon)
+            dateAdded: stored.dateAdded, icon: stored.icon, opensAsApp: stored.opensAsApp)
     }
 }
 
@@ -119,6 +127,27 @@ final class LibraryStore {
     // MARK: Bookmarks
 
     var favorites: [Bookmark] { bookmarks.filter(\.isFavorite) }
+
+    /// The favourites that open as apps, in the favourites' order: On Launch's choices.
+    var apps: [Bookmark] { bookmarks.filter(\.isWebApp) }
+
+    /// The app favourite `id`, while it is one.
+    func app(_ id: UUID) -> Bookmark? { bookmarks.first { $0.id == id && $0.isWebApp } }
+
+    /// The app favourite whose address is `url`: what a Top Shelf tile made for an app opens.
+    func app(at url: URL) -> Bookmark? {
+        bookmarks.first { $0.isWebApp && $0.url.normalizedForComparison == url.normalizedForComparison }
+    }
+
+    /// Open as App on the start page's tile (C32). Nothing for a bookmark that is gone or no
+    /// favourite: only a favourite opens as an app.
+    func setOpensAsApp(_ on: Bool, for id: UUID) {
+        guard let index = bookmarks.firstIndex(where: { $0.id == id && $0.isFavorite }),
+            bookmarks[index].isWebApp != on
+        else { return }
+        bookmarks[index].opensAsApp = on ? true : nil
+        commit()
+    }
 
     func isBookmarked(_ url: URL?) -> Bool {
         guard let url else { return false }
@@ -559,6 +588,12 @@ final class LibraryStore {
         else {
             bookmarks = stored
             return false
+        }
+        // A bookmark made this run takes the id the next launch reads back (`BookmarkRows.storedIDs`),
+        // so On Launch's app and an app's tab still name it after a relaunch (C32).
+        let ids = BookmarkRows.storedIDs(bookmarks.map(\.id))
+        if ids != bookmarks.map(\.id) {
+            for index in bookmarks.indices { bookmarks[index].id = ids[index] }
         }
         stored = bookmarks
         return true

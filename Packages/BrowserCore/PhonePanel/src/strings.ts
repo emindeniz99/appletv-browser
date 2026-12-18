@@ -160,6 +160,8 @@ const en = {
   libAddress: 'Address',
   libName: 'Name',
   libNameHint: 'Left empty, the site’s name is used.',
+  libOpenAsApp: 'Open as App',
+  libOpenAsAppAbout: 'Opens full screen in a tab of its own, without the toolbar. Back brings the toolbar back.',
   libMakeFavorite: 'Make Favorite',
   libRemoveFavorite: 'Remove from Favorites',
   libIsFavorite: 'Favorite',

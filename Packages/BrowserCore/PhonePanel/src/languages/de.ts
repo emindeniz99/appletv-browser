@@ -150,6 +150,8 @@ const de: Record<Key, Text> = {
   "libAddress": "Adresse",
   "libName": "Name",
   "libNameHint": "Leer gelassen, wird der Name der Website verwendet.",
+  "libOpenAsApp": "Als App öffnen",
+  "libOpenAsAppAbout": "Öffnet im Vollbild in einem eigenen Tab, ohne Symbolleiste. Zurück holt die Symbolleiste wieder.",
   "libMakeFavorite": "Zum Favoriten machen",
   "libRemoveFavorite": "Aus Favoriten entfernen",
   "libIsFavorite": "Favorit",

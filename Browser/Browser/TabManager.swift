@@ -118,13 +118,18 @@ final class TabManager {
     /// first launch of this build on.
     func restoreSession() {
         let restores = settings.restoreTabs || Self.restoresNextSession
+        // A restore from the phone opens the profile again without leaving it: the app On Launch
+        // names is for a launch.
+        let launchApp = Self.restoresNextSession ? nil : settings.onLaunch.app.flatMap(LibraryStore.shared.app)
         Self.restoresNextSession = false
         if restores, let session = store.session() ?? fallbackSession(), !session.tabs.isEmpty {
             // A session saved before tabs had `opened` takes tab order for it.
             tabs = session.tabs.enumerated().map { index, saved in
-                BrowserTab(
+                let tab = BrowserTab(
                     id: saved.id, opened: saved.opened ?? index, url: saved.url, title: saved.title,
                     history: saved.history, tree: saved.tree)
+                tab.webApp = saved.app
+                return tab
             }
             nextOpened = (tabs.map(\.opened).max() ?? -1) + 1
             for tab in tabs { tab.delegate = tabDelegate }
@@ -139,6 +144,12 @@ final class TabManager {
             _ = newTab(url: settings.homePageURL, select: true, isPrivate: settings.openedWithLegacyPrivateBrowsing)
         } else {
             saveSession()
+        }
+        // On Launch's app (C32), in front of the session's tabs: its own tab when the session kept
+        // one, else the empty tab on screen, else a new one.
+        if let launchApp {
+            Diagnostics.log(.navigation, "On Launch opens a favourite as an app")
+            openApp(launchApp, isPrivate: settings.openedWithLegacyPrivateBrowsing)
         }
         // A profile opened behind its locked picker reads its pictures only once the PIN is typed
         // (`ProfileActions.unlock`): nothing of its pages is in memory before that.
@@ -208,7 +219,7 @@ final class TabManager {
             tabs: tabs.filter { saved.ids.contains($0.id) }.map {
                 SavedSession.Tab(
                     id: $0.id, url: $0.url, title: $0.title, opened: $0.opened, history: $0.historyForSaving(),
-                    tree: $0.treeForSaving())
+                    tree: $0.treeForSaving(), app: $0.webApp)
             },
             selected: saved.selected)
         store.saveSession(session)
@@ -230,6 +241,48 @@ final class TabManager {
     }
 
     // MARK: Tabs
+
+    /// Opens the app of the favourite `app` (C32) on the `isPrivate` side (`WebApp.placement`): its
+    /// own tab when one is open, back on the app's address if that tab left the app's site; else
+    /// the empty tab on screen; else a new tab. The tab shown keeps the bookmark's id, so the
+    /// browser leaves its pages alone and the app comes back to it next time.
+    @discardableResult
+    func openApp(_ app: Bookmark, isPrivate: Bool) -> BrowserTab {
+        let shown = selectedTab
+        let placement = WebApp.placement(
+            app: app.id, isPrivate: isPrivate || ProfileContext.current.isGuest,
+            tabs: tabs.map {
+                WebApp.Tab(
+                    id: $0.id, app: $0.webApp, isPrivate: $0.isPrivate,
+                    isEmpty: $0.isStartPage && $0.webView?.url == nil)
+            },
+            current: shown?.id)
+        let tab: BrowserTab
+        switch placement {
+        case .show(let id):
+            guard let own = tabs.first(where: { $0.id == id }) else { return newAppTab(app, isPrivate: isPrivate) }
+            tab = own
+            if !WebApp.isInScope(own.url, app: app.url) { own.load(app.url) }
+        case .loadHere:
+            guard let shown else { return newAppTab(app, isPrivate: isPrivate) }
+            tab = shown
+            tab.load(app.url)
+        case .newTab:
+            return newAppTab(app, isPrivate: isPrivate)
+        }
+        tab.webApp = app.id
+        if tab !== shown { select(tab) }
+        saveSession()
+        return tab
+    }
+
+    private func newAppTab(_ app: Bookmark, isPrivate: Bool) -> BrowserTab {
+        let tab = newTab(url: app.url, select: false, isPrivate: isPrivate)
+        tab.webApp = app.id
+        select(tab)
+        saveSession()
+        return tab
+    }
 
     /// Opens a tab, after `anchor` or at the end; `isPrivate` makes it a private tab that shares
     /// the in-memory data store. There is no limit on open tabs, and none closes by itself.

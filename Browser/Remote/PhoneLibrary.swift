@@ -68,9 +68,12 @@ final class PhoneLibrary {
             reply(
                 [
                     "t": "lib", "op": "bookmarks",
+                    // `app`: Open as App, the switch in the phone's editor (C32).
                     "items": library.bookmarks.map {
-                        ["id": $0.id.uuidString, "title": $0.title, "url": $0.url.absoluteString, "fav": $0.isFavorite]
-                            as [String: any Sendable]
+                        [
+                            "id": $0.id.uuidString, "title": $0.title, "url": $0.url.absoluteString,
+                            "fav": $0.isFavorite, "app": $0.isWebApp,
+                        ] as [String: any Sendable]
                     },
                 ], client)
         case .history(let query, let from, let count):
@@ -115,9 +118,10 @@ final class PhoneLibrary {
             if case .done = edit(library, BookmarkBatch.adding(new, to: library.bookmarks), client: client) {
                 notice(favorite ? BookmarkNotice.added : Notice.bookmarkAdded, to: client)
             }
-        case .editBookmark(let id, let title, let address):
+        case .editBookmark(let id, let title, let address, let opensAsApp):
             guard let url = BookmarkBatch.address(address) else { return notice(Notice.bookmarkInvalid, to: client) }
-            var change = BookmarkBatch.editing(library.bookmarks, id: id, title: title, url: url)
+            var change = BookmarkBatch.editing(
+                library.bookmarks, id: id, title: title, url: url, opensAsApp: opensAsApp)
             if case .done(var records) = change, let index = records.firstIndex(where: { $0.id == id }),
                 let old = library.bookmarks.first(where: { $0.id == id })
             {

@@ -183,7 +183,8 @@ Settings > Privacy > Clear History On Exit on, the history, the video
 positions, the subtitle delays and the subtitle files from the phone are deleted from the store, and their blobs from its suites, whenever the app goes to the
 background ([`privacy.md`](privacy.md)), and so are Recent Searches and the site
 icons of sites no favourite or bookmark of any profile names. The Small items step's settings
-(Pointer Mode, On Launch, which keeps the old `settings.restoreTabs` key,
+(Pointer Mode, On Launch, which keeps the old `settings.restoreTabs` key
+and, for an app favourite, its bookmark id in `settings.launchApp`,
 Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
 in the settings' 16 KB. WebKit's cookie file sits outside Caches (next section).
 
@@ -461,8 +462,12 @@ coordinator's measurement, 2026-11-10); rows take 12 to 24% more than
 columns after LZMA, so about 50 KB, and the bytes, not the count of 10,000,
 are what limits a long list ([Measured](#measured)). Addresses and titles that do not compress fill
 the bytes before the count. The ids are small numbers (`BookmarkID`)
-rather than UUIDs; a bookmark made in a run gets its number at the next
-save, so its id changes once, at the next launch. Past the share a new
+rather than UUIDs; a bookmark made in a run gets its number when the list
+is saved, and the app takes that id at once (`BookmarkRows.storedIDs`), so
+an id kept elsewhere names the same bookmark after a relaunch: On Launch's
+app (`settings.launchApp`) and an app's tab (C32). Before 2026-12-18 the id
+changed once, at the next launch. A favourite marked Open as App has
+`"a": true`; the key is left out otherwise. Past the share a new
 favourite is refused with a toast, and nothing the user saved is dropped, not even from a list an older
 build let grow past it. A bookmark file imported from the phone adds its
 new bookmarks after the others while they fit, by the same rule

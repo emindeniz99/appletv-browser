@@ -64,7 +64,10 @@ final class TopShelfPublisher {
             let changes = Observations {
                 let favorites = library.favorites.prefix(maxItems)
                 return Observed(
-                    favorites: favorites.map { ShelfFavorites.Item(title: $0.title, url: $0.url) },
+                    // A favourite marked Open as App opens as the app from the shelf too (C32).
+                    favorites: favorites.map {
+                        ShelfFavorites.Item(title: $0.title, url: $0.url, opensAsApp: $0.isWebApp)
+                    },
                     icons: favorites.map(\.icon), layout: settings.topShelf)
             }
             for await value in changes where value != self?.observed {

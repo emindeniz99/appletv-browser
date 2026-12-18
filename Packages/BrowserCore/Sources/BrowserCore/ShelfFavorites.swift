@@ -20,13 +20,22 @@ public struct ShelfFavorites: Codable, Equatable, Sendable {
         public var image: String?
         /// File name of the large picture in the store's folder, for the carousel.
         public var artwork: String?
+        /// The favourite opens as an app (C32): its tile's links ask for it (`ShelfLink`). Nil
+        /// for a favourite that does not, so a shelf written before reads the same.
+        public var opensAsApp: Bool?
 
-        public init(title: String, url: URL, image: String? = nil, artwork: String? = nil) {
+        public init(
+            title: String, url: URL, image: String? = nil, artwork: String? = nil, opensAsApp: Bool = false
+        ) {
             self.title = title
             self.url = url
             self.image = image
             self.artwork = artwork
+            self.opensAsApp = opensAsApp ? true : nil
         }
+
+        /// The link that opens it, as an app when it is one.
+        var link: URL? { ShelfLink.openLink(for: url, asApp: opensAsApp == true) }
     }
 
     public var items: [Item]
@@ -140,7 +149,7 @@ public struct ShelfSection: Equatable, Sendable {
         let favorite = (favorites?.items ?? []).enumerated().map { index, item in
             Item(
                 identifier: "\(index)-\(item.url.absoluteString)", title: item.title, image: item.image,
-                link: ShelfLink.openLink(for: item.url), playLink: ShelfLink.openLink(for: item.url), progress: nil)
+                link: item.link, playLink: item.link, progress: nil)
         }
         return [ShelfSection(kind: .continueWatching, items: watched), ShelfSection(kind: .favorites, items: favorite)]
             .filter { !$0.items.isEmpty }

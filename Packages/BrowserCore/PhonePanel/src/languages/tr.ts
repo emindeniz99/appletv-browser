@@ -150,6 +150,8 @@ const tr: Record<Key, Text> = {
   "libAddress": "Adres",
   "libName": "Ad",
   "libNameHint": "Boş bırakılırsa sitenin adı kullanılır.",
+  "libOpenAsApp": "Uygulama Olarak Aç",
+  "libOpenAsAppAbout": "Araç çubuğu olmadan, kendi sekmesinde tam ekran açılır. Geri tuşu araç çubuğunu geri getirir.",
   "libMakeFavorite": "Favori Yap",
   "libRemoveFavorite": "Favorilerden Kaldır",
   "libIsFavorite": "Favori",

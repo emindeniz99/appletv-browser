@@ -150,6 +150,8 @@ const nl: Record<Key, Text> = {
   "libAddress": "Adres",
   "libName": "Naam",
   "libNameHint": "Als je dit leeg laat, wordt de naam van de website gebruikt.",
+  "libOpenAsApp": "Open als app",
+  "libOpenAsAppAbout": "Opent schermvullend in een eigen tabblad, zonder knoppenbalk. Terug brengt de knoppenbalk terug.",
   "libMakeFavorite": "Maak favoriet",
   "libRemoveFavorite": "Verwijder uit favorieten",
   "libIsFavorite": "Favoriet",

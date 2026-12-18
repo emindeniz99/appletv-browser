@@ -7,7 +7,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Button, Dialog, Form, GridList, GridListItem, Heading, Input, Label, Modal, ModalOverlay, Text, TextField, useDragAndDrop,
+  Button, Dialog, Form, GridList, GridListItem, Heading, Input, Label, Modal, ModalOverlay, Switch, Text, TextField,
+  useDragAndDrop,
 } from 'react-aria-components';
 import { ArrowDownAZ, GripVertical, ListChecks, Plus, Star, Trash2 } from 'lucide-react';
 import { BookmarkFiles } from './Bookmarks';
@@ -19,16 +20,19 @@ import { Confirm, host } from './ui';
 
 type Ask = { title: string; text: string; run: () => void };
 
-/** Add (no bookmark) or Edit: a name and an address; the TV reads the address as its address bar does. */
+/** Add (no bookmark) or Edit: a name and an address; the TV reads the address as its address bar does. A favourite's
+ * Edit also has Open as App (C32): full screen in a tab of its own on the TV, no toolbar. */
 function EditDialog({ editing, favorite, onClose }: {
   editing: LibraryBookmark | 'new' | null; favorite: boolean; onClose: () => void;
 }) {
   const bookmark = editing && editing !== 'new' ? editing : null;
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
+  const [app, setApp] = useState(false);
   useEffect(() => {
     setTitle(bookmark?.title ?? '');
     setUrl(bookmark?.url ?? '');
+    setApp(bookmark?.app ?? false);
   }, [editing]);
   const heading = bookmark ? t('libEditBookmark') : favorite ? t('libAddFavorite') : t('libAddBookmark');
   return (
@@ -40,7 +44,8 @@ function EditDialog({ editing, favorite, onClose }: {
             event.preventDefault();
             const address = url.trim();
             if (!address) return;
-            if (bookmark) send({ t: 'bm', op: 'edit', id: bookmark.id, title: title.trim(), url: address });
+            // `app` only for a favourite: the TV leaves the switch alone when the message has none.
+            if (bookmark) send({ t: 'bm', op: 'edit', id: bookmark.id, title: title.trim(), url: address, ...(bookmark.fav ? { app } : {}) });
             else send({ t: 'bm', op: 'add', url: address, title: title.trim(), fav: favorite });
             onClose();
           }}>
@@ -54,6 +59,15 @@ function EditDialog({ editing, favorite, onClose }: {
               <Input className="field" id="libEditTitle" autoComplete="off" />
               <Text slot="description" className="tiny muted">{t('libNameHint')}</Text>
             </TextField>
+            {bookmark?.fav && (
+              <Switch className="setting switch" id="libEditApp" isSelected={app} onChange={setApp}>
+                <span className="grow set-title">
+                  <span>{t('libOpenAsApp')}</span>
+                  <span className="tiny muted">{t('libOpenAsAppAbout')}</span>
+                </span>
+                <span className="track" aria-hidden="true"><span className="thumb" /></span>
+              </Switch>
+            )}
             <div className="btns">
               <Button className="btn" onPress={onClose}>{t('cancel')}</Button>
               <Button className="btn primary" type="submit" id="libEditSave" isDisabled={!url.trim()}>{t('nameSave')}</Button>

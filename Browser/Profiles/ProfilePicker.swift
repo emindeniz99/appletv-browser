@@ -341,8 +341,9 @@ enum ProfileActions {
             browser.removePrivacyCover()
             if let target = ProfileSwitch.pendingTarget {
                 ProfileSwitch.pendingTarget = nil
-                browser.open(target, resume: ProfileSwitch.pendingResume)
+                browser.open(target, resume: ProfileSwitch.pendingResume, asApp: ProfileSwitch.pendingAsApp)
                 ProfileSwitch.pendingResume = false
+                ProfileSwitch.pendingAsApp = false
             }
             SiriRouter.profileDidOpen(browser)
             // What waited behind the picker: restored add-ons, a list's trusted rules.

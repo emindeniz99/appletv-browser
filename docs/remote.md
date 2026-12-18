@@ -873,7 +873,7 @@ Phone to TV (`t`), over either transport:
 | `fav` | `id` | opens a favorite in the tab on screen |
 | `fav` | `op`: `add`; `rename` with `id` and `title` (1 to 200 characters once white space is collapsed); `move` with `id` and `to` (0 to 10,000, a place among the favourites); `delete` with `id` | changes the active profile's favourites ([Bookmarks on the phone](#bookmarks-on-the-phone)); the panel sends `add` and `move`, the Library's Edit and Delete replaced `rename` and `delete` |
 | `lib` | `op`: `bookmarks`; `history` with `q` (the search, may be empty), `from` (0 to 1,000,000) and `count` (1 to 500, default 50); `websites` | reads one of the Library's lists, answered to this phone only ([The Library on the phone](#the-library-on-the-phone)) |
-| `bm` | `op`: `add` with `url`, `title` (may be empty) and `fav`; `edit` with `id`, `title` and `url`; `delete` with `ids`; `favorite` with `ids` and `on`; `sort`; `deleteAll` with `scope` (`favorites` or `all`) | changes the bookmarks; `ids` holds 1 to 300 ids, applied together |
+| `bm` | `op`: `add` with `url`, `title` (may be empty) and `fav`; `edit` with `id`, `title`, `url` and, for a favourite, `app` (Open as App; left out, the switch stays as it is); `delete` with `ids`; `favorite` with `ids` and `on`; `sort`; `deleteAll` with `scope` (`favorites` or `all`) | changes the bookmarks; `ids` holds 1 to 300 ids, applied together |
 | `hist` | `op`: `delete` with `ids`; `site` with `id` (an entry of the site); `clear` with `range` (`hour`, `today`, `yesterday`, `all`) | deletes from the profile's history |
 | `web` | `op: reset` with `sites` (1 to 200), or with `site` and `kind` (a `WebsiteSettingsIndex.Kind` name) | resets whole sites, or one setting of one site |
 | `set` | `op`: `get`; `set` with `id` (at most 64 ASCII letters, digits, `.`, `-`, `_`) and `value` (a JSON boolean for a switch, else a string of one line) | reads the settings' description for this phone only, or changes one setting ([Settings on the phone](#settings-on-the-phone)) |
@@ -1265,7 +1265,8 @@ are one list in `Library.tsx` (`PAGES`): a new row is one more entry.
 
 **Reading.** The TV answers each read to the phone that asked, never in
 the broadcast state: `{"t":"lib","op":"bookmarks","items":[{"id","title",
-"url","fav"}]}` (every bookmark, in the TV's order), `{"t":"lib","op":
+"url","fav","app"}]}` (every bookmark, in the TV's order; `app` is Open as
+App), `{"t":"lib","op":
 "saved","items":[{"id","title","url","read","at"}]}` (every page of Save for
 Later, newest saved first; `at` is when it was saved), `{"t":"lib","op":
 "history","q","from","more","items":[{"id","title","url","at"}]}` (`at`
@@ -1305,7 +1306,9 @@ Favorites, and Delete (after a question).
   among the bookmarks (`bookmark-exists`), and an edit that makes the
   bookmark larger must leave the bookmarks within their share
   (`bookmarks-full`). Another site drops the favourite's large icon; a
-  new name replaces the site's short name on its tile.
+  new name replaces the site's short name on its tile. A favourite's Edit
+  also has Open as App (C32): full screen in a tab of its own on the TV,
+  without the toolbar.
 - **Select** (both pages): Delete, after one question with the count;
   Make Favorite and Remove from Favorites. A bookmark keeps its place, so
   a new favourite takes the place among the favourites that its bookmark
