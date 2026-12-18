@@ -2384,8 +2384,15 @@ The mechanism is WebKit's view scale, `-[WKWebView _setViewScale:]`
 and tvOS WebKit divides the viewport's layout width by it and multiplies the
 initial scale by it, so the scroll view's `zoomScale` becomes the zoom and
 WebKit re-renders the page at that scale. It stays on the web view across
-loads; the tab sets it at each main-frame commit, before the new document's
-first layout, and when the zoom changes. `ZoomStyle` (BrowserCore) picks it
+loads. The tab sets it when it makes a web view, from the address it is
+about to load; when a main frame's answer arrives, from the answer's
+address, before WebKit starts on the document; at each main-frame commit,
+for a page that had no answer (one from the back-forward cache); and when
+the zoom changes. A load that ends before its commit puts the page's own
+zoom back. Set only at the commit, the scale reached the web process after
+the document had begun, and its scripts read the previous page's width
+([`2026-12-18-cross-site-navigation-parsed-at-old-zoom.md`](bugs/2026-12-18-cross-site-navigation-parsed-at-old-zoom.md)).
+`ZoomStyle` (BrowserCore) picks it
 and splits a zoom into the view scale and the CSS zoom, exactly one of which
 carries it.
 

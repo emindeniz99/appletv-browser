@@ -602,7 +602,11 @@ def keys_frame(handler, query):
 # so a point is 100vw / 1920. Each click reports what it hit (`hit=t1`, or `page` between them) and
 # a count to /test-state "small-targets". At half speed three of Click Only's arrow steps reach t1,
 # at full speed t2. As it is parsed the page reports `w`, the `innerWidth` its script reads (1097 at
-# the default 175% zoom: FirstPageZoomTests).
+# the default 175% zoom: FirstPageZoomTests), and `h`, its host. Every report also goes to the list
+# "small-targets-log", with the page's own events: `ev=pageshow` (with `persisted`, 1 when the page
+# came back from the back-forward cache), `ev=resize` and `ev=pagehide`, each with `w`, `h` and `t`
+# (Date.now()). ?next=<address> puts a link to it over the middle of the screen, where the pointer
+# starts (CrossSiteZoomTests). /small-targets/redirect?to=<address> answers 302 to the address.
 @route("/small-targets")
 def small_targets(handler, query):
     def vw(points):
@@ -614,6 +618,13 @@ def small_targets(handler, query):
         f'background:{"#1a7f37" if k == 0 else "#c33"}"></button>'
         for k in range(-5, 6)
     )
+    following = query.get("next", [""])[0]
+    if following:
+        buttons += (
+            f'<a id=next href="{html.escape(following)}" style="position:fixed;left:30%;top:30%;width:40%;height:40%;'
+            'z-index:1;background:#ddd;display:flex;align-items:center;justify-content:center">Next site</a>'
+        )
+    where = "&w=' + innerWidth + '&h=' + location.host + '&t=' + Date.now() + '"
     return page(
         "Small targets",
         buttons
@@ -621,8 +632,15 @@ def small_targets(handler, query):
         " addEventListener('click', function (ev) { n++; "
         + pack_report("small-targets", "hit=' + (ev.target.id || 'page') + '&n=' + n + '&x=' + Math.round(ev.clientX) + '&y=' + Math.round(ev.clientY) + '")
         + "; }); "
-        + pack_report("small-targets", "hit=none&n=0&w=' + innerWidth + '")
-        + ";</script>"
+        + pack_report("small-targets", "hit=none&n=0" + where)
+        + "; function note(q) { fetch('/small-targets/report?' + q, {keepalive: true}); }"
+        " addEventListener('pageshow', function (ev) { note('ev=pageshow&persisted=' + (ev.persisted ? 1 : 0) + '"
+        + where
+        + "'); }); addEventListener('resize', function () { note('ev=resize"
+        + where
+        + "'); }); addEventListener('pagehide', function () { note('ev=pagehide"
+        + where
+        + "'); });</script>"
         "<p>Expect: with the page menu's Magnifier on, the lens shows these buttons twice their size beside "
         "the pointer, and three steps of the arrows in Click Only reach the next button.</p>",
     )
@@ -8124,11 +8142,21 @@ class Handler(BaseHTTPRequestHandler):
                 STATE.setdefault("visibility-events", []).append(report)
             elif name == "keys" and "event" in report:
                 STATE.setdefault("keys-events", []).append(report)
+            elif name == "small-targets":
+                # Every report in order, and the latest parse or click as before: a page event
+                # (pageshow, resize, pagehide) must not hide the width the script read as parsed.
+                STATE.setdefault("small-targets-log", []).append(report)
+                del STATE["small-targets-log"][:-100]
+                if "ev" not in report:
+                    STATE[name] = report
             else:
                 STATE[name] = report
             return self.send(204, "")
         if url.path.startswith(("/redirect-media/", "/redirected/")):
             return self.send_redirect_media(url)
+        if url.path == "/small-targets/redirect":
+            # A server redirect, for a main-frame load that changes site before its commit.
+            return self.send(302, "", headers=[("Location", parse_qs(url.query).get("to", ["/small-targets"])[0])])
         if url.path.startswith("/schemes/"):
             return self.send_schemes(url)
         if url.path.startswith("/mirrors/"):
