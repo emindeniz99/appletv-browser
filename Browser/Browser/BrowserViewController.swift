@@ -4202,6 +4202,10 @@ final class BrowserViewController: UIViewController {
             settings: settings,
             isPrivate: isPrivate,
             initialText: address?.absoluteString,
+            // Edit Address, for the page on screen: none over the start page or the error screen,
+            // which fills the field itself (`address`).
+            currentAddress: address == nil && !isPageCovered
+                ? AddressCompletion.editableAddress(currentTab?.url) : nil,
             page: page,
             onSubmit: { [weak self] text in
                 // Recent Searches: a search from a normal tab only, never a private tab or Guest.

@@ -89,6 +89,46 @@ import Testing
         #expect(SearchSuggestions.topHit(for: "exam", in: [visited]) == visited)
     }
 
+    @Test("A completed address is the first row, above the row Return acts on, and is the top hit")
+    func completionFirst() {
+        let completed = site("", "https://example.com/")
+        let page = site("Example page", "https://example.com/page")
+        let rows = SearchSuggestions.rows(
+            for: "exam", engines: engines, completion: completed, sites: [page], suggestions: ["exam dates"],
+            pageIsOpen: false)
+        // The field cannot show the completion, so Return still acts on the text: that row stays,
+        // second. No title-prefix top hit beside it: the completion is the top hit.
+        #expect(
+            rows == [
+                .completion(completed), .search(engine: engines.defaultEngine.name, text: "exam"), .site(page),
+                .suggestion("exam dates"),
+            ])
+    }
+
+    @Test("Part of a visited page's address, as the phone's Fill sends it: the page completes, Go to keeps the text")
+    func partOfAPageAddress() throws {
+        let visited = AddressCompletion.Candidate(
+            id: UUID(), title: "Test", url: URL(string: "http://127.0.0.1:8200/test")!, visitCount: 1,
+            lastVisited: Date(), isBookmark: false)
+        let completion = try #require(AddressCompletion.best(for: "127.0.0.1:8200/te", in: [visited], now: Date()))
+        let rows = SearchSuggestions.rows(
+            for: "127.0.0.1:8200/te", engines: engines, completion: completion, sites: [], suggestions: [],
+            pageIsOpen: false)
+        // Fill and Go acts as Return: on the row for the text, which the completion does not replace.
+        #expect(rows == [.completion(completion), .goTo("127.0.0.1:8200/te")])
+        #expect(completion.url.absoluteString == "http://127.0.0.1:8200/test")
+    }
+
+    @Test("The completed site is not listed again under Bookmarks and History")
+    func completionNotRepeated() {
+        let completed = site("", "https://example.com/")
+        let sameHome = site("Example", "https://www.example.com")
+        let rows = SearchSuggestions.rows(
+            for: "exam", engines: engines, completion: completed, sites: [sameHome], suggestions: [],
+            pageIsOpen: false)
+        #expect(rows.filter { if case .site = $0 { true } else { false } }.isEmpty)
+    }
+
     @Test("The top hit is listed once: not again among the sites")
     func topHitNotRepeated() {
         let only = site("Example", "https://example.com/")

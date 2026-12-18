@@ -488,6 +488,18 @@ extension BrowserStore {
         return entries
     }
 
+    /// The pages that can complete `typed` (`AddressCompletion.typedAddress`), of those in memory:
+    /// every page whose host starts with it, or whose address does when it has a "/"
+    /// (`AddressCompletion.matches`). Not cut to the newest, since the completion weighs every page
+    /// of a host. Like a search, it starts reading cold; the caller hears when it is in through
+    /// `whenAllHistoryLoaded`.
+    public func historyCompletions(_ typed: String) -> [HistoryEntry] {
+        guard !typed.isEmpty else { return [] }
+        finishHistory()
+        startCold("completion")
+        return visits.filter { AddressCompletion.matches(key: $0.key, typed: typed) }.compactMap(\.entry)
+    }
+
     /// The most visited pages, one per host, for "Frequently Visited": of the `scanLimit` most
     /// visited, newest first among equals. Until cold is read, from `top` and the rows in memory: a
     /// `p` row adds its visits to its page's count in `top`.

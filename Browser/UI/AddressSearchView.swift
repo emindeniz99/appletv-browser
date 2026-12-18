@@ -14,9 +14,9 @@
 //  (seen with a breakpoint on -[UISearchBar setText:], 2026-11-07). A local keyboard hides that,
 //  but the iPhone's Apple TV keyboard edits the field through a remote text session: each write
 //  pushed the older text to the phone, deleting what had just been typed there, and keystrokes
-//  still in flight were lost (docs/bugs/2026-11-07-iphone-typing-loses-characters.md). The one
-//  write left is the phone remote's Fill (`fillFromRemote`): once, when the user sends it, never
-//  on an update.
+//  still in flight were lost (docs/bugs/2026-11-07-iphone-typing-loses-characters.md). The two
+//  writes left, the phone remote's Fill (`fillFromRemote`) and Edit Address, go through
+//  `fillField`: once, when the user sends or picks it, never on an update.
 //
 
 import BrowserCore
@@ -27,6 +27,8 @@ import UIKit
 @Observable
 final class AddressQuery {
     var text = ""
+    /// Writes `text` into the field, for Edit Address: once, when the person picks the row.
+    @ObservationIgnored var fillField: (String) -> Void = { _ in }
 }
 
 /// The search screen: the system's search keyboard on top, `AddressSearchResults` below.
@@ -38,17 +40,18 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     /// A private tab's search screen is on the private surface (DESIGN.md, Private browsing).
     private let isPrivate: Bool
 
+    /// `currentAddress`: the page on screen, which the Edit Address row puts in the field.
     init(
         library: LibraryStore, settings: BrowserSettings, isPrivate: Bool, initialText: String? = nil,
-        page: FindOnPage? = nil, onSubmit: @escaping (String) -> Void, onOpen: @escaping (URL) -> Void,
-        dismiss: @escaping () -> Void
+        currentAddress: String? = nil, page: FindOnPage? = nil, onSubmit: @escaping (String) -> Void,
+        onOpen: @escaping (URL) -> Void, dismiss: @escaping () -> Void
     ) {
         let query = AddressQuery()
         if let initialText { query.text = initialText }
         let results = UIHostingController(
             rootView: AddressSearchResults(
-                query: query, library: library, settings: settings, isPrivate: isPrivate, page: page,
-                onSubmit: onSubmit, onOpen: onOpen))
+                query: query, library: library, settings: settings, isPrivate: isPrivate,
+                currentAddress: currentAddress, page: page, onSubmit: onSubmit, onOpen: onOpen))
         results.view.backgroundColor = .clear
         let search = UISearchController(searchResultsController: results)
         search.searchBar.placeholder = String(localized: "Search or enter website")
@@ -66,6 +69,7 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
         super.init(searchController: search)
         search.searchResultsUpdater = self
         search.searchBar.delegate = self
+        query.fillField = { [weak self] text in self?.fillField(text) }
         modalPresentationStyle = .overFullScreen
         modalTransitionStyle = .crossDissolve
     }
@@ -84,6 +88,17 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
         if query.text != text { query.text = text }
     }
 
+    /// Edit Address (finding 15 of docs/research/2026-12-16-first-time-walkthrough.md): the page's
+    /// address goes into the field, so fixing one character does not mean typing all of it. It is
+    /// written once, when the person picks the row, never on an update. Focus then lands on the row
+    /// below the keyboard that opens the address, one Up from the keyboard: neither the container's
+    /// preferred focus nor a focus update after the rows changed moved it into the keyboard in the
+    /// tvOS 27.2 simulator (`SearchScreenTests`).
+    private func fillField(_ text: String) {
+        searchController.searchBar.text = text
+        if query.text != text { query.text = text }
+    }
+
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
         let trimmed = (searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { onSubmit(trimmed) }
@@ -92,8 +107,7 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     /// The phone remote's text (docs/remote.md, The panel; C61): it replaces the field's text, so
     /// the results follow it, and with `submit` it is searched or opened as Return would.
     func fillFromRemote(_ text: String, submit: Bool) {
-        searchController.searchBar.text = text
-        if query.text != text { query.text = text }
+        fillField(text)
         if submit { searchBarSearchButtonClicked(searchController.searchBar) }
     }
 
@@ -116,10 +130,12 @@ struct FindOnPage {
 }
 
 /// The screen under the search keyboard (DESIGN.md, The search screen). Before anything is typed:
-/// a line on typing with the phone remote, Recent Searches, Favorites as site tiles, then the
-/// pages visited last. While typing, in this order
-/// (`SearchSuggestions.rows`): the row Return acts on, the top hit, Bookmarks and History, the
-/// engine's suggestions, then Find on This Page when a page is open. Every row is a system card
+/// Edit Address when a page is open, a line on typing with the phone remote, Recent Searches,
+/// Favorites as site tiles, then the pages visited last. While typing, in this order
+/// (`SearchSuggestions.rows`): the completed address, the row Return acts on, the top hit when
+/// nothing completed, Bookmarks and History, the engine's suggestions, then Find on This Page when
+/// a page is open. The rows follow the field's text however it got there: typed on the TV, sent
+/// by the phone remote, or put there by Edit Address. Every row is a system card
 /// button, so each lifts on focus. A private tab's screen is on the private surface and says so.
 struct AddressSearchResults: View {
     let query: AddressQuery
@@ -128,6 +144,8 @@ struct AddressSearchResults: View {
     /// A private tab's screen is on the private surface, fetches no icons and shows no Recent. It
     /// asks for suggestions as a normal tab does.
     let isPrivate: Bool
+    /// The page on screen's address, for Edit Address; nil on the start page.
+    let currentAddress: String?
     /// Nil when no page is open.
     let page: FindOnPage?
     let onSubmit: (String) -> Void
@@ -136,6 +154,8 @@ struct AddressSearchResults: View {
     @State private var suggestions: [String] = []
     /// Bookmarks and history matching the text, fetched once per change of the text.
     @State private var local: [SiteMatch] = []
+    /// The address the text completes to (`LibraryStore.completion`), fetched with `local`.
+    @State private var completion: SiteMatch?
     /// How many times the typed words are on the page; nil until counted.
     @State private var pageMatches: Int?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -162,12 +182,17 @@ struct AddressSearchResults: View {
         }
         .task(id: query.text) { await loadSuggestions(for: query.text) }
         .task(id: query.text) { await countOnPage() }
-        .onChange(of: query.text, initial: true) { local = library.matches(for: trimmed) }
+        .onChange(of: query.text, initial: true) { matchLocal() }
         // A search reads the rest of history; its matches come in when it has arrived.
-        .onChange(of: library.historyRevision) { local = library.matches(for: trimmed) }
+        .onChange(of: library.historyRevision) { matchLocal() }
     }
 
     private var trimmed: String { query.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func matchLocal() {
+        local = library.matches(for: trimmed)
+        completion = library.completion(for: trimmed)
+    }
 
     // MARK: Before typing
 
@@ -176,6 +201,17 @@ struct AddressSearchResults: View {
     /// private tab; Guest keeps no searches, so it has none to show.
     @ViewBuilder
     private var beforeTyping: some View {
+        if let currentAddress {
+            column {
+                resultButton(
+                    icon: "pencil", title: String(localized: "Edit Address"),
+                    value: URLResolver.displayHost(URL(string: currentAddress))
+                ) {
+                    query.fillField(currentAddress)
+                }
+                .accessibilityIdentifier("search.editAddress")
+            }
+        }
         phoneHint
         if !isPrivate, !library.recentSearches.isEmpty {
             SectionHeader(title: "Recent Searches")
@@ -250,8 +286,8 @@ struct AddressSearchResults: View {
 
     private var rows: [SearchRow] {
         SearchSuggestions.rows(
-            for: query.text, engines: settings.searchEngines, sites: local, suggestions: suggestions,
-            pageIsOpen: page != nil)
+            for: query.text, engines: settings.searchEngines, completion: completion, sites: local,
+            suggestions: suggestions, pageIsOpen: page != nil)
     }
 
     @ViewBuilder
@@ -259,7 +295,7 @@ struct AddressSearchResults: View {
         let rows = rows
         let lead = rows.filter { row in
             switch row {
-            case .keywordSearch, .goTo, .search, .topHit: true
+            case .completion, .keywordSearch, .goTo, .search, .topHit: true
             default: false
             }
         }
@@ -292,6 +328,8 @@ struct AddressSearchResults: View {
     @ViewBuilder
     private func view(for row: SearchRow) -> some View {
         switch row {
+        case .completion(let site):
+            siteRow(site).accessibilityIdentifier("search.completion")
         case .keywordSearch(let engine, let words):
             resultButton(icon: "magnifyingglass", title: String(localized: "Search \(engine) for “\(words)”")) {
                 onSubmit(trimmed)

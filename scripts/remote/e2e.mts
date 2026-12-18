@@ -989,6 +989,20 @@ state = await agent.until((s) => s.page?.url === searched && !s.prompt, 10000);
 reply = await act({ t: 'ui' }, onPage);
 check('Fill and Go from the phone opens it and closes the search screen', !!state && onPage(reply.text),
   `${agent.state?.page?.url}; ${reply.text.split('\n')[0]}`);
+// Address completion (C35) follows the field's text however it got there: a part of a visited
+// page's address filled from the phone shows the completion row, as typing it on the TV does. Fill
+// and Go then acts on the phone's text, as Return does, not on the completion the field cannot show.
+const partial = `${new URL(pageURL).host}/te`;
+await raiseToolbar();
+reply = await act({ t: 'press', id: 'toolbar.address' }, inSearch);
+state = await agent.until((s) => !!s.prompt?.search, 5000);
+agent.send({ t: 'type', text: partial, submit: false });
+reply = await act({ t: 'ui', all: true }, (text) => text.includes('search.completion'));
+check('a visited page\'s address filled in part from the phone shows its completion row',
+  inSearch(reply.text) && reply.text.includes('search.completion'), reply.error || reply.text.split('\n')[0]);
+agent.send({ t: 'type', text: partial, submit: true });
+state = await agent.until((s) => !!s.page?.url?.endsWith(`${partial}`) && !s.prompt, 10000);
+check('Fill and Go opens the phone\'s text, not the completion', !!state, agent.state?.page?.url);
 
 timing.section('held menu');
 // All Tabs closes a tab through a held Select's menu, which a phone cannot do: it lists each card's

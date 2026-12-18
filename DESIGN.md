@@ -1181,8 +1181,12 @@ address. Top to bottom:
 1. The system field and keyboard: the linear keyboard with the Siri
    Remote, dictation with the Siri button, the iPhone's keyboard through
    the system notification.
-2. Before you type: one line in Caption 1, `secondary`, on how to type on
-   a phone (with the phone remote when one is paired and on, else where to
+2. Before you type, over a web page: Edit Address (the error screen's
+   words), with the page's host on the right. It puts the page's address
+   in the field, so fixing one character does not mean typing all of it;
+   focus lands on Go to, one Up below the keyboard (finding 15 of the
+   2026-12-16 walkthrough). Then one line in Caption 1, `secondary`, on
+   how to type on a phone (with the phone remote when one is paired and on, else where to
    pair one: Settings > Phone Remote > Pair a Phone; none in Guest without
    a paired phone). No line on dictation: the system field already says to
    hold the microphone to dictate (owner, 2026-12-05). Then
@@ -1191,11 +1195,22 @@ address. Top to bottom:
    in Safari (owner, 2026-12-05); never in a private tab or Guest. Then
    Favorites as site tiles, then Recent: the last pages visited. This is
    what lets the toolbar go without a Home button (owner, 2026-11-13).
-3. While you type, in this order: a row that does exactly what you typed
-   (opens the address, or searches for the words); a Quick Website Search
-   row; the top hit (a site: icon, title, host); Bookmarks and History;
-   the search engine's suggestions; "Find on This Page" with the match
-   count, when a page is open.
+3. While you type, in this order: the completed address, when the text
+   starts the host of a site you visited or saved (C35); a row that does
+   exactly what you typed (opens the address, or searches for the
+   words); a Quick Website Search row; the top hit (a site: icon, title,
+   host) when nothing completed; Bookmarks and History; the search
+   engine's suggestions; "Find on This Page" with the match count, when a
+   page is open.
+
+- **The completion is a row, not text after the cursor.** The field is
+  tvOS's own and is never written while it is edited, so Return acts on
+  what the field shows and Down from the keyboard lands on the
+  completion. The site you use most of those that start with the text
+  wins (frecency, `AddressCompletion`; the rules compared are in
+  `docs/roadmap/candidates/c35-inline-address-completion.md`). The rows
+  follow the field however its text got there: the Siri Remote, the
+  phone, or Edit Address.
 
 - **Your own sites come before the engine's guesses.** They are the
   likeliest target and need no network.
