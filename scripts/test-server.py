@@ -1117,6 +1117,19 @@ def skip_controls(handler, query):
     # mentions the next episode. Pressing reports `pressed=<what>`.
     port = handler.server.server_port
     other = f"//{other_host(handler)}:{port}"
+    if query.get("framed", [""])[0] == "1":
+        # A film site whose player is embedded from another site, with Skip Intro and Next Episode
+        # in that frame (C23, 2026-12-18), its own Skip Ad (not offered: an ad's creative draws
+        # one too), and an ad's small frame from the same other site whose video fills it, with a
+        # Next Episode button that must not be offered either.
+        # Both frames sit at the top, so the whole player frame is in the viewport at any zoom.
+        return page(
+            "Skip controls in another site's player frame",
+            f'<iframe src="{other}/skip-player-frame" width=640 height=360 '
+            'style="border:0;position:absolute;left:0;top:0"></iframe>'
+            f'<iframe src="{other}/skip-ad-video-frame" width=300 height=250 '
+            'style="border:0;position:absolute;left:660px;top:0"></iframe>',
+        )
     return page(
         "Skip controls",
         "<h2>Next episode airs on Friday</h2>"
@@ -1141,6 +1154,37 @@ def skip_ad_frame(handler, query):
     )
 
 
+@route("/skip-player-frame")
+def skip_player_frame(handler, query):
+    button = "position:absolute; font-size:30px"
+    return (
+        "<!doctype html><html><body style='margin:0;background:#000'>"
+        "<video src='/test.mp4' preload=metadata playsinline muted style='position:absolute;inset:0;width:100%;height:100%'>"
+        "</video>"
+        f"<button style='{button}; right:30px; bottom:30px' onclick=\"{pack_report('skip-controls', 'pressed=frame-intro')}\">"
+        "Skip Intro</button>"
+        f"<button style='{button}; left:30px; bottom:30px' onclick=\"{pack_report('skip-controls', 'pressed=frame-next')}\">"
+        "Next Episode</button>"
+        f"<button style='{button}; left:30px; top:30px' onclick=\"{pack_report('skip-controls', 'pressed=frame-ad')}\">"
+        "Skip Ad</button></body></html>"
+    )
+
+
+@route("/skip-ad-video-frame")
+def skip_ad_video_frame(handler, query):
+    return (
+        "<!doctype html><html><body style='margin:0;background:#fc0'>"
+        "<video src='/test.mp4' preload=metadata playsinline muted style='position:absolute;inset:0;width:100%;height:100%'>"
+        "</video>"
+        "<button style='position:absolute;font-size:20px;left:10px;bottom:10px' "
+        f"onclick=\"{pack_report('skip-controls', 'pressed=ad-next')}\">Next Episode</button></body></html>"
+    )
+
+
+# C14: stand-ins of three players' public APIs, each drawing its subtitles itself from the one file
+# it fetched, with its full list only in the player (JW Player's `getPlaylistItem().tracks`,
+# video.js's `textTracks()`, PlayerJS's `subtitle` setup string). English and Turkish, the Turkish
+# file at a tokenised address with no language in it, so only the player's name says what it is.
 PLAYER_STANDINS = {
     "jw": (
         "<div id=player></div><script>(function () {"

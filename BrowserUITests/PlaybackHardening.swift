@@ -1465,6 +1465,28 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(waitForReport("skip-controls") { _ in true }?["pressed"], "intro", "Skip Intro was not pressed")
     }
 
+    /// C23 in another site's frame (2026-12-18): a film site embeds its player from another
+    /// site, and its Skip Intro and Next Episode live in that frame. The page menu offers both and
+    /// presses Skip Intro there, as the user's click (Trusted Clicks). Not that frame's Skip Ad,
+    /// and not the Next Episode of an ad's small frame from the same other site whose video fills
+    /// it: an ad's creative draws both.
+    @MainActor
+    func testPageMenuPressesSkipIntroInAnotherSitesPlayerFrame() throws {
+        resetState()
+        let app = launch(page: "/skip-controls?framed=1")
+        openPageMenu(app)
+        let intro = app.buttons["page.offer.skipIntro"].firstMatch
+        XCTAssertTrue(intro.waitForExistence(timeout: 6), "the page menu does not offer the player frame's Skip Intro")
+        XCTAssertTrue(app.buttons["page.offer.nextEpisode"].exists, "the player frame's Next Episode is not offered")
+        XCTAssertFalse(app.buttons["page.offer.skipAd"].exists, "a Skip Ad in another site's frame is offered")
+        let container = clearAppLog()
+        moveFocus(app, to: intro)
+        XCUIRemote.shared.press(.select)
+        let pressed = waitForReport("skip-controls") { _ in true }?["pressed"]
+        let log = appLog(container).split(separator: "\n").filter { $0.contains(" input ") }
+        XCTAssertEqual(pressed, "frame-intro", "the player frame's Skip Intro was not pressed: \(log)")
+    }
+
     // MARK: Video Streams (C20)
 
     /// A film site's page loads the film, a trailer and, last, a pre-roll, and Play Video would

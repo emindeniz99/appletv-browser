@@ -4042,8 +4042,10 @@ final class BrowserViewController: UIViewController {
                 // The user's click, as Select would send it: pop-ups, redirects and the native
                 // player treat it so.
                 tab.noteUserClick()
-                _ = await tab.click(x: Double(control.point.x), y: Double(control.point.y), detail: 1)
-                Diagnostics.log(.input, "Pressed the site's \(kind.rawValue) from the page menu")
+                let answer = await tab.click(x: Double(control.point.x), y: Double(control.point.y), detail: 1)
+                let landed = TrustedClick.kind(ofClickResult: answer) ?? "nothing"
+                Diagnostics.log(
+                    .input, "Pressed the site's \(kind.rawValue) from the page menu; the click found \(landed)")
             }
         case .allowRedirect:
             guard let target = tab.stoppedRedirect else { return }

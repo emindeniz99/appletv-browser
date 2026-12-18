@@ -948,8 +948,9 @@ enum PageScripts {
     /// covered, not disabled; under a modal only the modal's): each button or link whose name
     /// (`PageFunctions.linkName`) is at most 40 characters and starts with one of the kinds' names
     /// in any language (`PageControl.nameFilter`), with its middle and, for a link, where it goes,
-    /// as `PageControlScan` JSON. That is a first pass; `PageControl.kind(named:)` decides.
-    /// Nothing on the page changes: the ring's own list (`__wbLinks`) is left alone. `path` names
+    /// as `PageControlScan` JSON. That is a first pass; `PageControl.kind(named:)` decides. It also
+    /// says whether the frame holds a film's player (`PageControlScan.holdsPlayer`), which lets
+    /// another site's frame be asked. Nothing on the page changes: the ring's own list (`__wbLinks`) is left alone. `path` names
     /// a frame from another origin; nil is the main frame, in the pointer world like the click.
     static func pageControls(path: String?) -> String {
         """
@@ -967,7 +968,15 @@ enum PageScripts {
             var el = res.els[i], h = el.tagName === 'A' ? String(el.href || '') : '';
             out.push({n: n, x: (m.l + m.r) / 2, y: (m.t + m.b) / 2, h: h});
           }
-          return JSON.stringify({vw: window.innerWidth, sx: window.scrollX, sy: window.scrollY, items: out, frames: res.frames});
+          var player = false, vids = (\(PageFunctions.deepVideos))(document), isAd = \(PageFunctions.looksLikeAdVideo);
+          var area = window.innerWidth * window.innerHeight;
+          for (var j = 0; j < vids.length && !player; j++) {
+            var r = vids[j].getBoundingClientRect(), v = vids[j];
+            player = area > 0 && r.width * r.height >= \(PageControlScan.playerShare) * area && !!(v.currentSrc || v.src)
+              && !isAd(v);
+          }
+          return JSON.stringify({vw: window.innerWidth, vh: window.innerHeight, sx: window.scrollX, sy: window.scrollY,
+            player: player, items: out, frames: res.frames});
         })(\(path.map(JavaScript.stringLiteral) ?? "null"));
         """
     }
