@@ -41,8 +41,12 @@ public struct UnlockStamp: Codable, Equatable, Sendable {
         var timebase = mach_timebase_info_data_t()
         mach_timebase_info(&timebase)
         let seconds = { (ticks: UInt64) in Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1e9 }
-        return UnlockStamp(
-            wall: Date(), running: seconds(mach_continuous_time()), awake: seconds(mach_absolute_time()))
+        // The uptime first: the continuous clock read after it is never behind it, however long the
+        // thread waits between the two reads. Read the other way round, a wait longer than the time
+        // the device slept puts `awake` ahead of `running`.
+        let awake = seconds(mach_absolute_time())
+        let running = seconds(mach_continuous_time())
+        return UnlockStamp(wall: Date(), running: running, awake: awake)
     }
 
     /// Whether this moment and `earlier` are on one boot, so the continuous clock times what lies
