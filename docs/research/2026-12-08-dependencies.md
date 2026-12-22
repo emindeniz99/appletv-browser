@@ -1041,16 +1041,23 @@ BrowserBlockingTests (92 and 49 tests); autoconsent's `rules.py`,
 --check` for the three locked scripts and `atv:deps-check` (7 tests), after
 uv and again after the relock; a Debug build for a tvOS simulator.
 
-`test:scripts`: 204 of 206 bun tests passed. The other two, both in
-`ui-smoke-step.test.mts`, ran past their 5-second limit while the one-minute
-load stood near 200; that file passes alone (12 of 12), and this branch
-changes nothing under `scripts/gate`. The run stops at a failure, so the
-seven unittest folders ran on their own (317 tests, all passed).
+`test:scripts` (206 bun tests, 317 unittests) passed on its second run. On
+the first, two tests of `ui-smoke-step.test.mts` ran past their 5-second
+limit while the one-minute load stood near 200.
 
-Not run on this branch: the phone remote's quick tier and the cookie UI
-tests, because the simulator pool was full. The panel bundle and
-autoconsent changed, so the merge gate needs `--e2e` and `--ui-smoke`. No
-Apple TV step.
+In a pool simulator, on this branch's Debug build: the phone remote's quick
+tier, `e2e` 84 of 84 and `e2e-secure` 98 of 98; `CookieBannerTests` (3 of
+3); `PageIsolationTests`, 24 of 25. The one failure,
+`testWithoutUserStyleSheetsTheListsCSSStaysOutOfThePage`, was not a leak:
+the page gave up waiting for the app's filter engine ("the engine never
+came"), after about a minute, with the load between 40 and 60. The same
+build then passed that test three times in a row (91, 68 and 42 s, load 36
+to 79). It was not run on main for comparison, so a slower engine is not
+ruled out, only unlikely: the one input of the engine that changed is the
+Public Suffix List, by 1.5 KB.
+
+Not verified: the new actions and mise in CI, which only a run on GitHub
+shows, and anything on an Apple TV.
 
 ### Not taken, and when each can come in
 

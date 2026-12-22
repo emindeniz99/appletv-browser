@@ -99,6 +99,6 @@ with no fuzz, and the changed lines are the same as in 18.23.0.
 `rules.py`, `prehide-selectors.swift` and `autoconsent_notices.py` as
 above; the `CookieBanner` suites after the move (`CookieBannerMessageTests`,
 `CookieBannerRulesTests` and `CookieBannerNoticesTests` among them), all
-passed. UI tests: see the
-[dependency note](../research/2026-12-08-dependencies.md#2026-12-22-updates-taken).
+passed. In a pool simulator: `CookieBannerTests` (3) and the four cookie
+tests of `PageIsolationTests`, all passed.
 No Apple TV step, and no real site was opened.
