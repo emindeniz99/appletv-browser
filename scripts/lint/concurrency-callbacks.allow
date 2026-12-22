@@ -99,8 +99,6 @@ Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap |
 Packages/BrowserCore/Sources/BrowserCore/SearchEngine.swift | force-unwrap | return URL(string: string) ?? URL(string: "https://duckduckgo.com")!
 # Set two lines above when missing.
 Browser/Extensions/ExtensionHost.swift | force-unwrap | let frame = tabFrames[message.frame]!
-# Behind `value == nil ||`.
-Browser/Extensions/ExtensionHost.swift | force-unwrap | guard value == nil || ScriptStorageBudget.allows(setting: key, to: value!, in: sessionValues[id] ?? [:])
 # Every case is in allCases.
 Packages/BrowserCore/Sources/BrowserRemote/AgentAccess.swift | force-unwrap | allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
 Packages/BrowserCore/Sources/BrowserCore/SitePreferences.swift | force-unwrap | allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!

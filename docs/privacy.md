@@ -37,7 +37,7 @@ rule ([`engine.md`](engine.md#the-apps-own-requests)).
 | A userscript and its `@require` and `@resource` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > General > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` and `@resource` file's (https only, or http on the script's own host for a local test server; their redirects too). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
 | Update check | At launch and each return to the front, at most once every 5 minutes, while Settings > About > Check for Updates is on (on by default); and Check Now. Never before a time a 403 or 429 named | The address in `UPDATE_FEED_URL`: `api.github.com`, this repository's latest release, once the repository is public (empty until then, and the check is off); Debug builds ask the test server on the Mac. One `GET` with the app's user agent, `Accept`, `X-GitHub-Api-Version` and the last answer's ETag; no cookies, no token. Nothing is downloaded or installed | not per tab |
 | Userscript update check | Once a day, 20 s after a launch, when the last check is a day old | Each installed script's `@updateURL` (else `@downloadURL`, else the address it came from); no cookies. Nothing is installed | not per tab |
-| `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered for the run only |
+| `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered until the last private tab closes |
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > General > Extensions | The extension's server | same |
 | An extension's background `fetch` | An extension's background page fetches an http(s) address the hosts it holds cover: those its manifest requires, and optional ones only once you turned them on (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address, with the browser's user agent (the Request Websites As choice); no cookies. A redirect is followed only to an address the same hosts cover | not per tab |
 | Now Playing image | The native player opens in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
@@ -314,7 +314,13 @@ a backup from the phone, a copy between profiles, and iCloud
 
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory
-  for the run.
+  until the last private tab closes, `storage.session` included. An
+  extension's background page is one for all its tabs: what it keeps of a
+  message from a private tab is its own, as in Chrome.
+- What an extension keeps in memory (`storage.session`) ends with the app,
+  a switch to another profile, or the extension's deletion. It never
+  reaches another profile that has the same extension
+  ([bug](bugs/2026-12-22-extension-memory-values-survive-profile-switch.md)).
 - A userscript with `@grant none` runs among the page's scripts with no way
   to reach the app. One whose GM functions only touch its own values, the
   DOM and the browser's UI runs there too, with `unsafeWindow` or

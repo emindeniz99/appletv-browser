@@ -6262,9 +6262,10 @@ chrome.runtime.onStartup.addListener(function () {{
 
 
 def quiet_extension(port):
-    """The WB Quiet Extension (ExtensionPermissionsTests): it asks for storage and the test server's
-    host only, and reports to /ext-perms/report what it can read of the other tabs without the
-    webNavigation permission."""
+    """The WB Quiet Extension (ExtensionPermissionsTests, ExtensionMemoryUITests): it asks for storage
+    and the test server's host only, and reports to /ext-perms/report what it can read of the other
+    tabs without the webNavigation permission, and what storage.session held when it started, which
+    it then sets."""
     base = f"http://127.0.0.1:{port}"
     return {
         "manifest.json": json.dumps({
@@ -6291,6 +6292,10 @@ var probe = function (round) {{
 }};
 setTimeout(function () {{ probe(0); }}, 2000);
 setTimeout(function () {{ probe(1); }}, 8000);
+chrome.storage.session.get('kept').then(function (held) {{
+  report('quiet-session-' + (held.kept || 'empty'));
+  return chrome.storage.session.set({{ kept: 'full' }});
+}}).then(function () {{ report('quiet-session-set'); }});
 """,
     }
 
