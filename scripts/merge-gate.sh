@@ -21,7 +21,10 @@
 #   devlock, as the pool does).
 # Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--e2e] [--ui-smoke] [--continue]
 #   --continue  the merge stopped on conflicts and you finished it by hand in merge-held/<branch>
-#               (commit included); start again at the lint.
+#               (commit included), or a step failed after it; start again at the lint. It stops when
+#               that folder holds another branch's merge, or anything not committed.
+#   What is pushed is the commit that was tested: the gate stops when the worktree's files or its
+#   HEAD changed while the steps ran.
 #   Run it in the background: it takes about 70 s (lint, then build and tests side by side).
 #   Before the e2e checks it waits for the one-minute load average to fall under 2 x the cores
 #   (scripts/gate/wait-for-quiet.mts), at most 15 minutes, then runs them anyway. It watches the
@@ -97,6 +100,8 @@ if [ "$resume" = 0 ]; then
     git -C "$root" fetch -q origin
     if [ -d "$tree" ]; then git -C "$root" worktree remove --force "$tree"; fi
     git -C "$root" worktree add -q --detach "$tree" origin/main
+    # Whose merge this is, in the worktree's own git folder, which moves with it (--continue).
+    printf '%s\n' "$branch" >"$(git -C "$tree" rev-parse --absolute-git-dir)/wb-gate-branch"
     [ -n "$subject" ] || subject="Merge branch '$branch'"
     # String Catalogs merge key by key (.gitattributes), so two branches adding strings do not
     # conflict.
@@ -114,7 +119,24 @@ elif [ -d "$held" ]; then
     if [ -d "$tree" ]; then git -C "$root" worktree remove --force "$tree"; fi
     git -C "$root" worktree move "$held" "$tree"
 fi
+[ -d "$tree" ] || { echo "no merge of $branch to continue: neither $held nor $tree is there" >&2; exit 1; }
 [ -z "$(git -C "$tree" diff --name-only --diff-filter=U)" ] || { echo "unresolved conflicts in $tree" >&2; exit 1; }
+if [ "$resume" = 1 ]; then
+    # A gate that failed after its merge leaves the worktree, and it may be another branch's.
+    merged=$(cat "$(git -C "$tree" rev-parse --absolute-git-dir)/wb-gate-branch" 2>/dev/null || true)
+    if [ -n "$merged" ] && [ "$merged" != "$branch" ]; then
+        echo "$tree holds the merge of $merged, not of $branch; run the gate for $branch without --continue" >&2; exit 1
+    fi
+    git -C "$tree" merge-base --is-ancestor "$branch" HEAD || {
+        echo "the merge in $tree does not hold $branch as it is now; commit the merge there, or run without --continue" >&2
+        exit 1
+    }
+fi
+# The steps read the worktree's files and the push sends a commit: they must be the same
+# (docs/bugs/2026-12-22-merge-gate-continue-pushes-other-than-it-tested.md).
+unsaved=$(git -C "$tree" status --porcelain)
+[ -z "$unsaved" ] || { printf 'not committed in %s, so not what would be pushed:\n%s\n' "$tree" "$unsaved" >&2; exit 1; }
+tested=$(git -C "$tree" rev-parse HEAD)
 git -C "$tree" log --oneline -1
 
 # Docs-only fast path: when the merge changes nothing but files under docs/ and Markdown files at
@@ -156,7 +178,7 @@ echo "scripts' tests ok ($(($(date +%s) - started)) s)"
 # The block list tools link BrowserBlocking but are a package of their own, so neither the app
 # build nor the package tests compile them: a change to either side could break the next
 # `mise run blocklists` unseen (2026-11-09, e13edd9).
-if [ "$docs_only" = 0 ] && printf '%s\n' "$changed" | grep -qE '^(scripts/blocklists/|Packages/BrowserCore/)'; then
+if [ "$docs_only" = 0 ] && grep -qE '^(scripts/blocklists/|Packages/BrowserCore/)' <<<"$changed"; then
     started=$(date +%s)
     if ! mise -C "$tree" run build:tools >"$logs/tools.log" 2>&1; then
         grep -E 'error:' "$logs/tools.log" | head -20 || true; echo "TOOLS BUILD FAILED (log: $(kept tools))"; exit 1
@@ -252,8 +274,15 @@ if [ "$e2e" = 1 ] && [ "$docs_only" = 0 ]; then
     "$root/scripts/gate/e2e-step.sh" "$tree" "$derived-sim/Build/Products/Release-appletvsimulator/Browser.app" "$logs" "$branch"
 fi
 
-git -C "$tree" push -q origin HEAD:main
-echo "pushed $(git -C "$tree" rev-parse --short HEAD) to main"
+# New files are left out here: a step may write a report beside the sources, but none may change them.
+unsaved=$(git -C "$tree" status --porcelain --untracked-files=no)
+if [ -n "$unsaved" ] || [ "$(git -C "$tree" rev-parse HEAD)" != "$tested" ]; then
+    printf 'NOT PUSHED: %s changed while the steps ran, so what passed is not what it holds now:\n%s\n' \
+        "$tree" "${unsaved:-another commit}" >&2
+    exit 1
+fi
+git -C "$tree" push -q origin "$tested:refs/heads/main"
+echo "pushed $(git -C "$tree" rev-parse --short "$tested") to main"
 if git -C "$root" merge -q --ff-only origin/main 2>/dev/null; then
     echo "this checkout fast-forwarded"
 else

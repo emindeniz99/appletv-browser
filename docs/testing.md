@@ -496,7 +496,13 @@ On conflicts it stops and names the files. The stopped merge moves to a
 worktree of its own branch, `$WB_WORK_ROOT/merge-held/<branch>` (slashes
 become dashes), so a gate queued behind it cannot start over it. Resolve
 them there, commit, and run it again with `--continue`, which moves the
-merge back and starts at the lint. The
+merge back and starts at the lint. `--continue` also picks up a merge
+whose lint or tests failed. It stops when that worktree holds another
+branch's merge, when the branch has moved on since, or when anything there
+is not committed: the steps read the files, and the push sends a commit.
+At the end the gate pushes the commit it started with, and stops when the
+worktree changed meanwhile
+([bug](bugs/2026-12-22-merge-gate-continue-pushes-other-than-it-tested.md)). The
 logs are in `$WB_WORK_ROOT/merge-logs`, and the gate prints each step's
 time (lock waits included). Every run writes the same log files, so a failed
 step's log is also kept as `merge-logs/failed/<time>-<branch>-<step>.log`,
