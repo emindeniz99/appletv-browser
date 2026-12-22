@@ -1879,7 +1879,8 @@ Guest (`-WBProfile guest -WBTestPrivate YES`), so in a private tab with
 nothing kept. Presses, holds and swipes came from `atv.py`, reads and clicks
 from `wb`. The owner asked for a silent TV during the run, so the test pages
 came from a copy of the test server whose videos carry a silent audio track;
-nothing was judged by ear.
+nothing was judged by ear. "+mute" marks rows run on `ca8905d3f842`, the same
+main plus the `-WBMuteMedia` flag, with the flag on.
 
 | # | Result | What was seen |
 | --- | --- | --- |
@@ -1909,6 +1910,13 @@ nothing was judged by ear.
 | 104b-c | Pass | `/third-party`: Block gave `blocked` for the picture, script, fetch and playlist; Hosts listed the Mac's other name, and switching it on gave four `ok`. Block, Allow Video with the host off: the playlist `ok`, the rest `blocked`. d not run. |
 | 108 | Pass, in part | A search link opened Google's results for "weather today", an open link its page, and `search?q=` nothing (still three tabs). The wait behind the profile picker was not run. |
 | 114 | Pass, in part | On Hacker News the lens shows the page at 2×, text sharp in the 3440 x 1440 capture, the ring in its middle; at three corners and on the right edge it stays clear of the pointer (the fourth is cropped). The same 200-unit swipe moved the pointer 293 points with the lens and 955 without. On `/small-targets`, Select with the ring on `t1` and `t-2` hit exactly those. Back closed it and stayed on the page; the page menu closed it too. Snapshots, about ten a second: 4.3 ms on average and 17.7 ms at most on Hacker News, 4.8 and 12.5 ms on the targets, 3.3 and 12.9 ms over a playing video, which the lens showed (its motion was not judged). Legibility from the sofa is the owner's. |
+| 5d | Pass (+mute) | `/advanced-css/a?undo=1`: `site=none leak=0` in the `load` and the `undone` report. `/advanced-css/a?go=…b?back=1`: the page came back from the cache (`step=pageshow persisted=1`) with `site=none`. |
+| 26 | Pass, in part (+mute) | `/popups` opened nothing by itself. `/browser-names?click=blank` and `?click=open`: Select opened the tab. `?prepared=1`: `marked=1` on all three steps, a different channel on each, no toolbar. `/dialogs`: alert, confirm and prompt each native and titled with the host; `?frame=1` titled with the frame's host. The double press over media: 22e. Not run: the tab count of one click, a real site's full-screen button, Autoplay on Block. |
+| 76 | Pass (+mute) | Find on Page, `wbfindsecret`: "1 of 3" with the page dimmed, the matches clear in white edges and the current one in the accent ring; Next twice, "3 of 3" with the bar moved to the top; Done took both off. `/find-watch/state` gained only `scroll`. Dark Pages not run. |
+| 79 | Pass (+mute) | Blocking off for the server: `clicked choice=reject banner=0 filter=0`, `shown`, `done visible=0`, no style added or removed (`Onetrust rejected in 510 ms`). `?kind=cosmetic`: `cosmetic display=none`, then `restored display=none`. |
+| 91b | Pass (+mute) | In the test profile, off: uBlock Badware risks, Online Malicious URL Blocklist and Phishing URL Blocklist went off, every other list stayed, 435,936 rules became 363,760. On again: the three came back and `badware` loaded from the store. |
+| 91c | Pass (+mute) | A host from the day's phishing list, opened in a private tab: "This Website Was Blocked" leads with "This website is on a list of sites that spread malware, steal passwords or cheat people." and names the three lists; Go Back has the focus. |
+| 92b | Pass, in part (+mute) | With Trusted Clicks at its default, the pointer on Continue Blocking and Select on the remote: the notice went at once. Close and the shield were not tried (cropped in the capture). `/trusted-select` still reports `trusted=false` for a menu choice on tvOS 27.2.1, so c to e keep waiting ([bug](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md)). |
 
 ## Not on this TV
 
