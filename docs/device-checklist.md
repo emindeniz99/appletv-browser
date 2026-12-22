@@ -1567,6 +1567,24 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         Video): note whether the read plays. The page's player is not
         covered yet (the done entry, What is left).
 
+121. **DASH films** (2026-12-22, simulator only; about ten minutes;
+     [`2026-12-22-dash-films.md`](roadmap/done/2026-12-22-dash-films.md)).
+     In a private tab, with Play Stream Address from the phone:
+     a. `https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd`: it
+        plays with sound, and the picture reaches 1080p or 4K within a
+        minute. Note `first picture after … ms` from the log; the
+        simulator's is in the done entry.
+     b. Scrub to the middle, then back near the start: picture and sound
+        return within a few seconds and stay in step.
+     c. `https://media.axprod.net/TestVectors/H265/clear_cmaf_1080p_h265/manifest.mpd`
+        (HEVC): it plays; the subtitle menu offers English, French and
+        German, and the audio menu three tracks. With Match Content on,
+        the TV switches to 24 Hz.
+     d. `https://livesim2.dashif.org/vod/testpic_2s/cea608.mpd`: choose the
+        captions; they show.
+     e. `https://media.axprod.net/TestVectors/Dash/protected_dash_1080p_h264_singlekey/manifest.mpd`:
+        no player opens, and a line says the video is protected.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2
