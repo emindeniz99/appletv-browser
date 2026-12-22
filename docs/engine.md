@@ -5010,7 +5010,11 @@ the same extension installs over it, and it has no Check for Updates.
   to the web view's `URL`, which is already the next address, with the old
   page's title, checked against the next address; the app did the same
   until 2026-12-04 (docs/bugs/2026-12-04-pending-load-reaches-old-page.md). `webNavigation` events go only to an extension with that permission
-  (docs/bugs/2026-11-15-extension-tabs-without-permission.md).
+  (docs/bugs/2026-11-15-extension-tabs-without-permission.md), and its
+  `getFrame` and `getAllFrames` are refused without it
+  (docs/bugs/2026-12-22-extension-reads-tab-addresses-through-webnavigation.md).
+  `ExtensionPermissions.namespaces` says what each namespace of calls needs;
+  one that is not listed there is refused.
 - **Tab and navigation events.** For a tab's main frame:
   `webNavigation.onCommitted` and `tabs.onUpdated` (`loading`, the address)
   when it commits a document, `webNavigation.onDOMContentLoaded`,
@@ -5020,8 +5024,9 @@ the same extension installs over it, and it has no Check for Updates.
   background as Chrome wakes a service worker; a private tab's go only to
   extensions on in private tabs. `onBeforeNavigate`,
   `onHistoryStateUpdated`, `tabs.onActivated` and frames' events never
-  fire. `webNavigation.getFrame` and `getAllFrames` list the top frame and
-  the frames the extension's content scripts reached.
+  fire. `webNavigation.getFrame` and `getAllFrames` list the top frame,
+  with the address of the page on screen, and the frames the extension's
+  content scripts reached.
 - **Background page** (`ExtensionBackground`): a hidden, one-point,
   transparent web view in the window (WebKit throttles one outside a
   window) with a non-persistent data store. It loads `wbext://<id>/` plus

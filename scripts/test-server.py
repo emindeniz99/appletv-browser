@@ -6261,6 +6261,40 @@ chrome.runtime.onStartup.addListener(function () {{
     }
 
 
+def quiet_extension(port):
+    """The WB Quiet Extension (ExtensionPermissionsTests): it asks for storage and the test server's
+    host only, and reports to /ext-perms/report what it can read of the other tabs without the
+    webNavigation permission."""
+    base = f"http://127.0.0.1:{port}"
+    return {
+        "manifest.json": json.dumps({
+            "manifest_version": 3,
+            "name": "WB Quiet Extension",
+            "version": "1.0",
+            "description": "Asks for storage only, and tries to read the tabs",
+            "background": {"service_worker": "background.js"},
+            "permissions": ["storage"],
+            "host_permissions": ["http://127.0.0.1/*"],
+        }),
+        "background.js": f"""
+var BASE = '{base}';
+var report = function (what) {{ fetch(BASE + '/ext-perms/report?what=' + encodeURIComponent(what)).catch(function () {{}}); }};
+var probe = function (round) {{
+  for (var id = 1; id <= 12; id++) {{
+    ['getFrame', 'getAllFrames'].forEach(function (name) {{
+      chrome.webNavigation[name]({{ tabId: id, frameId: 0 }}).then(function (found) {{
+        [].concat(found || []).forEach(function (f) {{ report('quiet-' + name + '-' + f.url); }});
+      }}, function () {{ report('quiet-' + name + '-refused'); }});
+    }});
+  }}
+  report('quiet-probed-' + round);
+}};
+setTimeout(function () {{ probe(0); }}, 2000);
+setTimeout(function () {{ probe(1); }}, 8000);
+""",
+    }
+
+
 def zipped_extension(files):
     import io
     import struct
@@ -8324,6 +8358,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/extension/perms.crx":
             port = self.server.server_address[1]
             return self.send(200, zipped_extension(perms_extension(port)), "application/x-chrome-extension")
+        if url.path == "/extension/quiet.crx":
+            port = self.server.server_address[1]
+            return self.send(200, zipped_extension(quiet_extension(port)), "application/x-chrome-extension")
         if url.path == "/ext-perms/report":
             # What the WB Permissions Extension tried, in order, for /test-state's "ext-perms".
             what = parse_qs(url.query).get("what", [""])[0]

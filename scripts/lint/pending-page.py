@@ -14,7 +14,8 @@ The check: in `Browser`, a call that reads a site's choice (`settings.<choice>(f
 `SiteSettingsModel(page:`, `BlockingOffSites.site(of:`) whose first argument is the web view's or
 the tab's address; any `webView.url ?? url` (or the other way round), which is how the guard's
 question and the native player's cookies took "the page"; an extension's view of a tab checked
-against the web view's address (`seesTab(…, url: view.url`); and any read of the engine's
+against the web view's address (`seesTab(…, url: view.url`) or answered with it (`"url": view.url`,
+which `webNavigation.getFrame` gave until 2026-12-22); and any read of the engine's
 `blockingPage`, the page being loaded, which chose the block lists, JavaScript and per-load choices
 of the old page's frames before 2026-12-04 (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
 Each such line is listed in pending-page.allow with why the address is right there: the user's own
@@ -48,8 +49,8 @@ ADDRESS = r"(?:(?:\w+\??\.)*\w*(?:[wW]ebView|[vV]iew|engine|[tT]ab|previous|owne
 FIRST_ARGUMENT = re.compile(CHOICE + ADDRESS)
 FIRST_ARGUMENT_IN_TAB = re.compile(CHOICE + r"(?:" + ADDRESS + r"|url\b)")
 TAB = "BrowserTab.swift"
-# An extension's view of a tab, checked against the web view's address.
-EXTENSION_VIEW = re.compile(r"\bseesTab\([^)]*\burl:\s*" + ADDRESS)
+# An extension's view of a tab, checked against the web view's address or answered with it.
+EXTENSION_VIEW = re.compile(r"\bseesTab\([^)]*\burl:\s*" + ADDRESS + r"|\"url\":\s*" + ADDRESS)
 # The engine's page being loaded, read anywhere but where it is set.
 BLOCKING_PAGE = re.compile(r"\bblockingPage\b(?!\s*=[^=])")
 ENGINE = "BrowserWebView.swift"

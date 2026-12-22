@@ -77,6 +77,7 @@ class PendingPageTests(unittest.TestCase):
             ("BrowserWebView.swift", "owner, allowsJavaScriptOn: isMain ? action.request.url : owner.blockingPage)\n"),
             ("BrowserWebView.swift", "(ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate)\n"),
             ("ExtensionHost.swift", "], sees: seesTab(loaded, url: view.url, tab: id))\n"),
+            ("ExtensionAPI.swift", '["frameId": 0, "url": view.url?.absoluteString ?? "", "errorOccurred": false]\n'),
             ("ExtensionHost.swift", "let address = seesTab(loaded, url: entry.view.url, tab: entry.id) ? entry.view.url : nil\n"),
         )
         for name, code in cases:

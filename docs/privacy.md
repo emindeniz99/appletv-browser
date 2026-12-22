@@ -437,7 +437,9 @@ a backup from the phone, a copy between profiles, and iCloud
 - An extension that is off in private tabs cannot find, read, reload or
   navigate a private tab, nor send to one. A tab's address and title reach
   an extension only with the `tabs` permission, a host it holds or a
-  content script for that page, or after you pressed its button there.
+  content script for that page, or after you pressed its button there, and
+  a tab's address also with the `webNavigation` permission. The install
+  sheet lists both permissions.
 - An extension's background page is a hidden web view on `wbext://<id>/`
   with a non-persistent data store; its main frame stays on the
   extension's own pages. Its cross-origin requests go through the app only
