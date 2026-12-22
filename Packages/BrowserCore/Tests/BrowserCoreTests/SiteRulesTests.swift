@@ -151,6 +151,12 @@ private func url(_ string: String) -> URL { URL(string: string)! }
         #expect(!matches(own, "https://notplayer.example/a.js"))
         #expect(!matches(own, "https://player.example.evil.example/a.js"))
         #expect(!matches(own, "https://evil.example/?u=https://player.example/"))
+        // The allowed host as a user name: these go to evil.example
+        // (docs/bugs/2026-12-22-third-party-block-passed-by-address-with-password.md).
+        #expect(!matches(own, "http://player.example@evil.example/p.gif"))
+        #expect(!matches(own, "http://player.example:x@evil.example/p.gif"))
+        #expect(!matches(own, "http://player.example:80@evil.example/p.gif"))
+        #expect(!matches(own, "http://cdn.player.example:@evil.example:8080/p.gif"))
         let frame = all[2]["trigger"] as? [String: Any]
         #expect(frame?["if-frame-url"] as? [String] == [own])
         #expect((all[2]["action"] as? [String: String])?["type"] == "ignore-previous-rules")
@@ -168,7 +174,12 @@ private func url(_ string: String) -> URL { URL(string: string)! }
         #expect(filters.contains { matches($0, "https://cdn.example/v/master.m3u8?t=1") })
         #expect(filters.contains { matches($0, "https://cdn.example/v/seg-1.ts") })
         #expect(filters.contains { matches($0, "https://cdn.example/v/seg-1.ts?x=2") })
+        #expect(filters.contains { matches($0, "https://cdn.example/v/film.mp4/init-1") })
         #expect(!filters.contains { matches($0, "https://ads.example/track.js") })
+        // The film's address told to a tracker, and an ending in the host's name.
+        #expect(!filters.contains { matches($0, "https://ads.example/hit?u=https://cdn.example/film.mp4") })
+        #expect(!filters.contains { matches($0, "https://ads.example/hit?q=.ts") })
+        #expect(!filters.contains { matches($0, "https://a.mp4ads.example/hit") })
     }
 
     @Test func theNameIsADigestOfTheChoicesNeverTheSite() {

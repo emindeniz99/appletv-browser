@@ -4043,7 +4043,10 @@ the navigation itself goes through as before.
 **Block, Allow Video.** For a video site: media requests from any host
 go through, and so do stream files by their ending (`.m3u8`, `.mpd`,
 `.m4s`, `.ts`, `.mp4`, `.m4v`, `.m4a`, `.webm`, `.vtt`, `.aac`), so
-the player's segments and subtitles load from a CDN nobody named.
+the player's segments and subtitles load from a CDN nobody named. The
+ending counts in the address's path only, so a tracker that is told the
+film's address in a query stays blocked. A stream behind an address such
+as `/play?file=film.m3u8` then needs its host allowed.
 Choosing the preset over a page also allows the hosts the page's player
 used, by registrable domain (`VideoHostInference` in BrowserCore):
 
@@ -4065,7 +4068,12 @@ stay on the TV.
 `block` rule for `.*` with `load-type: third-party` and the resource
 types above, then an `ignore-previous-rules` rule per allowed host (its
 host pattern, and `.*` with `if-frame-url` for its frames), then for the
-preset the `media` rule and the stream file patterns. A list is named
+preset the `media` rule and the stream file patterns. A host pattern ends
+in the port and the path's slash: WebKit matches the address with its user
+name and password, and `http://allowed.example:x@tracker.example/` once
+passed as the allowed host
+([bug](bugs/2026-12-22-third-party-block-passed-by-address-with-password.md)).
+An extension's network rules end a site the same way. A list is named
 `wb-thirdparty-` and 16 hex digits of a SHA-256 over its JSON, so sites
 with the same choice share one list, and a new choice is a new name. The
 lists compile into a store of their own (`Caches/ThirdPartyRuleLists`),
