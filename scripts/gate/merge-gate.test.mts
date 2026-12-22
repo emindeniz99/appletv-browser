@@ -137,7 +137,7 @@ function repository() {
   };
   const write = (at: string, path: string, text: string) => writeFileSync(join(at, path), text);
   for (const folder of [bin, join(root, 'scripts', 'gate'), join(root, 'docs')]) mkdirSync(folder, { recursive: true });
-  for (const script of ['merge-gate.sh', 'lock.sh', 'gate/keep-log.sh']) {
+  for (const script of ['merge-gate.sh', 'lock.sh', 'prune-builds.sh', 'gate/keep-log.sh']) {
     copyFileSync(new URL(`../${script}`, import.meta.url).pathname, join(root, 'scripts', script));
     chmodSync(join(root, 'scripts', script), 0o755);
   }

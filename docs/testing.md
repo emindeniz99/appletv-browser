@@ -161,6 +161,13 @@ repository's: `[env] WB_WORK_ROOT = "/Volumes/<disk>/appletv-browser"` in
 mise applies it to `mise run` tasks, for example `mise run blocklists`;
 a script started without mise falls back to `build/`.
 
+Builds go into `DerivedData/<checkout folder>` and `swiftpm/<checkout folder>`
+there, and stay when the worktree is removed. `mise run prune-builds` lists
+those whose worktree is gone, with their sizes, and
+`mise run prune-builds -- --yes` deletes them. It keeps every checkout
+`git worktree list` names and the merge gate's own (`merge*`). The gate
+says so at its end when there is more than 20 GB of them.
+
 ### Compile cache
 
 `scripts/xcodebuild.sh` runs `xcodebuild` with the arguments you give it,

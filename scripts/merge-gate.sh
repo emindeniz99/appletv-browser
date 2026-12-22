@@ -296,3 +296,6 @@ elif [ "$install" = 1 ]; then
         "$tree/scripts/device/install.sh"
 fi
 git -C "$root" worktree remove --force "$tree"
+# Removed worktrees leave their build output behind, 156 GB of it by 2026-12-22. Last and never a
+# failure: the merge is in main.
+"$root/scripts/prune-builds.sh" --hint 20 || true
