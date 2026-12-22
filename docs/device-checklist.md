@@ -1917,6 +1917,7 @@ main plus the `-WBMuteMedia` flag, with the flag on.
 | 91b | Pass (+mute) | In the test profile, off: uBlock Badware risks, Online Malicious URL Blocklist and Phishing URL Blocklist went off, every other list stayed, 435,936 rules became 363,760. On again: the three came back and `badware` loaded from the store. |
 | 91c | Pass (+mute) | A host from the day's phishing list, opened in a private tab: "This Website Was Blocked" leads with "This website is on a list of sites that spread malware, steal passwords or cheat people." and names the three lists; Go Back has the focus. |
 | 92b | Pass, in part (+mute) | With Trusted Clicks at its default, the pointer on Continue Blocking and Select on the remote: the notice went at once. Close and the shield were not tried (cropped in the capture). `/trusted-select` still reports `trusted=false` for a menu choice on tvOS 27.2.1, so c to e keep waiting ([bug](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md)). |
+| 120a | Pass, in part (+mute) | One public YouTube video, signed out, Play Video: first picture after 1.1 s, `SponsorBlock: 4 segment(s) for this video`, `2 of 4 … to skip`. After a seek to 1100 s it reached the read and logged `skipped sponsor from 1105 s to 1133 s`. The video is 1120 s long (the segment comes from another cut), so the skip ended it and the player closed before Undo Skip and the badge could be seen. b to e not run. |
 
 ## Not on this TV
 
