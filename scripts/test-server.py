@@ -3338,23 +3338,28 @@ def removeparam(handler, query):
     # ?auto=1: the page clicks the link by itself while its own address has no wbtrack, as a site
     # that wants its parameter back would. A browser that cleaned every such click would load the
     # page for ever. Until the first "cleaned" (the rules may still be building) it starts again
-    # every 3 s, at most 80 times.
+    # every 3 s, at most 80 times. &again=<seconds>: after that it clicks the link once more every
+    # so many seconds, past the browser's guard against the loop, for Pause Blocking and back.
     seen = "kept" if "wbtrack" in query else "cleaned" if "keep" in query else "start"
     STATE.setdefault("removeparam", []).append(seen)
-    auto = "&auto=1" if query.get("auto", [""])[0] == "1" else ""
+    again = query.get("again", [""])[0]
+    again = again if again.isdigit() else "0"
+    auto = f"&auto=1&again={again}" if query.get("auto", [""])[0] == "1" else ""
     script = (
-        f"<script>var seen = '{seen}', store = sessionStorage;"
+        f"<script>var seen = '{seen}', store = sessionStorage, again = {again};"
         "if (seen === 'cleaned') { store.wbCleaned = 1; }"
         "if (seen !== 'kept') { setTimeout(function () { document.getElementById('go').click(); }, 500); }"
         "else if (!store.wbCleaned && (store.wbTries = +(store.wbTries || 0) + 1) < 80) {"
-        " setTimeout(function () { location.replace('/removeparam?auto=1'); }, 3000); }</script>"
+        " setTimeout(function () { location.replace('/removeparam?auto=1&again=' + again); }, 3000); }"
+        "else if (store.wbCleaned && again) { setTimeout(function () { document.getElementById('go').click(); }, again * 1000); }"
+        "</script>"
         if auto
         else ""
     )
     return page(
         "A list's $removeparam rule",
         f"<p id=seen style='font-size:44px'>{seen}</p>"
-        f'<a id=go style="display:block;font-size:44px;margin:40px 0" href="/removeparam?wbtrack=1&amp;keep=2{auto}">'
+        f'<a id=go style="display:block;font-size:44px;margin:40px 0" href="/removeparam?wbtrack=1&amp;keep=2{html.escape(auto)}">'
         "/removeparam?keep=2 with wbtrack</a>"
         f"<p>Expect with the test rule: cleaned after the click, and kept while blocking is off.</p>{script}",
     )
