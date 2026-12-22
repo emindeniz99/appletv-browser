@@ -1323,6 +1323,37 @@ What the signals did on the owner's TV (tvOS 27.2, 2026-11-08):
   tell when the owner last pressed a button.
 - Installing a build wakes the TV from the screen saver (the launch does).
 
+## Silent by default
+
+The TV stands in someone's home, so every check on it launches with
+`-WBMuteMedia YES` (owner, 2026-12-22, after a test tone played there). Read
+playback from the position, the log and screenshots. Before the first video,
+read the log: a `Mute flag: this WebKit has no page mute` line, or no `Mute
+flag: muted` line at all, means the launch is not silent, so stop there.
+`wb launch` passes flags after `--`:
+
+```bash
+mise run wb -- launch --device <udid> --host <tv-ip> -- -WBTestPrivate YES -WBMuteMedia YES
+```
+
+In a simulator, WebKit's own log shows the mute reach its player before it
+plays (`setMuted(…) true`, `updateIsAudible(…) false`, then `play`; seen on
+2026-12-22, tvOS 27.2). `_isPlayingAudio` stays true on a muted page, so it
+is no check:
+
+```bash
+xcrun simctl spawn <sim-udid> log show --last 5m --info --style compact --predicate \
+  'subsystem == "com.apple.WebKit" AND category == "Media" AND eventMessage CONTAINS "uted"'
+```
+
+The flag covers this app only. The Home Screen's navigation clicks and other
+apps (YouTube, Infuse) keep their sound. The TV's volume keys are no way
+round it: they change the owner's volume.
+
+Leave a check to the owner when muting changes what it measures: Now
+Playing, Control Center, the audio session, or anything judged by ear. A
+muted page may not count as playing to tvOS.
+
 ## After every device run: crashes
 
 Read the TV's crash reports of the app after every run on it, under the
@@ -1417,6 +1448,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
 | `-WBLogPresses YES` | logs every remote press the window sees (button, began, ended or cancelled, and how long it was down), the Siri Remote's Play/Pause and Select as GameController reports them, and what the browser did with Play/Pause (tap, hold, menu opened), as `input` lines; buttons and times only ([`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md)) |
 | `-WBFrameProbe YES` | logs what every frame does with media ([`privacy.md`](privacy.md)) |
+| `-WBMuteMedia YES` | a silent launch: WebKit's page mute on every web view before its first load (the page still sees its media unmuted), the native player muted, Read Aloud at volume 0. The `Mute flag:` log lines say what was muted. TV checks pass it by default ([Silent by default](#silent-by-default)) |
 | `-WBPlayerPause N` | the native player pauses itself 8 s after its first picture for N seconds, then plays again: the simulator's remote cannot pause a live stream in AVKit's player |
 | `-WBMediaAddressLog YES` | the native player's loader (Check Video Streams) logs every address it handles, what the video's own address answered, each playlist's first 600 bytes before and after the rewrite, and every failure, in full: addresses carry the site's tokens, so the log is for the Mac it is copied to |
 | `-WBWebKitFullscreen YES` | the probe of WebKit's own video full screen: a video's `webkitEnterFullscreen` goes to WebKit, and the log says what the runtime offers and what WebKit builds ([`2026-12-13-webkit-video-fullscreen.md`](research/2026-12-13-webkit-video-fullscreen.md)) |
