@@ -34,6 +34,25 @@ public enum MediaLoaderAddress {
         case segment
         /// A key, an initialization section or session data: read by the loader.
         case resource
+        /// A track of a DASH film: a playlist the browser writes from the manifest
+        /// (`DashStream.playlist`), named by its number (`dashTrack`).
+        case dash
+    }
+
+    /// The address of track `index` of the DASH film whose manifest came from `manifest`: on the
+    /// manifest's host, so a failure names the right one; nothing asks a server for it.
+    public static func dashTrack(_ index: Int, of manifest: URL) -> URL? {
+        guard var components = URLComponents(url: manifest, resolvingAgainstBaseURL: true) else { return nil }
+        components.percentEncodedPath = "/\(index).m3u8"
+        components.percentEncodedQuery = nil
+        components.user = nil
+        components.password = nil
+        return components.url.flatMap { loaderURL(for: $0, kind: .dash) }
+    }
+
+    /// The track number in such an address, as `original` gives it.
+    public static func dashTrackIndex(of url: URL) -> Int? {
+        Int(url.deletingPathExtension().lastPathComponent)
     }
 
     private static let prefix = "wbmedia-"
@@ -150,6 +169,30 @@ public enum PlaylistRewrite {
             || attributes.value(of: "URI")?.lowercased().hasPrefix("skd:") == true
     }
 
+    /// What the browser makes of an address a playlist or a DASH manifest names.
+    public enum Address: Equatable, Sendable {
+        /// Absolute, http(s) with a host; `isUpgraded` from plain http (`upgraded`).
+        case load(URL, isUpgraded: Bool)
+        /// Not loaded, and why (`Result.refused`).
+        case refused(String)
+    }
+
+    /// `raw` made absolute against `base` and checked: the one rule for every address a stranger's
+    /// playlist or manifest names.
+    public static func address(_ raw: String, base: URL) -> Address {
+        guard let url = URL(string: raw, relativeTo: base)?.absoluteURL, let scheme = url.scheme?.lowercased() else {
+            return .refused("unreadable")
+        }
+        guard scheme == "http" || scheme == "https" else {
+            // The log names only schemes it knows: a page chooses the rest.
+            return .refused(["file", "data", "skd", "blob", "ftp"].contains(scheme) ? scheme : "other scheme")
+        }
+        guard url.host()?.isEmpty == false else { return .refused("unreadable") }
+        guard base.scheme?.lowercased() == "https", scheme == "http" else { return .load(url, isUpgraded: false) }
+        guard let upgraded = upgraded(url) else { return .refused("http from https") }
+        return .load(upgraded, isUpgraded: true)
+    }
+
     /// A plain http address named by an https playlist, upgraded to https as browsers upgrade
     /// mixed audio and video (W3C Mixed Content, "upgrade a mixed content request"; Safari since
     /// 18): only the scheme changes, and port 80 becomes https's own. Nil for a host that is an IP
@@ -263,18 +306,13 @@ public enum PlaylistRewrite {
         /// address with the reason kept.
         mutating func address(_ raw: String, kind: MediaLoaderAddress.Kind) -> String? {
             let substituted = substitute(raw)
-            guard !substituted.contains("{$"), let url = URL(string: substituted, relativeTo: base)?.absoluteURL,
-                let scheme = url.scheme?.lowercased()
-            else { return refuse("unreadable") }
-            guard scheme == "http" || scheme == "https" else {
-                // The log names only schemes it knows: a page chooses the rest.
-                return refuse(["file", "data", "skd", "blob", "ftp"].contains(scheme) ? scheme : "other scheme")
-            }
-            var target = url
-            if base.scheme?.lowercased() == "https" && scheme == "http" {
-                guard let upgraded = PlaylistRewrite.upgraded(url) else { return refuse("http from https") }
-                target = upgraded
-                self.upgraded += 1
+            guard !substituted.contains("{$") else { return refuse("unreadable") }
+            let target: URL
+            switch PlaylistRewrite.address(substituted, base: base) {
+            case .refused(let reason): return refuse(reason)
+            case .load(let url, let wasUpgraded):
+                target = url
+                if wasUpgraded { upgraded += 1 }
             }
             guard let loader = MediaLoaderAddress.loaderURL(for: target, kind: kind) else {
                 return refuse("unreadable")

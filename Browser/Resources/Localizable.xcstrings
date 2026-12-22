@@ -13375,6 +13375,77 @@
         }
       }
     },
+    "Apple TV can't play this live stream's format." : {
+      "comment" : "Can't Play This Video, and a toast: a live stream in a format (DASH) the browser can convert only for a whole film, not live",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kann das Format dieses Livestreams nicht abspielen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV no puede reproducir el formato de esta emisión en directo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Apple TV ne peut pas lire le format de ce direct."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV non può riprodurre il formato di questa diretta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TVではこのライブ配信のフォーマットを再生できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV에서 이 라이브 스트림의 형식을 재생할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kan de indeling van deze livestream niet afspelen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Apple TV não consegue reproduzir o formato desta transmissão ao vivo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV не может воспроизвести формат этой прямой трансляции."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV bu canlı yayının biçimini oynatamıyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV 无法播放此直播的格式。"
+          }
+        }
+      }
+    },
     "Apple TV can't play this video's format." : {
       "comment" : "Can't Play This Video: the video's container or codec is one Apple TV cannot decode",
       "localizations" : {
@@ -77346,6 +77417,77 @@
         }
       }
     },
+    "This video comes in several parts, which the player can't join." : {
+      "comment" : "Can't Play This Video, and a toast: a DASH video made of several periods (often a film with ads between its parts), of which the player could take only one",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Video besteht aus mehreren Teilen, die der Player nicht zusammenfügen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo consta de varias partes que el reproductor no puede unir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette vidéo est en plusieurs parties, que le lecteur ne peut pas réunir."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo video è composto da più parti, che il player non può unire."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビデオは複数のパートに分かれており、プレーヤーでつなげて再生できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 비디오는 여러 부분으로 나뉘어 있어 플레이어에서 이어서 재생할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze video bestaat uit meerdere delen, die de speler niet kan samenvoegen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo tem várias partes, que o reprodutor não consegue juntar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это видео состоит из нескольких частей, которые плеер не может объединить."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu video birkaç parçadan oluşuyor; oynatıcı bunları birleştiremiyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此视频由多个部分组成，播放器无法将其连接起来。"
+          }
+        }
+      }
+    },
     "This video exists only inside the page, so the site's player plays it." : {
       "comment" : "A toast when a video stays with the web page's own player: its source is a blob: address and the page loaded no stream the TV's player could open",
       "localizations" : {
@@ -77694,6 +77836,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此视频只能在页面上的框架中播放"
+          }
+        }
+      }
+    },
+    "This video's subtitles are in a format Apple TV can't show." : {
+      "comment" : "A line shown for a few seconds over a video as it starts: it has subtitles, but none the player can show",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kann das Format der Untertitel dieses Videos nicht anzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV no puede mostrar el formato de los subtítulos de este vídeo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Apple TV ne peut pas afficher le format des sous-titres de cette vidéo."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV non può mostrare il formato dei sottotitoli di questo video."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TVではこのビデオの字幕のフォーマットを表示できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV에서 이 비디오의 자막 형식을 표시할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kan de indeling van de ondertitels van deze video niet weergeven."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Apple TV não consegue mostrar o formato das legendas deste vídeo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV не может показать субтитры этого видео в их формате."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV bu videonun altyazılarının biçimini gösteremiyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV 无法显示此视频的字幕格式。"
           }
         }
       }
