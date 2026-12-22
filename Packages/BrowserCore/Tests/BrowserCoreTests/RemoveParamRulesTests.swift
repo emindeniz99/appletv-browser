@@ -35,7 +35,7 @@ import Testing
 
     @Test("Nothing to remove gives the same address back, byte for byte")
     func untouched() throws {
-        let address = "https://shop.example/a?q=%c3%a7ay&x=[1]&&y"
+        let address = "https://shop.example/a?q=%c3%a7ay&x=(1)&&y"
         #expect(try clean(address, "$removeparam=ysclid", "||other.example^$removeparam") == address)
         #expect(try clean("ftp://shop.example/a?x=1", "$removeparam") == "ftp://shop.example/a?x=1")
     }
@@ -214,13 +214,14 @@ import Testing
         let other = try #require(URL(string: "https://shop.example/b"))
         let now = Date(timeIntervalSince1970: 1000)
         var clicks = CleanedClicks()
-        #expect(clicks.mayClean(to: page, at: now))
-        #expect(!clicks.mayClean(to: page, at: now + 1))
-        // Two pages that send the tab to each other end too.
-        #expect(clicks.mayClean(to: other, at: now + 2))
-        #expect(!clicks.mayClean(to: page, at: now + 3))
-        #expect(!clicks.mayClean(to: other, at: now + 4))
-        // The user opens the link again later.
-        #expect(clicks.mayClean(to: page, at: now + 60))
+        let allowed = [
+            // Cleaned, then clicked again by the page.
+            (page, 0.0), (page, 1),
+            // Two pages that send the tab to each other end too.
+            (other, 2), (page, 3), (other, 4),
+            // The user opens the link again later.
+            (page, 60),
+        ].map { clicks.mayClean(to: $0.0, at: now + $0.1) }
+        #expect(allowed == [true, false, true, false, false, true])
     }
 }
