@@ -16,6 +16,13 @@
 //  clicked and one a page's timer clicked reach WebKit alike (`RedirectGuard`); both count as the
 //  page's. The status capsule shows the load's progress either way.
 //
+//  A page's window (`window.open`) is stricter than Chromium: it is named only once a page of its
+//  own has committed, whoever started the load. Until then its document is the opener's to write
+//  into (docs/bugs/2026-12-22-window-names-uncommitted-address.md). Chromium names the pending
+//  address there until another page touches the document (`IsUnmodifiedBlankTab`); WebKit does not
+//  tell an app that. Firefox never trusts a window with an opener for its address before that
+//  (`checkEmptyPageOrigin`), which is this rule.
+//
 //  The same record lets the start page hold the page under it: a load the page starts there is
 //  refused (`BrowserTab`, docs/bugs/2026-12-07-start-page-over-live-page.md).
 //
@@ -40,8 +47,12 @@ public struct ShownAddress: Equatable, Sendable {
 
     public private(set) var expected: Expected?
     public private(set) var pending: Pending?
+    /// The tab's web view is a page's window (`PageWindow.Opening.window`).
+    private let isWindow: Bool
 
-    public init() {}
+    public init(isWindow: Bool = false) {
+        self.isWindow = isWindow
+    }
 
     /// The browser is about to ask WebKit for `expected`.
     public mutating func browserStarts(_ expected: Expected) {
@@ -76,12 +87,18 @@ public struct ShownAddress: Equatable, Sendable {
         pending = nil
     }
 
-    /// The address to name. `committed` is the page on screen (`-[WKWebView _committedURL]`,
-    /// which follows `pushState` too), `loading` WebKit's `url`. While the page's own load waits,
-    /// the page on screen; else WebKit's address, which is the browser's load or the page itself.
-    /// A tab that has committed nothing yet has nothing else to name.
-    public func address(committed: URL?, loading: URL?) -> URL? {
-        guard pending == .page, let committed else { return loading ?? committed }
-        return committed
+    /// What the tab is on. `committed` is the page on screen (`-[WKWebView _committedURL]`, which
+    /// follows `pushState` too), `loading` WebKit's `url`. While the page's own load waits, the page
+    /// on screen; else WebKit's address, which is the browser's load or the page itself. A window
+    /// that has committed nothing is a blank page, whatever it loads. Nil when a tab of the
+    /// browser's own has committed nothing and loads nothing: it stays on what the browser asked for.
+    public func named(committed: URL?, loading: URL?) -> TabAddress? {
+        if isWindow, committed == nil { return .blank }
+        return (pending == .page ? committed : loading ?? committed).map(TabAddress.page(at:))
+    }
+
+    /// What the tab is on as the browser asks for `url`, before WebKit has started the load.
+    public func asked(for url: URL, committed: URL?) -> TabAddress {
+        isWindow && committed == nil ? .blank : .page(at: url)
     }
 }

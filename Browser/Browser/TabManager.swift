@@ -218,8 +218,8 @@ final class TabManager {
         let session = SavedSession(
             tabs: tabs.filter { saved.ids.contains($0.id) }.map {
                 SavedSession.Tab(
-                    id: $0.id, url: $0.url, title: $0.title, opened: $0.opened, history: $0.historyForSaving(),
-                    tree: $0.treeForSaving(), app: $0.webApp)
+                    id: $0.id, url: $0.addressToReopen, title: $0.titleToSave, opened: $0.opened,
+                    history: $0.historyForSaving(), tree: $0.treeForSaving(), app: $0.webApp)
             },
             selected: saved.selected)
         store.saveSession(session)
@@ -309,8 +309,9 @@ final class TabManager {
 
     /// A page's window (`PageWindow.Opening.window`): a tab after `opener`, shown at once, whose
     /// web view is made from the configuration WebKit passed, so the window has `window.opener`.
-    /// It is private when its opener is: the configuration carries the opener's data store. Nil,
-    /// with no tab opened, when the view could not be made.
+    /// It is private when its opener is: the configuration carries the opener's data store. `url` is
+    /// what the page asked for; the tab is not named for it until that page commits
+    /// (`BrowserTab.makeWindow`). Nil, with no tab opened, when the view could not be made.
     func newWindow(opener: BrowserTab, url: URL?, configuration: WebKitWebViewConfiguration) -> BrowserWebView? {
         let tab = BrowserTab(opened: nextOpened, url: url, isPrivate: opener.isPrivate)
         guard let window = tab.makeWindow(configuration: configuration) else { return nil }

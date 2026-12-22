@@ -536,6 +536,14 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
     blank window opens nothing. In both, a form's POST arrives as a GET
     with no body. Before 2026-12-17 every window was such a tab, and
     `window.open` returned null.
+  - Until a page of its own commits, a window is named `about:blank`, Not
+    Secure: its first document has the opener's origin, and the opener can
+    write into it. Only the commit gives the tab the address
+    (`ShownAddress`, `TabAddress`), whoever started the load. A window sent
+    from a site to `about:blank` or a `blob:` page loses the site's name.
+    From 2026-12-17 to 2026-12-22, in v0.7.0 and v0.8.0, the tab was named
+    for the address asked for ([bug](bugs/2026-12-22-window-names-uncommitted-address.md);
+    `WindowNameTests`).
   - The phone remote lists a window's tab as any other tab.
 
   `javaScriptCanOpenWindowsAutomatically` is
@@ -1812,6 +1820,13 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   answered sat under that host's name and lock
   (docs/bugs/2026-12-07-toolbar-names-pending-load.md;
   `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`).
+- **A page with no site** shows `about:blank`, `blob:` or `data:` in the
+  address's place and is never secure (`TabAddress.unnamed`). A page's
+  window is such a page until its own first page commits, even for a typed
+  address or Reload (New windows, above). It has no page menu, Share or This
+  Site, and nothing keeps it: `BrowserTab.url` is nil, and that is what
+  those read. `BrowserTab.address` is set only from what WebKit has on
+  screen or for the browser's own load.
 - **The page's offer** is `MenuContext.pick` in BrowserCore, from what
   `ActiveField.offer` finds: Send Enter for a text field with the page's
   focus; Play Video for a video; Send Enter for a field the user filled
