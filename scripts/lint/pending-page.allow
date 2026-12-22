@@ -75,3 +75,12 @@ Browser/Engine/BrowserWebView.swift | challengeHost: space.host, pageHost: owner
 # --- The commit again (listed after the load end's line of the same text, which comes first in the file).
 
 Browser/Browser/BrowserTab.swift | zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate)) | at the commit, reflow zoom for the new page; syncFromEngine has just set url to it
+
+# --- A web view's address outside the tab and the engine.
+
+Browser/Browser/TabManager.swift | isEmpty: $0.isStartPage && $0.webView?.url == nil) | whether the tab is empty: a tab whose engine holds or loads anything is not; no address is named
+Browser/Engine/CookieBanners.swift | frame.isMainFrame && frame.securityOrigin.host == webView.url?.host() | must equal the main frame's own origin, so an address of another site matches nothing
+Browser/Extensions/ExtensionAPI.swift | loading: view.url, reaches: { mayReach(loaded, url: $0, tab: tab) }) | the load that waits, beside the committed page: the extension must reach both
+Browser/Extensions/ExtensionAPI.swift | guard let url = view.url, url.scheme == "http" || url.scheme == "https" else { return } | sent at the commit and at the end of the load, when url is the page on screen
+Browser/Extensions/ExtensionHost.swift | ], committed: view.committedURL, loading: view.url, title: view.title, | told as the load that waits (`pendingUrl`), beside the committed page
+Browser/Extensions/ExtensionStyles.swift | guard isAvailable, WebKitRuntime.canHostExtensions, let url = view.url, | at the commit, url is the new page

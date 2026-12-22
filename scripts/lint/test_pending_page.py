@@ -83,6 +83,16 @@ class PendingPageTests(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertEqual(len(pending_page.findings(*checkout(code, name=name))), 1)
 
+    # A window's `url` named the address it was opened for over what its opener wrote there
+    # (docs/bugs/2026-12-22-window-names-uncommitted-address.md); an extension's menu was asked and
+    # answered for that address too.
+    def test_a_web_views_address_outside_the_tab_and_the_engine_is_a_finding(self):
+        code = "guard let clicked = menus.click(itemID, page: view.url) else { return }\n"
+        found = pending_page.findings(*checkout(code, name="ExtensionAPI.swift"))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("not the page on screen", found[0])
+        self.assertEqual(pending_page.findings(*checkout(code.replace(".url", ".committedURL"), name="Other.swift")), [])
+
     def test_setting_the_engines_page_and_the_committed_page_pass(self):
         self.assertEqual(pending_page.findings(*checkout("blockingPage = url\n", name="BrowserWebView.swift")), [])
         code = "let address = seesTab(loaded, url: committed, tab: entry.id) ? committed : nil\n"
