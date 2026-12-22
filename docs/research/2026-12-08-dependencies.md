@@ -885,6 +885,200 @@ Times are for the usual seven-day rule.
 | citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.5.0's ranges and its remark packages |
 | @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed |
 
+## 2026-12-22: updates taken
+
+Branch `chore/deps-2026-12-22`, cut from main at `70ccaf23`. The usual
+seven days again. `deps.py check` ran at 17:59 UTC; its output is
+[`check-output-2026-12-22.md`](2026-12-08-dependencies/check-output-2026-12-22.md).
+A release counts when it was published before 2026-12-15 17:59 UTC. Four
+items the brief named were on main already: idna 3.22, lucide-react 1.90.0,
+acorn 8.19.2 and scriptlets 3.0.1 (late round of 12-17). For four others
+the check found a newer passing release than the brief named, and that one
+went in: lucide-react 1.92.0, autoconsent 19.1.0, swift-psl 1.1.222 and
+mise 2026.12.9. Nothing was
+built or run from a package before its read. Downloads and clones sit in a
+downloads folder outside the repository; every npm tarball matched the
+registry's `dist.integrity`, every wheel PyPI's SHA-256.
+
+| Dependency | From | To (released) | Commit | Read |
+| --- | --- | --- | --- | --- |
+| jdx/mise-action (PR #18) | 5.6.0 | 5.6.1 (2026-12-14 01:29 UTC) | `b771b330` | Every changed line of `action.yml`, `src/` and `dist/index.js` |
+| googleapis/release-please-action (PR #18) | 5.0.2 | 5.0.3 (2026-12-14 17:40 UTC) | `b771b330` | The bundle, module by module (below) |
+| mise in CI | 2026.12.6 | 2026.12.9 (2026-12-15 11:30 UTC) | `0525363a` | Below |
+| uv | 0.13.14 | 0.13.15 (2026-12-12 10:36 UTC) | `dd01ddf7` | Release notes; every non-test diff of uv's own code |
+| urllib3, multidict, tinytag (TV scripts' lock) | 2.8.0, 7.2.1, 2.3.2 | 2.8.1 (2026-12-15 06:58 UTC), 7.3.0 (2026-12-15 17:14 UTC), 2.3.3 (2026-12-12 23:23 UTC) | `cb2fae88` | Every changed Python file of the three wheels; multidict's C part searched, not read |
+| @types/react (panel) | 19.3.3 | 19.3.4 (2026-12-14 16:42 UTC) | `6c721980` | The whole diff (one type, printed on other lines) |
+| lucide-react | 1.90.0 | 1.92.0 (2026-12-15 06:13 UTC) | `cced379d` | Every non-icon file; the sixteen new icons; the rebuilt `app.js` |
+| ClearURLs rules | `c10b137` | `dd46755` (2026-12-12 14:46 UTC) | `173baffd` | The whole diff (one line) |
+| swift-psl | 1.1.219 | 1.1.222 (2026-12-15 11:06 UTC) | `bb9e7246` | Three commits, data files only; the manifest is the same file |
+| @duckduckgo/autoconsent | 18.23.0 | 19.1.0 (2026-12-15 16:42 UTC) | `626914bb` | The whole bundle diff and its sources; rules compared by script ([audit](../audits/2026-12-22-autoconsent-19.1.0.md)) |
+
+Dependabot's PR #18 is merged into the branch as its own commit, so GitHub
+closes it when the branch reaches main.
+
+### What the reads found
+
+- **mise-action 5.6.1.** The tag is `ea69a56`, verified, with upstream's
+  `Check dist/` green. The change is about GitHub Enterprise: there, the
+  job's token no longer goes to github.com. On github.com the token input
+  has the same value as before. Two new inputs carry the server's token
+  (empty here) and the job's token, which the action takes out of its
+  environment before it starts any process. The bundle's diff is the same
+  41 lines as the source's.
+- **release-please-action 5.0.3.** The tag is `551209b`, verified. Only
+  `dist/` changed in substance: 46,000 lines, most of them modules in a new
+  order, because this is the first build with release-please 17.12.0. Both
+  bundles were split into their modules (646 and 631) and compared with the
+  module numbers set aside. 66 modules are new or changed. 60 of them equal
+  a file of the npm packages the lock names. Of the other six, four differ
+  from theirs only in how the bundler writes `require` and exports, one is
+  the version string and one the config schema, with two options added.
+  The bundle's runtime is the same. Then the changes were read:
+  - *release-please 17.6.1 to 17.12.0.* A capitalised `Feat:` counts as a
+    feature for the next version. The notes say "refs" instead of "closes"
+    before an issue number, so merging a release PR closes no issue. A
+    commit whose body has a line like `foo(bar(` no longer drops out of the
+    notes. A release PR's branch must match the component; ours has none.
+    New and unused here: `make-latest`, five "librarian" release types.
+  - *code-suggester* moved into release-please, and its review half, with
+    the only `child_process` call in the bundle, is gone.
+  - *js-yaml 4.1.0 to 4.3.2:* restyled, with limits on nesting and merge
+    keys and a safe `__proto__` merge. *git-file-utils 3.2.2:* skips
+    submodules. *minimatch 11, brace-expansion 5, balanced-match 4 and the
+    glob matcher under them:* searched, not read line by line. They import
+    only each other and read one test variable.
+  - No new address, and nothing new reads the environment but that
+    variable.
+- **mise 2026.12.9.** 642 files, +52,018/−5,141, over three releases. Read
+  on the questions of the 2026-12-08 read, without test code: `python.rs`,
+  `aqua.rs`, `http.rs`, `github.rs`, `versions_host.rs`, the toolset code,
+  `config_file/mod.rs`, `config/mod.rs`, `settings.toml`, `cmd.rs`,
+  `run.rs`, `exec.rs`, `shims.rs`, `task_executor.rs`, `task/mod.rs` and
+  `backend/mod.rs`. Not read: skills, bootstrap, dotfiles, `sbom`,
+  `upgrade --pr`, shell completion and the backends we do not use.
+  - Installing: `bun.rs` has no diff and the `astral-sh/uv` registry entry
+    is byte for byte the same. Python's new code only runs for a lock file
+    that pins a build. The sigstore crates (0.17 to 0.18) add the Ed25519ph
+    scheme with the same checks for weak keys, and name their errors.
+  - Trust got stricter: a config write trusts only the file it wrote, and
+    help, dry runs and mistyped tasks trust nothing. CI still trusts the
+    checkout ("in tests/CI we trust everything").
+  - Tasks: run strings reach the shell as before. A stopped task now also
+    stops the children it started in mise's own process group. Retries and
+    matrix runs are experimental and off.
+  - No new host on our path, and no added line sends a token anywhere new.
+    `Cargo.lock` moves 121 crates, read as a version list except the
+    sigstore ones. The tag is signed; the release's
+    `packslip.sigstore.json` names `release.yml` at the tag, commit
+    `f665ff6c`, and the macOS arm64 asset with the digest GitHub shows.
+    CI shows whether it installs; the gate does not run CI.
+- **uv 0.13.15.** Its cache now revalidates with weak ETags, and a broken
+  wheel download resumes only when the server gives a strong one; the
+  lock's hash is checked either way. The rest is `uv publish`, two
+  functions moved in the lock code, and managed Pythons we do not fetch.
+- **urllib3 2.8.1.** Refuses a `Content-Length` or chunk size that is not
+  plain digits, replaces a stray CR, LF or NUL in a response header, drops
+  `Host` on a redirect to another host, and sends proxy headers only to a
+  proxy. **multidict 7.3.0** fixes crashes and quadratic time in its C
+  extension. **tinytag 2.3.3** reads ID3v2 extended headers right; its
+  wheel has PyPI provenance for the first time.
+- **lucide-react 1.92.0.** No existing icon is redrawn and the panel uses
+  none of the new ones. The rebuilt `app.js` changes its licence line, the
+  minifier's short names and the order of a few statements.
+- **ClearURLs `dd46755`.** YouTube's share parameter `is` is removed like
+  `si`. The rules match whole names, so `list` stays; the YouTube test now
+  checks both.
+- **autoconsent 19.1.0.** A major version only because a method nobody here
+  calls was removed. 17 more notices without a choice go on the list
+  Reject leaves alone. The audit has the rest.
+
+### Xcode 27.3: out, past seven days, not taken
+
+Xcode 27.3 (27C47) came out on 2026-12-14 and passed on 2026-12-21.
+Nothing was installed or switched; this is from Apple's release notes for
+Xcode, tvOS and Safari 27.3 and the runner image's list.
+
+- **What it changes for us: little.** It keeps Swift 6.4. The tvOS 27.3
+  notes list a video App Intents domain, StoreKit testing fixes and a
+  Core Image change, none of which the app uses. The Safari notes do not
+  name tvOS; its WebKit comes with the TV's own update, not with the SDK.
+  Useful: `xctrace` exports call trees as text and has a `triage` report
+  for hangs, String Catalogs compile faster with many languages, and UI
+  tests can be written with Swift Testing.
+- **Known issue to mind:** a simulator can shut down without warning when
+  its runtime is mounted again, which can look like a failed UI test.
+- **What the update takes:** macOS 26.6 or later (met); room for the app
+  and the tvOS and iOS 27.3 simulator runtimes beside 27.2, and the startup
+  disk had 28 GB; `.xcode-version`, the README's requirements line and the
+  simulator pool; a cold compile cache; then `full-check` and a look on the
+  TV, because the app reaches WebKit through private API that only a run
+  checks. CI needs nothing else: the `xcode-27` image of 2026-12-16 has
+  `Xcode_27.3.app`, build 27C47.
+- 27.3 is the last Xcode that ships as a `.xip`. The next one needs an
+  installer that reads `.aea`.
+
+### Advisories
+
+None applies. GitHub shows no open Dependabot alert for the repository,
+`bun audit` finds nothing in the three `bun.lock` files (96, 20 and 1
+packages), and `deps.py` finds nothing in OSV or in the repositories' own
+advisories for any pin, the 31 locked Python packages among them. The uv
+and zod advisories of 2026-12-08 left with 0.13.13 and 4.6.7.
+
+### Block-list addresses
+
+Every list address in `BlocklistCatalog.swift` answers with a list,
+served with today's date; Peter Lowe's is from 2026-12-18.
+
+### What ran
+
+`deps.py check` (17:59 UTC, output beside the note) and its own 21 tests;
+`mise run lint` (`lint:design` 91 warnings as before, `lint:strings` 185
+warnings, no errors); `test:only` for TrackingParameters, the CookieBanner
+suites, MediaRequest, SitePreferences, SearchSuggestions and
+BrowserBlockingTests (92 and 49 tests); autoconsent's `rules.py`,
+`prehide-selectors.swift` and `autoconsent_notices.py`; `uv lock --script
+--check` for the three locked scripts and `atv:deps-check` (7 tests), after
+uv and again after the relock; a Debug build for a tvOS simulator.
+
+`test:scripts`: 204 of 206 bun tests passed. The other two, both in
+`ui-smoke-step.test.mts`, ran past their 5-second limit while the one-minute
+load stood near 200; that file passes alone (12 of 12), and this branch
+changes nothing under `scripts/gate`. The run stops at a failure, so the
+seven unittest folders ran on their own (317 tests, all passed).
+
+Not run on this branch: the phone remote's quick tier and the cookie UI
+tests, because the simulator pool was full. The panel bundle and
+autoconsent changed, so the merge gate needs `--e2e` and `--ui-smoke`. No
+Apple TV step.
+
+### Not taken, and when each can come in
+
+| Dependency | Pinned | Next release past seven days | Why not today |
+| --- | --- | --- | --- |
+| Python | 3.14.10 | 3.14.11, 2026-12-22 21:46 UTC | Hours short: its newest standalone build, `20261215`, is what mise installs. Still the newest build today |
+| Xcode | 27.2 | 27.3 passes | The owner's call (above) |
+| jdx/mise-action | 5.6.1 | 5.6.2, 2026-12-23 04:37 UTC | Too new. Hardens the cached-bin and download paths |
+| lucide-react | 1.92.0 | 1.93.0, 2026-12-23 06:11 UTC (1.95.0 on 2026-12-29) | Too new |
+| mise in CI | 2026.12.9 | 2026.12.10, 2026-12-23 12:24 UTC (2026.12.15 on 2026-12-28) | Too new |
+| @duckduckgo/autoconsent | 19.1.0 | 19.2.0, 2026-12-23 18:20 UTC (19.5.0 on 2026-12-28) | Too new |
+| uv | 0.13.15 | 0.13.16, 2026-12-23 03:51 UTC; 0.14.0 2026-12-24 22:59 UTC | Too new; 0.14 may change defaults, read its notes first |
+| swift-psl | 1.1.222 | 1.1.223, 2026-12-24 18:47 UTC (1.1.225 on 2026-12-28) | Too new; data only |
+| release-please-action | 5.0.3 | 5.0.4, 2026-12-25 16:28 UTC | Too new |
+| Bun, bun-types, @types/bun | 1.4.5 | 1.5.0, 2026-12-25 22:02 UTC (types 2026-12-26 00:06) | Too new; a minor version that runs every script |
+| protobuf, tinytag (TV scripts) | 7.37.0, 2.3.3 | 7.37.1 2026-12-25 21:01 UTC; 2.3.4 2026-12-26 04:17 UTC | Too new |
+| ClearURLs rules | `dd46755` | `0024e16`, 2026-12-28 16:02 UTC | Too new; stops removing Google's `sa` parameter |
+| AdGuard Extra (fetched on install) | 1.1.41 reviewed | 1.1.44, 2026-12-29 11:24 UTC | Too new, and unread. Until it is reviewed, the install sheet says "Not the file we reviewed" |
+| undici-types | 8.9.0 | 8.14.1 | Held: @types/node 26.6.12 still asks for `~8.9.0` |
+| PunycodeSwift | 3.0.0 | 5.0.0 | Held: swift-psl 1.1.222 still asks for exactly 3.0.0 |
+| srptools | 1.0.1 | 2.0.0 | Held: breaks pyatv 0.18.0's pairing ([audit](../audits/2026-12-05-tv-script-deps.md)) |
+| citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.5.0's ranges and its remark packages |
+| @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed |
+
+Current: SafariConverterLib 4.3.4, `@adguard/scriptlets` 3.0.1, Extended
+CSS 2.3.0, PDF.js 6.5.438, Readability, PopupBlocker, React, React Aria,
+`actions/checkout` and `actions/cache`.
+
 ## How the list was found
 
 Run [`2026-12-08-dependencies/deps.py`](2026-12-08-dependencies/deps.py),
