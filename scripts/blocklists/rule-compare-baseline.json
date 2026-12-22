@@ -126,9 +126,13 @@
       "severity": "expected",
       "count": 333
     },
+    "network: $removeparam, applied to page addresses by the app": {
+      "severity": "expected",
+      "count": 241
+    },
     "network: dropped for $removeparam": {
       "severity": "expected",
-      "count": 309
+      "count": 80
     },
     "cosmetic: raw JavaScript, kept but never run": {
       "severity": "expected",
@@ -217,10 +221,6 @@
     "network: dropped for $header": {
       "severity": "expected",
       "count": 12
-    },
-    "network: dropped for $removeparam, $to": {
-      "severity": "expected",
-      "count": 11
     },
     "network: dropped for $object, $redirect": {
       "severity": "expected",

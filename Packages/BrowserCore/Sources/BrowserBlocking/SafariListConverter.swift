@@ -21,9 +21,10 @@ public struct SafariListConverter: ListConverter {
     /// since the advanced rules came along, "badfilter" since `Badfilter` runs first and
     /// "args" since scriptlet arguments keep their backslashes (the vendored converter's second
     /// local change), "names" since each scriptlet call is written with one name
-    /// (`ScriptletNames`). Groups converted under another name are stale.
+    /// (`ScriptletNames`), "params" since the advanced rules carry the `$removeparam` rules for
+    /// pages (`RemoveParamRules`). Groups converted under another name are stale.
     public static let outputFormat =
-        "\(ContentBlockerConverterVersion.library)-safari\(Int(safariVersion))-advanced-badfilter-args-names"
+        "\(ContentBlockerConverterVersion.library)-safari\(Int(safariVersion))-advanced-badfilter-args-names-params"
 
     /// The scriptlet library whose names the advanced rules' scriptlet calls are written with.
     /// Without it the calls stay as the converter wrote them; no scriptlet runs without it either.
@@ -42,17 +43,21 @@ public struct SafariListConverter: ListConverter {
     /// What `ConverterTool convert --safari-version 26 --advanced-blocking true` does with a
     /// file of `text`, without the lines `ConverterInput` drops and with `$badfilter` applied by
     /// `Badfilter`: the JSON, and the advanced rules set aside, each scriptlet call written with
-    /// `library`'s name for it (`ScriptletNames`). Runs on the calling thread.
+    /// `library`'s name for it (`ScriptletNames`). The `$removeparam` rules for pages, which the
+    /// converter would drop as errors, go to the advanced rules as they are written. Runs on the
+    /// calling thread.
     public static func convertNow(_ text: String, library: ScriptletLibrary?) -> ConvertedRules {
         let version = SafariVersion(safariVersion)
+        let (parameters, lines) = RemoveParamRules.separate(ConverterInput.lines(from: text))
         let result = ContentBlockerConverter().convertArray(
-            rules: Badfilter.apply(ConverterInput.lines(from: text), version: version), safariVersion: version,
+            rules: Badfilter.apply(lines, version: version), safariVersion: version,
             advancedBlocking: true, maxJsonSizeBytes: nil)
-        let advanced = result.advancedRulesText ?? ""
+        let converted = result.advancedRulesText ?? ""
+        let advanced = library.map { ScriptletNames.canonical(text: converted, library: $0) } ?? converted
         return ConvertedRules(
             json: result.safariRulesJSON, rules: result.safariRulesCount, discarded: result.discardedSafariRules,
             errors: result.errorsCount,
-            advanced: library.map { ScriptletNames.canonical(text: advanced, library: $0) } ?? advanced,
-            advancedRules: result.advancedRulesCount)
+            advanced: ((advanced.isEmpty ? [] : [advanced]) + parameters).joined(separator: "\n"),
+            advancedRules: result.advancedRulesCount + parameters.count)
     }
 }

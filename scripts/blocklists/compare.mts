@@ -111,7 +111,7 @@ type DumpOutput = {
   thirdParty?: boolean;
   methods?: string[];
 };
-type DumpRecord = { t: string; drop?: string; routed?: string; out?: DumpOutput[] };
+type DumpRecord = { t: string; drop?: string; inAdvanced?: boolean; routed?: string; out?: DumpOutput[] };
 type DumpSummary = { json: number; advanced: number; errors: number; discarded: number };
 
 function buildDump(): string {
@@ -463,6 +463,14 @@ function compareNetwork(group: string, ref: NetworkReading, rec: DumpRecord) {
   const rule = rec.t;
   const names = ref.options.map(optionName);
   const kind = networkKind(ref);
+  if (rec.drop === 'removeparam') {
+    // Set aside for the app's own removal of tracking parameters (RemoveParamRules).
+    countKind('$removeparam', group, rec.inAdvanced === true);
+    if (!names.includes('removeparam')) note(group, 'misread', 'network: read as $removeparam, which the reference does not', rule);
+    else if (rec.inAdvanced === true) note(group, 'expected', 'network: $removeparam, applied to page addresses by the app', rule);
+    else note(group, 'changed', 'network: $removeparam for pages, missing from the advanced rules', rule);
+    return;
+  }
   if (rec.drop === 'badfilter') {
     countKind(names.includes('badfilter') ? '$badfilter' : kind, group, false);
     note(group, 'expected', names.includes('badfilter') ? 'network: $badfilter rule, applied' : 'network: cancelled by a $badfilter rule', rule);

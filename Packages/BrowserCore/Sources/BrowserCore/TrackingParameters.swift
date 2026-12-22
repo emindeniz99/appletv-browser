@@ -109,17 +109,22 @@ public final class TrackingParameters: @unchecked Sendable {
     /// keep their text and order, and the fragment stays as it is.
     static func removingParameters(from address: String, matching rules: [NSRegularExpression]) -> String {
         guard !rules.isEmpty else { return address }
+        return removingParameters(from: address) { item in
+            let name = String(item.prefix { $0 != "=" })
+            guard !name.isEmpty else { return false }
+            let decoded = name.removingPercentEncoding ?? name
+            return rules.contains { matches($0, name) || matches($0, decoded) }
+        }
+    }
+
+    /// `address` without the query parameters (`name=value`, as written) `isRemoved` names.
+    static func removingParameters(from address: String, where isRemoved: (Substring) -> Bool) -> String {
         let fragmentStart = address.firstIndex(of: "#") ?? address.endIndex
         let beforeFragment = address[..<fragmentStart]
         guard let queryStart = beforeFragment.firstIndex(of: "?") else { return address }
         let items = beforeFragment[beforeFragment.index(after: queryStart)...].split(
             separator: "&", omittingEmptySubsequences: false)
-        let kept = items.filter { item in
-            let name = String(item.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
-            guard !name.isEmpty else { return true }
-            let decoded = name.removingPercentEncoding ?? name
-            return !rules.contains { matches($0, name) || matches($0, decoded) }
-        }
+        let kept = items.filter { !isRemoved($0) }
         guard kept.count != items.count else { return address }
         let base = String(beforeFragment[..<queryStart])
         let query = kept.joined(separator: "&")

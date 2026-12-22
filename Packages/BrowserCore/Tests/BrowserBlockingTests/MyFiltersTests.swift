@@ -108,6 +108,15 @@ import Testing
         #expect(MyFiltersCheck.problems(in: text).isEmpty, "\(MyFiltersCheck.problems(in: text))")
     }
 
+    @Test("A $removeparam rule for pages passes; one that would do nothing is named with why")
+    func removeparam() {
+        let problems = MyFiltersCheck.problems(
+            in: "$removeparam=s\n||cdn.example^$xhr,removeparam=ad\n$removeparam=x,denyallow=a.example")
+        #expect(problems.map(\.line) == [2, 3])
+        #expect(problems.first?.reason.contains("address of a page") == true)
+        #expect(problems.last?.reason.contains("denyallow") == true)
+    }
+
     @Test("Raw JavaScript and uBO-only filters are named: the app would never apply them")
     func unsupportedRulesAreNamed() {
         let problems = MyFiltersCheck.problems(in: "example.com#%#alert(1)\nexample.com##^script:has-text(ads)")

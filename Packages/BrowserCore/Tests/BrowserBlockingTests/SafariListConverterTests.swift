@@ -80,6 +80,28 @@ import Testing
         #expect(result.advanced.contains("example.com#?#div:has(span:matches-css-before(content: /Ad/))"))
     }
 
+    /// WebKit's rules cannot change an address, so these would only be counted as errors; and one read as a block
+    /// would block the page it was written to clean.
+    @Test("A $removeparam rule for pages goes to the advanced rules as written, and never to WebKit's")
+    func removeparam() {
+        let page = "||shop.example^$doc,removeparam=s"
+        let result = SafariListConverter.convertNow(
+            "\(page)\n||cdn.example^$xhr,removeparam=ad\nshop.example#$#p { color: red }\n||ads.example^", library: nil)
+        #expect(result.rules == 1)
+        #expect(!result.json.contains("shop"))
+        #expect(result.advanced.split(separator: "\n").last.map(String.init) == page)
+        #expect(result.advancedRules == 2)
+        #expect(result.errors == 1)
+        #expect(SafariListConverter.convertNow(page, library: nil).advanced == page)
+    }
+
+    /// `$redirect-rule` names a stand-in for a request some other rule blocks. Alone it blocks nothing.
+    @Test("A $redirect-rule never becomes a block")
+    func redirectRule() {
+        #expect(
+            SafariListConverter.convertNow("||cdn.example/ad.js$script,redirect-rule=noopjs", library: nil).rules == 0)
+    }
+
     @Test("The lines that crash the converter are dropped, and the rest still convert")
     func crashLinesDropped() throws {
         let text = "[##.x\nexample.com#%#//scriptlet(\n||ads.example.com^"
