@@ -1484,7 +1484,7 @@ def sponsorblock_page(handler, query):
     # Test page 59: Skip Sponsored Segments in the page's own player. A muted video plays inside the
     # page, in an element with YouTube's player's class, and the page reports to
     # /sponsorblock-page/report (/test-state "sponsorblock-page") where it is (t), each seek it saw
-    # (seeks, "from>to"), how many names of the browser's its window has, and whether the page made
+    # (seeks, "from>to"; adSeeks, the ad's, which starts with its own start at 6 s, "0>6"), how many names of the browser's its window has, and whether the page made
     # the SponsorBlock request. ?ad=1: another file plays first, from 6 s to 11 s, marked as
     # YouTube marks an ad, in the same element. ?framed=1: this page holds that one in a frame from
     # the server's other name, as a site holds a YouTube embed, and reports to the same place, as
@@ -1516,14 +1516,14 @@ def sponsorblock_page(handler, query):
         "<p>Expect: the video jumps from 8 s to 16 s, a toast says Skipped: Sponsor, and the toolbar offers Undo "
         "Skip, which plays from 8 s. The intro at 20 s plays.</p>"
         f"<script>{common} var v = document.getElementById('v'), p = document.getElementById('p'), last = 0, seeks = [];"
-        " var adEnd = 0;"
+        " var adEnd = 0, adSeeks = '';"
         "v.addEventListener('seeking', function() { seeks.push(last.toFixed(0) + '>' + v.currentTime.toFixed(0)); });"
         "v.addEventListener('timeupdate', function() { if (!v.seeking) { last = v.currentTime; }"
         " if (p.className.indexOf('ad-showing') >= 0 && v.currentTime > 11) { adEnd = v.currentTime;"
-        " p.className = 'html5-video-player'; seeks = []; last = 0; v.src = '/test.mp4'; v.play(); } });"
+        " p.className = 'html5-video-player'; adSeeks = seeks.join(' '); seeks = []; last = 0; v.src = '/test.mp4'; v.play(); } });"
         "setInterval(function() { fetch('/sponsorblock-page/report?t=' + v.currentTime.toFixed(1) + '&adEnd='"
         " + adEnd.toFixed(1) + '&seeks=' + encodeURIComponent(seeks.join(' ')) + '&names=' + names()"
-        " + '&asked=' + asked()); }, 500);</script>",
+        " + '&asked=' + asked() + '&adSeeks=' + encodeURIComponent(adSeeks)); }, 500);</script>",
     )
 
 

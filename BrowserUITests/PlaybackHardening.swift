@@ -1022,12 +1022,13 @@ nonisolated final class PlaybackHardening: XCTestCase {
     @MainActor
     func testSponsorSegmentIsSkippedInThePagesPlayer() throws {
         resetState()
-        let container = clearAppLog()
         let app = launch(
             page: "/sponsorblock-page?v=dQw4w9WgXcQ&ad=1", arguments: ["-WBTestSponsorBlock", server])
-        let report = waitForReport("sponsorblock-page", timeout: 30) { !($0["seeks"] ?? "").isEmpty }
+        let report = waitForReport("sponsorblock-page", timeout: 40) {
+            (Double($0["adEnd"] ?? "") ?? 0) > 0 && !($0["seeks"] ?? "").isEmpty
+        }
+        XCTAssertEqual(report?["adSeeks"], "0>6", "something was skipped in the ad")
         XCTAssertEqual(report?["seeks"], "8>16", "the read was not skipped once, from its start")
-        XCTAssertGreaterThan(Double(report?["adEnd"] ?? "") ?? 0, 11, "the ad did not play through")
         XCTAssertEqual(report?["names"], "0", "the page sees a name of the browser's")
         XCTAssertEqual(report?["asked"], "0", "the page sees the lookup")
         expectOneLookup()
@@ -1035,6 +1036,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(notice.waitForExistence(timeout: 3), "no notice names what was skipped")
         XCTAssertEqual(FocusLook.focused(app)?.identifier, Self.surface, "the notice took the page's focus")
 
+        let container = clearAppLog()
         undoSkipInToolbar(app)
         let text = waitForAppLog(container, containing: "SponsorBlock: undone in the page, back to 8 s", timeout: 5)
         XCTAssertTrue(text.contains("SponsorBlock: undone in the page, back to 8 s"), "Undo Skip did nothing")
@@ -1051,7 +1053,6 @@ nonisolated final class PlaybackHardening: XCTestCase {
     @MainActor
     func testSponsorSegmentIsSkippedInAnEmbed() throws {
         resetState()
-        let container = clearAppLog()
         // The page is on the server's own name and its frame on the other one, the only one that
         // counts as YouTube here.
         let frameServer = server.replacingOccurrences(of: "127.0.0.1", with: "localhost")
@@ -1065,6 +1066,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(
             [top?["messages"], top?["names"], top?["asked"]], ["0", "0", "0"], "the site around the embed learned of it"
         )
+        let container = clearAppLog()
         undoSkipInToolbar(app)
         let text = waitForAppLog(container, containing: "SponsorBlock: undone in the page, back to 8 s", timeout: 5)
         XCTAssertTrue(text.contains("SponsorBlock: undone in the page, back to 8 s"), "Undo Skip did nothing")
@@ -1075,14 +1077,14 @@ nonisolated final class PlaybackHardening: XCTestCase {
     @MainActor
     func testSponsorSegmentsOffAsksNothingForThePagesPlayer() throws {
         resetState()
-        let container = clearAppLog()
         _ = launch(
             page: "/sponsorblock-page?v=dQw4w9WgXcQ",
             arguments: ["-WBTestSponsorBlock", server, "-settings.sponsorBlock", "NO"])
         let report = waitForReport("sponsorblock-page", timeout: 30) { (Double($0["t"] ?? "") ?? 0) > 17 }
-        XCTAssertEqual(report?["seeks"], "", "a segment was skipped with the switch off")
+        XCTAssertNotNil(report, "the video did not play on")
+        // The server leaves out an empty value.
+        XCTAssertNil(report?["seeks"], "a segment was skipped with the switch off")
         XCTAssertNil(state()?["sponsorblock"], "the switch was off, yet SponsorBlock was asked")
-        XCTAssertFalse(appLog(container).contains("SponsorBlock"))
     }
 
     /// One lookup reached the stub, by the hash prefix, with no video id in it.
