@@ -34,6 +34,9 @@ var wbTextViewer = (function () {
    * way to a match under thousands of brackets could end the page's process; Raw has it all. */
   var FIND_LEVELS = 200;
 
+  /** How many siblings Find asks about at once (`lookAt`). */
+  var FIND_RUN = 1000;
+
   /** An integer JSON.parse would round (past 2^53): kept as its source text. */
   function Exact(source) {
     this.source = source;
@@ -121,41 +124,47 @@ var wbTextViewer = (function () {
     return false;
   }
 
-  /** Whether anything under an object or array can say `query` (in lower case), asked of its JSON
-   * text in one native search: the Apple TV's web content has no JIT, so a walk over a large
-   * answer's rows takes seconds. Never a no for one that says it. */
-  function holds(query) {
-    // What a row says and the JSON does not: a quote or backslash in a key unescaped, the ": "
-    // after a key, and a folded row's count in its brackets.
-    if (/["\\\x00-\x1f]|: ?$|^ $|^[\d[\]{}]*[[\]{}][\d[\]{}]*$/.test(query)) {
-      return function () {
-        return true;
-      };
-    }
-    // An array's places and the counts are digits of numbers no smaller than the query, and no
-    // larger than the text is long.
-    var number = /^\d+$/.test(query) ? Number(query) : Infinity;
-    return function (tree) {
-      var text = JSON.stringify(tree).toLowerCase();
-      return text.length >= number || text.indexOf(query) >= 0;
+  /** Which rows of a run of siblings `find` has to look at for `query` (in lower case): `ALL`,
+   * `PLACES` (only an array's places can say it) or `NONE`. It asks the JSON text of the run in
+   * one native search: the Apple TV's web content has no JIT, so a walk over a large answer's rows
+   * takes many seconds. Never a no for a row that says it. */
+  var NONE = 0;
+  var PLACES = 1;
+  var ALL = 2;
+  function lookAt(query) {
+    // A value reads as in the JSON. A key reads unescaped, with ": " after it in place of a quote.
+    var inJSON = function (text) {
+      return JSON.stringify(text).slice(1, -1).toLowerCase();
+    };
+    var needles = [query, inJSON(query)];
+    if (/: ?$/.test(query)) needles.push(inJSON(query.replace(/: ?$/, '')) + '"');
+    // Places and a folded row's count are not in the JSON. A number that holds the query's digits
+    // is no smaller than they are; a count is no larger than the text is long.
+    var number = /^[\d[\]{}]*:? ?$/.test(query) ? Number(query.replace(/\D/g, '')) : Infinity;
+    var inPlaces = /^\d*:? ?$/.test(query);
+    return function (keys, values, from) {
+      var text = JSON.stringify(values).toLowerCase();
+      if (keys) text += JSON.stringify(keys).toLowerCase();
+      var folds = text.indexOf('{') >= 0 || text.indexOf('[', 1) >= 0;
+      if (folds && text.length >= number) return ALL;
+      for (var i = 0; i < needles.length; i++) if (text.indexOf(needles[i]) >= 0) return ALL;
+      if (keys) return query === ' ' ? ALL : NONE;
+      return inPlaces && from + values.length > number ? PLACES : NONE;
     };
   }
 
   /** The first `most` places the tree's rows say `query`, whatever its case, in the tree's order:
    * `{ path, part, at }`, `path` the place of each row among its siblings from the top level down,
    * `part` 0 in the key and 1 in the value, `at` the offset in that text (`rowTexts`).
-   * `deep` is `isDeep(value)`: then every row is walked, since JSON.stringify takes a minute over
-   * brackets nested 100,000 deep. */
+   * `deep` is `isDeep(value)`: then every row is looked at, since JSON.stringify takes a minute
+   * over brackets nested 100,000 deep. */
   function find(value, query, most, deep) {
     var found = [];
     query = query.toLowerCase();
     if (!query) return found;
-    var mayHold = holds(query);
-    var inPlaces = /^\d*:? ?$/.test(query);
-    var inNumbers = /^[-+.\de]+$/.test(query);
+    var rowsFor = lookAt(query);
     var path = [];
-    function look(key, child, inArray) {
-      if (inArray && !inPlaces && !inNumbers && typeof child === 'number') return true;
+    function look(key, child) {
       var texts = rowTexts(key, child);
       for (var part = 0; part < 2; part++) {
         if (texts[part] === null) continue;
@@ -169,29 +178,39 @@ var wbTextViewer = (function () {
     }
     var levels = [];
     function enter(tree) {
-      // Asking again at every level would read a deep answer many times over.
-      if (!deep && levels.length < 8 && !mayHold(tree)) return;
-      var keys = Array.isArray(tree) ? null : Object.keys(tree);
-      levels.push({ value: tree, keys: keys, count: keys ? keys.length : tree.length, at: -1 });
+      var isArray = Array.isArray(tree);
+      levels.push({ keys: isArray ? null : Object.keys(tree), values: isArray ? tree : Object.values(tree), at: 0, end: 0, rows: ALL });
     }
     if (!isContainer(value)) {
-      look(null, value, false);
+      look(null, value);
       return found;
     }
     enter(value);
     while (levels.length) {
       var level = levels[levels.length - 1];
-      level.at++;
-      if (level.at >= level.count) {
+      var place = level.at;
+      if (place >= level.values.length) {
         levels.pop();
         continue;
       }
+      if (place === level.end) {
+        level.end = Math.min(level.values.length, place + FIND_RUN);
+        // Asking again at every level would read a deep answer many times over.
+        if (!deep && levels.length <= 8) {
+          level.rows = rowsFor(level.keys && level.keys.slice(place, level.end), level.values.slice(place, level.end), place);
+          if (level.rows === NONE) {
+            level.at = level.end;
+            continue;
+          }
+        }
+      }
+      level.at++;
+      if (level.rows === PLACES && (place + ': ').indexOf(query) < 0) continue;
       path.length = levels.length - 1;
-      path.push(level.at);
-      var key = level.keys ? level.keys[level.at] : level.at;
-      var child = level.value[key];
-      if (!look(key, child, !level.keys)) return found;
-      if (isContainer(child) && levels.length < FIND_LEVELS) enter(child);
+      path.push(place);
+      var child = level.values[place];
+      if (!look(level.keys ? level.keys[place] : String(place), child)) return found;
+      if (level.rows === ALL && isContainer(child) && levels.length < FIND_LEVELS) enter(child);
     }
     return found;
   }

@@ -180,13 +180,25 @@ describe('Find in the tree', () => {
     }
   });
 
-  test('the search of whole parts by their JSON text never skips a match a walk of every row finds', () => {
+  test('the search of whole parts by their JSON text never skips a match a look at every row finds', () => {
     const large = {
       rows: Array.from({ length: 1200 }, (_, i) => ({ id: i, 'a/b\\c': `line\n${i}`, t: [i % 3 === 0, -i / 8] })),
       Ünit: 'ΟΔΟΣ',
+      numbers: Array.from({ length: 3500 }, (_, i) => (i === 3400 ? 987654 : i % 10)),
+      wide: Object.fromEntries(Array.from({ length: 2500 }, (_, i) => [`the "k${i}"`, null])),
+      'http://x.example/': { 'tab\there': 'say "hi"' },
     };
-    for (const query of ['119', '1199', '1200', '-0.125', 'a/b\\c', '\\n77', 'οδος', 'ünit', 'e', '[2]', 't:', 'zz', 'true']) {
+    const queries = [
+      ...['119', '1199', '1200', '3499', '3499: ', '99:', '987654', '-0.125', '[2]', '[2', '{3}', '500}', '[3500]', '3500'],
+      ...['a/b\\c', 'b\\c: ', 'c:', '\\n77', 'οδος', 'ünit', 'e', 't:', 'zz', 'true', 'null', ' ', ':', ': ', '"', '\\'],
+      ...['the "k2400"', '"k2400":', 'k2400"', 'http://x', 'http://x.example/: ', 'say \\"hi', '"zz', 'zz:', '{'],
+    ];
+    for (const query of queries) {
       expect(model.find(large, query, 1e6), query).toEqual(model.find(large, query, 1e6, true));
+    }
+    // Queries of each kind that do find something, or the comparison would hold for nothing.
+    for (const query of ['3499: ', '987654', '[3500]', 'b\\c: ', '"k2400":', 'http://x.example/: ', 'say \\"hi']) {
+      expect(model.find(large, query, 500).length, query).toBeGreaterThan(0);
     }
   });
 
