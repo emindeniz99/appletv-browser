@@ -4,7 +4,8 @@
 //
 //  Takes tracking parameters out of the addresses the user opens (typed, link-clicked, from a
 //  deep link, a favourite or history) before they load, with ClearURLs' rules
-//  (Browser/Resources/ClearURLs, LGPL-3.0; `TrackingParameters` in BrowserCore). A site can keep
+//  (Browser/Resources/ClearURLs, LGPL-3.0; `TrackingParameters` in BrowserCore) and then with the
+//  block lists' own (`$removeparam`, `RemoveParamRules`), where blocking is on. A site can keep
 //  its parameters ("This Site" in the menu). Nothing here sends anything anywhere.
 //
 
@@ -34,8 +35,27 @@ enum TrackingParameterRemoval {
 
     /// `url` without its tracking parameters, or as it is on a site that keeps them.
     static func cleaned(_ url: URL, isPrivate: Bool) -> URL {
-        guard let rules, !isKept(for: url, isPrivate: isPrivate) else { return url }
-        return rules.cleaned(url)
+        guard !isKept(for: url, isPrivate: isPrivate) else { return url }
+        // A redirector's address opens its target, whose own site then decides.
+        let opened = rules?.cleaned(url) ?? url
+        guard let lists = AdvancedBlocker.parameterRules, ContentBlocker.isEnabled,
+            !ContentBlocker.isBlockingOff(for: opened, isPrivate: isPrivate),
+            !isKept(for: opened, isPrivate: isPrivate)
+        else { return opened }
+        let cleaned = lists.cleaned(opened)
+        logStopped(lists)
+        return cleaned
+    }
+
+    /// Rules already named in the log.
+    private static var loggedStops: Set<String> = []
+
+    /// A list's regular expression that ran past its time limit is off until the next launch or
+    /// list change; the log names it once (the rule, never the address).
+    private static func logStopped(_ lists: RemoveParamRules) {
+        for rule in lists.stopped where loggedStops.insert(rule).inserted {
+            Diagnostics.log(.engine, "A block list's $removeparam rule took too long and is off: \(rule)")
+        }
     }
 
     /// Whether the site of `url` keeps its parameters; in a private tab, a choice made there

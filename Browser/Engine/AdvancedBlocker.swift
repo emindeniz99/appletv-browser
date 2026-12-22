@@ -19,6 +19,9 @@
 //  - extended CSS in WebKit's client world. The page shares the DOM, so it sees the inline styles
 //    the library sets on the elements it matches.
 //
+//  The groups' `$removeparam` rules travel with their advanced rules and leave them here
+//  (`parameterRules`, for `TrackingParameterRemoval`).
+//
 //  Raw JavaScript rules from the lists are never run. Nothing here sends anything anywhere.
 //
 //  A rule the runtime guard (`AdvancedRuleGuard`) found over-broad on a site stops applying there
@@ -41,6 +44,9 @@ enum AdvancedBlocker {
 
     /// The engine in use, nil until the first one is built.
     private(set) static var engine: AdvancedRulesEngine?
+
+    /// The `$removeparam` rules that came with the engine's rules, nil while there is no engine.
+    private(set) static var parameterRules: RemoveParamRules?
 
     /// `Library/Caches/Blocklists/advanced`: the engine's files.
     private static let folder: URL? = BlocklistLibrary.folder?.appending(path: "advanced", directoryHint: .isDirectory)
@@ -170,6 +176,7 @@ enum AdvancedBlocker {
             generation += 1
             if engine != nil {
                 engine = nil
+                parameterRules = nil
                 NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
             }
         }
@@ -218,7 +225,9 @@ enum AdvancedBlocker {
             Diagnostics.log(
                 .engine, "Advanced rules from the launch: \(TestMode.advancedRules.count) given, \(converted)")
         }
-        let rules = lines.joined(separator: "\n")
+        let (parameterLines, engineLines) = RemoveParamRules.separate(lines.map(String.init))
+        let parameters = RemoveParamRules(lines: parameterLines)
+        let rules = engineLines.joined(separator: "\n")
         let clock = ContinuousClock()
         let start = clock.now
         let footprintBefore = ContentBlocker.memoryFootprint()
@@ -226,11 +235,13 @@ enum AdvancedBlocker {
             let (built, loaded) = try await AdvancedRulesEngine.make(rules: rules, key: key, in: folder)
             guard started == generation else { return }
             engine = built
+            parameterRules = parameters
             let elapsed = clock.now - start
             Diagnostics.log(
                 .memory,
                 "Advanced rules ready: \(built.ruleCount) rules \(loaded ? "loaded" : "built") in "
-                    + "\(String(format: "%.2f", Double(elapsed.components.attoseconds) / 1e18 + Double(elapsed.components.seconds))) s; "
+                    + "\(String(format: "%.2f", Double(elapsed.components.attoseconds) / 1e18 + Double(elapsed.components.seconds))) s, "
+                    + "\(parameters.count) $removeparam rules; "
                     + "app footprint \(ContentBlocker.memoryFootprint()) MB, \(footprintBefore) MB before")
             NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
         } catch {
