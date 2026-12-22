@@ -165,4 +165,6 @@ second fetch, 14 minutes later, had 4 new rules in `ads` from a list's own
 update.) uBlock Unbreak's two rules for pages sit in every group, as that list
 does; the app keeps one copy.
 
-@SIM@
+Not measured yet: the compile time and the advanced-rule engine's time in
+the simulator (the Mac was short of memory and disk that evening). With the
+same rules in every group, the compile has the same work to do.
