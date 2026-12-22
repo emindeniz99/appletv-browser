@@ -3335,8 +3335,11 @@ def cookie_prehide(handler, query):
     # (autoconsent's Onetrust rule knows its ids) and the dark filter that rule prehides too;
     # ?kind=cosmetic a banner only a cosmetic rule knows (cc_banner), which autoconsent hides
     # instead of answering. The page watches its DOM and document.styleSheets for anything the
-    # answerer adds, and samples the banner's and the filter's opacity and display every frame
-    # until 3 s after the answer (25 s at most).
+    # answerer adds, and samples the banner's and the filter's opacity and display every frame,
+    # every 50 ms and when a button is pressed, until 3 s after the answer (25 s at most). Not by
+    # frames alone: on a busy Mac the page drew one frame before the answer and saw neither the
+    # filter go nor come back, though both happened (2026-12-22). `done` says how many frames came
+    # before the answer (early) and how often the page looked after it (looks).
     # Reports go to /cookie-prehide/report (GET /cookie-prehide/state lists them, ?reset=1 empties
     # the list): step=start (the style and link elements and sheets already there), added and
     # removed (a style or link element), sheets (document.styleSheets or adoptedStyleSheets
@@ -3390,23 +3393,27 @@ def cookie_prehide(handler, query):
         " Array.prototype.forEach.call(m.removedNodes, function (n) {"
         "  if (n.nodeName === 'STYLE' || n.nodeName === 'LINK') { report({step: 'removed', node: name(n)}); } });"
         " }); }).observe(document, {subtree: true, childList: true});"
-        "var lastSheets = sheets(), frames = 0, visible = 0, first = '', hidden = false, wasHidden = false, answered = 0;"
+        "var lastSheets = sheets(), frames = 0, visible = 0, first = '', hidden = false, wasHidden = false, answered = 0,"
+        " early = 0, looks = 0, finished = false;"
         "function opacity(e) { return getComputedStyle(e).opacity; }"
         "function display(e) { return getComputedStyle(e).display; }"
         "function answer() { answered = ms(); if (go) { setTimeout(function () { location.href = go; }, 1000); } }"
-        "function frame() { var now = sheets(); if (now !== lastSheets) { lastSheets = now; report({step: 'sheets', sheets: now}); }"
-        " var b = opacity(banner), f = opacity(filter); if (!frames) { first = b; } frames++;"
-        " if (!wasHidden && b === '1' && display(banner) !== 'none') { visible++; }"
+        "function look() { var f = opacity(filter); if (answered) { looks++; }"
         " if (f === '0' && !hidden) { hidden = wasHidden = true; report({step: 'hidden'}); }"
         " if (f === '1' && hidden) { hidden = false; report({step: 'shown'}); }"
         " if (filter === banner && !answered && display(banner) === 'none') {"
         "  report({step: 'cosmetic', display: 'none'}); answer(); }"
-        " if (ms() < (answered ? Math.min(answered + 3000, 25000) : 25000)) { requestAnimationFrame(frame); }"
-        " else if (!go) { report({step: 'done', frames: frames, visible: visible, first: first, sheets: now}); } }"
-        "requestAnimationFrame(frame);"
+        " if (!finished && ms() >= (answered ? Math.min(answered + 3000, 25000) : 25000)) { finished = true;"
+        "  clearInterval(timer); if (!go) { report({step: 'done', frames: frames, visible: visible, first: first,"
+        "  early: early, looks: looks, sheets: sheets()}); } } }"
+        "function frame() { var now = sheets(); if (now !== lastSheets) { lastSheets = now; report({step: 'sheets', sheets: now}); }"
+        " var b = opacity(banner); if (!frames) { first = b; } frames++; if (!answered) { early++; }"
+        " if (!wasHidden && b === '1' && display(banner) !== 'none') { visible++; }"
+        " look(); if (!finished) { requestAnimationFrame(frame); } }"
+        "var timer = setInterval(look, 50); requestAnimationFrame(frame);"
         "addEventListener('pageshow', function (e) { if (e.persisted) { setTimeout(function () {"
         " report({step: 'restored', display: display(banner), sheets: sheets()}); }, 1000); } });"
-        "function choose(c) { report({step: 'clicked', choice: c, banner: opacity(banner), filter: opacity(filter)});"
+        "function choose(c) { look(); report({step: 'clicked', choice: c, banner: opacity(banner), filter: opacity(filter)});"
         " answer(); document.getElementById('choice').textContent = 'Chose: ' + c; banner.style.display = 'none'; }"
         "var accept = document.getElementById('onetrust-accept-btn-handler'),"
         " reject = document.getElementById('onetrust-reject-all-handler');"
