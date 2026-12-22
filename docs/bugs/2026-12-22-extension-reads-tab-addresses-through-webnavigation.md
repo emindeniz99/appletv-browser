@@ -1,6 +1,6 @@
 # An extension with no permission reads every tab's address through webNavigation
 
-Status: open
+Status: fixed (5d3d73d7)
 
 Found on 2026-12-22 by the review of everything since `00282b28`
 ([audit](../audits/2026-12-22-review-since-1203.md), L1), low. Line
@@ -31,14 +31,20 @@ covered those two and missed the two calls.
 The address is `view.url`, which names a load that is still waiting, not
 the page on screen (`:149`).
 
-## Suggested fix (small)
+## Fix
 
-Answer both calls only when `ExtensionPermissions.has("webNavigation", …)`
-holds, and give the committed address, as `tabInfo` does. A table of
-namespace and permission, checked once at the top of `handleAPI`, would
-stop the next call from forgetting it.
+`ExtensionHost.handleAPI` asks `ExtensionPermissions.refusal(ofCallTo:)`
+first. It reads one table, namespace by namespace
+(`ExtensionPermissions.namespaces`): `webNavigation` needs its permission,
+the others check for themselves, and a namespace that is not in the table
+is refused, so a new one cannot be forgotten. The top frame's address is
+now the committed page's. The lint for addresses of a waiting load
+(`pending-page.py`) finds `"url": view.url` too.
 
-## To confirm in the app
+`contextMenus` and `notifications` still answer without the permission of
+that name, which Chrome asks for: an extension gets nothing of a page or a
+tab through them.
 
-Read from the code, not run. `ExtensionPermissionsTests` with an extension
-that has no permission: `getFrame` on a normal tab must give nothing.
+Tests: `ExtensionCallPermissionTests`, and
+`ExtensionPermissionsTests/testAnExtensionWithoutWebNavigationReadsNoTabsAddress`
+on test page 63. Without the fix the UI test reported the tab's whole address.

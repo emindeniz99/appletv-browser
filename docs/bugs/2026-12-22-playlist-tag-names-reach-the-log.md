@@ -1,6 +1,6 @@
 # A private tab's page can write a name into the diagnostics log
 
-Status: open
+Status: fixed (7b468476)
 
 Found on 2026-12-22 by the review of everything since `00282b28`
 ([audit](../audits/2026-12-22-review-since-1203.md), L7), low. Line
@@ -30,7 +30,14 @@ as "other scheme" (`:270-272`).
 This was the only new log line of the review's range found to carry a
 page's own words from a private tab.
 
-## Suggested fix (small)
+## Fix
 
-Log a name only when it is one the HLS specification has. Any other is
-"other tag".
+A dropped tag is named only when the HLS specification has it; any other is
+"other tag". Two response headers had the same fault and were not in the
+review: `Content-Range` in the loader's request lines, and `Retry-After`
+when a segment's host keeps refusing. They are logged as a range and as
+seconds, or as unreadable (`PlaybackLoading.contentRangeForLog`,
+`SegmentRetry.forLog`).
+
+Tests: `PlaylistRewriteTests` (`dropped`), `PlaybackLoadingTests`
+(`headersInTheLog`).

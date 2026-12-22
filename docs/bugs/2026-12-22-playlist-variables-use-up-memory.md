@@ -1,6 +1,6 @@
 # A 3 KB playlist can use up the app's memory
 
-Status: open
+Status: fixed (a4e3d501)
 
 Found on 2026-12-22 by the review of everything since `00282b28`
 ([audit](../audits/2026-12-22-review-since-1203.md), L5), low. Line
@@ -35,8 +35,20 @@ no limit. Nothing bounds the number of variables or the length of a line.
 runs the app's own `PlaylistRewrite`
 ([`results.log`](../research/2026-12-22-security-review-checks/results.log)).
 
-## Suggested fix (small)
+## Fix
 
-Go through the text once, left to right, and put each value in as it is,
-without looking inside it again. Refuse an address longer than, say, 64 KB
-after that, and a playlist that defines more than a few hundred variables.
+The text is read once, left to right, and a value goes in as it is. That is
+what AVFoundation does
+([measured](../research/2026-12-22-hls-variable-limits.md)). Limits, in
+`PlaylistRewrite`: 1,000 variables, 64 KB for an address with its variables
+in, 1 MB for a line, 32 MB for the rewritten playlist. AVFoundation took
+100,000 variables and an address of a million characters, so the limits are
+the app's own, far above a real stream.
+
+The last limit covers a second way to the same end, found while fixing
+this: millions of short addresses under a long playlist address grow the
+same way with no variable at all. A playlist past a limit is not read
+(`tooLong`), and the player does not fall back to loading it unchecked.
+
+Tests: `PlaylistRewriteTests`, `variablesOnce` (40 variables that double)
+and `variableLimits`.

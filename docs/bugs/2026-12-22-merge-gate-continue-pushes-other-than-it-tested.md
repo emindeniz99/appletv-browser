@@ -1,6 +1,6 @@
 # The merge gate's --continue can push something other than what it tested
 
-Status: open
+Status: fixed (c0d7924f)
 
 Found on 2026-12-22 by the review of everything since `00282b28`
 ([audit](../audits/2026-12-22-review-since-1203.md), L8), low. Line
@@ -30,13 +30,16 @@ the gate exists to catch those.
 `scripts/merge-gate.sh:112-117` checks only for unresolved conflicts. The
 push is at `:255`.
 
-## Suggested fix (small)
+## Fix
 
-After `--continue`, stop unless `git status --porcelain` in the worktree is
-empty and `git merge-base --is-ancestor "$branch" HEAD` holds. Stop when
-neither a held merge nor a worktree exists. `scripts/gate/merge-gate.test.mts`
-gets a case for each.
+The gate stops when the worktree holds anything not committed, notes the
+commit it starts with, and at the end pushes that commit, and only when the
+worktree still is that commit. A file or a commit that changes while the
+steps run stops it too. With `--continue` it also compares the branch the
+merge was made for, which it now writes into the worktree's own git folder,
+and that the branch as it is now is in the merge.
 
-## To confirm
-
-Read from the script, not run.
+Tests: `scripts/gate/merge-gate.test.mts` runs a copy of the gate in a
+temporary repository with a bare origin beside it. Four of its six cases
+fail with the gate as it was; in two of them it pushed the merge without
+the edit, and another branch's merge under this one's name.

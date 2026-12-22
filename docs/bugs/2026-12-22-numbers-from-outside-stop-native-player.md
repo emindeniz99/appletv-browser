@@ -1,6 +1,6 @@
 # A number from a page or from SponsorBlock can stop the app in the native player
 
-Status: open
+Status: fixed (a154d40a)
 
 Found on 2026-12-22 by the review of everything since `00282b28`
 ([audit](../audits/2026-12-22-review-since-1203.md), L4), low. Line
@@ -40,16 +40,21 @@ traps on 1e300, and
 reads 1e300 back from an empty video in the Mac's WebKit. The way through
 the player is read from the code.
 
-## Suggested fix (small)
+## Fix
 
-- `Int(saturating:)` in `Browser/Video/`, also for the picture sizes in
-  `StreamProbe.swift:73-74`, which come from a playlist or a file.
-- A segment's end no later than the video's own length, and a page's start
-  time that is not past a day or so read as 0.
-- The class: a lint that refuses `Int(` over a `Double` in the app target
-  unless a comment says why the value is bounded.
+A page's position past a week, and a segment that ends past one, are none
+(`PageVideo.longestPosition`), and `Browser/Video/` uses
+`Int(saturating:)` throughout. The same number reached a second place the
+review had not listed: the page menu puts the page's `currentTime` in
+Infuse's play link, and `InfuseLink.play` turned it into an `Int`.
 
-## To confirm in the app
+The class: the crash lint's `int-of-double` rule
+([`crash-audit.md`](../crash-audit.md#what-now-catches-the-next-one)).
 
-A test page with a video that has `currentTime = 1e300` and an address
-that answers 500 or a broken file, opened with Play Video.
+Tests: `PageVideoTests`, `AppLinksTests`, `SponsorBlockTests`,
+`MediaSeekTests`, `AdvancedRuleGuardTests`, `test_concurrency_callbacks.py`,
+and `PlaybackHardening/testAPositionNoVideoHasStartsAtTheBeginning`
+(`/faults?mode=hang&far=1`). Without the fix that test fails another way than described above: the
+player took the page's number, never met the stall and made no new item. The
+stop itself was not reproduced in the app; it rests on `numbers.swift` and on
+reading the line that logs the new item's position.

@@ -1,6 +1,6 @@
 # What an extension kept in memory follows it into another profile
 
-Status: open
+Status: fixed (547ff494)
 
 Found on 2026-12-22 by the review of everything since `00282b28`
 ([audit](../audits/2026-12-22-review-since-1203.md), L2), low. Line
@@ -31,14 +31,25 @@ for extensions. `ExtensionLibrary.remove` does not clear them either.
 `ExtensionAPIState.listeners` and `activeTabGrants` are kept the same way.
 They hold event names and tab numbers, no page data.
 
-## Suggested fix (small)
+## Fix
 
-An `ExtensionHost.endProfile()` beside the userscripts' one, which clears
-all four, and the same for one id when an extension is deleted. Whether the
-private values should also go when the last private tab closes is a choice:
-[`privacy.md`](../privacy.md) says "for the run" today.
+`ExtensionMemory` (BrowserCore) holds both kinds of value.
+`ExtensionHost.endProfile()` empties it at a switch, with the listeners and
+the `activeTab` grants, and `forget(_:)` does so for one extension when it
+is deleted. What private tabs wrote ends with the last private tab
+(`PrivateSession.end`), as everything else private does.
 
-## To confirm in the app
+Two more of the class, fixed with it:
 
-Read from the code, not run. A UI test with the fixture extension in two
-profiles: write `storage.session` in one, switch, read it in the other.
+- A private tab's write to `storage.session` landed in the values normal
+  tabs read. It goes to the private side now.
+- A userscript's values and answered hosts from private tabs lasted until
+  the profile was left. They end with the last private tab too.
+
+An extension's background page is one for all its tabs, as in Chrome: what
+it stores itself of a private tab's message ends with the profile, not with
+the last private tab ([`privacy.md`](../privacy.md)).
+
+Tests: `ExtensionMemoryTests`, and
+`ProfileTests/testAnExtensionsSessionValuesStayInTheirProfile`, a switch
+between two profiles with the same extension. Without the fix the second profile's copy found the first one's value.

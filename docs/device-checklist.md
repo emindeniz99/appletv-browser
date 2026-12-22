@@ -1566,6 +1566,21 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      e. Play the video in the page (YouTube's own player, without Play
         Video): note whether the read plays. The page's player is not
         covered yet (the done entry, What is left).
+126. **The fixes of the 2026-12-22 review** (2026-12-22, simulator and Mac
+     only; about ten minutes;
+     [`2026-12-22-review-1222-lows.md`](roadmap/done/2026-12-22-review-1222-lows.md)).
+     In a private tab.
+     a. On a video site, This Site > Third-Party Requests > Block, Allow
+        Video: its video still plays. A player whose stream is named only
+        in an address's query needs its host allowed under Hosts now; note
+        the site if one does.
+     b. Play a long film from a page in the native player with Check Video
+        Streams on (the default): it starts as quickly as before, and the
+        log has no `a playlist could not be read (tooLong)`.
+     c. With an extension that is on in private tabs, close the last
+        private tab and open a new one on the same site: the extension
+        works, and starts there without what it had kept from the tab
+        before.
 
 ## Results
 

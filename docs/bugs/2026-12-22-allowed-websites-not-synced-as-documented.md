@@ -1,6 +1,6 @@
 # Allowed Websites Only does not follow the profile to another Apple TV
 
-Status: open
+Status: fixed (9aa99945)
 
 Found on 2026-12-22 by the review of everything since `00282b28`
 ([audit](../audits/2026-12-22-review-since-1203.md), L6), low. Line
@@ -38,13 +38,20 @@ carry.
 The check itself held up: every main-frame navigation passes it first,
 redirects, Back and Forward and new windows included.
 
-## Suggested fix (small, with a decision for the owner)
+## Fix
 
-- Correct `privacy.md` now, and list the ways round in both documents.
-- Decide whether iCloud should carry the setting. Then a restore or an
-  incoming copy may turn it on, and may turn it off or widen the list only
-  with the PIN the TV asks for.
-- Play Stream Address asks `navigationRules` and answers the phone that
-  the profile does not allow it.
-- Decide whether Add Profile asks for the owner's PIN while any profile
-  has the fence on.
+The documents, not the app: [`privacy.md`](../privacy.md#allowed-websites),
+[`engine.md`](../engine.md#allowed-websites) and
+[`profiles.md`](../design/profiles.md) say that the setting stays on one
+Apple TV and list the ways round. `ProfileBackupTests` holds the documented
+behaviour, so a change to it changes the page too.
+
+Left for the owner to decide:
+
+- Whether iCloud should carry the setting. Then a restore or an incoming
+  copy may turn it on, and may turn it off or widen the list only with the
+  PIN the TV asks for.
+- Whether Play Stream Address asks `navigationRules` and answers the phone
+  that the profile does not allow it.
+- Whether Add Profile asks for the owner's PIN while any profile has the
+  fence on.
