@@ -845,10 +845,22 @@ It is a household control, as a PIN is a household lock:
   the owner profile's PIN, and for the profile's own only while the owner
   has none. The footer names whose PIN it asks for. Without a PIN on
   either, anyone at the TV can change it.
-- Guest is outside the fence: it has its own settings, no PIN, and the
-  picker always offers it.
-- The list is a setting of the profile, stored and synced with its other
-  settings.
+- The switch and the list stay on this Apple TV. iCloud, a backup file and
+  a copy between profiles leave them out, so the same profile on another
+  Apple TV opens every website until the fence is set up there too. A
+  restore or a copy cannot take the fence down either. Until 2026-12-22
+  this page said the list was synced
+  ([bug](bugs/2026-12-22-allowed-websites-not-synced-as-documented.md)).
+- It fences one profile's pages, and the profile can be left:
+  - **Guest** has its own settings and no PIN, and the picker always
+    offers it.
+  - **Add Profile**, in the picker, in Settings and on a paired phone,
+    makes a profile without the fence and asks for no PIN.
+  - **Another profile without a PIN** opens from the picker.
+  - **Play Stream Address** on a paired phone plays any address in the
+    native player: it opens no page, so nothing checks the list.
+  - What a userscript or an extension fetches is not checked, only the
+    pages the tabs open.
 
 ## Third-party requests
 
@@ -876,7 +888,8 @@ to no server of its own for it.
   addresses and titles, and when each was saved and read.
 - Never sent: the history list (the pages visited and when), open tabs,
   video positions, add-on code and what add-ons store, cookies and website
-  data, PINs, paired phones, the diagnostics log, Guest and private tabs.
+  data, PINs, paired phones, the diagnostics log, Guest, private tabs and
+  Allowed Websites Only with its list.
 - Site names are sent all the same: the website settings unit lists the
   sites the person changed something for, up to 200 per list for per-site
   zoom, This Site's choices and ad blocking turned off, and 100 each for

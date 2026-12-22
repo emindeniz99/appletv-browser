@@ -4163,10 +4163,22 @@ lock is only as strong as the PINs. The phone asks for the
 same PIN through the profiles' round trip
 ([`remote.md`](remote.md#settings-on-the-phone)).
 
-Not covered: Guest has its own settings and no PIN, and the picker always
-offers it, so anyone who can open the picker can browse outside the list
-in Guest. Closing that gap needs a way to turn Guest off, which the app
-does not have.
+**Not covered.** Guest has its own settings and no PIN, and the picker
+always offers it, so anyone who can open the picker can browse outside the
+list in Guest. Closing that gap needs a way to turn Guest off, which the
+app does not have. Three more ways lead out: Add Profile (the picker,
+Settings, a paired phone) asks for no PIN and makes a profile without the
+fence; another profile without a PIN opens from the picker; and Play
+Stream Address from a paired phone plays any address in the native player
+(`playStreamAddress` opens no page, so `NavigationRules` is not asked).
+Requests of userscripts and extensions are not checked. Whether any of
+these should ask for the owner's PIN is the owner's decision
+([bug](bugs/2026-12-22-allowed-websites-not-synced-as-documented.md)).
+
+**Not synced.** `settings.allowedSitesOnly` and `settings.allowedSites`
+are not in `BackupSettings.rules`, so iCloud, a backup and a copy between
+profiles leave them out: another Apple TV has no fence until it is set
+there.
 
 ### My Filters
 
