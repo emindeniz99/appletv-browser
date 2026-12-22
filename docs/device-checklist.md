@@ -1567,6 +1567,20 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         Video): note whether the read plays. The page's player is not
         covered yet (the done entry, What is left).
 
+124. **The lists' tracking parameters** (2026-12-22, simulator only; about
+     five minutes;
+     [`2026-12-22-removeparam-rules.md`](roadmap/done/2026-12-22-removeparam-rules.md)).
+     In a private tab, after the log's `Advanced rules ready` line, which
+     should count about 200 `$removeparam` rules:
+     a. Open `https://example.com/?ysclid=1&keep=2` from the phone or by deep
+        link: the address bar shows `?keep=2` alone.
+     b. Pause Blocking for the site and open it again: `ysclid` stays. Turn
+        blocking back on.
+     c. Open a page from a newsletter or a social app's link (Send to TV) and
+        use it for a minute: it loads and works as before.
+     d. Note the seconds in the `Advanced rules ready` line on the first
+        launch and on the next one, against the build before.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2
