@@ -6,10 +6,21 @@ import Testing
 /// page, so which answers it takes decides whether an API answer opens folded and readable, and,
 /// taken wrongly, whether a site's own HTML page gets rewritten under it.
 @Suite struct TextViewerTests {
-    private func kind(_ type: String?, _ address: String = "https://api.example/v1/items", main: Bool = true)
+    private func kind(
+        _ type: String?, _ address: String = "https://api.example/v1/items", main: Bool = true, isOn: Bool = true
+    )
         -> TextViewer.Kind?
     {
-        TextViewer.kind(mimeType: type, url: URL(string: address), isMainFrame: main)
+        TextViewer.kind(mimeType: type, url: URL(string: address), isMainFrame: main, isOn: isOn)
+    }
+
+    /// Settings > Reading > Format JSON and Text: a person who turned it off wants the text the
+    /// server sent, plain text included, not only JSON.
+    @Test("With the setting off no answer gets the viewer")
+    func settingOff() {
+        #expect(kind("application/json", isOn: false) == nil)
+        #expect(kind("text/plain", "https://files.example/data.json", isOn: false) == nil)
+        #expect(kind("text/plain", "https://files.example/notes.txt", isOn: false) == nil)
     }
 
     @Test(
@@ -58,8 +69,8 @@ import Testing
     @Test("The call passes the kind, the path, the cap and the labels as one JSON value")
     func call() throws {
         let labels = TextViewer.Labels(
-            tree: "Tree", pretty: "Pretty", raw: "Raw\");alert(1);(\"", more: "Show\nMore", tooLarge: "big",
-            notJSON: "bad")
+            tree: "Tree", pretty: "Pretty", raw: "Raw\");alert(1);(\"", more: "Show\nMore", collapse: "Collapse All",
+            tooLarge: "big", notJSON: "bad")
         let call = TextViewer.call(
             source: "SOURCE", kind: .jsonIfParses, url: URL(string: "https://x.example/a%22b.json"), labels: labels)
         #expect(call.hasPrefix("SOURCE\n;wbTextViewer("))
@@ -73,5 +84,6 @@ import Testing
         let passed = try #require(decoded["labels"] as? [String: String])
         #expect(passed["raw"] == "Raw\");alert(1);(\"")
         #expect(passed["more"] == "Show\nMore")
+        #expect(passed["collapse"] == "Collapse All")
     }
 }

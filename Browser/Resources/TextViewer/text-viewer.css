@@ -7,7 +7,7 @@ html.jv-on body { margin: 0; padding: 16px 32px 48px; }
 html.jv-on [hidden] { display: none !important; }
 
 html.jv-on .jv-bar { display: flex; gap: 8px; margin-bottom: 12px; }
-html.jv-on .jv-mode, html.jv-on .jv-more {
+html.jv-on .jv-mode, html.jv-on .jv-collapse, html.jv-on .jv-more {
   font: 15px -apple-system, system-ui, sans-serif; padding: 6px 14px; border-radius: 8px;
   border: 1px solid #8884; background: #8881; color: inherit; -webkit-appearance: none; appearance: none;
 }

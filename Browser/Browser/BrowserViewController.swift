@@ -361,6 +361,8 @@ final class BrowserViewController: UIViewController {
     private let findRing = LinkRingView()
     private weak var findTab: BrowserTab?
     private var findPlacement: FindBarPlacement?
+    /// The words the find bar's matches were found with, nil without a match.
+    private var findWords: String?
     private var linkFocus: (tab: BrowserTab, url: URL?, candidate: BrowserTab.LinkCandidate)?
     private var linkFocusSerial = 0
     /// Text in Pictures (`VisionText`): the last reading of the page's drawn labels, in memory
@@ -5154,7 +5156,8 @@ final class BrowserViewController: UIViewController {
         findRing.hide()
         guard let tab else { return 0 }
         let count = Int(await tab.evaluateClientWorld(PageScripts.find(query)) ?? "") ?? 0
-        tab.webView?.markFindMatches(count > 0 ? query : nil)
+        findWords = count > 0 ? query : nil
+        tab.webView?.markFindMatches(findWords)
         return count
     }
 
@@ -5164,6 +5167,7 @@ final class BrowserViewController: UIViewController {
     private func stepFind(_ delta: Int, in tab: BrowserTab?) async -> String {
         guard let tab, let match = PageFind.Match(json: await tab.evaluateClientWorld(PageScripts.findStep(delta)))
         else { return "0/0" }
+        if match.openedRows, findTab === tab { tab.webView?.markFindMatches(findWords) }
         showFindMatch(match, in: tab, scrolls: true)
         return match.position
     }
@@ -5212,6 +5216,7 @@ final class BrowserViewController: UIViewController {
     private func endFind(in tab: BrowserTab?) {
         findTab = nil
         findPlacement = nil
+        findWords = nil
         findRing.hide()
         guard let tab else { return }
         tab.webView?.markFindMatches(nil)

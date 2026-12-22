@@ -35,14 +35,18 @@ public enum PageFind {
         /// Its box in page coordinates (CSS pixels from the page's top left), nil when it is not
         /// drawn (its text was hidden or removed since the search).
         public var pageRect: CGRect?
+        /// The JSON viewer drew or opened rows to show it: WebKit marks only what was drawn when it
+        /// was asked, so the matches are marked again.
+        public var openedRows: Bool
 
-        public init(index: Int, total: Int, pageRect: CGRect?) {
+        public init(index: Int, total: Int, pageRect: CGRect?, openedRows: Bool = false) {
             self.index = index
             self.total = total
             self.pageRect = pageRect
+            self.openedRows = openedRows
         }
 
-        /// Parses `{i, n}`, with `{l, t, r, b, sx, sy}` (the box in the viewport and the page's
+        /// Parses `{i, n}`, with `o` when rows opened and `{l, t, r, b, sx, sy}` (the box in the viewport and the page's
         /// scroll) when the match is drawn. Nil for anything else: no search, or no match.
         public init?(json: String?) {
             guard let data = json?.data(using: .utf8),
@@ -52,6 +56,7 @@ public enum PageFind {
             else { return nil }
             self.index = index
             self.total = total
+            openedRows = (object["o"] as? NSNumber)?.boolValue ?? false
             let numbers = ["l", "t", "r", "b", "sx", "sy"].compactMap { (object[$0] as? NSNumber)?.doubleValue }
             if numbers.count == 6, numbers.allSatisfy(\.isFinite), numbers[2] > numbers[0], numbers[3] > numbers[1] {
                 pageRect = CGRect(

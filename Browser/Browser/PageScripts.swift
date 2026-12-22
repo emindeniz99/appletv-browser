@@ -1469,12 +1469,21 @@ enum PageScripts {
     /// (`BrowserTab.evaluateClientWorld`): the query is what the user typed, and in the page's
     /// world the page would read it by replacing `toLowerCase`
     /// (docs/bugs/2026-11-16-page-reads-typed-address.md).
+    ///
+    /// Over the JSON viewer's tree the viewer searches the answer it parsed instead
+    /// (`window.__wbTextViewerFind`, text-viewer.js), folded rows included; `findStep` then opens the
+    /// way to a match and keeps its range.
     static func find(_ query: String) -> String {
         """
         (function(q){
           window.__wbFind = null;
           q = q.toLowerCase();
           if (!q) { return '0'; }
+          var tree = window.__wbTextViewerFind && window.__wbTextViewerFind(q, \(PageFind.maxMatches));
+          if (tree) {
+            window.__wbFind = {ranges: new Array(tree.count).fill(null), index: -1, reveal: tree.reveal};
+            return String(tree.count);
+          }
           var skip = {SCRIPT:1, STYLE:1, NOSCRIPT:1, TEXTAREA:1, INPUT:1, SELECT:1};
           var rendered = \(PageFunctions.isRendered);
           var walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT, {
@@ -1508,6 +1517,8 @@ enum PageScripts {
         (function(q){
           q = q.toLowerCase();
           if (!q) { return '0'; }
+          var tree = window.__wbTextViewerFind && window.__wbTextViewerFind(q, \(PageFind.maxMatches));
+          if (tree) { return String(tree.count); }
           var skip = {SCRIPT:1, STYLE:1, NOSCRIPT:1, TEXTAREA:1, INPUT:1, SELECT:1};
           var rendered = \(PageFunctions.isRendered);
           var walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT, {
@@ -1529,13 +1540,17 @@ enum PageScripts {
 
     /// Moves to the next (1) or previous (-1) match and scrolls the page's own scrolling boxes
     /// around it to show it (`PageFunctions.revealInside`; the browser scrolls the page itself).
-    /// Answers the match as `PageFind.Match` JSON, or '' with no matches.
+    /// Answers the match as `PageFind.Match` JSON, or '' with no matches; `o` when the JSON
+    /// viewer drew or opened rows to show it, which WebKit's overlay has not marked yet.
     static func findStep(_ delta: Int) -> String {
         """
         (function(d){
           var f = window.__wbFind;
           if (!f || !f.ranges.length) { return ''; }
           f.index = (f.index + d + f.ranges.length) % f.ranges.length;
+          var shown = f.reveal ? f.reveal(f.index) : null;
+          if (shown) { f.ranges[f.index] = shown.range; }
+          var changed = !!(shown && shown.changed);
           var range = f.ranges[f.index], el = range.startContainer.parentElement;
           var box = function() { return (\(PageFunctions.linkBox))(range, null); };
           try { if (el) { (\(PageFunctions.revealInside))(\(PageFunctions.scrollChain), box, el, 24); } } catch (err) {}
@@ -1550,15 +1565,16 @@ enum PageScripts {
         (function(){
           var f = window.__wbFind;
           if (!f || f.index < 0 || !f.ranges[f.index]) { return ''; }
-          var range = f.ranges[f.index];
+          var range = f.ranges[f.index], changed = false;
           \(findAnswer)
         })();
         """
 
-    /// `{i, n}` for `f.index` of `f.ranges`, with the box of `range` in the viewport and the page's
+    /// `{i, n}` (and `o`, `findStep`) for `f.index` of `f.ranges`, with the box of `range` in the viewport and the page's
     /// scroll (`{l, t, r, b, sx, sy}`) while it is drawn (`PageFind.Match`).
     private static let findAnswer = """
         var out = {i: f.index + 1, n: f.ranges.length}, b = null;
+          if (changed) { out.o = 1; }
           try { b = (\(PageFunctions.linkBox))(range, null); } catch (err) {}
           if (b) { out.l = b.l; out.t = b.t; out.r = b.r; out.b = b.b; out.sx = window.scrollX; out.sy = window.scrollY; }
           return JSON.stringify(out);

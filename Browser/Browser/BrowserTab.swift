@@ -2232,7 +2232,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if webView.zoomStyle == .reflow, status != 204, status != 205 {
             webView.viewScale = ZoomSteps.clamped(settings.zoom(for: response.url, isPrivate: isPrivate))
         }
-        textViewerKind = TextViewer.kind(mimeType: response.mimeType, url: response.url, isMainFrame: true)
+        textViewerKind = TextViewer.kind(
+            mimeType: response.mimeType, url: response.url, isMainFrame: true, isOn: settings.textViewer)
     }
 
     /// A JSON or plain text answer gets the viewer (`TextViewer`, docs/engine.md, JSON and text):
@@ -2255,6 +2256,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             pretty: String(localized: "Pretty", comment: "JSON viewer: shows the answer indented, one value a line"),
             raw: String(localized: "Raw", comment: "JSON viewer: shows the answer as the server sent it"),
             more: String(localized: "Show More", comment: "JSON viewer: draws the next 100 rows of a long list"),
+            collapse: String(localized: "Collapse All", comment: "JSON viewer: folds every open row of the tree"),
             tooLarge: String(localized: "This JSON is too large to fold, so it shows as text."),
             notJSON: String(localized: "This answer says it is JSON but is not valid JSON, so it shows as text."))
         let address = webView.url

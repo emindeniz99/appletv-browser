@@ -177,6 +177,13 @@ enum SettingsDescription {
                 id, String(localized: "Hide Sticky Bars"), s, \.hideStickyBars,
                 about: String(
                     localized: "Headers scroll away and bars along the bottom hide. Dialogs and players stay."))
+        case .textViewer:
+            return toggle(
+                id, String(localized: "Format JSON and Text"), s, \.textViewer,
+                about: String(
+                    localized:
+                        "JSON opens as a tree and plain text wraps at a readable size. Off shows the text as the website sent it. Takes effect when a page loads."
+                ))
         case .readAloudSpeed:
             var item = choice(
                 id, String(localized: "Read Aloud Speed"), s, \.readAloudSpeed,

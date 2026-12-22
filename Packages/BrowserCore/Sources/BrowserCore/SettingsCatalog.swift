@@ -38,7 +38,7 @@ public enum SettingSection: String, Sendable, CaseIterable {
 public enum SettingID: String, Sendable, CaseIterable {
     case searchEngine, searchSuggestions, homePage, showSuggestedSites
     case accentTheme, topShelf
-    case minimumFontSize, textSize, boldText, hideStickyBars, readAloudSpeed
+    case minimumFontSize, textSize, boldText, hideStickyBars, textViewer, readAloudSpeed
     case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer, videoStart
     case fullScreenLikeIPhone
     case rememberSubtitleLanguage, rememberAudioLanguage, rememberSpeed
@@ -75,7 +75,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         switch self {
         case .searchEngine, .searchSuggestions, .homePage, .showSuggestedSites: .search
         case .accentTheme, .topShelf: .appearance
-        case .minimumFontSize, .textSize, .boldText, .hideStickyBars, .readAloudSpeed: .reading
+        case .minimumFontSize, .textSize, .boldText, .hideStickyBars, .textViewer, .readAloudSpeed: .reading
         case .userAgent, .cookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,
             .fullScreenPlayer, .videoStart, .fullScreenLikeIPhone, .rememberSubtitleLanguage, .rememberAudioLanguage,
             .rememberSpeed, .sponsorBlock, .sponsorBlockSponsor, .sponsorBlockSelfPromo, .sponsorBlockInteraction,

@@ -34,6 +34,13 @@ struct PageFindTests {
         #expect(flat.pageRect == nil)
     }
 
+    @Test func aMatchTheJSONViewerOpenedRowsForSaysSo() throws {
+        // WebKit marked the rows drawn when the search began; the browser marks them again only
+        // when a step drew more, so an ordinary step does not redraw the overlay.
+        #expect(try #require(PageFind.Match(json: #"{"i":1,"n":2,"o":1}"#)).openedRows)
+        #expect(try !#require(PageFind.Match(json: #"{"i":1,"n":2}"#)).openedRows)
+    }
+
     @Test func noSearchOrNoMatchIsNoMatch() {
         // '' is what the scripts answer with no search or nothing found; the bar then says 0/0.
         for json in ["", "null", "{}", #"{"i":0,"n":0}"#, #"{"i":4,"n":3}"#, #"{"i":"1","n":"2"}"#, "not json"] {

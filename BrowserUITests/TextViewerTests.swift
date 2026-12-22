@@ -47,6 +47,67 @@ nonisolated final class TextViewerTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 1))
     }
 
+    /// A small answer opens with every row on screen, and Collapse All, the last button, folds it.
+    @MainActor
+    func testASmallAnswerOpensFullyAndCollapseAllFoldsIt() {
+        _ = launch("/text-view/small.json")
+        let opened = waitForReport("/text-view/small.json") { $0["mode"] == "tree" }
+        XCTAssertEqual(opened?["rows"], "8", "not every row was drawn: \(opened ?? [:])")
+        XCTAssertEqual(opened?["open"], "3", "not every row is open: \(opened ?? [:])")
+
+        Thread.sleep(forTimeInterval: 1)
+        for _ in 0..<3 { XCUIRemote.shared.press(.right) }
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(
+            waitForReport("/text-view/small.json") { $0["open"] == "0" }, "Collapse All did not fold the rows")
+    }
+
+    /// Find on Page in Tree finds a value in a folded list, past the 100 rows a list draws at first,
+    /// and opens the way to it, with the ring on it. Before, it said No matches.
+    @MainActor
+    func testFindOpensTheFoldedRowItLandsOn() {
+        let app = launch("/text-view/data.json")
+        XCTAssertEqual(waitForReport("/text-view/data.json") { $0["mode"] == "tree" }?["open"], "0")
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.pageMenu")
+        choose(app, "page.find")
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Find on Page has no field")
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: field, timeout: 5), "the find bar did not focus its field")
+        for _ in 0..<3 where !app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.select)
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
+        }
+        app.typeText("Item 183\n")
+        XCTAssertTrue(app.staticTexts["1 of 1"].waitForExistence(timeout: 10), "the folded match was not found")
+        // `items` and its row 183.
+        XCTAssertNotNil(
+            waitForReport("/text-view/data.json") { $0["open"] == "2" }, "the way to the match did not open")
+        if app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.menu)
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        let ring = app.descendants(matching: .any)["find.match"].firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "no ring on the match")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(ring.frame), "the match is off screen: \(ring.frame)")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "find-in-tree"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Settings > Reading > Format JSON and Text, off: the answer stays the text WebKit draws.
+    @MainActor
+    func testTheSettingOffLeavesTheAnswerAsSent() {
+        for page in ["/text-view/small.json", "/text-view/notes.txt"] {
+            _ = launch(page, extra: ["-settings.textViewer", "NO"])
+            XCTAssertNotNil(waitForReport(page) { _ in true })
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertEqual(waitForReport(page) { _ in true }?["on"], "false", "\(page): the viewer still ran")
+        }
+    }
+
     /// An API's `Content-Security-Policy: default-src 'none'` refuses page styles; the viewer's
     /// look is a user style sheet, so the pressed button still has its colour.
     @MainActor
@@ -120,7 +181,7 @@ nonisolated final class TextViewerTests: XCTestCase {
         """
 
     @MainActor
-    private func launch(_ page: String) -> XCUIApplication {
+    private func launch(_ page: String, extra: [String] = []) -> XCUIApplication {
         XCTAssertNotNil(
             KeysPage.state(reset: true),
             "No test server answers at \(KeysPage.server); start scripts/test-server.py (docs/testing.md)")
@@ -130,10 +191,27 @@ nonisolated final class TextViewerTests: XCTestCase {
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-AppleLanguages", "(en)",
                 "-WBOpenURL", KeysPage.server + page, "-WBPageProbe", Self.probe,
             ]
-            + PhoneClient.portArguments
+            + PhoneClient.portArguments + extra
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         return app
+    }
+
+    /// Moves focus to the element named `identifier` and presses Select on it.
+    @MainActor
+    private func choose(_ app: XCUIApplication, _ identifier: String) {
+        let target = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "\(identifier) is not on screen")
+        for _ in 0..<24 where !target.hasFocus {
+            guard let from = FocusLook.focused(app)?.frame else { break }
+            let to = target.frame
+            let button: XCUIRemote.Button =
+                to.minY >= from.maxY - 4 ? .down : to.maxY <= from.minY + 4 ? .up : to.midX > from.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(identifier)")
+        XCUIRemote.shared.press(.select)
     }
 
     /// The page's latest report once `page` sent one that `matches`, nil after `timeout` seconds.

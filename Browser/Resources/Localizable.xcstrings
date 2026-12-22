@@ -21850,6 +21850,77 @@
         }
       }
     },
+    "Collapse All" : {
+      "comment" : "JSON viewer: folds every open row of the tree",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle einklappen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraer todo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout replier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimi tutto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて折りたたむ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두 접기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles inklappen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recolher Tudo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть все"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tümünü Katla"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部折叠"
+          }
+        }
+      }
+    },
     "Compiled Lists" : {
       "localizations" : {
         "de" : {
@@ -29656,6 +29727,76 @@
         }
       }
     },
+    "Format JSON and Text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON und Text formatieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar formato a JSON y texto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre en forme le JSON et le texte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatta JSON e testo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSONとテキストを整形"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON 및 텍스트 서식 지정"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak JSON en tekst op"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatar JSON e Texto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Форматировать JSON и текст"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON ve Metni Biçimlendir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格式化 JSON 和文本"
+          }
+        }
+      }
+    },
     "Forward" : {
       "localizations" : {
         "de" : {
@@ -37216,6 +37357,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其服务器仅支持TLS 1.0或1.1，而此App需要TLS 1.2或更高版本。"
+          }
+        }
+      }
+    },
+    "JSON opens as a tree and plain text wraps at a readable size. Off shows the text as the website sent it. Takes effect when a page loads." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON wird als Baum geöffnet, und reiner Text wird in lesbarer Größe umbrochen. Ausgeschaltet erscheint der Text so, wie die Website ihn gesendet hat. Gilt, sobald eine Seite geladen wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El JSON se abre como un árbol y el texto sin formato se ajusta a un tamaño legible. Si está desactivado, el texto se muestra tal como lo envió el sitio web. Se aplica al cargar una página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le JSON s’ouvre sous forme d’arbre et le texte brut passe à la ligne dans une taille lisible. Désactivé, le texte s’affiche tel que le site web l’a envoyé. S’applique au chargement d’une page."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il JSON si apre come albero e il testo semplice va a capo in una dimensione leggibile. Se disattivato, il testo appare come lo ha inviato il sito web. Ha effetto quando una pagina viene caricata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSONはツリーで開き、プレーンテキストは読みやすいサイズで折り返されます。オフにすると、Webサイトが送信したままのテキストを表示します。ページの読み込み時に反映されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON은 트리로 열리고 일반 텍스트는 읽기 좋은 크기로 줄바꿈됩니다. 끄면 웹 사이트가 보낸 텍스트를 그대로 표시합니다. 페이지를 불러올 때 적용됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON opent als een boom en platte tekst loopt door op een leesbare grootte. Uit toont de tekst zoals de website die stuurde. Gaat in wanneer een pagina wordt geladen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O JSON abre como uma árvore e o texto simples quebra as linhas em um tamanho legível. Desativado, mostra o texto como o site o enviou. Entra em vigor quando uma página é carregada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON открывается в виде дерева, а простой текст переносится по строкам и показывается в удобном для чтения размере. Если выключено, текст показан так, как его прислал веб-сайт. Действует при загрузке страницы."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON ağaç olarak açılır, düz metin okunabilir bir boyutta satırlara bölünür. Kapalıyken metin, web sitesinin gönderdiği gibi görünür. Bir sayfa yüklendiğinde geçerli olur."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON 以树形打开，纯文本以易读的大小自动换行。关闭后按网站发送的原样显示文本。在载入页面时生效。"
           }
         }
       }
