@@ -387,7 +387,9 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                         + (answer.retryAfter.map { ", Retry-After \($0)" } ?? ""))
                 return false
             }
-            Diagnostics.log(.video, "Native player: the segment's host said later; waiting \(Int(wait.rounded(.up))) s")
+            Diagnostics.log(
+                .video,
+                "Native player: the segment's host said later; waiting \(Int(saturating: wait.rounded(.up))) s")
             try? await Task.sleep(for: .seconds(wait))
             if Task.isCancelled { return false }
         }
@@ -521,7 +523,9 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                 if status == nil, let error { throw URLError(error) }
                 throw refusal(status: status)
             }
-            logRequest("\(range ?? "whole") asked, answered \(answered); asking again in \(Int(wait)) s", unusual: true)
+            logRequest(
+                "\(range ?? "whole") asked, answered \(answered); asking again in \(Int(saturating: wait)) s",
+                unusual: true)
             attempt += 1
             try await Task.sleep(for: .seconds(wait))
         }

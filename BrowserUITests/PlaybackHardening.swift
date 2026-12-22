@@ -766,6 +766,20 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(appLog(log).contains("Native player: stalled at"), "the watchdog did not find the stall")
     }
 
+    /// The same stall on a page whose script moved its empty video to 1e300 s, which WebKit gives
+    /// back: the film starts at its beginning, meets the stall and plays on past it. The player used
+    /// to take the number and never met the stall, and a log line for a new item at that position
+    /// stops the app
+    /// (docs/bugs/2026-12-22-numbers-from-outside-stop-native-player.md).
+    @MainActor
+    func testAPositionNoVideoHasStartsAtTheBeginning() throws {
+        let log = try expectFaultPlays("/faults?mode=hang&far=1", past: 20, within: 48)
+        XCTAssertNotNil(
+            waitForReport("faults") { (20...60).contains(Double($0["t"] ?? "") ?? 0) },
+            "the film's own position did not come back: \(state()?["faults"] ?? "nothing")")
+        XCTAssertTrue(appLog(log).contains("Native player: playing on from"), "no new item was made")
+    }
+
     /// The network gone for 45 s, playlists and segments alike. AVFoundation alone gives up after
     /// about 30 s and never asks again (the research note's probe); the player finds the stall,
     /// sees the host silent, waits for it to answer and plays on from where it stopped.

@@ -7171,7 +7171,8 @@ def faults(handler, query):
     #   codec      a Matroska file, a container Apple TV cannot open.
     # /outage and /expire pace their segments (segment n not before (n - 1) x 8 s after the
     # first), so the player keeps fetching while it plays, as over a real network. ?start=N moves
-    # the page's video to N s first. The page reports its video's time every second
+    # the page's video to N s first; ?far=1 sets it to 1e300 s while it has loaded nothing, which
+    # WebKit takes and gives back (docs/bugs/2026-12-22-numbers-from-outside-stop-native-player.md). The page reports its video's time every second
     # (/test-state "faults").
     mode = query.get("mode", ["hang"])[0]
     modes = (
@@ -7190,6 +7191,8 @@ def faults(handler, query):
         if start != "0"
         else ""
     )
+    if "far" in query:
+        seek = " v.currentTime = 1e300;"
     attributes = "autoplay muted" if start != "0" else "preload=none"
     return page(
         "A stream that fails",

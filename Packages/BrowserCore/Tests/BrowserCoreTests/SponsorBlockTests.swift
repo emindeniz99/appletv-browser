@@ -41,6 +41,7 @@ import Testing
                {"segment":[10,20],"category":"sponsor","actionType":"mute","UUID":"m"},
                {"segment":[0,0],"category":"exclusive_access","actionType":"full","UUID":"f"},
                {"segment":[30,25],"category":"sponsor","actionType":"skip","UUID":"backwards"},
+               {"segment":[30,1e300],"category":"sponsor","actionType":"skip","UUID":"past any video"},
                {"segment":[60,70],"category":"newKindOfSegment","actionType":"skip","UUID":"n"}]}]
             """
         let segments = try #require(SponsorBlock.segments(from: Data(answer.utf8), videoID: "dQw4w9WgXcQ"))

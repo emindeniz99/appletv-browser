@@ -22,16 +22,16 @@ public enum InfuseLink {
     public static let probe = URL(string: "infuse://")!
 
     /// The play link for `video`, or nil for an address Infuse cannot fetch (only http and https
-    /// travel; a `blob:` source exists only inside the page). `position` under a second, or not
-    /// finite, is left out, so Infuse starts at the beginning (or its own resume point).
+    /// travel; a `blob:` source exists only inside the page). `position` under a second, or past
+    /// what a video can stand at, is left out, so Infuse starts at the beginning (or its own resume point).
     public static func play(video: URL, position: Double? = nil, filename: String? = nil, subtitle: URL? = nil)
         -> URL?
     {
         guard let scheme = video.scheme?.lowercased(), scheme == "http" || scheme == "https", video.host() != nil
         else { return nil }
         var query = "url=" + encoded(video.absoluteString)
-        if let position, position.isFinite, position >= 1 {
-            query += "&position=\(Int(position.rounded(.down)))"
+        if let position, position >= 1, position <= PageVideo.longestPosition {
+            query += "&position=\(Int(saturating: position))"
         }
         if let filename = filename?.trimmingCharacters(in: .whitespacesAndNewlines), !filename.isEmpty {
             query += "&filename=" + encoded(filename)

@@ -6490,7 +6490,7 @@ extension BrowserViewController: BrowserTabDelegate {
             return
         }
         guard await tab.seekScreenVideo(to: target, in: found.frame), tab === currentTab else { return }
-        Diagnostics.log(.video, "Skip \(Int(seconds)) s in full screen")
+        Diagnostics.log(.video, "Skip \(Int(saturating: seconds)) s in full screen")
         showMediaPosition(target, in: found.state)
     }
 

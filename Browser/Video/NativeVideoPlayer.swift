@@ -595,9 +595,10 @@ final class NativeVideoPlayer: NSObject {
         let waited = CACurrentMediaTime() - started
         ladder.waitedForNetwork(waited)
         if isBack {
-            recreateItem(because: "after the network came back in \(Int(waited.rounded())) s")
+            recreateItem(because: "after the network came back in \(Int(saturating: waited.rounded())) s")
         } else {
-            Diagnostics.log(.video, "Native player: the network did not come back in \(Int(waited.rounded())) s")
+            Diagnostics.log(
+                .video, "Native player: the network did not come back in \(Int(saturating: waited.rounded())) s")
             reportFailure(nsError, answer: answer, as: .network)
         }
     }
@@ -753,7 +754,7 @@ final class NativeVideoPlayer: NSObject {
     /// said "later" has had its wait, or the old item stalled. `reason` ends the log line.
     private func recreateItem(because reason: String, from position: Double? = nil) {
         let start = position ?? resumePosition
-        Diagnostics.log(.video, "Native player: playing on from \(Int(start)) s \(reason)")
+        Diagnostics.log(.video, "Native player: playing on from \(Int(saturating: start)) s \(reason)")
         let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
         replaceItem(with: asset, from: start)
     }
@@ -774,7 +775,7 @@ final class NativeVideoPlayer: NSObject {
     /// the old one plays nothing (Apple's forum threads 695621 and 700853).
     private func replacePlayer() {
         let start = resumePosition
-        Diagnostics.log(.video, "Native player: a new player from \(Int(start)) s")
+        Diagnostics.log(.video, "Native player: a new player from \(Int(saturating: start)) s")
         let old = player
         if let timeObserver { old.removeTimeObserver(timeObserver) }
         timeObserver = nil
@@ -836,7 +837,7 @@ final class NativeVideoPlayer: NSObject {
         guard watchdog.observe(sample) else { return }
         Diagnostics.log(
             .video,
-            "Native player: stalled at \(Int(time)) s (\(player.timeControlStatus == .playing ? "the clock ran past the buffer" : "the clock stopped"))"
+            "Native player: stalled at \(Int(saturating: time)) s (\(player.timeControlStatus == .playing ? "the clock ran past the buffer" : "the clock stopped"))"
         )
         // A stall with the video's host silent is the network's: waiting for it beats new items
         // that stall the same way.
@@ -898,11 +899,12 @@ final class NativeVideoPlayer: NSObject {
         else { return }
         Diagnostics.log(
             .video,
-            "Native player: a live stream played again after \(Int(seconds)) s at \(Int(state.time)) s, "
-                + "its window \(Int(start)) to \(Int(edge)) s")
+            "Native player: a live stream played again after \(Int(saturating: seconds)) s at \(Int(saturating: state.time)) s, "
+                + "its window \(Int(saturating: start)) to \(Int(saturating: edge)) s")
         guard let target = MediaSeek.liveResume(state) else { return }
         Diagnostics.log(
-            .video, "Native player: the live window moved on in a \(Int(seconds)) s pause; to the live edge")
+            .video,
+            "Native player: the live window moved on in a \(Int(saturating: seconds)) s pause; to the live edge")
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
 
@@ -1062,7 +1064,7 @@ final class NativeVideoPlayer: NSObject {
         else { return }
         Diagnostics.log(
             .video,
-            "SponsorBlock: skipped \(skip.segment.category.rawValue) from \(Int(time)) s to \(Int(skip.to.rounded())) s"
+            "SponsorBlock: skipped \(skip.segment.category.rawValue) from \(Int(saturating: time)) s to \(Int(saturating: skip.to.rounded())) s"
         )
         player.seek(
             to: CMTime(seconds: skip.to, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
@@ -1082,7 +1084,7 @@ final class NativeVideoPlayer: NSObject {
             self.controller.contextualActions = []
             self.skipBadge.isHidden = true
             let start = self.sponsorSkipper.undo(segment)
-            Diagnostics.log(.video, "SponsorBlock: undone, back to \(Int(start)) s")
+            Diagnostics.log(.video, "SponsorBlock: undone, back to \(Int(saturating: start)) s")
             self.player.seek(
                 to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         }
@@ -1499,7 +1501,7 @@ extension NativeVideoPlayer {
         guard let item = player.currentItem, let target = MediaSeek.target(seekState(of: item), by: seconds) else {
             return
         }
-        Diagnostics.log(.video, "Native player: skip \(Int(seconds)) s")
+        Diagnostics.log(.video, "Native player: skip \(Int(saturating: seconds)) s")
         player.seek(
             to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }

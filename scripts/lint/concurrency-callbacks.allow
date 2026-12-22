@@ -142,3 +142,74 @@ Browser/Store/AddOnCopy.swift | assume-isolated | DispatchQueue.main.async { Mai
 # KeepDefaults.writeRefused observers, queue: .main.
 Browser/Store/BrowserSettings.swift | assume-isolated | MainActor.assumeIsolated {
 Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated { self?.keepWriteRefused(key: key, reason: reason) }
+
+# --- Int(_: Double), and the other Int( a regular expression cannot tell from it. New code uses
+# --- Int(saturating:) for a Double; an entry here is for one that is no Double, or is bounded ---
+
+# A Mach or Objective-C runtime count, a hash's low bits, an Int64 or a Duration's whole seconds:
+# an integer already, on 64-bit.
+Browser/Browser/PageTextRecognizer.swift | int-of-double | pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+Browser/Browser/PageTextRecognizer.swift | int-of-double | return result == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
+Browser/Engine/ContentBlocker.swift | int-of-double | pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+Browser/Engine/ContentBlocker.swift | int-of-double | return result == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
+Browser/Engine/ThirdPartyBlocker.swift | int-of-double | return Int(parts.seconds) * 1000 + Int(parts.attoseconds / 1_000_000_000_000_000)
+Browser/Profiles/StorageProbe.swift | int-of-double | let at = Int((ContinuousClock.now - started).components.seconds)
+Browser/Profiles/StorageProbe.swift | int-of-double | $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+Browser/Remote/PhoneFilters.swift | int-of-double | return Int(hash & 0x7FFF_FFFF)
+Browser/Remote/PhoneSettings.swift | int-of-double | return Int(hash & 0x7FFF_FFFF)
+Browser/Store/StoreSetup.swift | int-of-double | Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000)
+Browser/Video/PlaybackLoader.swift | int-of-double | let from = max(0, Int(dataRequest.requestedOffset - start))
+Browser/Video/PlaybackLoader.swift | int-of-double | chunk = chunk.dropFirst(Int(dropped))
+Browser/Video/PlaybackLoader.swift | int-of-double | chunk = chunk.prefix(Int(max(0, length - state.delivered)))
+Browser/Video/WebKitFullscreenProbe.swift | int-of-double | names += (0..<Int(count)).compactMap { list[$0].name.map(NSStringFromSelector) }
+Browser/Video/WebKitFullscreenProbe.swift | int-of-double | for index in 0..<Int(count) where String(cString: protocol_getName(adopted[index])) != "NSObject" {
+Browser/Video/WebKitFullscreenProbe.swift | int-of-double | return (0..<Int(count)).map { NSStringFromSelector(method_getName(list[$0])) }
+
+# Text read as a number: nil, not a trap, for anything that is none.
+Browser/Browser/BrowserViewController.swift | int-of-double | Int(await self?.currentTab?.evaluateClientWorld(PageScripts.findCount(words)) ?? "") ?? 0
+Browser/Browser/BrowserViewController.swift | int-of-double | let count = Int(await tab.evaluateClientWorld(PageScripts.find(query)) ?? "") ?? 0
+Browser/Profiles/ProfilePicker.swift | int-of-double | let value = Int(hex.dropFirst(), radix: 16) ?? 0
+Browser/Store/CookieVault.swift | int-of-double | guard let account = item[kSecAttrAccount as String] as? String, let index = Int(account),
+Browser/UI/PDFReaderViewController.swift | int-of-double | Int(await ask { PDFViewer.find(id: $0, query: query) } ?? "") ?? 0
+
+# A zoom within ZoomSteps: a level of the list, or one clamped to 0.25 to 10 when it is set or
+# read back.
+Browser/Browser/BrowserViewController.swift | int-of-double | toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
+Browser/Browser/BrowserViewController.swift | int-of-double | toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
+Browser/Browser/BrowserViewController.swift | int-of-double | toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
+Browser/Browser/BrowserViewController.swift | int-of-double | toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
+Browser/Store/SettingsDescription.swift | int-of-double | ZoomSteps.levels.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) },
+Browser/Store/SettingsDescription.swift | int-of-double | wire: { String(Int(($0 * 100).rounded())) }, kind: .number)
+Browser/Store/WebsiteSettings.swift | int-of-double | ? (kind, settings.siteZooms.zoom(for: item.site).map { String(Int(($0 * 100).rounded())) })
+Browser/UI/SettingsView.swift | int-of-double | choices: ZoomSteps.levels.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) }
+Browser/UI/SiteSettingsView.swift | int-of-double | String(localized: "\(Int((zoom * 100).rounded()))%")
+Packages/BrowserCore/Sources/BrowserCore/MenuLayout.swift | int-of-double | public var percent: Int { Int((zoom * 100).rounded()) }
+
+# The difference of two clock readings, the date, or a constant of ours: finite, and years away
+# from the limit.
+Browser/App/SceneDelegate.swift | int-of-double | .storage, "Profile \(Profiles.shared.number(of: profile.id)) locked after \(Int(awayWall)) s away\(slept)")
+Browser/Browser/BrowserTab.swift | int-of-double | let since = click.map { ", \(Int(Date().timeIntervalSince($0) * 1000)) ms after the click" } ?? ""
+Browser/Browser/BrowserViewController.swift | int-of-double | Diagnostics.log(.navigation, "Still loading: no progress for \(Int(StalledLoad.quietTime)) s")
+Browser/Browser/BrowserViewController.swift | int-of-double | let found = Int((CACurrentMediaTime() - start) * 1000)
+Browser/Browser/BrowserViewController.swift | int-of-double | + "presented after \(Int((CACurrentMediaTime() - start) * 1000)) ms")
+Browser/Browser/TabManager.swift | int-of-double | "Freed \(freed) idle \(freed == 1 ? "tab's engine" : "tabs' engines") (unseen for \(Int(Self.idleLimit)) s)"
+Browser/Extensions/ExtensionBackground.swift | int-of-double | Diagnostics.log(.engine, "Extension \(name): background page stopped after \(Int(limit)) s idle")
+Browser/Profiles/PinPadView.swift | int-of-double | let seconds = Int(until.timeIntervalSince(now).rounded(.up))
+Browser/Profiles/Profiles.swift | int-of-double | static var now: Int { Int(Date().timeIntervalSince1970) }
+Browser/Profiles/StorageProbe.swift | int-of-double | let lived = started.flatMap { start in heartbeat.map { Int($0.timeIntervalSince(start)) } }
+Browser/Profiles/StorageProbe.swift | int-of-double | let wrote = Int(milliseconds(since: started) / 1000)
+Browser/Remote/AgentInspector.swift | int-of-double | let milliseconds = Int(((ProcessInfo.processInfo.systemUptime - started) * 1000).rounded())
+Browser/Remote/PhoneFilters.swift | int-of-double | if let date = library.lastFetch(of: list) { entry["fetched"] = Int(date.timeIntervalSince1970) }
+Packages/BrowserCore/Sources/BrowserCore/HistoryLimit.swift | int-of-double | let hour = Int((now.timeIntervalSinceReferenceDate / 3_600).rounded(.down)) * 3_600
+Packages/BrowserCore/Sources/BrowserCore/RequestRepeats.swift | int-of-double | "Native player loader: the same \(label) was asked for \(requests) times in \(Int(seconds.rounded(.up))) s; "
+Packages/BrowserCore/Sources/BrowserCore/VisionText.swift | int-of-double | let ms = { (seconds: Double) in String(Int((seconds * 1000).rounded())) }
+
+# Held to a range on the same line or by its type: a colour's 0 to 1, a frame held to a billion
+# points, a share of a row count.
+Packages/BrowserCore/Sources/BrowserCore/SiteColor.swift | int-of-double | let bytes = [red, green, blue].map { Int(($0 * 255).rounded()) }
+Packages/BrowserCore/Sources/BrowserRemote/AgentAccess.swift | int-of-double | return Int(min(max(value.rounded(), -1e9), 1e9))
+Packages/BrowserCore/Sources/BrowserStore/BrowserStore.swift | int-of-double | return min(count, max(1, Int((Double(excess) / Double(bytes) * Double(count) * 1.1).rounded(.up))))
+
+# Vision's own box for a line it read, inside the picture it was given.
+Packages/BrowserCore/Sources/BrowserCore/VisionText.swift | int-of-double | "\n  \"\(line.text)\" @\(Int(r.minX.rounded())),\(Int(r.minY.rounded())) "
+Packages/BrowserCore/Sources/BrowserCore/VisionText.swift | int-of-double | + "\(Int(r.width.rounded()))x\(Int(r.height.rounded())) conf \(String(format: "%.2f", line.confidence))"

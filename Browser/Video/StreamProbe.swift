@@ -70,8 +70,8 @@ enum StreamProbe {
             sizes = [size]
         }
         if let largest = sizes.max(by: { $0.width * $0.height < $1.width * $1.height }) {
-            details.width = Int(largest.width.rounded())
-            details.height = Int(largest.height.rounded())
+            details.width = Int(saturating: largest.width.rounded())
+            details.height = Int(saturating: largest.height.rounded())
         }
         return details
     }
