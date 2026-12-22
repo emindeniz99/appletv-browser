@@ -1,14 +1,14 @@
 # ClearURLs rules (vendored)
 
 `data.min.json` from [ClearURLs/rules](https://gitlab.com/ClearURLs/rules)
-at commit `c10b137afb5890049ed94d49e8b9165b974d931e` (2026-12-07),
+at commit `dd46755c39562a13725c5b226cf41e47720b545b` (2026-12-12),
 unchanged, with its licence (LGPL-3.0). The app reads it with
 `TrackingParameters` (BrowserCore) to take tracking parameters out of
 addresses before they load.
 
 | File | SHA-256 |
 | --- | --- |
-| `data.min.json` | `9492a2277f8cdec15a2a6ba0baef71a4725ff9f9534ee2c0850990cb85360fba` |
+| `data.min.json` | `91877cce581f2cc7926c3ef944d4cebc22b14cf2635ea2d8148a3c1caaf02203` |
 | `LICENSE` | `da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768` |
 
 It is data only: 206 providers, each a URL pattern with parameter-name
