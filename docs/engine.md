@@ -8851,10 +8851,11 @@ when it was asked, so a step that drew or opened anything
   it, a folded row's count, and an array's places.
 - The TV's web content has no JIT
   ([`research/2026-11-17-tv-jit.md`](research/2026-11-17-tv-jit.md)), so
-  a walk over every row of a 10 MB answer takes seconds. Find asks each
-  object's JSON text first (`JSON.stringify` and `indexOf`, both native)
-  and walks only the ones that hold the words. The measurements are in
-  the [done entry](roadmap/done/2026-12-22-json-viewer-leftovers.md).
+  a look at every row of a 10 MB answer takes many seconds. Find asks the
+  JSON text of each run of 1,000 siblings first (`JSON.stringify` and
+  `indexOf`, both native) and looks only at the runs that can hold the
+  words. The slowest search measured on the Mac takes about two seconds
+  ([done entry](roadmap/done/2026-12-22-json-viewer-leftovers.md)).
 - It looks 200 levels deep. WebKit lays out nested boxes recursively, so
   opening the way under thousands of brackets could end the page's
   process. Raw holds all of it.

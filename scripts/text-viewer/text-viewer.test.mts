@@ -196,6 +196,8 @@ describe('Find in the tree', () => {
     for (const query of queries) {
       expect(model.find(large, query, 1e6), query).toEqual(model.find(large, query, 1e6, true));
     }
+    // The space after a key is in no JSON text, whatever else the answer holds.
+    expect(model.find({ a: 1 }, ' ', 500).length).toBe(1);
     // Queries of each kind that do find something, or the comparison would hold for nothing.
     for (const query of ['3499: ', '987654', '[3500]', 'b\\c: ', '"k2400":', 'http://x.example/: ', 'say \\"hi']) {
       expect(model.find(large, query, 500).length, query).toBeGreaterThan(0);

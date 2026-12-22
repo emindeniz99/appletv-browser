@@ -144,8 +144,8 @@ var wbTextViewer = (function () {
     var inPlaces = /^\d*:? ?$/.test(query);
     return function (keys, values, from) {
       var text = JSON.stringify(values).toLowerCase();
-      if (keys) text += JSON.stringify(keys).toLowerCase();
       var folds = text.indexOf('{') >= 0 || text.indexOf('[', 1) >= 0;
+      if (keys) text += JSON.stringify(keys).toLowerCase();
       if (folds && text.length >= number) return ALL;
       for (var i = 0; i < needles.length; i++) if (text.indexOf(needles[i]) >= 0) return ALL;
       if (keys) return query === ' ' ? ALL : NONE;
