@@ -1887,7 +1887,7 @@ main plus the `-WBMuteMedia` flag, with the flag on.
 | 22e | Pass, in part (`b6d8875b`) | On `/audio?autoplay=1`, Play/Pause twice, 0.2 s apart: the first reached the page's media session (`Media session pause (the browser's handler)`), the second the app (`Play/Pause twice over page media, the second to the app: the toolbar`); the toolbar was up and the audio played on. The same with `&handlers=1` (`the page's handler`). Not run: a real site's player. |
 | 22f | Pass (`b6d8875b`) | The link menu over Target one shows its address and opens at the release; Open in New Private Tab opened `Link target one`, Back returned; the shadow-root link gave the same menu with `n=two`; a hold on the script link switched to the pointer. `/link-carousel`: held still, Card B's menu; held and moved, `Select hold moved: a grab, not the link menu`, Drag mode, and Select dropped it (`drags=1`) with no card opened. Hold Select, Back, 1 s, Select: the first Select acted in 18 of 18 tries over All Tabs, the sidebar (Move too) and the link menu ([bug](bugs/2026-11-14-select-lost-after-held-menu.md), closed). Not run: a real site's headlines, the phone's screen list. |
 | 24a | Pass (`b6d8875b`) | `/dark-mix`: dark grey page, light text, pictures and icon in their colours, the other origin's white card dark; no log line names `WebKitColorFilterSwitch`. |
-| 24d | Pass, in part (`b6d8875b`) | `/dark-mix?slow=4`: five screenshots during the load, the first with the loading bar up, all dark. Not run: a news site. |
+| 24d | Pass (`b6d8875b`, and +mute) | `/dark-mix?slow=4`: five screenshots during the load, the first with the loading bar up, all dark. The Guardian, one screenshot a second: dark from the first frame it drew; its light blue masthead stays light, also once loaded. |
 | 90a | Pass | `/popup-window?other=1` and `?kind=blank&other=1`: `opened returned=object`, `message data=signed-in fromWindow=true`, `closed` and `visible` in both, about a second after the window opened, and the opener was back on screen. b to d are the owner's (an account). |
 | 91a | Pass | The refresh after the launch fetched `urlhaus-1` (47 KB) and `curben-phishing` (1.9 MB); `badware` converted in 2.7 s and compiled 72,177 rules in 3.4 s, inside the 2.9 to 4.0 s estimate (on `b6d8875b`; the lists and the group are the same on `70ccaf23`, which read them from the store). |
 | 93a-c | Pass | With no `rel`: `method=POST`, `body=item=remote-batteries&qty=2`, `opener=null`, and Back closed the tab onto the Pay page. `rel=opener` and `target=shop`: `opener=object` and `data=posted`. `rel=noreferrer`: an empty `referer` and `opener=null`. d not run. |
@@ -1911,7 +1911,7 @@ main plus the `-WBMuteMedia` flag, with the flag on.
 | 108 | Pass, in part | A search link opened Google's results for "weather today", an open link its page, and `search?q=` nothing (still three tabs). The wait behind the profile picker was not run. |
 | 114 | Pass, in part | On Hacker News the lens shows the page at 2×, text sharp in the 3440 x 1440 capture, the ring in its middle; at three corners and on the right edge it stays clear of the pointer (the fourth is cropped). The same 200-unit swipe moved the pointer 293 points with the lens and 955 without. On `/small-targets`, Select with the ring on `t1` and `t-2` hit exactly those. Back closed it and stayed on the page; the page menu closed it too. Snapshots, about ten a second: 4.3 ms on average and 17.7 ms at most on Hacker News, 4.8 and 12.5 ms on the targets, 3.3 and 12.9 ms over a playing video, which the lens showed (its motion was not judged). Legibility from the sofa is the owner's. |
 | 5d | Pass (+mute) | `/advanced-css/a?undo=1`: `site=none leak=0` in the `load` and the `undone` report. `/advanced-css/a?go=…b?back=1`: the page came back from the cache (`step=pageshow persisted=1`) with `site=none`. |
-| 26 | Pass, in part (+mute) | `/popups` opened nothing by itself. `/browser-names?click=blank` and `?click=open`: Select opened the tab. `?prepared=1`: `marked=1` on all three steps, a different channel on each, no toolbar. `/dialogs`: alert, confirm and prompt each native and titled with the host; `?frame=1` titled with the frame's host. The double press over media: 22e. Not run: the tab count of one click, a real site's full-screen button, Autoplay on Block. |
+| 26 | Pass, in part (+mute) | `/popups` opened nothing by itself, and one click opened exactly one tab. `/browser-names?click=blank` and `?click=open`: Select opened the tab. `?prepared=1`: `marked=1` on all three steps, a different channel on each, no toolbar. `/dialogs`: alert, confirm and prompt each native and titled with the host; `?frame=1` titled with the frame's host. The double press over media: 22e. Not run: a real site's full-screen button, Autoplay on Block. |
 | 76 | Pass (+mute) | Find on Page, `wbfindsecret`: "1 of 3" with the page dimmed, the matches clear in white edges and the current one in the accent ring; Next twice, "3 of 3" with the bar moved to the top; Done took both off. `/find-watch/state` gained only `scroll`. Dark Pages not run. |
 | 79 | Pass (+mute) | Blocking off for the server: `clicked choice=reject banner=0 filter=0`, `shown`, `done visible=0`, no style added or removed (`Onetrust rejected in 510 ms`). `?kind=cosmetic`: `cosmetic display=none`, then `restored display=none`. |
 | 91b | Pass (+mute) | In the test profile, off: uBlock Badware risks, Online Malicious URL Blocklist and Phishing URL Blocklist went off, every other list stayed, 435,936 rules became 363,760. On again: the three came back and `badware` loaded from the store. |
@@ -1935,6 +1935,32 @@ main plus the `-WBMuteMedia` flag, with the flag on.
 | 106 | Pass, in part (+mute) | A favourite marked Open as App filled the screen with no pill; Up and Left raised neither toolbar nor sidebar; Back raised the toolbar and a second Back left the browser. The held menu offers Open as App on another tile and a tick on the app's. Opened again after a new tab, it came back without a load. On Launch lists it by name, and the next launch opened it with the other tabs still there. d and f not run. |
 | 107a-b | Pass, in part (+mute) | `/spa?views=4` entered by a link from the server's other name: Back walks the views; the profile's list of hints shown gained `leaveSiteFromTabHistory` (the toast sits in the cropped bottom, so its text was not seen). A held Select on Back opened Tab History with Leave This Site beside the search field; it went to the page before the site, and Back from there returned. c not run. |
 | 112a-b | Pass (+mute) | GitHub's blog: Latest from This Site named its feed, the list showed title, date and summary, Select on a title opened the article; Reader's Theme > Serif set it in the serif face. Read Aloud's mark and the look from three metres are the owner's; c not run. |
+| 24b | Fail, by the page's figure (+mute) | `/heavy`, scrolled down and up three times: "Longest frame since" read 660, 663 and 664 ms with Dark Pages off and 1646 and 1648 ms with it on ([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md)). How smooth it looks is the owner's; Wikipedia not run. |
+| 24c | Pass, in part (+mute) | With Dark Pages on, `/dark-mix?images=40` and BBC News, scrolled for under a minute each: no "Web content process ended". Not run for minutes, nor with it off. |
+| 73 | Pass, in part (+mute) | In Guest with three private tabs: Left along the toolbar reached Sidebar, then the profile row at the top, with no other row between. From the start page's first tile (3 of 3) Left landed on Bookmarks, from the first tile of the next row, scrolled up, on the last tab's row, from a link low on a page on Bookmarks: the row level with the tile and its label each time. How it feels is the owner's. |
+| 75 | Pass, in part (+mute) | `/languages`: automatic, every request `en-GB,en;q=0.9` and every `nav-` `en-GB\|en-GB`. Launched with `-settings.websiteLanguage tr-TR`, page, frame, image, fetch and worker all said `tr-TR` and the menus stayed English, so the TV starts WebKit's processes after the app's launch call. Quit Now, App Language and two TV languages not run: they change settings the whole app shares. |
+| 77 | Pass, in part (+mute) | In the test profile, `kind=steered&again=1`: "A block list rule may be breaking …" with Keep Blocking focused; title and message fit. Menu kept blocking, with no reload. After a relaunch, Turn Off on This Site reloaded to `promo-shown`, and after another relaunch it was `promo-shown` with no question. The format migration and the phone's answer were not run. |
+| 78 | Not run | Installing the test extension asks a question that agent access refuses ("only the Siri Remote answers"); it was left to a person. |
+
+Things that got in the way on 2026-12-22:
+
+- The Mac's test server stopped answering over the LAN for seconds to a
+  minute at a time while the Mac built (load averages over 100), as on
+  2026-11-15; loopback answered meanwhile and no firewall prompt waited. It
+  came back by itself. A page still loading after 10 s was this.
+- The screenshots show the top left 1720 by 720 points of the screen: small
+  image pixels times 1.79 are screen points. Toasts, AVKit's transport bar
+  and Control Center's right edge fall outside.
+- `front`, `ui` and `press` leave the toolbar up when a key goes the wrong
+  way; read `wb ui` before each press rather than counting presses.
+- Back on a favourite opened as an app leaves the browser, and the Home
+  Screen is then in front.
+- A profile past the fifth cannot be made: `-WBProfile <new id>` then opens
+  the last profile used. Read `sidebar.profile` before acting in it.
+
+Afterwards the test profile was deleted, from Recently Deleted too, main
+`70ccaf23` was installed again and the TV put to sleep. `crashes.sh` found no
+new crash report.
 
 ## Not on this TV
 
