@@ -1,6 +1,6 @@
 # A window is named for a page it never got
 
-Status: open
+Status: fixed (19cc2c33)
 
 Found on 2026-12-22 in the review of the work since 2026-12-03, by reading
 the code and by probes of WebKit on macOS. Present since windows became real
@@ -142,5 +142,9 @@ when it draws a frame. In both failing runs it drew one frame before the
 banner was answered, so it reported neither `hidden` nor `shown`. One of the
 six runs without the fix drew its second frame 66 ms before the answer, so
 the stall is not this change's; the test needs a wait for the first frames.
+
+`e2e:quick` on the fixed app passed in full twice (84 and 98 checks). A run
+before that missed two checks of the secure connection, both while the
+phone page was still connecting to the TV.
 
 Not checked: the TV (device checklist 125), and a real sign-in.
