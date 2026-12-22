@@ -6621,7 +6621,13 @@ own AVPlayerViewController
     (a lower-case spelling of a known one too) are left out. `EXT-X-DEFINE`
     variables are substituted before the check and the tag left out;
     `IMPORT` needs the master's, which a media playlist is fetched
-    without, so an address using one is refused. A playlist with tags of a
+    without, so an address using one is refused. A value goes in once and
+    as it is, as AVFoundation does it, and a playlist has limits
+    (`PlaylistRewrite.maxVariables` and the three beside it: 1,000
+    variables, 64 KB for an address with its variables in, 1 MB a line,
+    32 MB rewritten), far under what AVFoundation takes
+    ([measured](research/2026-12-22-hls-variable-limits.md)); 3 KB of
+    variables that named each other used up the app's memory before. A playlist with tags of a
     master and of a media playlist together, or with neither, is not read,
     since AVFoundation and the rewrite could take its address lines
     differently.

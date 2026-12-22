@@ -76,7 +76,27 @@ public enum PlaylistRewrite {
         case masterAndMedia
         /// Neither kind of tag: nothing tells what its addresses are.
         case noTags
+        /// Longer than the app holds: a line past `maxLineBytes`, or a rewrite past
+        /// `maxRewrittenBytes`.
+        case tooLong
     }
+
+    // What one playlist may take. A page's server writes it, and a few KB of variables that named
+    // each other, or millions of short addresses under a long one, grew to more memory than the app
+    // has (docs/bugs/2026-12-22-playlist-variables-use-up-memory.md). AVFoundation itself read
+    // 100,000 variables and an address of a million characters
+    // (docs/research/2026-12-22-hls-variable-limits.md), so these are the app's own limits, far
+    // above what a stream uses.
+
+    /// `EXT-X-DEFINE` tags read; an address that names a later one is refused.
+    static let maxVariables = 1000
+    /// An address once its variables are in; a longer one is refused.
+    static let maxAddressBytes = 64 * 1024
+    /// One line, a megabyte.
+    static let maxLineBytes = 1024 * 1024
+    /// The whole playlist as AVFoundation gets it. A day of two-second segments with addresses
+    /// of 300 characters is 13 MB.
+    static let maxRewrittenBytes = 32 * 1024 * 1024
 
     public struct Result: Equatable, Sendable {
         /// The playlist as AVFoundation gets it, lines ending in LF.
@@ -123,6 +143,7 @@ public enum PlaylistRewrite {
             lines.append(line.trimmingCharacters(in: .whitespaces))
         }
         guard lines.first(where: { !$0.isEmpty }) == "#EXTM3U" else { throw .notAPlaylist }
+        guard lines.allSatisfy({ $0.utf8.count <= maxLineBytes }) else { throw .tooLong }
         let upper = lines.map { $0.uppercased() }
         let isMaster = upper.contains { line in masterTags.contains { line.hasPrefix($0) } }
         let isMedia = upper.contains { line in mediaTags.contains { line.hasPrefix($0) } }
@@ -133,8 +154,12 @@ public enum PlaylistRewrite {
         rewriter.collectDefinitions(lines)
         var out: [String] = []
         out.reserveCapacity(lines.count)
+        var bytes = 0
         for line in lines {
-            if let rewritten = rewriter.rewrite(line) { out.append(rewritten) }
+            guard let rewritten = rewriter.rewrite(line) else { continue }
+            bytes += rewritten.utf8.count + 1
+            guard bytes <= maxRewrittenBytes else { throw .tooLong }
+            out.append(rewritten)
         }
         return Result(
             text: out.joined(separator: "\n") + "\n", isMaster: isMaster, refused: rewriter.refused,
@@ -189,7 +214,8 @@ public enum PlaylistRewrite {
         /// IMPORT needs the master's variables, which a media playlist is fetched without: its
         /// references stay, and an address holding one is refused as unreadable.
         mutating func collectDefinitions(_ lines: [String]) {
-            for line in lines where line.uppercased().hasPrefix("#EXT-X-DEFINE:") {
+            let definitions = lines.lazy.filter { $0.uppercased().hasPrefix("#EXT-X-DEFINE:") }
+            for line in definitions.prefix(PlaylistRewrite.maxVariables) {
                 let attributes = AttributeList(line.dropFirst("#EXT-X-DEFINE:".count))
                 if let name = attributes.value(of: "NAME"), let value = attributes.value(of: "VALUE") {
                     variables[name] = value
@@ -262,8 +288,8 @@ public enum PlaylistRewrite {
         /// `raw` made absolute against the playlist and given to the loader, or the refused
         /// address with the reason kept.
         mutating func address(_ raw: String, kind: MediaLoaderAddress.Kind) -> String? {
-            let substituted = substitute(raw)
-            guard !substituted.contains("{$"), let url = URL(string: substituted, relativeTo: base)?.absoluteURL,
+            guard let substituted = substitute(raw), !substituted.contains("{$"),
+                let url = URL(string: substituted, relativeTo: base)?.absoluteURL,
                 let scheme = url.scheme?.lowercased()
             else { return refuse("unreadable") }
             guard scheme == "http" || scheme == "https" else {
@@ -290,12 +316,22 @@ public enum PlaylistRewrite {
             return MediaLoaderAddress.refused?.absoluteString
         }
 
-        /// `{$name}` replaced by the playlist's variable of that name; an unknown one stays.
-        func substitute(_ text: String) -> String {
-            guard !variables.isEmpty, text.contains("{$") else { return text }
-            var result = text
-            for (name, value) in variables { result = result.replacingOccurrences(of: "{$\(name)}", with: value) }
-            return result
+        /// `{$name}` replaced by the playlist's variable of that name, once and left to right: a
+        /// value is put in as it is, as AVFoundation does. Nil for a name the playlist does not
+        /// define and for an address past `maxAddressBytes`.
+        func substitute(_ text: String) -> String? {
+            var result = ""
+            var rest = text[...]
+            while let open = rest.range(of: "{$") {
+                guard let close = rest[open.upperBound...].firstIndex(of: "}"),
+                    let value = variables[String(rest[open.upperBound..<close])]
+                else { return nil }
+                result += rest[..<open.lowerBound]
+                result += value
+                guard result.utf8.count <= PlaylistRewrite.maxAddressBytes else { return nil }
+                rest = rest[rest.index(after: close)...]
+            }
+            return result + rest
         }
     }
 }
@@ -314,11 +350,10 @@ struct AttributeList {
     init(_ text: Substring) {
         var rest = text[...]
         while !rest.isEmpty {
-            let equals = rest.firstIndex(of: "=")
-            let comma = rest.firstIndex(of: ",")
-            // A piece with no `=` before the next comma is kept as a value without a name.
-            guard let equals, comma.map({ $0 > equals }) ?? true else {
-                let end = comma ?? rest.endIndex
+            // A piece with no `=` before the next comma is kept as a value without a name. Looked for
+            // only up to that comma, so a line of commas is not read once for each of them.
+            let end = rest.firstIndex(of: ",") ?? rest.endIndex
+            guard let equals = rest[..<end].firstIndex(of: "=") else {
                 attributes.append(Attribute(name: "", value: String(rest[..<end]), isQuoted: false))
                 rest = end < rest.endIndex ? rest[rest.index(after: end)...] : ""
                 continue

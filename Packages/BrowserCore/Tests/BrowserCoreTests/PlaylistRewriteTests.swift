@@ -279,6 +279,53 @@ import Testing
         #expect(MediaLoaderAddress.original(of: last)?.url.query == "t=abc")
     }
 
+    /// The address of each `EXT-X-DEFINE` example's one segment, `{$b}` in its path.
+    private func segment(_ definitions: [String], line: String = "v-{$b}.ts") throws -> String? {
+        let result = try rewrite(
+            (["#EXTM3U"] + definitions.map { "#EXT-X-DEFINE:" + $0 } + ["#EXT-X-TARGETDURATION:6", "#EXTINF:6,", line])
+                .joined(separator: "\n"))
+        #expect(result.refused.count <= 1)
+        let address = addresses(result.text).last.flatMap { URL(string: $0) }
+        return address.flatMap(MediaLoaderAddress.original(of:))?.url.lastPathComponent
+    }
+
+    // A value was looked through again for every other variable, in the random order of a
+    // dictionary: 20 variables in 3 KB grew to 280 MB, and each further one doubled it
+    // (docs/bugs/2026-12-22-playlist-variables-use-up-memory.md).
+    @Test("A variable's value goes in as it is, once, however the variables name each other")
+    func variablesOnce() throws {
+        #expect(try segment([#"NAME="a",VALUE="A""#, #"NAME="b",VALUE="bee""#]) == "v-bee.ts")
+        #expect(try segment([#"NAME="b",VALUE="bee""#], line: "{$b}{$b}-{$b}.ts") == "beebee-bee.ts")
+        // AVFoundation asks for the text `{$a}` here; the browser refuses what looks unfilled.
+        #expect(try segment([#"NAME="a",VALUE="A""#, #"NAME="b",VALUE="b{$a}b""#]) == nil)
+        #expect(try segment([], line: "v-{$b}.ts") == nil, "a name the playlist does not define")
+        let doubling = (1...40).map { #"NAME="v\#($0)",VALUE="{$v\#($0 - 1)}{$v\#($0 - 1)}""# }
+        #expect(try segment([#"NAME="v0",VALUE="x""#] + doubling, line: "{$v40}.ts") == nil)
+    }
+
+    @Test("Variables, an address and the whole playlist have limits, far above a real stream's")
+    func variableLimits() throws {
+        let many = (0..<1001).map { #"NAME="v\#($0)",VALUE="x\#($0)""# }
+        #expect(try segment(many, line: "{$v999}.ts") == "x999.ts")
+        #expect(try segment(many, line: "{$v1000}.ts") == nil)
+        let long = String(repeating: "x", count: 60_000)
+        #expect(try segment([#"NAME="b",VALUE="\#(long)""#])?.count == 60_005)
+        #expect(try segment([#"NAME="b",VALUE="\#(long)""#], line: "{$b}{$b}.ts") == nil)
+        // Each address within its limit, together too much.
+        let line = "#EXTINF:6,\n{$b}.ts\n"
+        #expect(throws: PlaylistRewrite.Failure.tooLong) {
+            try rewrite(
+                "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-DEFINE:NAME=\"b\",VALUE=\"\(long)\"\n"
+                    + String(repeating: line, count: 600))
+        }
+        // A line of a million commas once was read a million times over.
+        #expect(throws: PlaylistRewrite.Failure.tooLong) {
+            try rewrite("#EXTM3U\n#EXT-X-KEY:" + String(repeating: ",", count: 2_000_000) + "\n#EXTINF:6,\ns.ts\n")
+        }
+        let commas = try rewrite("#EXTM3U\n#EXT-X-KEY:" + String(repeating: ",", count: 100_000) + "\n#EXTINF:6,\ns.ts")
+        #expect(addresses(commas.text).count == 1)
+    }
+
     @Test("Not a playlist, or a playlist that is both kinds or neither, is not read at all")
     func notPlaylists() {
         let base = URL(fileURLWithPath: "/")
