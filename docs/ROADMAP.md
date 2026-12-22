@@ -1408,9 +1408,6 @@ Open:
   allowed to agents. So do item 84's last two steps: the Open on TV
   Shortcut added again on the owner's iPhone, and a test launch still
   answering on 47801.
-- **The README's plain Xcode path** (its Steps, item 7) probably misses
-  registering a new Apple TV, as `build.sh --device` now does for the
-  distribution build.
 - **The old repository** is deleted once the owner grants the CLI the
   `delete_repo` scope.
 
