@@ -149,6 +149,9 @@ public enum YouTubeLink {
             return parts.queryItems?.first { $0.name == "v" }?.value.flatMap { isVideoID($0) ? $0 : nil }
         }
         if segments.count >= 2, ["shorts", "live", "embed", "v"].contains(segments[0]) {
+            // `/embed/videoseries?list=` and `/embed/live_stream?channel=` have the length of an id
+            // and are none.
+            if segments[0] == "embed", ["videoseries", "live_stream"].contains(segments[1]) { return nil }
             return isVideoID(segments[1]) ? segments[1] : nil
         }
         return nil
