@@ -384,7 +384,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                 Diagnostics.log(
                     .video,
                     "Native player: the segment's host still answered \(answer.status.map(String.init) ?? "nothing")"
-                        + (answer.retryAfter.map { ", Retry-After \($0)" } ?? ""))
+                        + (answer.retryAfter.map { ", Retry-After \(SegmentRetry.forLog(retryAfter: $0))" } ?? ""))
                 return false
             }
             Diagnostics.log(
@@ -543,7 +543,8 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         guard (200..<300).contains(http.statusCode) else { return (data, http) }
         logRequest(
             "\(range ?? "whole") asked, answered \(http.statusCode) "
-                + "\(http.value(forHTTPHeaderField: "Content-Range") ?? "whole"), \(data.count) bytes",
+                + "\(PlaybackLoading.contentRangeForLog(http.value(forHTTPHeaderField: "Content-Range"))), "
+                + "\(data.count) bytes",
             unusual: false)
         return (data, http)
     }
@@ -938,7 +939,7 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
         let range = PlaybackLoading.contentRange(http?.value(forHTTPHeaderField: "Content-Range"))
         log(
             "file \(asked) asked, answered \(http.map { String($0.statusCode) } ?? "nothing") "
-                + "\(http?.value(forHTTPHeaderField: "Content-Range") ?? "whole")",
+                + PlaybackLoading.contentRangeForLog(http?.value(forHTTPHeaderField: "Content-Range")),
             !(http?.statusCode == 206 && range?.start == offset) && !(http?.statusCode == 200 && offset == 0))
         guard let http, http.statusCode == 200 || http.statusCode == 206 else {
             completionHandler(.cancel)

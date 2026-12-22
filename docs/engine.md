@@ -6618,7 +6618,9 @@ own AVPlayerViewController
     ([`2026-12-05-mixed-content-in-streams.md`](research/2026-12-05-mixed-content-in-streams.md)). Interstitials
     (`EXT-X-DATERANGE` with `X-ASSET-URI` or `X-ASSET-LIST`), content
     steering and any tag that carries an address the rewrite does not know
-    (a lower-case spelling of a known one too) are left out. `EXT-X-DEFINE`
+    (a lower-case spelling of a known one too) are left out. The log names
+    what was left out by the specification's own tags; any other is "other
+    tag", since a page chooses the name. `EXT-X-DEFINE`
     variables are substituted before the check and the tag left out;
     `IMPORT` needs the master's, which a media playlist is fetched
     without, so an address using one is refused. A value goes in once and

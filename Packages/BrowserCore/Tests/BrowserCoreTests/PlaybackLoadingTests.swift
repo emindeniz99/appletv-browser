@@ -42,6 +42,19 @@ import Testing
         #expect(PlaybackLoading.contentRange("bytes 0-1/4254323")?.total == 4_254_323)
         #expect(PlaybackLoading.contentRange("bytes 1000-1999/*")?.total == nil)
         #expect(PlaybackLoading.contentRange("bytes 1000-1999/*")?.start == 1000)
+    }
+
+    // A header is the server's own text, and these go into the log from a private tab too
+    // (docs/bugs/2026-12-22-playlist-tag-names-reach-the-log.md).
+    @Test("The log gets a range or a wait, never the words a server put there")
+    func headersInTheLog() {
+        #expect(PlaybackLoading.contentRangeForLog(nil) == "whole")
+        #expect(PlaybackLoading.contentRangeForLog("bytes 0-1/4254323") == "bytes 0-1/4254323")
+        #expect(PlaybackLoading.contentRangeForLog("bytes 1000-1999/*") == "bytes 1000-1999/*")
+        #expect(PlaybackLoading.contentRangeForLog("bytes 0-1/film.example") == "an unreadable range")
+        #expect(SegmentRetry.forLog(retryAfter: " 120 ") == "120 s")
+        #expect(SegmentRetry.forLog(retryAfter: "Tue, 22 Dec 2026 20:00:00 GMT") == "a date")
+        #expect(SegmentRetry.forLog(retryAfter: "film.example") == "unreadable")
         #expect(PlaybackLoading.contentRange("items 0-1/2") == nil)
         #expect(PlaybackLoading.contentRange(nil) == nil)
     }

@@ -212,7 +212,9 @@ import Testing
             #EXTINF:6,
             s.ts
             """)
-        #expect(media.dropped == ["EXT-X-DATERANGE", "EXT-X-DATERANGE", "EXT-X-FUTURE-TAG", "EXT-X-KEY"])
+        // The log names what was left out, from a private tab too: a tag the specification does not
+        // have is the page's own word (docs/bugs/2026-12-22-playlist-tag-names-reach-the-log.md).
+        #expect(media.dropped == ["EXT-X-DATERANGE", "EXT-X-DATERANGE", "other tag", "EXT-X-KEY"])
         #expect(!media.text.contains("file:"))
         #expect(media.text.contains(#"ID="c""#))
         expectOnlyLoaderAddresses(media.text)

@@ -106,7 +106,9 @@ public enum PlaylistRewrite {
         /// else "other scheme"), "http from https", or "unreadable". For the log, which names no
         /// address.
         public var refused: [String]
-        /// The tags left out, by name.
+        /// The tags left out, by name, one the specification does not have as "other tag": the
+        /// log names them, from a private tab too, and a page can call a tag what it likes
+        /// (docs/bugs/2026-12-22-playlist-tag-names-reach-the-log.md).
         public var dropped: [String]
         /// How many plain http addresses in an https playlist were upgraded to https (`upgraded`).
         public var upgraded = 0
@@ -129,6 +131,15 @@ public enum PlaylistRewrite {
         "#EXTINF", "#EXT-X-TARGETDURATION", "#EXT-X-MEDIA-SEQUENCE", "#EXT-X-ENDLIST", "#EXT-X-BYTERANGE",
         "#EXT-X-MAP", "#EXT-X-PART", "#EXT-X-KEY", "#EXT-X-PLAYLIST-TYPE", "#EXT-X-DISCONTINUITY",
         "#EXT-X-PROGRAM-DATE-TIME", "#EXT-X-PRELOAD-HINT", "#EXT-X-SKIP", "#EXT-X-PART-INF",
+    ]
+
+    /// The tags of RFC 8216bis (draft 18) that carry an attribute list: the only names that go into
+    /// `Result.dropped`.
+    private static let attributeTags: Set<String> = [
+        "EXT-X-CONTENT-STEERING", "EXT-X-DATERANGE", "EXT-X-DEFINE", "EXT-X-I-FRAME-STREAM-INF", "EXT-X-KEY",
+        "EXT-X-MAP", "EXT-X-MEDIA", "EXT-X-PART", "EXT-X-PART-INF", "EXT-X-PRELOAD-HINT", "EXT-X-RENDITION-REPORT",
+        "EXT-X-SERVER-CONTROL", "EXT-X-SESSION-DATA", "EXT-X-SESSION-KEY", "EXT-X-SKIP", "EXT-X-START",
+        "EXT-X-STREAM-INF",
     ]
 
     /// `data`, a playlist fetched from `base` (its address after redirects), with every address
@@ -245,14 +256,14 @@ public enum PlaylistRewrite {
             }
             switch name {
             case "#EXT-X-DEFINE", "#EXT-X-CONTENT-STEERING":
-                dropped.append(String(name.dropFirst()))
+                drop(name)
                 return nil
             case "#EXT-X-DATERANGE":
                 let isInterstitial =
                     attributes.value(of: "CLASS") == "com.apple.hls.interstitial"
                     || attributes.contains("X-ASSET-URI") || attributes.contains("X-ASSET-LIST")
                 if isInterstitial || attributes.hasAddress {
-                    dropped.append("EXT-X-DATERANGE")
+                    drop(name)
                     return nil
                 }
                 return line
@@ -264,7 +275,7 @@ public enum PlaylistRewrite {
             let known = String(line[..<colon]) == name
             guard let kind = Self.addressKind(of: name, attributes: attributes), known else {
                 if attributes.hasAddress {
-                    dropped.append(String(name.dropFirst()))
+                    drop(name)
                     return nil
                 }
                 return line
@@ -272,6 +283,12 @@ public enum PlaylistRewrite {
             guard attributes.contains("URI") else { return line }
             attributes.rewriteValues(named: "URI") { address($0, kind: kind) ?? "" }
             return String(line[...colon]) + attributes.text
+        }
+
+        /// Notes that the tag `name`, with its `#`, was left out.
+        private mutating func drop(_ name: String) {
+            let tag = String(name.dropFirst())
+            dropped.append(PlaylistRewrite.attributeTags.contains(tag) ? tag : "other tag")
         }
 
         /// What the loader does with a tag's URI attribute; nil for a tag that has none.
