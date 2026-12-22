@@ -157,7 +157,12 @@ public enum YouTubeLink {
         return nil
     }
 
-    private static func isYouTubeHost(_ host: String) -> Bool {
+    /// A YouTube embed's page (`/embed/…`), which another site shows in a frame.
+    static func isEmbed(_ url: URL) -> Bool {
+        isYouTubeHost(url.host(percentEncoded: false)?.lowercased() ?? "") && url.path().hasPrefix("/embed/")
+    }
+
+    static func isYouTubeHost(_ host: String) -> Bool {
         for base in ["youtube.com", "youtube-nocookie.com"] where host == base || host.hasSuffix("." + base) {
             return true
         }
