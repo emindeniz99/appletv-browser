@@ -1326,7 +1326,7 @@ enum About {
     /// The same text as `SponsorCategory.settingAbout`, the phone's, with the credit
     /// SponsorBlock's licence asks for.
     static let sponsorBlock: LocalizedStringKey =
-        "Skips parts of YouTube videos that SponsorBlock's community marked, in the Native Player. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+        "Skips parts of YouTube videos that SponsorBlock's community marked. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0."
     static let rememberSubtitleLanguage: LocalizedStringKey =
         "The Native Player starts the next video with the subtitles you chose last, when it has them. Private tabs keep nothing."
     static let rememberAudioLanguage: LocalizedStringKey =

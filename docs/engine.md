@@ -1785,7 +1785,7 @@ Design stage 6a (DESIGN.md, The toolbar and When the toolbar shows). One
 glass capsule, 1244 × 90 points, centred, its top on the safe area at 60:
 Sidebar, Back, Forward; the address field (720 points, a darker well) with
 the page menu at its leading end, the address (the lock or the warning,
-"Private", the host), the page's offer (Play Video or Send Enter, asked of
+"Private", the host), the page's offer (Play Video, Send Enter or Undo Skip, asked of
 the page each time the toolbar comes up, as the menu's context slot was) and
 Reload, or Stop while loading; Share, New Tab, All Tabs. Icons only; the
 focused control's name shows under the toolbar on a small capsule of the
@@ -1814,7 +1814,8 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`).
 - **The page's offer** is `MenuContext.pick` in BrowserCore, from what
   `ActiveField.offer` finds: Send Enter for a text field with the page's
-  focus; Play Video for a video; Send Enter for a field the user filled
+  focus; Undo Skip for 30 s after Skip Sponsored Segments skipped a part in
+  the page's player; Play Video for a video; Send Enter for a field the user filled
   through the prompt that has lost the focus, unless a video plays. The
   click script remembers the field with the page's address
   (`ActiveField.remember`), and the record counts only while the field is in
@@ -2504,7 +2505,9 @@ Dark's row).
 
 - **What the page offers** (2026-11-15). Above Zoom, under a divider,
   the menu lists what the page offers right now (`PageOffer`), in this
-  order, each once, and only while it applies: the site's own Skip Intro,
+  order, each once, and only while it applies: Undo Skip for 30 s after
+  Skip Sponsored Segments skipped a part in the page's player
+  ([Video](#video)), the site's own Skip Intro,
   Skip Recap, Skip Ad and Next Episode (C23), a stopped redirect's Open
   and Allow Redirects on This Site
   ([Automatic redirects](#automatic-redirects)), and Allow This Website
@@ -7005,9 +7008,41 @@ Undo Skip goes back to the segment's start and plays it. AVKit fits about
 not in the title. A segment
 the viewer seeks into plays, a segment's last second is never skipped,
 and back-to-back segments go in one jump. One lookup per video per run,
-8 s at most; a failure is not asked again for 5 minutes. The page's own
-player skips nothing yet
+8 s at most; a failure is not asked again for 5 minutes
 ([done entry](roadmap/done/2026-12-18-sponsorblock.md)).
+
+In the page's own player (2026-12-22) the same rules skip in YouTube's
+site and in YouTube embeds in frames of other sites:
+
+- **The time.** When a video starts in a frame whose origin is YouTube's
+  (youtube.com, youtube-nocookie.com and their subdomains) and the setting
+  is on, the app calls `__wbVideoTime` there, in the video bridge's world.
+  From then on `PageScripts.mediaState` posts each video's time on
+  `timeupdate` (about four a second) with the frame's address, the source's
+  length and whether YouTube marks an ad. `PageSponsorSkips` (one per tab)
+  hands it to that frame's `PageSponsorSkipper`, which runs
+  `SponsorSkipper`, and a skip goes back as the seek Siri's commands use.
+  Other pages post no times. Nothing reaches the page's world.
+- **Which video.** The frame's address names it, read with each sample, so
+  a page that changes its address without a load gets the next video's
+  segments. In an embed the player's title link wins over the address: a
+  playlist keeps its address while its videos change.
+- **Ads, and the last video.** They play in the same element. A sample
+  counts only while YouTube's player has no `ad-showing` or
+  `ad-interrupting` class and the source is as long as the video was when
+  the segment was marked (SponsorBlock's `videoDuration`, 2 s of slack).
+  Any other sample is dropped with its time, so an ad shifts nothing. A
+  segment with no known length relies on the class, and on the element
+  having taken a new source since the address changed.
+- **Undo Skip** is in the toolbar's offer slot for 30 s (before Play
+  Video, after Send Enter for a field being typed in) and at the top of the
+  page menu. A 6 s toast names the kind and says so. It takes no focus and
+  no press.
+- An embed that is only shown asks nothing; the lookup goes when it plays.
+  A video that plays behind another tab (Keep Playing) is skipped too,
+  without a toast.
+
+([done entry](roadmap/done/2026-12-22-sponsorblock-in-page.md))
 
 ### Picture in Picture
 
