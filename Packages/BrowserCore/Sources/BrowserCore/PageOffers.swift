@@ -14,6 +14,8 @@ import Foundation
 
 /// One row the page offers in the page menu.
 public enum PageOffer: Hashable, Sendable {
+    /// Takes back the last Skip Sponsored Segments skip in the page's player (`PageSponsorSkipper`).
+    case undoSkip
     /// Clicks the site's own control of this kind.
     case pageControl(PageControl.Kind)
     /// Opens the redirect the browser stopped, once.
@@ -30,6 +32,7 @@ public enum PageOffer: Hashable, Sendable {
     /// A stable name for UI tests and the phone's screen list (`page.offer.<name>`).
     public var identifier: String {
         switch self {
+        case .undoSkip: "offer.undoSkip"
         case .pageControl(let kind): "offer.\(kind.rawValue)"
         case .allowRedirect: "offer.allowRedirect"
         case .alwaysAllowRedirects: "offer.alwaysAllowRedirects"
@@ -44,6 +47,7 @@ public enum PageOffer: Hashable, Sendable {
     /// ranks leave gaps so one fits between two others.
     var rank: Int {
         switch self {
+        case .undoSkip: -1
         case .pageControl(let kind): PageControl.Kind.allCases.firstIndex(of: kind) ?? 0
         case .allowRedirect: 10
         case .alwaysAllowRedirects: 11

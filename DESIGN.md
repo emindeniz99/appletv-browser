@@ -705,7 +705,7 @@ the safe area (y 60). One focus row. Leading to trailing:
 | 3 | Forward | Forward in this tab | Tab History |
 | 4 | Page menu (inside the field, leading) | Opens the page menu | |
 | 5 | Address (the field's middle: lock or warning, host, "Private") | Opens the search screen | |
-| 6 | Page offer (inside the field): Play Video, or Send Enter | Does it | |
+| 6 | Page offer (inside the field): Play Video, Send Enter, or Undo Skip for 30 s after a sponsored part was skipped in the page's player | Does it | |
 | 7 | Reload, or Stop while loading (inside the field, trailing) | Reloads or stops | |
 | 8 | Share | Menu: Add Bookmark, Add to Favorites, Save for Later; Send to Phone, QR Code; Open in YouTube, Open in Infuse when they apply | |
 | 9 | New Tab | A new tab on the start page | Menu: New Private Tab, Reopen Closed Tab |
@@ -900,7 +900,8 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
     JavaScript, the players, site data)
 
 - **What the page offers sits above Zoom** (2026-11-15, the video-site
-  pack): the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode,
+  pack): Undo Skip after a sponsored part was skipped in the page's player
+  (2026-12-22), the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode,
   Video Streams while the page loaded two streams the player can open
   (C20), a redirect the browser stopped (Open, Allow Redirects on This
   Site), and Allow This Website over a page a block list stopped, under a
@@ -1813,7 +1814,10 @@ gets.
   one-time hint; they never ask. They grow in as they fade in, and only
   fade under Reduce Motion. The update notice ("Version 0.3.0 is out.
   Settings > About shows how to update.") is a report and stays 6 s, as
-  the hints do, with no button.
+  the hints do, with no button. So is "Skipped: Sponsor", over a page's own
+  player: it stays 6 s and its second line says Undo Skip is in the
+  toolbar, since a notice that took focus over a page would take the next
+  press from the page (2026-12-22).
 - **The Find bar** is a glass capsule at the bottom: the term, the match
   count, previous and next. It moves to the top while the current match is
   at the very end of the page, where it would cover it. WebKit's find

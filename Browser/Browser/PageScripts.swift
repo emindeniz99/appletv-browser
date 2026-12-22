@@ -633,6 +633,10 @@ enum PageScripts {
     /// `window.__wbMediaCommand(id, command, value)` plays, pauses, toggles, skips or seeks one
     /// element, for Now Playing's remote commands; it lives in that world too, so only the app can
     /// call it (`BrowserWebView.evaluateVideo`). `channel` is the video shim's (`videoShim`).
+    ///
+    /// `window.__wbVideoTime(on)` has the frame post each video's time as it plays
+    /// (`PageVideoSample`), for Skip Sponsored Segments in YouTube's player (`PageSponsorSkips`,
+    /// which asks only YouTube's frames for it).
     static func mediaState(channel: String) -> String {
         #"""
         (function(){
@@ -641,6 +645,9 @@ enum PageScripts {
           if (!handler) { return; }
           var frame = Math.random().toString(36).slice(2) + Date.now().toString(36);
           var ids = new WeakMap(), elements = {}, next = 1, lastPlayed = null;
+          // How many sources each element has dropped: an ad and the video, or two videos of a site
+          // that changes its address without a load, play in one element.
+          var loads = new WeakMap(), postsTime = null;
           function idOf(m) {
             var id = ids.get(m);
             if (!id) { id = String(next++); ids.set(m, id); elements[id] = new WeakRef(m); }
@@ -656,6 +663,7 @@ enum PageScripts {
           var types = ['play', 'playing', 'pause', 'ended', 'seeked', 'ratechange', 'volumechange', 'durationchange', 'emptied'];
           var watchMedia = (\#(PageFunctions.mediaEvents))(document, types, function(m, type) {
             if (type === 'play') { lastPlayed = new WeakRef(m); }
+            if (type === 'emptied') { loads.set(m, (loads.get(m) || 0) + 1); }
             report(m, type);
           });
           if (window.__wbVideo && window.__wbVideo.watchRoots) { window.__wbVideo.watchRoots(watchMedia); }
@@ -676,6 +684,26 @@ enum PageScripts {
                 m.currentTime = Math.max(0, value);
               }
             } catch (err) { return '0'; }
+            return '1';
+          };
+          // YouTube's player marks itself with `ad-showing` while an ad plays in the video's element,
+          // and an embed's title links to the video playing.
+          function postTime(m) {
+            if (!postsTime || m.tagName !== 'VIDEO') { return; }
+            var player = m.closest('.html5-video-player'), title = player && player.querySelector('a.ytp-title-link');
+            try {
+              handler.postMessage({frame: frame, id: idOf(m), event: '\#(PageVideoSample.event)', load: loads.get(m) || 0,
+                time: m.currentTime || 0, duration: isFinite(m.duration) ? m.duration : -1,
+                rate: m.paused || m.ended ? 0 : m.playbackRate, page: location.href, link: title ? title.href : '',
+                ad: !!m.closest('.ad-showing, .ad-interrupting')});
+            } catch (err) {}
+          }
+          window.__wbVideoTime = function(on) {
+            if (on && postsTime === null) {
+              (\#(PageFunctions.mediaEvents))(document, ['playing', 'timeupdate'], postTime);
+            }
+            postsTime = !!on;
+            if (on) { document.querySelectorAll('video').forEach(postTime); }
             return '1';
           };
           // Play/Pause over playing media (`MediaDoublePress`): tvOS sends the Siri Remote's press
@@ -771,6 +799,11 @@ enum PageScripts {
           });
         })();
         """#
+    }
+
+    /// Has this frame post its videos' time as they play, or stops it (`mediaState`).
+    static func postVideoTime(_ on: Bool) -> String {
+        "(function(){ return window.__wbVideoTime ? window.__wbVideoTime(\(on)) : '0'; })();"
     }
 
     /// The video full screen shows in this frame, for Left and Right to skip it (`MediaSeek`, C19):

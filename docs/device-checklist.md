@@ -1563,9 +1563,30 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      d. Turn Skip Sponsored Segments off and play the same video: nothing
         is skipped, and the log has no `SponsorBlock` line. Put the switch
         back.
-     e. Play the video in the page (YouTube's own player, without Play
-        Video): note whether the read plays. The page's player is not
-        covered yet (the done entry, What is left).
+     e. The page's own player is item 122.
+
+122. **Skip Sponsored Segments in the page's player** (2026-12-22, simulator
+     only; about ten minutes;
+     [`2026-12-22-sponsorblock-in-page.md`](roadmap/done/2026-12-22-sponsorblock-in-page.md)).
+     In a private tab, with Skip Sponsored Segments on and When You Start a
+     Video on Play in the Page (the default):
+     a. Play a YouTube video that SponsorBlock lists with a sponsor read,
+        in YouTube's own player. At the read the picture jumps past it, and
+        a toast says "Skipped: Sponsor" and "Undo Skip is in the toolbar"
+        for 6 s. The log says `SponsorBlock: skipped sponsor in the page
+        from …`.
+     b. While the toast shows, press Play/Pause once: the video pauses, as
+        without the toast. Press it again to play.
+     c. Within 30 s of a skip press Play/Pause twice: the toolbar comes up
+        with Undo Skip in the address field, where Play Video is. Choose
+        it: the read plays from its start and is not skipped again. Note
+        whether 30 s is long enough to get there.
+     d. If an ad plays before or in the middle of a video, it plays as it
+        does with the switch off, and the read after it is still skipped.
+     e. Choose another video from the list under the player: its own read
+        is skipped, and nothing is skipped where the first video had one.
+     f. Open a page of another site with a YouTube embed of a video with a
+        sponsor read and play it: a and c hold there too.
 
 121. **DASH films** (2026-12-22, simulator only; about ten minutes;
      [`2026-12-22-dash-films.md`](roadmap/done/2026-12-22-dash-films.md)).
