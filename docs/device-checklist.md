@@ -1873,6 +1873,32 @@ launch on 47801, and the Shortcut. From items 88 and 89: the Subtitles
 menu in 88b and 88c, where 88c's `BR` comes from, and 89c. Item 92b with
 the new default, and 92c to 92e once tvOS has a trusted menu choice.
 
+TV checks of 2026-12-22 (same TV, tvOS 27.2.1, build `70ccaf23`, main,
+unless a row says `b6d8875b`, the build found on the TV). Every page opened in
+Guest (`-WBProfile guest -WBTestPrivate YES`), so in a private tab with
+nothing kept. Presses, holds and swipes came from `atv.py`, reads and clicks
+from `wb`. The owner asked for a silent TV during the run, so the test pages
+came from a copy of the test server whose videos carry a silent audio track;
+nothing was judged by ear.
+
+| # | Result | What was seen |
+| --- | --- | --- |
+| 22e | Pass, in part (`b6d8875b`) | On `/audio?autoplay=1`, Play/Pause twice, 0.2 s apart: the first reached the page's media session (`Media session pause (the browser's handler)`), the second the app (`Play/Pause twice over page media, the second to the app: the toolbar`); the toolbar was up and the audio played on. The same with `&handlers=1` (`the page's handler`). Not run: a real site's player. |
+| 22f | Pass (`b6d8875b`) | The link menu over Target one shows its address and opens at the release; Open in New Private Tab opened `Link target one`, Back returned; the shadow-root link gave the same menu with `n=two`; a hold on the script link switched to the pointer. `/link-carousel`: held still, Card B's menu; held and moved, `Select hold moved: a grab, not the link menu`, Drag mode, and Select dropped it (`drags=1`) with no card opened. Hold Select, Back, 1 s, Select: the first Select acted in 18 of 18 tries over All Tabs, the sidebar (Move too) and the link menu ([bug](bugs/2026-11-14-select-lost-after-held-menu.md), closed). Not run: a real site's headlines, the phone's screen list. |
+| 24a | Pass (`b6d8875b`) | `/dark-mix`: dark grey page, light text, pictures and icon in their colours, the other origin's white card dark; no log line names `WebKitColorFilterSwitch`. |
+| 24d | Pass, in part (`b6d8875b`) | `/dark-mix?slow=4`: five screenshots during the load, the first with the loading bar up, all dark. Not run: a news site. |
+| 90a | Pass | `/popup-window?other=1` and `?kind=blank&other=1`: `opened returned=object`, `message data=signed-in fromWindow=true`, `closed` and `visible` in both, about a second after the window opened, and the opener was back on screen. b to d are the owner's (an account). |
+| 91a | Pass | The refresh after the launch fetched `urlhaus-1` (47 KB) and `curben-phishing` (1.9 MB); `badware` converted in 2.7 s and compiled 72,177 rules in 3.4 s, inside the 2.9 to 4.0 s estimate (on `b6d8875b`; the lists and the group are the same on `70ccaf23`, which read them from the store). |
+| 93a-c | Pass | With no `rel`: `method=POST`, `body=item=remote-batteries&qty=2`, `opener=null`, and Back closed the tab onto the Pay page. `rel=opener` and `target=shop`: `opener=object` and `data=posted`. `rel=noreferrer`: an empty `referer` and `opener=null`. d not run. |
+| 96a | Pass | With blocking off `source=[]`, `names`, `handlers`, `plain` and `events` empty, `webkit=undefined`, `open=native`. With blocking on, `source` and `replaced` also name `navigator.getBattery` and `navigator.privateAttribution`: the privacy list's scriptlets, as `PageIsolationTests` expects. `?video=1`: `now=yes` under the native player, `now=no` after Menu, `expando=[]`, and `pip=false` on the TV too. |
+| 96b | Pass, in part | `/shadow-video?kind=closed`: Play Video opened the film in the native player (first picture after 452 ms) and Menu brought the page back. Select plays it in the page, Guest's When You Start a Video being off; Play/Pause then paused it, and the next press raised the toolbar, as over any paused media. Not run: Now Playing on the phone, a minute awake. |
+| 97b | Pass | `/lazy-video?kind=nested`: Play Video opened the clip in the native player (first picture after 276 ms), the page reported `clicked=inner`. |
+| 102a-c | Pass | Each arrow one keydown and one keyup, trusted. Down held for 2 s: 15 whole presses, the second 0.43 s after the first and then one about every 0.11 s, the last at the release and none after. Swipes: 200 units gave no arrow, 500 units three. Select clicked the focused button once; Play/Pause raised the toolbar and sent no key; a held Select brought the pointer; the next page was in Keyboard again. d not run. |
+| 103 | Pass | The pointer was gone 7 s after the last move (`The pointer faded after 5 s without a move`); Select brought it back with `clicks` still 0 (`Select brought the faded pointer back, no click`) and the next Select clicked once; after another fade a swipe brought it back where the thumb took it. No fade line in 10 s under the page menu. Whether 5 s feels short is the owner's. |
+| 117a | Pass | `/small-targets` in a new web view read `innerWidth` 1097, the width at 175%, as it was parsed. b not run. |
+| 118 | Pass | On the test server's two names, one at 300%: a link from the 300% site was parsed at 1097, a link that redirects to the 300% site at 640, and Forward showed 1097. Back to the 300% site ended at 640 in 4 of 4 tries (a click at 300 points read `clientX` 100). There, 3 of 4 times, a second `resize` event read 1097 for a moment after the first read 640; only a page's own `resize` handler could notice. |
+| 119a-c | Pass | `data.json`: four rows under Tree, Pretty and Raw; Down walks them, Select opens `items`, Show More drew rows 100 and on; the ID keeps all its digits. `large.json`: text on screen about 10 s after the open, from a busy Mac, with the note "This JSON is too large to fold, so it shows as text."; the toolbar opened in 1.8 s meanwhile and the log said `too-large`. `notes.txt` in the system font, `server.log` monospace, both wrapped. |
+
 ## Not on this TV
 
 - The tvOS 26 floor: neither a tvOS 26 device nor a tvOS 26 simulator is
