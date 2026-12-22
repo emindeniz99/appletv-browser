@@ -1205,8 +1205,11 @@ key-value store, which needs no container
 Postponed by the owner (2026-11-07), to come back to after the steps above:
 
 - **Reading.** Reader view and Read Aloud are built (`50ef8b5`,
-  [done entry](roadmap/done/2026-11-15-reader-view.md)). Left: a text size
-  that scales text rather than the whole page. Dark pages are settled:
+  [done entry](roadmap/done/2026-11-15-reader-view.md)). So is a text size
+  that scales text rather than the whole page
+  ([done entry](roadmap/done/2026-11-07-reading.md), measured against Zoom
+  in [`research/2026-12-22-text-size.md`](research/2026-12-22-text-size.md)).
+  Dark pages are settled:
   WebKit's colour filter, not Dark Reader (owner, 2026-11-16;
   [done entry](roadmap/done/2026-11-16-dark-pages-colour-filter.md)).
 - **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
