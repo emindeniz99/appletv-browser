@@ -70,3 +70,33 @@ after `trun` in each fragment; ISO/IEC 14496-12 wants it before. macOS
 (`-11829`, `CoreMediaErrorDomain -12848`), and the same segment with the
 two boxes swapped opens. The loader can only redirect segments, not change
 their bytes, so such files stay out.
+
+## Checked
+
+- BrowserCore: `DashStreamTests` (each way DASH names segments, the
+  master playlist, the refusals), `SegmentIndexTests` (`sidx` versions 0
+  and 1, both hierarchical layouts, boxes that lie), `DashHostileTests`
+  (addresses in seven places of a manifest, labels that try to write
+  lines, document types, huge numbers, and 2,000 damaged manifests and
+  3,000 damaged indexes from fixed seeds: each is refused or names only
+  the loader's own addresses), and the changed `StreamCaptureTests` and
+  `StreamChooserTests`.
+- `PlaybackHardening` on test page 58 (tvOS 27.2 simulator):
+  `testDashFilmsPlaySeekAndEnd` (five manifests of one film),
+  `testDashTheBrowserCannotConvertSaysWhy` (live, several periods,
+  protected), `testDashSubtitlesThatCannotShowAreTold`,
+  `testDashFileAddressesAreRefused`, `testVideoStreamsListsADashFilm`,
+  and three older loader and Video Streams tests.
+
+## Left
+
+- The TV: [device checklist](../../device-checklist.md) item 121.
+- Parked in the [roadmap](../../ROADMAP.md): live, several periods, TTML,
+  and pages on dash.js, which never ask for the manifest.
+- A manifest's second and later `BaseURL` (the same files on another
+  host) is not used when the first host fails.
+- A representation's HDR is not named in the master playlist
+  (`VIDEO-RANGE`); no public HDR stream was tried.
+- With Check Video Streams off, a manifest whose address does not end in
+  `.mpd` still fails with the format line.
+- The phone's hint under Play Stream Address names only video files and HLS.
