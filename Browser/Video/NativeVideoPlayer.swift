@@ -350,6 +350,15 @@ final class NativeVideoPlayer: NSObject {
                     elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000
                 let loads = self.loader == nil ? "by AVFoundation" : "through the browser"
                 Diagnostics.log(.video, "Native player: first picture after \(milliseconds) ms, loaded \(loads)")
+                if self.loader?.lacksSubtitles == true {
+                    Diagnostics.log(.video, "Native player: none of the film's subtitles can be shown")
+                    self.showNotice(
+                        String(
+                            localized: "This video's subtitles are in a format Apple TV can't show.",
+                            comment:
+                                "A line shown for a few seconds over a video as it starts: it has subtitles, but none the player can show"
+                        ))
+                }
                 if TestMode.playerPause > 0 { self.pauseForTest(TestMode.playerPause) }
             }
         }
@@ -470,9 +479,13 @@ final class NativeVideoPlayer: NSObject {
         if let status = answer.status {
             Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
         }
-        let failure =
+        let failure: PlaybackRecovery.Failure =
             loader?.isProtected == true
-            ? .drm : PlaybackRecovery.classify(Self.chain(of: nsError), status: answer.status)
+            ? .drm
+            // A fresh address from the page can be a manifest the browser cannot convert.
+            : loader?.refusedDash != nil
+                ? .format
+                : PlaybackRecovery.classify(Self.chain(of: nsError), status: answer.status)
         recover(from: failure, item: item, error: nsError, answer: answer)
     }
 
@@ -498,7 +511,9 @@ final class NativeVideoPlayer: NSObject {
         let otherHost = answer.url.map { loader?.segmentFailed($0, status: answer.status) ?? false } ?? false
         let context = PlaybackRecovery.Context(
             usesLoader: loader != nil, otherHostMayWork: otherHost, canAskPage: freshLink != nil,
-            networkUp: NetworkPath.shared.isSatisfied, canPlayDirectly: loader != nil && loader?.hasRefused != true)
+            networkUp: NetworkPath.shared.isSatisfied,
+            // AVFoundation cannot read a DASH manifest by itself.
+            canPlayDirectly: loader.map { !$0.hasRefused && !$0.isDASH } ?? false)
         if failure == .format { formatFailed = true }
         let step = ladder.next(failure, context, now: CACurrentMediaTime())
         Diagnostics.log(.video, "Native player: failure (\(failure.rawValue)); next step \(step)")
@@ -683,7 +698,7 @@ final class NativeVideoPlayer: NSObject {
         let kind = formatFailed && kind != .network ? .format : kind
         let reason =
             switch kind {
-            case .format: VideoReason.format.text
+            case .format: (loader?.refusedDash ?? .format).text
             case .network: VideoReason.network.text
             default: nsError.localizedDescription
             }
@@ -1098,6 +1113,18 @@ final class NativeVideoPlayer: NSObject {
             localized: "Skipped: \(segment.category.localizedName)",
             comment: "Native player: what a SponsorBlock skip left out, shown beside Undo Skip")
         skipBadge.isHidden = false
+    }
+
+    /// A line in the skip badge's place for a few seconds.
+    private func showNotice(_ text: String) {
+        skipBadge.text = text
+        skipBadge.isHidden = false
+        sponsorNoticeTask?.cancel()
+        sponsorNoticeTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.undoDuration)
+            guard !Task.isCancelled else { return }
+            self?.skipBadge.isHidden = true
+        }
     }
 
     /// The badge that names what a skip left out, in the speed badge's place and style (top right,

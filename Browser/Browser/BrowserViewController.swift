@@ -4364,8 +4364,10 @@ final class BrowserViewController: UIViewController {
         let video = await tab.pickVideo(at: nil)
         switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
         case .video(let url): return InfuseLink.play(video: url, position: video?.time)
-        case .stream(let stream): return InfuseLink.play(video: stream.url, position: video?.time)
-        case .inPage, .unavailable: return nil
+        // Whether Infuse opens a DASH manifest is not known, so none is offered.
+        case .stream(let stream) where stream.kind != .dash:
+            return InfuseLink.play(video: stream.url, position: video?.time)
+        case .stream, .inPage, .unavailable: return nil
         }
     }
 
@@ -5477,8 +5479,9 @@ final class BrowserViewController: UIViewController {
         // for (`PlaybackLoader`) and finds out itself whether the address holds a playlist, before
         // the player is made: AVFoundation must be told so before it asks (`PlaybackLoader.prepare`).
         // Off, AVFoundation loads them, and a playlist behind an address that does not say so
-        // needs its type given (`PlaylistSniff`).
-        let checksStreams = settings.checkVideoStreams
+        // needs its type given (`PlaylistSniff`). A DASH film always goes through the loader:
+        // AVFoundation cannot read its manifest, and the loader turns it into HLS (`DashStream`).
+        let checksStreams = settings.checkVideoStreams || PlaylistSniff.isDASH(url)
         // AVPlayer would carry the Referer through a redirect to another host (`MediaRedirects`):
         // without the loader, that host's address is played instead, without it. The loader
         // follows every hop itself with the same rule and keeps the page's address, so a counted
@@ -5503,6 +5506,13 @@ final class BrowserViewController: UIViewController {
                 rules: PlaybackRequestRules(
                     headers: headers, cookies: cookies, userAgent: userAgent,
                     logsAddresses: TestMode.mediaAddressLog)) : nil
+        // A DASH manifest the browser cannot convert: the video stays with the site, and the
+        // viewer reads why instead of meeting a player with nothing to show.
+        if let loader, let reason = loader.refusedDash {
+            loader.close()
+            toast.show(reason.text)
+            return
+        }
         // AVFoundation sends the asset's headers with the segments it fetches itself: when the
         // address answered from another host, they take the redirect rule there, as the hop did.
         if let answered = loader?.rootAddress, !RedirectRule.staysOnHost(from: url, to: answered) {

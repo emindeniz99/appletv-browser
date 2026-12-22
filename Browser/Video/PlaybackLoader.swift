@@ -26,6 +26,12 @@
 //  the same path on another host the playlist named (`SegmentMirrors`;
 //  docs/bugs/2026-12-13-segment-mirror-rate-limited.md). A stream on one host is not checked.
 //
+//  A DASH film (a manifest AVFoundation cannot read) is written as HLS (`DashStream`): the master
+//  answers the video's own address, each track's playlist comes back under `MediaLoaderAddress`'s
+//  `dash` kind and is written then, through the same rewrite, and its segments are redirects as
+//  above. One the browser cannot convert (live, several periods, encrypted) says why
+//  (`refusedDash`).
+//
 //  All of it runs on one serial queue (`queue`): AVFoundation calls the delegate there, the
 //  streams' URLSession delivers there, and every answer to a loading request is made there.
 //
@@ -102,7 +108,10 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         let loader = PlaybackLoader(rules: rules)
         let root = Task { await loader.classify(url) }
         loader.state.withLock { $0.root = root }
-        if case .playlist = await root.value { loader.state.withLock { $0.rootIsPlaylist = true } }
+        switch await root.value {
+        case .playlist, .dash: loader.state.withLock { $0.rootIsPlaylist = true }
+        case .file, .refused: break
+        }
         return loader
     }
 
@@ -147,6 +156,9 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         var rootIsPlaylist = false
         /// The address that answered for the video's own, after the redirects `root` followed.
         var rootAddress: URL?
+        /// What `root` found when it was DASH.
+        var dash: DashStream?
+        var dashRefusal: DashRefusal?
         /// The root playlist `root` fetched, until the first request for it takes it.
         var rootPlaylist: Fetched?
         /// Log lines already written by this loader: a live playlist is read every few seconds.
@@ -185,6 +197,10 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         case playlist(Fetched?)
         /// A file, with the answer to the first bytes when they came.
         case file(Probe?)
+        /// A DASH film, converted, and the address its manifest came from.
+        case dash(DashStream, base: URL)
+        /// A DASH manifest the browser cannot convert.
+        case refused(DashRefusal)
     }
 
     private struct Probe: Sendable {
@@ -210,6 +226,18 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// The video's own address held a playlist (`prepare`): playing without the loader tells
     /// AVFoundation so, as `makeAsset` does for the loader's asset.
     var rootIsPlaylist: Bool { state.withLock(\.rootIsPlaylist) }
+
+    /// The video is DASH: AVFoundation cannot play its address without this loader.
+    var isDASH: Bool { state.withLock { $0.dash != nil || $0.dashRefusal != nil } }
+
+    /// A DASH film's length and largest picture, from its manifest.
+    var dashDetails: StreamDetails? { state.withLock(\.dash)?.details }
+
+    /// The DASH film has subtitles, all in forms the player cannot show.
+    var lacksSubtitles: Bool { state.withLock(\.dash)?.hasOnlyUnplayableSubtitles ?? false }
+
+    /// Why the browser cannot convert the video's DASH manifest; nil when it can, or it is not DASH.
+    var refusedDash: VideoReason? { state.withLock(\.dashRefusal)?.videoReason }
 
     /// The address that answered for the video's own once `prepare` returned, after the redirects
     /// the loader followed; nil when nothing answered. AVFoundation sends the asset's headers with
@@ -254,6 +282,8 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             }
         case .playlist:
             run(pending) { await self.loadPlaylist(pending, from: original) }
+        case .dash:
+            run(pending) { await self.loadDashTrack(pending, MediaLoaderAddress.dashTrackIndex(of: original)) }
         case .resource:
             let (offset, length) = Self.range(of: pending)
             run(pending) { await self.loadWhole(pending, from: original, offset: offset, length: length) }
@@ -375,7 +405,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// is over, so playing on from where the player stopped may work; false when the host refused
     /// for longer than the player waits, or answered something else.
     func waitOutRefusal(of url: URL) async -> Bool {
-        let original = MediaLoaderAddress.original(of: url)?.url ?? url
+        let original = requested(url)
         for _ in 0..<2 {
             let answer = await firstByteAnswer(of: original)
             if let status = answer.status, (200..<300).contains(status) { return true }
@@ -397,7 +427,14 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     /// Whether the host of `url` (its address, or the loader's for it) answers at all, any status:
     /// the network is back for this video (`PlaybackRecovery.Step.waitForNetwork`).
     func hostAnswers(_ url: URL) async -> Bool {
-        await firstByteAnswer(of: MediaLoaderAddress.original(of: url)?.url ?? url).status != nil
+        await firstByteAnswer(of: requested(url)).status != nil
+    }
+
+    /// The address a server was asked for `url` (its address, or the loader's for it): a DASH
+    /// track's own names nothing on the server, its manifest does.
+    private func requested(_ url: URL) -> URL {
+        guard let (original, kind) = MediaLoaderAddress.original(of: url) else { return url }
+        return kind == .dash ? rootAddress ?? original : original
     }
 
     /// A new loader for `url` with this one's request rules, which reads the video's own address
@@ -578,49 +615,97 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                 "playlist: \(response.statusCode) \(response.mimeType ?? "no type") \(response.url?.absoluteString ?? ""), "
                     + "\(data.count) bytes: " + String(decoding: data.prefix(600), as: UTF8.self).debugDescription)
             let result = try PlaylistRewrite.rewrite(data, base: response.url ?? url)
-            trace("rewritten: " + String(result.text.prefix(600)).debugDescription)
-            if result.usesFairPlay {
-                // Only an app's own content key session, or WebKit's with the page's key server,
-                // opens it: the player hands the video back to the page (`isProtected`).
-                state.withLock { $0.isProtected = true }
-                logOnce("Native player: the stream uses FairPlay, which only the page's own player can open")
-                fail(pending, URLError(.noPermissionsToReadFile))
-                return
-            }
-            if !result.isMaster {
-                let (before, after) = state.withLock { state in
-                    let before = state.mirrors
-                    state.mirrors.learn(segmentOrigins: result.segmentOrigins)
-                    return (before, state.mirrors)
-                }
-                if before != after {
-                    logOnce("Native player: a playlist spreads its segments over \(result.segmentOrigins.count) hosts")
-                }
-            }
-            if !result.refused.isEmpty {
-                refusals.mark()
-                logOnce(
-                    "Native player: a playlist named \(result.refused.count) addresses the browser does not load ("
-                        + Set(result.refused).sorted().joined(separator: ", ") + ")")
-            }
-            if result.upgraded > 0 {
-                logOnce("Native player: a playlist named plain http addresses; loading them over https")
-            }
-            if !result.dropped.isEmpty {
-                logOnce(
-                    "Native player: left out of a playlist: " + Set(result.dropped).sorted().joined(separator: ", "))
-            }
-            let text = Data(result.text.utf8)
-            respond(pending, data: text, total: Int64(text.count), type: PlaybackLoading.playlistTypeIdentifier)
+            hand(result, to: pending)
         } catch let failure as PlaylistRewrite.Failure {
-            // Bytes that do not open a playlist are an error page, which AVFoundation would not
-            // read as one either; a playlist the rewrite will not read could hide anything.
-            if failure != .notAPlaylist { refusals.mark() }
-            logOnce("Native player: a playlist could not be read (\(failure))")
-            fail(pending, URLError(.cannotParseResponse))
+            fail(pending, failure)
         } catch {
             fail(pending, error)
         }
+    }
+
+    /// A track of a DASH film: its playlist written from the manifest (reading its file's index when
+    /// it has one), then rewritten as any playlist is, so the manifest's addresses meet the same
+    /// checks.
+    private func loadDashTrack(_ pending: PendingLoad, _ index: Int?) async {
+        do {
+            guard let index, case .dash(let stream, let base) = await state.withLock(\.root)?.value else {
+                throw URLError(.unsupportedURL)
+            }
+            let text = try await stream.playlist(track: index) { address, offset, count in
+                try await self.readIndex(address, base: base, offset: offset, count: count)
+            }
+            hand(try PlaylistRewrite.rewrite(Data(text.utf8), base: base), to: pending)
+        } catch let refusal as DashRefusal {
+            logOnce("Native player: a DASH track could not be converted (\(refusal.rawValue))")
+            fail(pending, URLError(.cannotParseResponse))
+        } catch let failure as PlaylistRewrite.Failure {
+            fail(pending, failure)
+        } catch {
+            fail(pending, error)
+        }
+    }
+
+    /// Bytes of a DASH representation's file, for its index: the address checked as a playlist's
+    /// is, the range one the server must keep.
+    private func readIndex(_ address: String, base: URL, offset: Int64, count: Int) async throws -> Data {
+        guard case .load(let url, _) = PlaylistRewrite.address(address, base: base) else {
+            refusals.mark()
+            logOnce("Native player: refused an address a DASH manifest named")
+            throw URLError(.unsupportedURL)
+        }
+        let (data, response) = try await fetchWhole(
+            url, range: PlaybackLoading.rangeHeader(offset: offset, length: Int64(count)), maxBytes: count,
+            keepPrefix: true)
+        let start = PlaybackLoading.contentRange(response.value(forHTTPHeaderField: "Content-Range"))?.start
+        guard (response.statusCode == 206 ? start ?? offset : 0) == offset else { throw URLError(.badServerResponse) }
+        return data
+    }
+
+    /// Hands AVFoundation a playlist that went through the rewrite, and logs what the rewrite did.
+    private func hand(_ result: PlaylistRewrite.Result, to pending: PendingLoad) {
+        trace("rewritten: " + String(result.text.prefix(600)).debugDescription)
+        if result.usesFairPlay {
+            // Only an app's own content key session, or WebKit's with the page's key server,
+            // opens it: the player hands the video back to the page (`isProtected`).
+            state.withLock { $0.isProtected = true }
+            logOnce("Native player: the stream uses FairPlay, which only the page's own player can open")
+            fail(pending, URLError(.noPermissionsToReadFile))
+            return
+        }
+        if !result.isMaster {
+            let (before, after) = state.withLock { state in
+                let before = state.mirrors
+                state.mirrors.learn(segmentOrigins: result.segmentOrigins)
+                return (before, state.mirrors)
+            }
+            if before != after {
+                logOnce("Native player: a playlist spreads its segments over \(result.segmentOrigins.count) hosts")
+            }
+        }
+        if !result.refused.isEmpty {
+            refusals.mark()
+            logOnce(
+                "Native player: a playlist named \(result.refused.count) addresses the browser does not load ("
+                    + Set(result.refused).sorted().joined(separator: ", ") + ")")
+        }
+        if result.upgraded > 0 {
+            logOnce("Native player: a playlist named plain http addresses; loading them over https")
+        }
+        if !result.dropped.isEmpty {
+            logOnce(
+                "Native player: left out of a playlist: " + Set(result.dropped).sorted().joined(separator: ", "))
+        }
+        let text = Data(result.text.utf8)
+        respond(pending, data: text, total: Int64(text.count), type: PlaybackLoading.playlistTypeIdentifier)
+    }
+
+    /// A playlist the rewrite will not read.
+    private func fail(_ pending: PendingLoad, _ failure: PlaylistRewrite.Failure) {
+        // Bytes that do not open a playlist are an error page, which AVFoundation would not
+        // read as one either; a playlist the rewrite will not read could hide anything.
+        if failure != .notAPlaylist { refusals.mark() }
+        logOnce("Native player: a playlist could not be read (\(failure))")
+        fail(pending, URLError(.cannotParseResponse))
     }
 
     /// A key, an initialization section or session data: the range asked for, held whole.
@@ -659,6 +744,13 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             await loadPlaylist(pending, from: url, fetched: fetched)
         case .file(let probe):
             Self.queue.async { [self] in stream(pending, from: url, probe: probe) }
+        case .dash(let stream, _):
+            trace("DASH as HLS: " + String(stream.master.prefix(600)).debugDescription)
+            let text = Data(stream.master.utf8)
+            respond(pending, data: text, total: Int64(text.count), type: PlaybackLoading.playlistTypeIdentifier)
+        case .refused:
+            // The browser says why before it opens the player (`refusedDash`).
+            fail(pending, URLError(.cannotDecodeContentData))
         }
     }
 
@@ -679,6 +771,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             }
             return .playlist(fetched)
         }
+        if PlaylistSniff.isDASH(url) { return await classifyDash(url) ?? .file(nil) }
         let prefix = PlaylistSniff.prefixLength
         guard
             let (data, response) = try? await fetchWhole(
@@ -695,7 +788,34 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             Diagnostics.log(.video, "Native player: the video's address holds an HLS playlist")
             return .playlist(nil)
         }
+        if PlaylistSniff.isDASH(response.url ?? url, mimeType: response.mimeType) || PlaylistSniff.isDASHManifest(data),
+            let dash = await classifyDash(url)
+        {
+            return dash
+        }
         return .file(Probe(data: data, response: response))
+    }
+
+    /// The DASH film whose manifest is at `url`, converted, or why it cannot be; nil when the
+    /// address did not answer, which then fails as a file's does, with the server's status.
+    private func classifyDash(_ url: URL) async -> Root? {
+        guard let (data, response) = try? await fetchWhole(url, maxBytes: PlaybackLoading.maxPlaylistBytes) else {
+            return nil
+        }
+        let base = response.url ?? url
+        state.withLock { $0.rootAddress = base }
+        // A playlist under a manifest's name is still a playlist.
+        if PlaylistSniff.isHLSPlaylist(data) { return .playlist(nil) }
+        do {
+            let stream = try DashStream(manifest: data, base: base) { AVURLAsset.isPlayableExtendedMIMEType($0) }
+            state.withLock { $0.dash = stream }
+            Diagnostics.log(.video, "Native player: the video is DASH, played as HLS: \(stream.summary)")
+            return .dash(stream, base: base)
+        } catch {
+            state.withLock { $0.dashRefusal = error }
+            Diagnostics.log(.video, "Native player: the video is DASH the browser cannot convert (\(error.rawValue))")
+            return .refused(error)
+        }
     }
 
     /// A progressive file: the range AVFoundation asks for, streamed as it arrives. The first
