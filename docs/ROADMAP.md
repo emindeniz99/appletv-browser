@@ -1209,11 +1209,13 @@ Postponed by the owner (2026-11-07), to come back to after the steps above:
   that scales text rather than the whole page. Dark pages are settled:
   WebKit's colour filter, not Dark Reader (owner, 2026-11-16;
   [done entry](roadmap/done/2026-11-16-dark-pages-colour-filter.md)).
-- **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
-  player, asking the SponsorBlock API by a hash prefix of the video id.
-  Done in the native player (2026-12-18,
-  [done entry](roadmap/done/2026-12-18-sponsorblock.md)); left: YouTube's
-  own player in the page.
+- **SponsorBlock.** Skip sponsor segments of YouTube videos, asking the
+  SponsorBlock API by a hash prefix of the video id. Done in the native
+  player (2026-12-18,
+  [done entry](roadmap/done/2026-12-18-sponsorblock.md)) and in YouTube's
+  own player, in its page and in embeds (2026-12-22,
+  [done entry](roadmap/done/2026-12-22-sponsorblock-in-page.md)); left: the
+  Apple TV checks, device checklist items 120 and 122.
 
 Proven JavaScript in the page instead of our own code (owner, 2026-11-15:
 "use what the web view can run"; later, in this order):

@@ -1,6 +1,6 @@
 # The first Select after a held menu closes does nothing
 
-Status: open
+Status: closed
 
 Found while building the sidebar (design stage 6b, 2026-11-14, tvOS 27.2
 simulator, presses sent with `axe`: held Select is `axe key 40 --duration
@@ -97,3 +97,18 @@ lost, so this stays open.
 Next, besides the TV check: repeat the `axe` tries above within a minute
 of a fresh install on a build with that fix. If no Select is lost, close
 this with it.
+
+**On the Apple TV it does not happen (2026-12-22, tvOS 27.2.1, build
+`b6d8875b`, device checklist 22f).** Hold Select for 1 s, Back, wait, Select,
+sent with `atv.py`, starting within a minute of a fresh launch in Guest. The
+log shows each press arriving from GameController and from the window, as the
+Siri Remote's do. The first Select acted in 18 of 18 tries:
+
+- All Tabs: 8 of 8 opened the card's tab, four of them 1 s after Back.
+- The sidebar: 3 of 3 opened the row's tab 1 s after Back. After Move, the
+  first Select dropped the row in 2 of 2, once at once and once after a Down.
+- The link menu: 4 of 4 followed the link 1 s after Back, and Open in New
+  Private Tab opened on its first Select (1 of 1).
+
+So this is an effect of the simulator's keyboard path (`axe`), as suspected,
+not of the app or tvOS. Closed; the three UI tests above stay as guards.

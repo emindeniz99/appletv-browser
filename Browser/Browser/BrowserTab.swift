@@ -54,6 +54,8 @@ protocol BrowserTabDelegate: AnyObject {
     /// Siri or Control Center moved the page's media to `time`; `state` is where it stood before
     /// (`MediaSeek.RemoteSeek`, C18).
     func tab(_ tab: BrowserTab, remoteSought time: Double, in state: MediaSeek.State)
+    /// Skip Sponsored Segments skipped `segment` in the page's own player (`PageSponsorSkips`).
+    func tab(_ tab: BrowserTab, skippedInPage segment: SponsorSegment)
     /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
     /// install sheet shows instead.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL)
@@ -242,6 +244,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var typedInput: String?
     /// What the page's audio and video are doing, from the media state script, in memory only.
     @ObservationIgnored private(set) var media = PageMediaSession()
+    /// Skip Sponsored Segments in YouTube's player in the page and in its embeds.
+    @ObservationIgnored private(set) lazy var sponsorSkips = PageSponsorSkips(
+        categories: { [settings] in settings.sponsorBlock ? settings.sponsorBlockCategories : [] },
+        onSkip: { [weak self] segment in
+            guard let self else { return }
+            self.delegate?.tab(self, skippedInPage: segment)
+        })
     /// The frame each media report came from, by its document token, to send commands back.
     @ObservationIgnored private var mediaFrames: [String: WebKitFrameInfo] = [:]
     /// The frame (`mediaFrames`' key) whose media session last got a Play/Pause command.
@@ -551,6 +560,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         resetProgress()
         media.clear()
         mediaFrames = [:]
+        sponsorSkips.clear()
         mediaPlayedWhenLeft = false
     }
 
@@ -568,6 +578,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         dropWebView()
         media.clear()
         mediaFrames = [:]
+        sponsorSkips.clear()
     }
 
     /// Stops the page's media for good and ends its full screen: the tab is closing, or its
@@ -2902,7 +2913,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 delegate?.tab(self, mediaSessionGot: command, pageHandler: message["pageHandler"] as? Bool ?? false)
                 return
             }
+            if let message = body as? [String: Any], message["event"] as? String == PageVideoSample.event {
+                if let frameToken = message["frame"] as? String { sponsorSkips.take(body, frame: frameToken) }
+                return
+            }
             guard let report = PageMediaReport(body: body) else { return }
+            sponsorSkips.follow(report, from: frame, in: webView)
             if report.event == "unload" {
                 mediaFrames[report.frame] = nil
             } else {
@@ -3007,6 +3023,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             && settings.clicksThrough(for: webView.url, isPrivate: isPrivate)
         media.clear()
         mediaFrames = [:]
+        sponsorSkips.clear()
         reattachTask?.cancel()
         reattachTask = nil
         prerollHold = nil

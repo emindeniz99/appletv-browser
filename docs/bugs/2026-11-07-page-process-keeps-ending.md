@@ -86,3 +86,17 @@ Nothing else about this bug changed: the TV's log line with the reason is
 still what it waits for, and the owner's choices above stand. If the owner
 wants the page stopped sooner, the numbers to change are
 `CrashRecovery.maxReloadsInWindow` and `longWindow`.
+
+## Not seen on the TV, 2026-12-22
+
+On the Apple TV (tvOS 27.2.1, main `70ccaf23` plus the mute flag), the same
+page stayed on screen for eight minutes in a private tab in Guest, with block
+lists on and nothing pressed. Its process never ended, no line in the log
+says `Web content process ended`, and the page's own reload (19:42:42 UTC in
+the log, when its video unloaded and started again) came as before. The page
+was still on screen at the end. In November it ended three times in three
+minutes on the owner's TV, in a normal tab.
+
+So the reason is still not in a log. Leave this open until an ending is
+caught, or close it if the page holds through a longer visit in a normal
+tab.

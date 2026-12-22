@@ -4106,7 +4106,8 @@ final class BrowserViewController: UIViewController {
     }
 
     /// What the page offers in the address field's slot, asked each time the toolbar comes up: the
-    /// field being typed into (Send Enter), else a video (Play Video) (`MenuContext.pick`).
+    /// field being typed into (Send Enter), else a part Skip Sponsored Segments just skipped (Undo
+    /// Skip), else a video (Play Video) (`MenuContext.pick`).
     private func refreshOffer() {
         guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else {
             if toolbarModel.context.offer != nil { toolbarModel.context.offer = nil }
@@ -4117,7 +4118,9 @@ final class BrowserViewController: UIViewController {
             let field = await tab.evaluatePointer(ActiveField.offer, fallback: .page).flatMap(OfferField.init)
             let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
             guard let self, tab === self.currentTab else { return }
-            let offer = MenuContext.pick(field: field, hasVideo: hasVideo, isMediaPlaying: tab.isPlayingMedia)
+            let offer = MenuContext.pick(
+                field: field, hasVideo: hasVideo, isMediaPlaying: tab.isPlayingMedia,
+                canUndoSkip: tab.sponsorSkips.offersUndo)
             if offer != self.toolbarModel.context.offer { self.toolbarModel.context.offer = offer }
         }
     }
@@ -4146,6 +4149,9 @@ final class BrowserViewController: UIViewController {
             switch toolbarModel.context.offer {
             case .playVideo?: run(.playVideo)
             case .sendEnter?: run(.sendEnter)
+            case .undoSkip?:
+                tab.sponsorSkips.undo()
+                pageChosen()
             case nil: break
             }
         case .reload: run(tab.isLoading ? .stop : .reload)
@@ -4304,6 +4310,7 @@ final class BrowserViewController: UIViewController {
     /// A new offer adds itself to `offers` here and draws its row in the switch below.
     private func pageOfferRows(for tab: BrowserTab) -> [PageOfferRow] {
         var offers = pageScanOffers
+        if tab.sponsorSkips.offersUndo { offers.append(.undoSkip) }
         if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
         if tab.failure?.siteToAllow != nil { offers.append(.allowBlockedSite) }
         if StreamChooser.offers(tab.streams) { offers.append(.chooseStream) }
@@ -4311,6 +4318,14 @@ final class BrowserViewController: UIViewController {
         if pageScanFeed != nil, !(tab.isReaderActive && tab.readerShowsFeed) { offers.append(.showFeed) }
         return PageOffer.ordered(offers).map { offer in
             switch offer {
+            case .undoSkip:
+                return PageOfferRow(
+                    offer: offer,
+                    title: String(
+                        localized: "Undo Skip",
+                        comment:
+                            "Native player: the button after a SponsorBlock skip; choosing it plays the part skipped"),
+                    subtitle: String(localized: "Skip Sponsored Segments"), symbol: "arrow.uturn.backward")
             case .pageControl(let kind):
                 let title =
                     switch kind {
@@ -4393,6 +4408,8 @@ final class BrowserViewController: UIViewController {
     /// A row the page offers was pressed.
     private func runOffer(_ offer: PageOffer, in tab: BrowserTab) {
         switch offer {
+        case .undoSkip:
+            tab.sponsorSkips.undo()
         case .pageControl(let kind):
             Task {
                 guard let control = await tab.pageControls().first(where: { $0.kind == kind }) else {
@@ -6500,6 +6517,22 @@ extension BrowserViewController: BrowserTabDelegate {
     func tab(_ tab: BrowserTab, remoteSought time: Double, in state: MediaSeek.State) {
         guard tab === currentTab else { return }
         showMediaPosition(time, in: state)
+    }
+
+    /// Skip Sponsored Segments skipped a part in the page's player: a toast names it and says where
+    /// Undo Skip is. The toast takes no focus and no press, which over a page may be meant for the
+    /// page; the toolbar's offer slot and the page menu hold the button.
+    func tab(_ tab: BrowserTab, skippedInPage segment: SponsorSegment) {
+        guard tab === currentTab else { return }
+        let skipped = String(
+            localized: "Skipped: \(segment.category.localizedName)",
+            comment: "Native player: what a SponsorBlock skip left out, shown beside Undo Skip")
+        let undo = String(
+            localized: "Undo Skip is in the toolbar",
+            comment: "The second line of the toast after a SponsorBlock skip in a web page's own video player")
+        toast.show(skipped + "\n" + undo, for: MotionToken.hintVisible.value)
+        // A raised toolbar offers it at once, but never under the finger that is on Play Video.
+        if toolbar.state.isExpanded, toolbarModel.focused != .pageOffer { refreshOffer() }
     }
 
     /// "0:52 / 3:00", or for a live stream how far behind live, or "Live".
