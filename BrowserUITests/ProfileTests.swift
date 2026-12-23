@@ -533,6 +533,34 @@ nonisolated final class ProfileTests: XCTestCase {
         app.terminate()
     }
 
+    /// Settings deletes the open profile and a link from outside comes one turn of the main queue
+    /// later (`-WBTestDeleteLink`): it opens in the default profile. It opened in the profile being
+    /// deleted, which kept its address under Recently Deleted
+    /// (docs/bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md).
+    @MainActor
+    func testLinkBehindADeleteInSettingsOpensInTheNextProfile() {
+        let app = launch(
+            profile: Self.gamma, page: "/find", arguments: ["-WBTestDeleteLink", server + "/find?from=link"])
+        expectFocus(app, on: Self.surface, "the test profile's page", timeout: 10)
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "Profiles")
+        let row = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Test \(Self.gamma)'")
+        XCTAssertTrue(pressDown(app, until: row, presses: 60), "the open profile is not in Settings")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            pressDown(
+                app, until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"), presses: 30),
+            "Edit Profile has no Delete")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
+        focusInDialog(app, "profiles.delete.confirm.destructive")
+        XCUIRemote.shared.press(.select)
+        // The default profile brings no tab back (`-settings.restoreTabs NO`): without the link it
+        // shows its start page.
+        expectFocus(app, on: Self.surface, "the link's page in the default profile", timeout: 15)
+        app.terminate()
+    }
+
     /// Guest opens from the picker with private tabs only and no favourites; nothing it did is
     /// there when Guest opens again, and the default profile sees none of it.
     @MainActor
