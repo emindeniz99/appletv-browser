@@ -43,7 +43,7 @@ enum TrackingParameterRemoval {
             !isKept(for: opened, isPrivate: isPrivate)
         else { return opened }
         let cleaned = lists.cleaned(opened)
-        logStopped(lists)
+        logStopped(lists, isPrivate: isPrivate)
         return cleaned
     }
 
@@ -51,10 +51,14 @@ enum TrackingParameterRemoval {
     private static var loggedStops: Set<String> = []
 
     /// A list's regular expression that ran past its time limit is off until the next launch or
-    /// list change; the log names it once (the rule, never the address).
-    private static func logStopped(_ lists: RemoveParamRules) {
+    /// list change; the log names it once (the rule, never the address). Not when a private tab's
+    /// address stopped it: a rule can be for one site.
+    private static func logStopped(_ lists: RemoveParamRules, isPrivate: Bool) {
         for rule in lists.stopped where loggedStops.insert(rule).inserted {
-            Diagnostics.log(.engine, "A block list's $removeparam rule took too long and is off: \(rule)")
+            Diagnostics.log(
+                .engine,
+                "A block list's $removeparam rule took too long and is off"
+                    + (isPrivate ? " (stopped in a private tab)" : ": \(rule)"))
         }
     }
 

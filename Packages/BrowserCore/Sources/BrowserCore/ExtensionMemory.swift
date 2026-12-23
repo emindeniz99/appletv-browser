@@ -49,6 +49,19 @@ public struct ExtensionMemory: Sendable {
         return true
     }
 
+    /// Which of the changed `keys` a listener hears of (`storage.onChanged`): a value goes only where
+    /// `values` shows it. A private tab's change reaches private tabs alone; the background and normal
+    /// tabs live on after the private session and may keep what they hear
+    /// (docs/bugs/2026-12-23-extension-hears-what-a-private-tab-stored.md). A private tab does not hear
+    /// of a key that private tabs wrote over, since it goes on reading theirs.
+    public func heard(
+        _ id: String, area: String, keys: some Sequence<String>, fromPrivate: Bool, isPrivate: Bool
+    ) -> Set<String> {
+        if fromPrivate { return isPrivate ? Set(keys) : [] }
+        guard isPrivate, let own = privateValues[id] else { return Set(keys) }
+        return Set(keys.filter { own[area + ":" + $0] == nil })
+    }
+
     /// The last private tab closed.
     public mutating func endPrivateTabs() { privateValues = [:] }
 

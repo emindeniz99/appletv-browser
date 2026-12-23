@@ -1972,6 +1972,10 @@ the log names profiles by place, never by name). Before the log leaves
 the TV, `DiagnosticsReader` replaces each address a phone may not see:
 
 - another profile's line: "(another profile)";
+- a line that tells the site without an address (`DiagnosticsReader.tellsSite`:
+  SponsorBlock's and those about the YouTube app) carries the tag too, and
+  the whole message is replaced, since a skip's times name the video
+  ([bug](bugs/2026-12-24-log-tells-another-profiles-video.md));
 - a line from before the tags: shown when no profile has a PIN, else
   "(address hidden)";
 - Guest: every address, its own lines' included;
