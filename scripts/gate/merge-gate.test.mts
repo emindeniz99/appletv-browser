@@ -172,7 +172,7 @@ function repository() {
     return { status: r.status, out: r.stdout + r.stderr };
   };
   const recordFullCheck = () => {
-    const r = spawnSync(join(root, 'scripts/gate/full-check-passed.sh'), ['record'], { encoding: 'utf8', env, cwd: root });
+    const r = spawnSync(join(root, 'scripts/gate/full-check-passed.sh'), ['record', git(root, 'rev-parse', 'HEAD')], { encoding: 'utf8', env, cwd: root });
     if (r.status !== 0) throw new Error(r.stderr);
   };
   return { root, origin, tree, held: join(work, 'merge-held'), git, write, branch, lint, gate: gateIt, main, start, recordFullCheck };

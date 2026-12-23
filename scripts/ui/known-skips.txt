@@ -1,0 +1,14 @@
+# The tests that may skip themselves and still count as run (scripts/ui/results.py). Any other skipped
+# test fails ui:only and the full check: nobody saw what it checks, and a release would go out on it.
+# One a line: <Class>/<test> | <words the skip's reason holds>. The package's own are
+# package/<test>, with `-` for a skip that prints no reason. Keep it short: a line needs a limit of the
+# simulator, or a test that is a tool, with the reason above it.
+
+# In the simulator tvOS often gives a held Play/Pause to the page's Now Playing player, in five launches out
+# of five at times. The app never sees the press then, so nothing in it can be tested
+# (docs/bugs/2026-11-08-held-play-pause-missed.md).
+FocusTransitions/testHoldPlayPauseRaisesTheToolbarWhileMediaPlays | tvOS gave the held Play/Pause to the page's Now Playing player
+
+# Tools, no checks: one writes the golden file, one measures, each only when its variable asks.
+package/writeGolden() | -
+package/benchmark() | -
