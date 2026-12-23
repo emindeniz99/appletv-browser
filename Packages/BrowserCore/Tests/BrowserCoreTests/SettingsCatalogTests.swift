@@ -116,6 +116,9 @@ import Testing
                 == [.searchEngine, .searchSuggestions, .homePage, .showSuggestedSites])
         #expect(
             SettingsCatalog.ids(in: .reading, guest: true) == [.minimumFontSize, .textSize, .boldText, .hideStickyBars])
+        #expect(
+            SettingsCatalog.ids(in: .reading, guest: false)
+                == [.minimumFontSize, .textSize, .boldText, .hideStickyBars, .textViewer, .readAloudSpeed])
         #expect(SettingsCatalog.ids(in: .privacy, guest: true).isEmpty)
         for id in SettingID.allCases { #expect(SettingsCatalog.ids(in: id.section, guest: false).contains(id)) }
     }

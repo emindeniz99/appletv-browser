@@ -94,6 +94,9 @@ be any of those.
 | `Packages/BrowserCore/Sources/BrowserCore/CookieBanners.swift:167` | a duration posted by the cookie banner script in the page | Bug: 1e300 or an infinite value trapped `Int(_:)`. Fixed: `Int(saturating:)` | `d6b79c1` |
 | `Packages/BrowserCore/Sources/BrowserRemote/AgentAccess.swift:111` | focus item frames from UIKit for the phone's screen list | Bug: `CGRect.null` is infinite and NaN is possible; both trapped. Fixed: 0 for those, held to a billion points so `intersection` cannot overflow | `89ed0a5` |
 | `Packages/BrowserCore/Sources/BrowserCore/PlaybackResume.swift:137` `minutesLeft` | a stored video length, read for every Continue Watching card at each launch | Latent: today's lengths come from `CMTime`, at most 9.2e18 s, which fits. `WatchEntry` is public with any `Double`, and a trap here would crash every launch, so it saturates now | `23a8cec` |
+| `Browser/Video/NativeVideoPlayer.swift` log lines | a page's `currentTime`, which a script sets to any number on a video that has loaded nothing, and a segment's end from SponsorBlock | Bug, found by the review of 2026-12-22: 1e300 trapped `Int(_:)`. Fixed: `Int(saturating:)` throughout `Browser/Video/`, and a position or a segment past a week (`PageVideo.longestPosition`) is none | [`numbers-from-outside-stop-native-player`](bugs/2026-12-22-numbers-from-outside-stop-native-player.md) |
+| `Packages/BrowserCore/Sources/BrowserCore/AppLinks.swift` Infuse's `position` | the same `currentTime`, read when the page menu makes the link | Bug, found with the one above and fixed the same way | the same |
+| `MediaSeek.clock`, `AdvancedRuleGuard.verdicts`, `StoredTime.seconds`, `PhoneLibrary`'s dates | a finite but huge time, a share of a viewport of no size, a date from a backup file | Latent. Saturate now | the same |
 | Zoom percentages (`PageMenuView`, `SettingsView`, `SiteSettingsView`, `BrowserViewController`) | the tab's zoom | Safe: clamped to 0.25 to 10 (`ZoomSteps.clamped`, also for a saved zoom at load); Fit to Width clamps its own and maps NaN to the minimum | |
 | `Browser/Remote/AgentInspector.swift:104` pointer | the pointer position, inside the screen | Safe | |
 | `ExtensionArchive`, `WebSocketFrame`, `HTTPRequest` offsets | downloaded archives, phone frames | Safe: every offset is checked against the buffer before it is read; `UInt64` shifts do not trap | |
@@ -134,6 +137,11 @@ tvOS. The crash marker below and `crashes.sh` stand in for it.
   above outside tests. It prints nothing when every finding is fixed or in
   `concurrency-callbacks.allow` with its reason. Run against the code before
   `fc6de83`, it names the artwork handler.
+- The same lint's `int-of-double` rule (2026-12-22) flags every `Int(` in
+  the app, log lines included, that is not `Int(saturating:)` or plainly
+  reads text, and in BrowserCore every `Int(` of a `.rounded(` number. It
+  cannot see types, so the integers it also finds are in the allowlist
+  with the bounded ones, grouped by reason.
 - `scripts/device/crashes.sh` reads the TV's reports; `install.sh` prints
   the ones since the previous install and records each build's UUID.
 - The crash marker: a launch after a run that ended in front writes

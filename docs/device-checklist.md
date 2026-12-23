@@ -1565,9 +1565,110 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      d. Turn Skip Sponsored Segments off and play the same video: nothing
         is skipped, and the log has no `SponsorBlock` line. Put the switch
         back.
-     e. Play the video in the page (YouTube's own player, without Play
-        Video): note whether the read plays. The page's player is not
-        covered yet (the done entry, What is left).
+     e. The page's own player is item 122.
+
+121. **DASH films** (2026-12-22, simulator only; about ten minutes;
+     [`2026-12-22-dash-films.md`](roadmap/done/2026-12-22-dash-films.md)).
+     In a private tab, with Play Stream Address from the phone:
+     a. `https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd`: it
+        plays with sound, and the picture reaches 1080p or 4K within a
+        minute. Note `first picture after … ms` from the log; the
+        simulator's is in the done entry.
+     b. Scrub to the middle, then back near the start: picture and sound
+        return within a few seconds and stay in step.
+     c. `https://media.axprod.net/TestVectors/H265/clear_cmaf_1080p_h265/manifest.mpd`
+        (HEVC): it plays; the subtitle menu offers English, French and
+        German, and the audio menu three tracks. With Match Content on,
+        the TV switches to 24 Hz.
+     d. `https://livesim2.dashif.org/vod/testpic_2s/cea608.mpd`: choose the
+        captions; they show.
+     e. `https://media.axprod.net/TestVectors/Dash/protected_dash_1080p_h264_singlekey/manifest.mpd`:
+        no player opens, and a line says the video is protected.
+
+122. **Skip Sponsored Segments in the page's player** (2026-12-22, simulator
+     only; about ten minutes;
+     [`2026-12-22-sponsorblock-in-page.md`](roadmap/done/2026-12-22-sponsorblock-in-page.md)).
+     In a private tab, with Skip Sponsored Segments on and When You Start a
+     Video on Play in the Page (the default):
+     a. Play a YouTube video that SponsorBlock lists with a sponsor read,
+        in YouTube's own player. At the read the picture jumps past it, and
+        a toast says "Skipped: Sponsor" and "Undo Skip is in the toolbar"
+        for 6 s. The log says `SponsorBlock: skipped sponsor in the page
+        from …`.
+     b. While the toast shows, press Play/Pause once: the video pauses, as
+        without the toast. Press it again to play.
+     c. Within 30 s of a skip press Play/Pause twice: the toolbar comes up
+        with Undo Skip in the address field, where Play Video is. Choose
+        it: the read plays from its start and is not skipped again. Note
+        whether 30 s is long enough to get there.
+     d. If an ad plays before or in the middle of a video, it plays as it
+        does with the switch off, and the read after it is still skipped.
+     e. Choose another video from the list under the player: its own read
+        is skipped, and nothing is skipped where the first video had one.
+     f. Open a page of another site with a YouTube embed of a video with a
+        sponsor read and play it: a and c hold there too.
+
+124. **The lists' tracking parameters** (2026-12-22, simulator only; about
+     five minutes;
+     [`2026-12-22-removeparam-rules.md`](roadmap/done/2026-12-22-removeparam-rules.md)).
+     In a private tab, after the log's `Advanced rules ready` line, which
+     should count about 200 `$removeparam` rules:
+     a. Open `https://example.com/?ysclid=1&keep=2` from the phone or by deep
+        link: the address bar shows `?keep=2` alone.
+     b. Pause Blocking for the site and open it again: `ysclid` stays. Turn
+        blocking back on.
+     c. Open a page from a newsletter or a social app's link (Send to TV) and
+        use it for a minute: it loads and works as before.
+     d. Note the seconds in the `Advanced rules ready` line on the first
+        launch and on the next one, against the build before.
+
+125. **A window is named only for its own page** (2026-12-22, simulator
+     only; about five minutes;
+     [`2026-12-22-window-names-uncommitted-address.md`](bugs/2026-12-22-window-names-uncommitted-address.md)).
+     In a private tab:
+     a. Test page 62 (`/window-name?tls=1`, then `?kind=hang` and
+        `?kind=moved`): select Open, then raise the toolbar. The page reads
+        "Written by the opener"; the toolbar and the pill say
+        `about:blank`, not secure, and never the server's other name.
+     b. Test page 10d (`/popup-window?other=1`): the window still answers
+        its opener and closes.
+     c. The owner, on a site with "Sign in with ..." in a window: the
+        window says `about:blank` for a moment, then the provider's name
+        with its lock before anything is typed. Note how long the moment
+        lasts, and whether it disturbs.
+
+126. **The fixes of the 2026-12-22 review** (2026-12-22, simulator and Mac
+     only; about ten minutes;
+     [`2026-12-22-review-1222-lows.md`](roadmap/done/2026-12-22-review-1222-lows.md)).
+     In a private tab.
+     a. On a video site, This Site > Third-Party Requests > Block, Allow
+        Video: its video still plays. A player whose stream is named only
+        in an address's query needs its host allowed under Hosts now; note
+        the site if one does.
+     b. Play a long film from a page in the native player with Check Video
+        Streams on (the default): it starts as quickly as before, and the
+        log has no `a playlist could not be read (tooLong)`.
+     c. With an extension that is on in private tabs, close the last
+        private tab and open a new one on the same site: the extension
+        works, and starts there without what it had kept from the tab
+        before.
+
+123. **Find, Collapse All and the switch in the JSON viewer** (2026-12-23,
+     simulator only; about ten minutes;
+     [engine.md](engine.md#json-and-text)). Test page 56 over the Mac's
+     address, in a private tab.
+     a. `small.json` opens with all eight rows on screen. Right to
+        Collapse All and Select: three rows are left.
+     b. `data.json`, Tree: Find on Page for `item 183` says 1 of 1, opens
+        `items` and its row 183, and the ring is on the value, clear of
+        the find bar. The rest of the page is dimmed and the match is not.
+     c. A JSON answer of 5 to 10 MB from the Mac: note how long Find takes
+        to answer for a word that is not in it, and for one near its end.
+        The web content on the TV has no JIT, so the Mac's times do not
+        carry over.
+     d. Settings > Reading > Format JSON and Text off, then reload
+        `data.json`: the raw text. Turn it on again from the phone's
+        Settings and reload: the tree.
 
 ## Results
 

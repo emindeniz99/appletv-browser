@@ -22,6 +22,8 @@ import Testing
         #expect(InfuseLink.play(video: video, position: 754.9)?.absoluteString.hasSuffix("&position=754") == true)
         #expect(InfuseLink.play(video: video, position: 0.4)?.absoluteString.contains("position") == false)
         #expect(InfuseLink.play(video: video, position: .nan)?.absoluteString.contains("position") == false)
+        // The page's own number, which a script may set: it stopped the app here.
+        #expect(InfuseLink.play(video: video, position: 1e300)?.absoluteString.contains("position") == false)
         let full = InfuseLink.play(
             video: video, position: 12, filename: "Film 2010.mp4", subtitle: URL(string: "https://cdn.example/en.srt"))
         #expect(
@@ -49,6 +51,9 @@ import Testing
         for page in [
             "https://www.youtube.com/", "https://www.youtube.com/watch?v=short", "https://www.youtube.com/@channel",
             "https://notyoutube.com/watch?v=\(id)", "https://films.example/embed/\(id)",
+            // Embeds of a playlist and of a channel's live stream: words as long as an id.
+            "https://www.youtube.com/embed/videoseries?list=PL1",
+            "https://www.youtube.com/embed/live_stream?channel=UC1",
         ] {
             #expect(YouTubeLink.videoID(onPage: URL(string: page)) == nil, "\(page)")
         }

@@ -41,12 +41,24 @@ import Testing
                {"segment":[10,20],"category":"sponsor","actionType":"mute","UUID":"m"},
                {"segment":[0,0],"category":"exclusive_access","actionType":"full","UUID":"f"},
                {"segment":[30,25],"category":"sponsor","actionType":"skip","UUID":"backwards"},
+               {"segment":[30,1e300],"category":"sponsor","actionType":"skip","UUID":"past any video"},
                {"segment":[60,70],"category":"newKindOfSegment","actionType":"skip","UUID":"n"}]}]
             """
         let segments = try #require(SponsorBlock.segments(from: Data(answer.utf8), videoID: "dQw4w9WgXcQ"))
         #expect(segments == [Self.segment(3, 8, id: "a"), Self.segment(40, 55.5, .selfpromo, id: "b")])
         #expect(SponsorBlock.segments(from: Data("[]".utf8), videoID: "dQw4w9WgXcQ") == [])
         #expect(SponsorBlock.segments(from: Data("<html>".utf8), videoID: "dQw4w9WgXcQ") == nil)
+    }
+
+    @Test("The length a part was marked in is kept; the server's 0 means it does not know")
+    func videoDuration() {
+        let answer = """
+            [{"videoID":"dQw4w9WgXcQ","segments":[
+               {"segment":[3,8],"category":"sponsor","actionType":"skip","UUID":"a","videoDuration":212.1},
+               {"segment":[9,12],"category":"sponsor","actionType":"skip","UUID":"b","videoDuration":0}]}]
+            """
+        let segments = SponsorBlock.segments(from: Data(answer.utf8), videoID: "dQw4w9WgXcQ")
+        #expect(segments?.map(\.videoDuration) == [212.1, nil])
     }
 
     @Test("Only YouTube video pages are asked about, and a test server only in its own host and port")

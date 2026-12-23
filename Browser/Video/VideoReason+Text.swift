@@ -17,6 +17,18 @@ extension VideoReason {
             String(
                 localized: "Apple TV can't play this video's format.",
                 comment: "Can't Play This Video: the video's container or codec is one Apple TV cannot decode")
+        case .liveDash:
+            String(
+                localized: "Apple TV can't play this live stream's format.",
+                comment:
+                    "Can't Play This Video, and a toast: a live stream in a format (DASH) the browser can convert only for a whole film, not live"
+            )
+        case .severalParts:
+            String(
+                localized: "This video comes in several parts, which the player can't join.",
+                comment:
+                    "Can't Play This Video, and a toast: a DASH video made of several periods (often a film with ads between its parts), of which the player could take only one"
+            )
         case .network:
             String(
                 localized: "The network or the video's server stopped answering.",

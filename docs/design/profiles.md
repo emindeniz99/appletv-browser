@@ -527,7 +527,10 @@ one, and for the profile's own only while the owner has none; the phone
 asks for the same PIN, and the setting's footer names whose. A child's
 profile is fenced by the owner's PIN, with or without a PIN of its own,
 so a child who knows their own PIN cannot change the list. Guest is
-outside the fence.
+outside the fence, and so are a new profile (Add Profile asks for no PIN),
+another profile without a PIN and Play Stream Address from a paired phone.
+The setting stays on the Apple TV it was made on: neither iCloud nor a
+backup carries it ([`privacy.md`](../privacy.md#allowed-websites)).
 
 ## Guest
 

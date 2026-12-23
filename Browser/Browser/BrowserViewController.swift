@@ -361,6 +361,8 @@ final class BrowserViewController: UIViewController {
     private let findRing = LinkRingView()
     private weak var findTab: BrowserTab?
     private var findPlacement: FindBarPlacement?
+    /// The words the find bar's matches were found with, nil without a match.
+    private var findWords: String?
     private var linkFocus: (tab: BrowserTab, url: URL?, candidate: BrowserTab.LinkCandidate)?
     private var linkFocusSerial = 0
     /// Text in Pictures (`VisionText`): the last reading of the page's drawn labels, in memory
@@ -3884,8 +3886,9 @@ final class BrowserViewController: UIViewController {
                 showUpdateNoticeIfDue()
             }
         }
-        // A site is the tab and its host: another tab shown is a change too.
-        if let url = tab.url, !tab.isStartPage {
+        // A site is the tab and its host: another tab shown is a change too, and so is a page with no
+        // site in place of one.
+        if let url = tab.address.shown, !tab.isStartPage {
             let site = "\(tab.id)|\(url.host ?? url.absoluteString)"
             if site != pillSite {
                 pillSite = site
@@ -4105,7 +4108,8 @@ final class BrowserViewController: UIViewController {
     }
 
     /// What the page offers in the address field's slot, asked each time the toolbar comes up: the
-    /// field being typed into (Send Enter), else a video (Play Video) (`MenuContext.pick`).
+    /// field being typed into (Send Enter), else a part Skip Sponsored Segments just skipped (Undo
+    /// Skip), else a video (Play Video) (`MenuContext.pick`).
     private func refreshOffer() {
         guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else {
             if toolbarModel.context.offer != nil { toolbarModel.context.offer = nil }
@@ -4116,7 +4120,9 @@ final class BrowserViewController: UIViewController {
             let field = await tab.evaluatePointer(ActiveField.offer, fallback: .page).flatMap(OfferField.init)
             let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
             guard let self, tab === self.currentTab else { return }
-            let offer = MenuContext.pick(field: field, hasVideo: hasVideo, isMediaPlaying: tab.isPlayingMedia)
+            let offer = MenuContext.pick(
+                field: field, hasVideo: hasVideo, isMediaPlaying: tab.isPlayingMedia,
+                canUndoSkip: tab.sponsorSkips.offersUndo)
             if offer != self.toolbarModel.context.offer { self.toolbarModel.context.offer = offer }
         }
     }
@@ -4145,6 +4151,9 @@ final class BrowserViewController: UIViewController {
             switch toolbarModel.context.offer {
             case .playVideo?: run(.playVideo)
             case .sendEnter?: run(.sendEnter)
+            case .undoSkip?:
+                tab.sponsorSkips.undo()
+                pageChosen()
             case nil: break
             }
         case .reload: run(tab.isLoading ? .stop : .reload)
@@ -4303,6 +4312,7 @@ final class BrowserViewController: UIViewController {
     /// A new offer adds itself to `offers` here and draws its row in the switch below.
     private func pageOfferRows(for tab: BrowserTab) -> [PageOfferRow] {
         var offers = pageScanOffers
+        if tab.sponsorSkips.offersUndo { offers.append(.undoSkip) }
         if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
         if tab.failure?.siteToAllow != nil { offers.append(.allowBlockedSite) }
         if StreamChooser.offers(tab.streams) { offers.append(.chooseStream) }
@@ -4310,6 +4320,14 @@ final class BrowserViewController: UIViewController {
         if pageScanFeed != nil, !(tab.isReaderActive && tab.readerShowsFeed) { offers.append(.showFeed) }
         return PageOffer.ordered(offers).map { offer in
             switch offer {
+            case .undoSkip:
+                return PageOfferRow(
+                    offer: offer,
+                    title: String(
+                        localized: "Undo Skip",
+                        comment:
+                            "Native player: the button after a SponsorBlock skip; choosing it plays the part skipped"),
+                    subtitle: String(localized: "Skip Sponsored Segments"), symbol: "arrow.uturn.backward")
             case .pageControl(let kind):
                 let title =
                     switch kind {
@@ -4364,8 +4382,10 @@ final class BrowserViewController: UIViewController {
         let video = await tab.pickVideo(at: nil)
         switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
         case .video(let url): return InfuseLink.play(video: url, position: video?.time)
-        case .stream(let stream): return InfuseLink.play(video: stream.url, position: video?.time)
-        case .inPage, .unavailable: return nil
+        // Whether Infuse opens a DASH manifest is not known, so none is offered.
+        case .stream(let stream) where stream.kind != .dash:
+            return InfuseLink.play(video: stream.url, position: video?.time)
+        case .stream, .inPage, .unavailable: return nil
         }
     }
 
@@ -4392,6 +4412,8 @@ final class BrowserViewController: UIViewController {
     /// A row the page offers was pressed.
     private func runOffer(_ offer: PageOffer, in tab: BrowserTab) {
         switch offer {
+        case .undoSkip:
+            tab.sponsorSkips.undo()
         case .pageControl(let kind):
             Task {
                 guard let control = await tab.pageControls().first(where: { $0.kind == kind }) else {
@@ -5154,7 +5176,8 @@ final class BrowserViewController: UIViewController {
         findRing.hide()
         guard let tab else { return 0 }
         let count = Int(await tab.evaluateClientWorld(PageScripts.find(query)) ?? "") ?? 0
-        tab.webView?.markFindMatches(count > 0 ? query : nil)
+        findWords = count > 0 ? query : nil
+        tab.webView?.markFindMatches(findWords)
         return count
     }
 
@@ -5164,8 +5187,27 @@ final class BrowserViewController: UIViewController {
     private func stepFind(_ delta: Int, in tab: BrowserTab?) async -> String {
         guard let tab, let match = PageFind.Match(json: await tab.evaluateClientWorld(PageScripts.findStep(delta)))
         else { return "0/0" }
+        if match.openedRows, findTab === tab {
+            await waitForPage(toHold: match, in: tab)
+            guard findTab === tab else { return match.position }
+            tab.webView?.markFindMatches(findWords)
+        }
         showFindMatch(match, in: tab, scrolls: true)
         return match.position
+    }
+
+    /// Waits, at most 2 s, until the scroll view is as tall as the page has become. The rows a step
+    /// opens are drawn in the page's process, and the scroll view learns of the new height with
+    /// WebKit's next frame; before that a scroll to the match stops at the old end of the page.
+    private func waitForPage(toHold match: PageFind.Match, in tab: BrowserTab) async {
+        guard let rect = match.pageRect else { return }
+        for _ in 0..<40 {
+            guard let webView = tab.webView else { return }
+            let scrollView = webView.scrollView
+            let bottom = scrollView.convert(screenRect(forPage: rect, in: webView), from: view).maxY
+            if bottom <= scrollView.contentSize.height + 1 { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// Puts the ring on `match`. `scrolls`: a step, which also scrolls the page to it and moves the
@@ -5176,7 +5218,8 @@ final class BrowserViewController: UIViewController {
             return
         }
         let screen = screenRect(forPage: rect, in: webView)
-        let safe = LinkNavigation.safeArea(in: view.bounds)
+        let safe = PageFind.area(
+            in: LinkNavigation.safeArea(in: view.bounds), barTop: findPlacement?.bottomBarTop)
         let delta = scrolls ? LinkNavigation.revealDelta(rect: screen, safe: safe) : .zero
         let applied = delta == .zero ? .zero : scrollPageView(by: delta, animated: true)
         let ring = screen.offsetBy(dx: -applied.x, dy: -applied.y)
@@ -5212,6 +5255,7 @@ final class BrowserViewController: UIViewController {
     private func endFind(in tab: BrowserTab?) {
         findTab = nil
         findPlacement = nil
+        findWords = nil
         findRing.hide()
         guard let tab else { return }
         tab.webView?.markFindMatches(nil)
@@ -5477,8 +5521,9 @@ final class BrowserViewController: UIViewController {
         // for (`PlaybackLoader`) and finds out itself whether the address holds a playlist, before
         // the player is made: AVFoundation must be told so before it asks (`PlaybackLoader.prepare`).
         // Off, AVFoundation loads them, and a playlist behind an address that does not say so
-        // needs its type given (`PlaylistSniff`).
-        let checksStreams = settings.checkVideoStreams
+        // needs its type given (`PlaylistSniff`). A DASH film always goes through the loader:
+        // AVFoundation cannot read its manifest, and the loader turns it into HLS (`DashStream`).
+        let checksStreams = settings.checkVideoStreams || PlaylistSniff.isDASH(url)
         // AVPlayer would carry the Referer through a redirect to another host (`MediaRedirects`):
         // without the loader, that host's address is played instead, without it. The loader
         // follows every hop itself with the same rule and keeps the page's address, so a counted
@@ -5503,6 +5548,13 @@ final class BrowserViewController: UIViewController {
                 rules: PlaybackRequestRules(
                     headers: headers, cookies: cookies, userAgent: userAgent,
                     logsAddresses: TestMode.mediaAddressLog)) : nil
+        // A DASH manifest the browser cannot convert: the video stays with the site, and the
+        // viewer reads why instead of meeting a player with nothing to show.
+        if let loader, let reason = loader.refusedDash {
+            loader.close()
+            toast.show(reason.text)
+            return
+        }
         // AVFoundation sends the asset's headers with the segments it fetches itself: when the
         // address answered from another host, they take the redirect rule there, as the hop did.
         if let answered = loader?.rootAddress, !RedirectRule.staysOnHost(from: url, to: answered) {
@@ -6490,7 +6542,7 @@ extension BrowserViewController: BrowserTabDelegate {
             return
         }
         guard await tab.seekScreenVideo(to: target, in: found.frame), tab === currentTab else { return }
-        Diagnostics.log(.video, "Skip \(Int(seconds)) s in full screen")
+        Diagnostics.log(.video, "Skip \(Int(saturating: seconds)) s in full screen")
         showMediaPosition(target, in: found.state)
     }
 
@@ -6499,6 +6551,22 @@ extension BrowserViewController: BrowserTabDelegate {
     func tab(_ tab: BrowserTab, remoteSought time: Double, in state: MediaSeek.State) {
         guard tab === currentTab else { return }
         showMediaPosition(time, in: state)
+    }
+
+    /// Skip Sponsored Segments skipped a part in the page's player: a toast names it and says where
+    /// Undo Skip is. The toast takes no focus and no press, which over a page may be meant for the
+    /// page; the toolbar's offer slot and the page menu hold the button.
+    func tab(_ tab: BrowserTab, skippedInPage segment: SponsorSegment) {
+        guard tab === currentTab else { return }
+        let skipped = String(
+            localized: "Skipped: \(segment.category.localizedName)",
+            comment: "Native player: what a SponsorBlock skip left out, shown beside Undo Skip")
+        let undo = String(
+            localized: "Undo Skip is in the toolbar",
+            comment: "The second line of the toast after a SponsorBlock skip in a web page's own video player")
+        toast.show(skipped + "\n" + undo, for: MotionToken.hintVisible.value)
+        // A raised toolbar offers it at once, but never under the finger that is on Play Video.
+        if toolbar.state.isExpanded, toolbarModel.focused != .pageOffer { refreshOffer() }
     }
 
     /// "0:52 / 3:00", or for a live stream how far behind live, or "Live".

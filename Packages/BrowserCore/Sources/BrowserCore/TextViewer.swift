@@ -35,9 +35,10 @@ public enum TextViewer {
 
     /// Decides for a page's answer. A subframe is never touched: the viewer would rewrite a
     /// document another page embeds. An HTML page, whatever its text looks like, is not either:
-    /// only the answer's declared type counts, never the bytes.
-    public static func kind(mimeType: String?, url: URL?, isMainFrame: Bool) -> Kind? {
-        guard isMainFrame else { return nil }
+    /// only the answer's declared type counts, never the bytes. `isOn` is Settings > Reading >
+    /// Format JSON and Text: off, every answer stays as WebKit drew it.
+    public static func kind(mimeType: String?, url: URL?, isMainFrame: Bool, isOn: Bool) -> Kind? {
+        guard isOn, isMainFrame else { return nil }
         let type = PDFResponse.normalized(mimeType)
         if jsonTypes.contains(type) || type.hasSuffix("+json") { return .json }
         guard type == "text/plain" else { return nil }
@@ -51,14 +52,19 @@ public enum TextViewer {
         public var pretty: String
         public var raw: String
         public var more: String
+        public var collapse: String
         public var tooLarge: String
         public var notJSON: String
 
-        public init(tree: String, pretty: String, raw: String, more: String, tooLarge: String, notJSON: String) {
+        public init(
+            tree: String, pretty: String, raw: String, more: String, collapse: String, tooLarge: String,
+            notJSON: String
+        ) {
             self.tree = tree
             self.pretty = pretty
             self.raw = raw
             self.more = more
+            self.collapse = collapse
             self.tooLarge = tooLarge
             self.notJSON = notJSON
         }

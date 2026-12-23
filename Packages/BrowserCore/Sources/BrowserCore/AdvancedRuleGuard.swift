@@ -166,10 +166,11 @@ public enum AdvancedRuleGuard {
             let state = [report.scrollLocked ? "scroll-locked" : nil, report.blurred ? "blurred" : nil]
                 .compactMap { $0 }.joined(separator: " and ")
             for (key, cover) in report.hiddenCover.sorted(by: { $0.key < $1.key }) where cover >= coveredViewportShare {
+                let percent = Int(saturating: (cover * 100).rounded())
                 result.append(
                     Verdict(
                         key: key, kind: .coveredScreen,
-                        reason: "a hiding rule took out an element over \(Int((cover * 100).rounded()))% of the "
+                        reason: "a hiding rule took out an element over \(percent)% of the "
                             + "screen and left the page \(state)"))
             }
         }

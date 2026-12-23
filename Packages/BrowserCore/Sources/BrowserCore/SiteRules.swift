@@ -51,12 +51,21 @@ public enum ThirdPartyRules {
         "websocket", "other",
     ]
 
-    /// Address endings of media and stream files that the video sites preset lets through from
-    /// any host. WebKit's regular expressions have no alternation, so each is a rule.
+    /// What ends a host in an address: its port, if it has one, and the path's slash, which WebKit
+    /// always writes. Not a bare `[/:]`: WebKit matches the address with its user name and
+    /// password, and in `http://allowed.example:x@tracker.example/` the first colon belongs to a
+    /// user name (docs/bugs/2026-12-22-third-party-block-passed-by-address-with-password.md).
+    public static let hostEnd = "(:[0-9]+)?/"
+
+    /// Media and stream files that the video sites preset lets through from any host, by their
+    /// ending in the address's path. Never the host or the query: a tracker that is told the
+    /// film's address (`/hit?u=…/film.mp4`) is not a stream. The ending may stand inside the path
+    /// (`/film.mp4/init-1`), as packagers write it. WebKit's regular expressions have no
+    /// alternation, so each is a rule.
     public static let videoFilePatterns = [
         "\\.m3u8", "\\.mpd", "\\.m4s", "\\.ts$", "\\.ts\\?", "\\.mp4", "\\.m4v", "\\.m4a", "\\.webm", "\\.vtt",
         "\\.aac",
-    ]
+    ].map { "^[a-z]+://[^/]+/[^?#]*" + $0 }
 
     /// The list for `policy`: block every third-party load, then let through each allowed host
     /// (its own requests and everything a frame of it loads), then, for video sites, media
@@ -92,7 +101,7 @@ public enum ThirdPartyRules {
 
     /// A regular expression for addresses on `host` or a subdomain of it, any scheme and port.
     public static func hostPattern(_ host: String) -> String {
-        "^[a-z]+://([^/:]+\\.)?" + host.replacingOccurrences(of: ".", with: "\\.") + "[:/]"
+        "^[a-z]+://([^/:]+\\.)?" + host.replacingOccurrences(of: ".", with: "\\.") + hostEnd
     }
 
     /// A host the user typed or the browser found ("https://cdn.example.net/x", "WWW.Example.com"),

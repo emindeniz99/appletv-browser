@@ -12,9 +12,14 @@
 import Foundation
 
 public enum VideoReason: String, Sendable, Equatable, CaseIterable {
-    // The player opened and failed (Can't Play This Video).
+    // The player opened and failed (Can't Play This Video), or the browser read the stream and
+    // did not open it.
     /// A container or codec Apple TV cannot decode.
     case format
+    /// A live stream in DASH, which the browser turns into HLS only for a whole film.
+    case liveDash
+    /// A DASH film in several parts (periods), of which the player could take only one.
+    case severalParts
     /// The connection dropped and did not come back while the player waited.
     case network
 

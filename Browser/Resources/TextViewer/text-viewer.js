@@ -4,11 +4,13 @@
 // page's JavaScript, and adds no name to the page's world. WebKit has drawn the answer as one
 // `<pre>`; the viewer keeps that element as the Raw view and adds the rest beside it:
 //
-// - JSON: Tree, Pretty and Raw buttons over a tree whose top level is open and whose objects and
-//   arrays are folded `<details>`. Smart focus reaches each row; Select on a folded row opens it.
-//   A row's children are drawn the first time it opens, 100 at a time, so a large answer draws
-//   only what is open. Past `config.maximum` characters, or when it does not parse, the answer
-//   stays text with a note.
+// - JSON: Tree, Pretty, Raw and Collapse All buttons over a tree whose top level is open and whose
+//   objects and arrays are folded `<details>`; an answer of at most 100 rows opens fully. Smart
+//   focus reaches each row; Select on a folded row opens it. A row's children are drawn the first
+//   time it opens, 100 at a time, so a large answer draws only what is open. Past
+//   `config.maximum` characters, or when it does not parse, the answer stays text with a note.
+// - Find on Page in Tree (`window.__wbTextViewerFind`, for `PageScripts.find`): the parsed answer is
+//   searched, not the drawn rows, and a step draws and opens the way to its match.
 // - Plain text: the `<pre>` wraps at a readable size, in monospace when it reads as code or a log
 //   and in the system font when it reads as prose.
 //
@@ -19,6 +21,21 @@ var wbTextViewer = (function () {
 
   /** How many of an object's or array's children one row draws at a time. */
   var CHUNK = 100;
+
+  /** An answer of at most this many rows opens fully: about four TV screens at the default zoom,
+   * and one chunk, so no Show More appears in it. Firefox goes by size, 100 KB of text, which is
+   * thousands of rows: fine to scroll with a wheel, a long walk with a remote. */
+  var OPEN_ROWS = 100;
+
+  /** Levels an answer opened fully opens, as in Firefox; each is indented under the last. */
+  var OPEN_LEVELS = 7;
+
+  /** Find looks this many levels deep. WebKit lays nested boxes out recursively, so opening the
+   * way to a match under thousands of brackets could end the page's process; Raw has it all. */
+  var FIND_LEVELS = 200;
+
+  /** How many siblings Find asks about at once (`lookAt`). */
+  var FIND_RUN = 1000;
 
   /** An integer JSON.parse would round (past 2^53): kept as its source text. */
   function Exact(source) {
@@ -66,6 +83,144 @@ var wbTextViewer = (function () {
     var items = [];
     for (var i = from; i < end; i++) items.push(keys ? [keys[i], value[keys[i]]] : [String(i), value[i]]);
     return { items: items, next: end < total ? end : -1, total: total };
+  }
+
+  /** The texts a row shows, the key's first, null for a row without one. Drawing and Find both use
+   * them, so what Find finds is what the row says. */
+  function rowTexts(key, value) {
+    return [key === null ? null : key + ': ', isContainer(value) ? summary(value) : leaf(value).text];
+  }
+
+  /** Whether the whole tree under `value` is at most `most` rows. Without recursion, as in `find`:
+   * a short answer can still be thousands of brackets deep. */
+  function hasAtMostRows(value, most) {
+    var waiting = [value];
+    var rows = 0;
+    while (waiting.length) {
+      var next = waiting.pop();
+      if (!isContainer(next)) continue;
+      rows += size(next);
+      if (rows > most) return false;
+      Object.keys(next).forEach(function (key) {
+        waiting.push(next[key]);
+      });
+    }
+    return true;
+  }
+
+  /** Whether `value` nests deeper than `FIND_LEVELS`. */
+  function isDeep(value) {
+    var level = [value];
+    for (var depth = 0; level.length; depth++) {
+      if (depth > FIND_LEVELS) return true;
+      var next = [];
+      level.forEach(function (tree) {
+        (Array.isArray(tree) ? tree : Object.values(tree)).forEach(function (child) {
+          if (isContainer(child)) next.push(child);
+        });
+      });
+      level = next;
+    }
+    return false;
+  }
+
+  /** Which rows of a run of siblings `find` has to look at for `query` (in lower case): `ALL`,
+   * `PLACES` (only an array's places can say it) or `NONE`. It asks the JSON text of the run in
+   * one native search: the Apple TV's web content has no JIT, so a walk over a large answer's rows
+   * takes many seconds. Never a no for a row that says it. */
+  var NONE = 0;
+  var PLACES = 1;
+  var ALL = 2;
+  function lookAt(query) {
+    // A value reads as in the JSON. A key reads unescaped, with ": " after it in place of a quote.
+    var inJSON = function (text) {
+      return JSON.stringify(text).slice(1, -1).toLowerCase();
+    };
+    var needles = [query, inJSON(query)];
+    if (/: ?$/.test(query)) needles.push(inJSON(query.replace(/: ?$/, '')) + '"');
+    // Places and a folded row's count are not in the JSON. A number that holds the query's digits
+    // is no smaller than they are; a count is no larger than the text is long.
+    var number = /^[\d[\]{}]*:? ?$/.test(query) ? Number(query.replace(/\D/g, '')) : Infinity;
+    var inPlaces = /^\d*:? ?$/.test(query);
+    return function (keys, values, from) {
+      var text = JSON.stringify(values).toLowerCase();
+      var folds = text.indexOf('{') >= 0 || text.indexOf('[', 1) >= 0;
+      if (keys) text += JSON.stringify(keys).toLowerCase();
+      if (folds && text.length >= number) return ALL;
+      for (var i = 0; i < needles.length; i++) if (text.indexOf(needles[i]) >= 0) return ALL;
+      if (keys) return query === ' ' ? ALL : NONE;
+      return inPlaces && from + values.length > number ? PLACES : NONE;
+    };
+  }
+
+  /** The first `most` places the tree's rows say `query`, whatever its case, in the tree's order:
+   * `{ path, part, at }`, `path` the place of each row among its siblings from the top level down,
+   * `part` 0 in the key and 1 in the value, `at` the offset in that text (`rowTexts`).
+   * `deep` is `isDeep(value)`: then every row is looked at, since JSON.stringify takes a minute
+   * over brackets nested 100,000 deep. */
+  function find(value, query, most, deep) {
+    var found = [];
+    query = query.toLowerCase();
+    if (!query) return found;
+    var rowsFor = lookAt(query);
+    var path = [];
+    function look(key, child) {
+      var texts = rowTexts(key, child);
+      for (var part = 0; part < 2; part++) {
+        if (texts[part] === null) continue;
+        var text = texts[part].toLowerCase();
+        for (var at = text.indexOf(query); at >= 0; at = text.indexOf(query, at + query.length)) {
+          found.push({ path: path.slice(), part: part, at: at });
+          if (found.length >= most) return false;
+        }
+      }
+      return true;
+    }
+    var levels = [];
+    function enter(tree) {
+      var isArray = Array.isArray(tree);
+      levels.push({ keys: isArray ? null : Object.keys(tree), values: isArray ? tree : Object.values(tree), at: 0, end: 0, rows: ALL });
+    }
+    if (!isContainer(value)) {
+      look(null, value);
+      return found;
+    }
+    enter(value);
+    while (levels.length) {
+      var level = levels[levels.length - 1];
+      var place = level.at;
+      if (place >= level.values.length) {
+        levels.pop();
+        continue;
+      }
+      if (place === level.end) {
+        level.end = Math.min(level.values.length, place + FIND_RUN);
+        // Asking again at every level would read a deep answer many times over.
+        if (!deep && levels.length <= 8) {
+          level.rows = rowsFor(level.keys && level.keys.slice(place, level.end), level.values.slice(place, level.end), place);
+          if (level.rows === NONE) {
+            level.at = level.end;
+            continue;
+          }
+        }
+      }
+      level.at++;
+      if (level.rows === PLACES && (place + ': ').indexOf(query) < 0) continue;
+      path.length = levels.length - 1;
+      path.push(place);
+      var child = level.values[place];
+      if (!look(level.keys ? level.keys[place] : String(place), child)) return found;
+      if (level.rows === ALL && isContainer(child) && levels.length < FIND_LEVELS) enter(child);
+    }
+    return found;
+  }
+
+  /** The chunk of the undrawn rows `[from, to)` that holds `index`, and what stays undrawn on each
+   * side of it: `{ before, rows, after }`, each `[from, to]`, null for an empty side. */
+  function split(from, to, index) {
+    var start = from + Math.floor((index - from) / CHUNK) * CHUNK;
+    var end = Math.min(to, start + CHUNK);
+    return { before: start > from ? [from, start] : null, rows: [start, end], after: end < to ? [end, to] : null };
   }
 
   /** A leaf's text and its kind (for its colour): strings quoted as JSON writes them. */
@@ -131,48 +286,114 @@ var wbTextViewer = (function () {
     return made;
   }
 
-  function keyLabel(key) {
-    return element('span', 'jv-key', key + ': ');
+  // A branch is an object's or array's drawn children: `{ value, box, rows, gaps, node }`. `rows` holds
+  // each drawn child by its place, `{ parts, branch }` (the elements of `rowTexts`, and the
+  // child's own branch), `gaps` the runs not drawn yet, `{ from, to, button }`, each a Show More
+  // button in the run's place, and `node` its `<details>`, null for the top level.
+
+  function branch(value, node, box) {
+    return { value: value, node: node, box: box, rows: [], gaps: [{ from: 0, to: size(value), button: null }] };
   }
 
-  function row(key, value, labels) {
-    if (!isContainer(value)) {
-      var line = element('div', 'jv-leaf');
+  /** Draws one row into `box`, before `before`. */
+  function drawRow(box, before, key, value, labels) {
+    var texts = rowTexts(key, value);
+    var folds = isContainer(value);
+    var keyPart = key === null ? null : element('span', 'jv-key', texts[0]);
+    var valuePart = element('span', folds ? 'jv-sum' : 'jv-' + leaf(value).kind, texts[1]);
+    var line = element(folds ? 'summary' : 'div', folds ? '' : 'jv-leaf');
+    if (keyPart) line.appendChild(keyPart);
+    line.appendChild(valuePart);
+    var made = { parts: [keyPart, valuePart], branch: null };
+    if (!folds) {
       line.tabIndex = 0;
-      if (key !== null) line.appendChild(keyLabel(key));
-      var shown = leaf(value);
-      line.appendChild(element('span', 'jv-' + shown.kind, shown.text));
-      return line;
+      box.insertBefore(line, before);
+      return made;
     }
     var node = element('details', 'jv-node');
-    var head = element('summary');
-    if (key !== null) head.appendChild(keyLabel(key));
-    head.appendChild(element('span', 'jv-sum', summary(value)));
-    node.appendChild(head);
     var kids = element('div', 'jv-kids');
+    node.appendChild(line);
     node.appendChild(kids);
-    var drawn = false;
+    made.branch = branch(value, node, kids);
     node.addEventListener('toggle', function () {
-      if (!node.open || drawn) return;
-      drawn = true;
-      fill(kids, value, 0, labels);
+      if (node.open) drawFirst(made.branch, labels);
     });
-    return node;
+    box.insertBefore(node, before);
+    return made;
   }
 
-  function fill(box, value, from, labels) {
-    var part = entries(value, from, CHUNK);
-    part.items.forEach(function (item) {
-      box.appendChild(row(item[0], item[1], labels));
+  /** Draws the chunk that holds the child at `index`, unless it is drawn. Rows between it and the
+   * ones drawn before stay a Show More button, so a match far down a long list draws 100 rows and
+   * not the thousands above it. */
+  function draw(tree, index, labels) {
+    var place = tree.gaps.findIndex(function (gap) {
+      return index >= gap.from && index < gap.to;
     });
-    if (part.next < 0) return;
-    var more = element('button', 'jv-more', labels.more + ' (' + part.next + ' / ' + part.total + ')');
-    more.type = 'button';
-    more.addEventListener('click', function () {
-      more.remove();
-      fill(box, value, part.next, labels);
+    if (place < 0) return false;
+    var gap = tree.gaps[place];
+    var parts = split(gap.from, gap.to, index);
+    var after = gap.button ? gap.button.nextSibling : null;
+    if (gap.button) gap.button.remove();
+    var left = [];
+    function leave(run) {
+      if (!run) return;
+      var total = size(tree.value);
+      // At the end of the list, how many are drawn; between drawn rows, which ones are missing.
+      var which = run[1] === total ? String(run[0]) : run[0] + '\u2013' + (run[1] - 1);
+      var more = element('button', 'jv-more', labels.more + ' (' + which + ' / ' + total + ')');
+      more.type = 'button';
+      more.addEventListener('click', function () {
+        draw(tree, run[0], labels);
+      });
+      tree.box.insertBefore(more, after);
+      left.push({ from: run[0], to: run[1], button: more });
+    }
+    leave(parts.before);
+    entries(tree.value, parts.rows[0], parts.rows[1] - parts.rows[0]).items.forEach(function (item, i) {
+      tree.rows[parts.rows[0] + i] = drawRow(tree.box, after, item[0], item[1], labels);
     });
-    box.appendChild(more);
+    leave(parts.after);
+    tree.gaps.splice.apply(tree.gaps, [place, 1].concat(left));
+    return true;
+  }
+
+  function drawFirst(tree, labels) {
+    return draw(tree, 0, labels);
+  }
+
+  /** Opens every row under `tree`, `levels` deep. */
+  function openAll(tree, levels, labels) {
+    if (levels <= 0) return;
+    tree.rows.forEach(function (row) {
+      if (!row.branch) return;
+      drawFirst(row.branch, labels);
+      row.branch.node.open = true;
+      openAll(row.branch, levels - 1, labels);
+    });
+  }
+
+  /** Draws and opens the way to a match of `find`: `{ range, changed }`, the match's text and
+   * whether the tree drew or opened anything for it. */
+  function reveal(top, match, length, labels) {
+    var tree = top;
+    var row = null;
+    var changed = false;
+    match.path.forEach(function (index) {
+      if (row) tree = row.branch;
+      if (drawFirst(tree, labels)) changed = true;
+      if (draw(tree, index, labels)) changed = true;
+      if (tree.node && !tree.node.open) {
+        tree.node.open = true;
+        changed = true;
+      }
+      row = tree.rows[index];
+    });
+    var text = (row || top.rows[0]).parts[match.part].firstChild;
+    var range = document.createRange();
+    // Lower case can be longer than the text it came from (a dotted capital I).
+    range.setStart(text, Math.min(match.at, text.length));
+    range.setEnd(text, Math.min(match.at + length, text.length));
+    return { range: range, changed: changed };
   }
 
   /** The text document WebKit made of the answer: a body holding one `<pre>`, else null. */
@@ -219,6 +440,8 @@ var wbTextViewer = (function () {
 
     var bar = element('div', 'jv-bar');
     var tree = element('div', 'jv-tree');
+    var top = branch(parsed.value, null, tree);
+    var collapse = null;
     var formatted = element('pre', 'jv-pretty');
     var views = { tree: tree, pretty: formatted, raw: pre };
     var buttons = {};
@@ -228,6 +451,7 @@ var wbTextViewer = (function () {
         views[name].hidden = name !== mode;
         buttons[name].setAttribute('aria-pressed', String(name === mode));
       });
+      if (collapse) collapse.hidden = mode !== 'tree';
       root.setAttribute('data-jv-mode', mode);
     }
     ['tree', 'pretty', 'raw'].forEach(function (mode) {
@@ -243,20 +467,53 @@ var wbTextViewer = (function () {
     document.body.insertBefore(bar, pre);
     document.body.insertBefore(tree, pre);
     document.body.insertBefore(formatted, pre);
-    if (isContainer(parsed.value)) fill(tree, parsed.value, 0, labels);
-    else tree.appendChild(row(null, parsed.value, labels));
+    if (isContainer(parsed.value)) {
+      drawFirst(top, labels);
+      if (hasAtMostRows(parsed.value, OPEN_ROWS)) openAll(top, OPEN_LEVELS, labels);
+      if (Object.keys(parsed.value).some(function (key) { return isContainer(parsed.value[key]); })) {
+        collapse = element('button', 'jv-collapse', labels.collapse);
+        collapse.type = 'button';
+        collapse.addEventListener('click', function () {
+          tree.querySelectorAll('details[open]').forEach(function (node) {
+            node.open = false;
+          });
+        });
+        bar.appendChild(collapse);
+      }
+    } else top.rows[0] = drawRow(tree, null, null, parsed.value, labels);
+    // Find on Page's scripts run in this same world (`PageScripts.find`). Null outside Tree: Pretty
+    // and Raw hold the whole answer as text on the page.
+    var deep = null;
+    window.__wbTextViewerFind = function (query, most) {
+      if (tree.hidden) return null;
+      if (deep === null) deep = isContainer(parsed.value) && isDeep(parsed.value);
+      var matches = find(parsed.value, query, most, deep);
+      return {
+        count: matches.length,
+        reveal: function (index) {
+          return reveal(top, matches[index], query.length, labels);
+        },
+      };
+    };
     show('tree');
     return 'tree';
   }
 
   start.model = {
     CHUNK: CHUNK,
+    OPEN_ROWS: OPEN_ROWS,
+    OPEN_LEVELS: OPEN_LEVELS,
+    FIND_LEVELS: FIND_LEVELS,
     Exact: Exact,
     parseJSON: parseJSON,
     isContainer: isContainer,
     summary: summary,
     entries: entries,
     leaf: leaf,
+    hasAtMostRows: hasAtMostRows,
+    find: find,
+    isDeep: isDeep,
+    split: split,
     pretty: pretty,
     looksLikeCode: looksLikeCode,
   };

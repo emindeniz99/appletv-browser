@@ -3,11 +3,14 @@
    refuse. Sizes are CSS pixels, so the page zoom scales them as it scales any page. */
 
 html.jv-on { color-scheme: light dark; }
+/* Find opens rows above what is on screen and scrolls to one of them itself. WebKit's scroll
+   anchoring would move the page once more by the rows' height. */
+html.jv-on, html.jv-on body { overflow-anchor: none; }
 html.jv-on body { margin: 0; padding: 16px 32px 48px; }
 html.jv-on [hidden] { display: none !important; }
 
 html.jv-on .jv-bar { display: flex; gap: 8px; margin-bottom: 12px; }
-html.jv-on .jv-mode, html.jv-on .jv-more {
+html.jv-on .jv-mode, html.jv-on .jv-collapse, html.jv-on .jv-more {
   font: 15px -apple-system, system-ui, sans-serif; padding: 6px 14px; border-radius: 8px;
   border: 1px solid #8884; background: #8881; color: inherit; -webkit-appearance: none; appearance: none;
 }

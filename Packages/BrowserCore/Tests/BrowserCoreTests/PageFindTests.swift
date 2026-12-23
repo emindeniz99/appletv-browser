@@ -34,6 +34,13 @@ struct PageFindTests {
         #expect(flat.pageRect == nil)
     }
 
+    @Test func aMatchTheJSONViewerOpenedRowsForSaysSo() throws {
+        // WebKit marked the rows drawn when the search began; the browser marks them again only
+        // when a step drew more, so an ordinary step does not redraw the overlay.
+        #expect(try #require(PageFind.Match(json: #"{"i":1,"n":2,"o":1}"#)).openedRows)
+        #expect(try !#require(PageFind.Match(json: #"{"i":1,"n":2}"#)).openedRows)
+    }
+
     @Test func noSearchOrNoMatchIsNoMatch() {
         // '' is what the scripts answer with no search or nothing found; the bar then says 0/0.
         for json in ["", "null", "{}", #"{"i":0,"n":0}"#, #"{"i":4,"n":3}"#, #"{"i":"1","n":"2"}"#, "not json"] {
@@ -52,6 +59,20 @@ struct PageFindTests {
         #expect(PageFind.overlayOptions & 32 != 0)
         #expect(PageFind.overlayOptions & 128 == 0)
         #expect(PageFind.overlayOptions == 33)
+    }
+
+    @Test func aMatchFromBelowStopsAboveTheBar() {
+        // The bar's top edge is at 835 of 1080, above the middle band's end at 864: a match the
+        // scroll brought just inside the band was half behind the bar.
+        let safe = CGRect(x: 115, y: 216, width: 1690, height: 648)
+        let area = PageFind.area(in: safe, barTop: 835)
+        #expect(area == CGRect(x: 115, y: 216, width: 1690, height: 595))
+        let below = CGRect(x: 300, y: 1500, width: 140, height: 34)
+        let delta = LinkNavigation.revealDelta(rect: below, safe: area)
+        #expect(below.offsetBy(dx: 0, dy: -delta.y).maxY < 835)
+        // Before the bar was laid out, or one below the band, the band stays as it is.
+        #expect(PageFind.area(in: safe, barTop: nil) == safe)
+        #expect(PageFind.area(in: safe, barTop: 1000) == safe)
     }
 
     @Test func theBarGoesUpOnlyForAMatchItWouldCover() {

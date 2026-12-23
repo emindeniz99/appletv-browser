@@ -297,15 +297,23 @@ see [Install with an AI agent](#install-with-an-ai-agent).
 
 ```bash
 xcodebuild -project Browser.xcodeproj -scheme Browser -configuration Release \
-  -destination 'id=<apple-tv-udid>' -allowProvisioningUpdates build
+  -destination 'id=<apple-tv-udid>' \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
 xcrun devicectl device install app --device <apple-tv-udid> <path/to/Browser.app>
 ```
 
 `xcrun devicectl list devices` prints the UDID. The first build with
 `-allowProvisioningUpdates` registers your App IDs (and, with a paid
-membership, the App Group and iCloud) with your team. The project uses
-synchronized folders for `Browser/`, `TopShelf/` and `BrowserUITests/`, so
-a file added to one of them is in the build without editing the project.
+membership, the App Group and iCloud) with your team.
+`-allowProvisioningDeviceRegistration` registers the Apple TV named in
+`-destination`; without it, the profile lacks a TV your team has never had,
+such as a new account's first one. In the Xcode app nothing more is needed:
+Xcode registers the TV you choose
+([Apple](https://help.apple.com/xcode/mac/current/en.lproj/dev60b6fbbc7.html)).
+
+The project uses synchronized folders for `Browser/`, `TopShelf/` and
+`BrowserUITests/`, so a file added to one of them is in the build without
+editing the project.
 
 The scripts and `mise run` tasks take their locks (one build at a time, a
 limit on test runs) through `scripts/lock.sh`, which uses devlock, a lock

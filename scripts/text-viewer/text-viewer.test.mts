@@ -1,15 +1,30 @@
 // The JSON and text viewer's model (Browser/Resources/TextViewer/text-viewer.js, docs/engine.md,
 // JSON and text): a large answer must open with only its top level drawn and grow 100 rows at a
 // time, Pretty must write the value back without losing an ID's digits, and plain text must keep
-// monospace for code and logs and lose it for prose. Run with `mise run test:scripts`.
+// monospace for code and logs and lose it for prose. A small answer opens fully, Collapse All folds
+// it, and Find on Page finds what folded and undrawn rows say: those run the whole viewer on a
+// stand-in document. Run with `mise run test:scripts`.
 
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+interface Match {
+  path: number[];
+  part: number;
+  at: number;
+}
+
 interface Model {
   CHUNK: number;
+  OPEN_ROWS: number;
+  OPEN_LEVELS: number;
+  FIND_LEVELS: number;
+  hasAtMostRows(value: unknown, most: number): boolean;
+  find(value: unknown, query: string, most: number, deep?: boolean): Match[];
+  isDeep(value: unknown): boolean;
+  split(from: number, to: number, index: number): { before: number[] | null; rows: number[]; after: number[] | null };
   Exact: new (source: string) => { source: string };
   parseJSON(text: string): { ok: boolean; value?: unknown; error?: string };
   isContainer(value: unknown): boolean;
@@ -129,5 +144,299 @@ describe('plain text', () => {
 
   test('an empty answer is not code', () => {
     expect(model.looksLikeCode('', '/empty')).toBe(false);
+  });
+});
+
+describe('Find in the tree', () => {
+  const answer = {
+    meta: { source: 'Test Server', pages: 2 },
+    items: [{ name: 'Lamp' }, { name: 'Desk', maker: { city: 'Lampang' } }],
+    'odd "key"': null,
+  };
+
+  /** What the match's row says at the match, followed down the path as the viewer follows it. */
+  const said = (value: unknown, match: Match, length: number) => {
+    let key: string | null = null;
+    let child = value;
+    for (const place of match.path) [key, child] = model.entries(child, place, 1).items[0]!;
+    const text = match.part === 0 ? `${key}: ` : model.isContainer(child) ? model.summary(child) : model.leaf(child).text;
+    return text.slice(match.at, match.at + length);
+  };
+
+  test('finds keys and values in folded rows, in the order the tree shows them, whatever their case', () => {
+    const found = model.find(answer, 'LAMP', 500);
+    expect(found).toEqual([
+      { path: [1, 0, 0], part: 1, at: 1 },
+      { path: [1, 1, 1, 0], part: 1, at: 1 },
+    ]);
+    expect(model.find(answer, 'name', 500).map((match) => match.path)).toEqual([[1, 0, 0], [1, 1, 0]]);
+  });
+
+  test('says yes to everything a row says: a quote in a key, the colon after it, a count, a place in a list', () => {
+    for (const query of ['odd "key', 'maker: ', '[2]', '{1}', '1: ', 'null', '"desk"']) {
+      const found = model.find(answer, query, 500);
+      expect(found.length, query).toBeGreaterThan(0);
+      for (const match of found) expect(said(answer, match, query.length).toLowerCase()).toBe(query);
+    }
+  });
+
+  test('the search of whole parts by their JSON text never skips a match a look at every row finds', () => {
+    const large = {
+      rows: Array.from({ length: 1200 }, (_, i) => ({ id: i, 'a/b\\c': `line\n${i}`, t: [i % 3 === 0, -i / 8] })),
+      Ünit: 'ΟΔΟΣ',
+      numbers: Array.from({ length: 3500 }, (_, i) => (i === 3400 ? 987654 : i % 10)),
+      wide: Object.fromEntries(Array.from({ length: 2500 }, (_, i) => [`the "k${i}"`, null])),
+      'http://x.example/': { 'tab\there': 'say "hi"' },
+    };
+    const queries = [
+      ...['119', '1199', '1200', '3499', '3499: ', '99:', '987654', '-0.125', '[2]', '[2', '{3}', '500}', '[3500]', '3500'],
+      ...['a/b\\c', 'b\\c: ', 'c:', '\\n77', 'οδος', 'ünit', 'e', 't:', 'zz', 'true', 'null', ' ', ':', ': ', '"', '\\'],
+      ...['the "k2400"', '"k2400":', 'k2400"', 'http://x', 'http://x.example/: ', 'say \\"hi', '"zz', 'zz:', '{'],
+    ];
+    for (const query of queries) {
+      expect(model.find(large, query, 1e6), query).toEqual(model.find(large, query, 1e6, true));
+    }
+    // The space after a key is in no JSON text, whatever else the answer holds.
+    expect(model.find({ a: 1 }, ' ', 500).length).toBe(1);
+    // Queries of each kind that do find something, or the comparison would hold for nothing.
+    for (const query of ['3499: ', '987654', '[3500]', 'b\\c: ', '"k2400":', 'http://x.example/: ', 'say \\"hi']) {
+      expect(model.find(large, query, 500).length, query).toBeGreaterThan(0);
+    }
+  });
+
+  test('stops at the most matches the find bar counts', () => {
+    expect(model.find(Array(2000).fill('same'), 'same', 500).length).toBe(500);
+  });
+
+  test('an answer of thousands of brackets is searched to a depth WebKit can draw, without a stack overflow', () => {
+    let nested: unknown = 'end';
+    for (let i = 0; i < 100_000; i++) nested = [nested];
+    expect(model.isDeep(nested)).toBe(true);
+    expect(model.isDeep(answer)).toBe(false);
+    expect(model.find(nested, 'end', 500, true)).toEqual([]);
+    expect(model.find(nested, '0:', 500, true).length).toBe(model.FIND_LEVELS);
+    expect(model.hasAtMostRows(nested, model.OPEN_ROWS)).toBe(false);
+  });
+
+  test('a match far down a list draws the 100 rows around it and leaves the rest undrawn', () => {
+    expect(model.split(100, 5000, 1234)).toEqual({ before: [100, 1200], rows: [1200, 1300], after: [1300, 5000] });
+    expect(model.split(0, 250, 0)).toEqual({ before: null, rows: [0, 100], after: [100, 250] });
+    expect(model.split(100, 250, 249)).toEqual({ before: [100, 200], rows: [200, 250], after: null });
+  });
+});
+
+// A stand-in document: only what the viewer uses of the DOM, with `toggle` sent as WebKit does,
+// after the code that opened the row has run.
+class Stand {
+  children: Stand[] = [];
+  parent: Stand | null = null;
+  tagName: string;
+  className = '';
+  hidden = false;
+  tabIndex = -1;
+  type = '';
+  firstChild: { length: number; text: string } | null = null;
+  private listeners: Record<string, (() => void)[]> = {};
+  private attributes: Record<string, string> = {};
+  private isOpen = false;
+
+  constructor(tag: string) {
+    this.tagName = tag.toUpperCase();
+  }
+  get textContent(): string {
+    return this.firstChild ? this.firstChild.text : this.children.map((child) => child.textContent).join('');
+  }
+  set textContent(text: string) {
+    this.firstChild = { length: text.length, text };
+  }
+  get classList() {
+    const names = () => this.className.split(' ').filter(Boolean);
+    return {
+      add: (...added: string[]) => void (this.className = [...names(), ...added].join(' ')),
+      contains: (name: string) => names().includes(name),
+    };
+  }
+  get firstElementChild() {
+    return this.children[0] ?? null;
+  }
+  get nextSibling(): Stand | null {
+    return this.parent?.children[this.parent.children.indexOf(this) + 1] ?? null;
+  }
+  get open() {
+    return this.isOpen;
+  }
+  set open(value: boolean) {
+    if (this.isOpen === value) return;
+    this.isOpen = value;
+    queueMicrotask(() => this.send('toggle'));
+  }
+  appendChild(child: Stand) {
+    this.insertBefore(child, null);
+  }
+  insertBefore(child: Stand, before: Stand | null) {
+    child.remove();
+    this.children.splice(before ? this.children.indexOf(before) : this.children.length, 0, child);
+    child.parent = this;
+  }
+  remove() {
+    if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1);
+    this.parent = null;
+  }
+  addEventListener(name: string, listener: () => void) {
+    (this.listeners[name] ??= []).push(listener);
+  }
+  send(name: string) {
+    for (const listener of this.listeners[name] ?? []) listener();
+  }
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = value;
+  }
+  getAttribute(name: string) {
+    return this.attributes[name] ?? null;
+  }
+  all(): Stand[] {
+    return this.children.flatMap((child) => [child, ...child.all()]);
+  }
+  querySelectorAll(selector: string) {
+    if (selector !== 'details[open]') throw new Error(`the stand-in has no ${selector}`);
+    return this.all().filter((node) => node.tagName === 'DETAILS' && node.open);
+  }
+  /** Drawn: in the document, and nothing over it hidden or folded (a `summary` stays). */
+  get shown(): boolean {
+    for (let node: Stand = this; node.parent; node = node.parent) {
+      const { parent } = node;
+      if (node.hidden || (parent.tagName === 'DETAILS' && !parent.open && node.tagName !== 'SUMMARY')) return false;
+    }
+    return true;
+  }
+}
+
+interface Finder {
+  count: number;
+  reveal(index: number): { range: { text: { text: string }; from: number; to: number }; changed: boolean };
+}
+
+function openViewer(value: unknown) {
+  const root = new Stand('html');
+  const body = new Stand('body');
+  const pre = new Stand('pre');
+  pre.textContent = JSON.stringify(value);
+  body.appendChild(pre);
+  root.appendChild(body);
+  const window: { __wbTextViewerFind?: (query: string, most: number) => Finder | null } = {};
+  const document = {
+    documentElement: root,
+    body,
+    contentType: 'application/json',
+    createElement: (tag: string) => new Stand(tag),
+    createRange: () => {
+      const range = { text: null as unknown, from: 0, to: 0 };
+      return Object.assign(range, {
+        setStart: (text: unknown, at: number) => void ((range.text = text), (range.from = at)),
+        setEnd: (_: unknown, at: number) => void (range.to = at),
+      });
+    },
+  };
+  const labels = { tree: 'Tree', pretty: 'Pretty', raw: 'Raw', more: 'Show More', collapse: 'Collapse All' };
+  const start = new Function('window', 'document', source + '\nreturn wbTextViewer;')(window, document);
+  expect(start({ kind: 'json', path: '/a', maximum: 1e7, labels })).toBe('tree');
+  const button = (label: string) => body.all().find((node) => node.tagName === 'BUTTON' && node.textContent === label);
+  return {
+    body,
+    button,
+    open: () => body.querySelectorAll('details[open]').length,
+    /** Every drawn row's text, a Show More button included. */
+    rows: () =>
+      body
+        .all()
+        .filter((node) => node.shown && (node.tagName === 'SUMMARY' || /jv-(leaf|more)/.test(node.className)))
+        .map((node) => node.textContent),
+    find: (query: string) => window.__wbTextViewerFind!(query, 500),
+  };
+}
+
+describe('the viewer', () => {
+  test('a small answer opens fully, as in Firefox, and a larger one opens folded', () => {
+    const small = openViewer({ a: { b: { c: [1, 2] } }, d: 'x' });
+    expect(small.rows()).toEqual(['a: {1}', 'b: {1}', 'c: [2]', '0: 1', '1: 2', 'd: "x"']);
+
+    // Within one chunk, so an answer opened fully has no Show More to press.
+    expect(model.OPEN_ROWS).toBeLessThanOrEqual(model.CHUNK);
+    // At the limit, and one row past it: the list's row and its own rows.
+    const just = openViewer({ list: Array(model.OPEN_ROWS - 1).fill(0) });
+    expect(just.open()).toBe(1);
+    const over = openViewer({ list: Array(model.OPEN_ROWS).fill(0) });
+    expect(over.rows()).toEqual([`list: [${model.OPEN_ROWS}]`]);
+  });
+
+  test('a small answer nested deep opens seven levels, so its rows keep room on the screen', () => {
+    let nested: unknown = 'end';
+    for (let i = 0; i < 20; i++) nested = { in: nested };
+    expect(openViewer(nested).open()).toBe(model.OPEN_LEVELS);
+  });
+
+  test('Collapse All folds every row and leaves the top level, and is there only in Tree', () => {
+    const viewer = openViewer({ a: { b: { c: 1 } }, d: 'x' });
+    const collapse = viewer.button('Collapse All')!;
+    expect(viewer.open()).toBe(2);
+    collapse.send('click');
+    expect(viewer.open()).toBe(0);
+    expect(viewer.rows()).toEqual(['a: {1}', 'd: "x"']);
+    viewer.button('Raw')!.send('click');
+    expect(collapse.hidden).toBe(true);
+    viewer.button('Tree')!.send('click');
+    expect(collapse.hidden).toBe(false);
+  });
+
+  test('an answer with nothing to fold has no Collapse All', () => {
+    expect(openViewer({ a: 1 }).button('Collapse All')).toBeUndefined();
+  });
+
+  test('a step of Find opens the way to a match in closed rows, and says so once', async () => {
+    const answer = { list: Array.from({ length: 1000 }, (_, i) => ({ name: `Item ${i}`, more: { city: `City ${i}` } })) };
+    const viewer = openViewer(answer);
+    expect(viewer.rows()).toEqual(['list: [1000]']);
+    const found = viewer.find('city 512')!;
+    expect(found.count).toBe(1);
+    const shown = found.reveal(0);
+    expect(shown.changed).toBe(true);
+    expect(shown.range.text.text.slice(shown.range.from, shown.range.to)).toBe('City 512');
+    const rows = viewer.rows();
+    expect(rows).toContain('city: "City 512"');
+    // The list, its first 100 rows, the 100 around the match with the way opened, and two buttons.
+    expect(rows.length).toBe(1 + 100 + 100 + 3 + 2);
+    expect(rows.filter((row) => row.startsWith('Show More'))).toEqual([
+      'Show More (100\u2013499 / 1000)',
+      'Show More (600 / 1000)',
+    ]);
+    // `toggle` arrives after the step and must not draw the rows again.
+    await Promise.resolve();
+    expect(viewer.rows()).toEqual(rows);
+    expect(found.reveal(0).changed).toBe(false);
+  });
+
+  test('Show More fills the gap a match left, 100 rows at a time and in order', () => {
+    const viewer = openViewer(Array.from({ length: 450 }, (_, i) => [i]));
+    viewer.find('449')!.reveal(0);
+    const more = () => viewer.body.all().find((node) => node.className === 'jv-more');
+    expect(more()!.textContent).toBe('Show More (100\u2013399 / 450)');
+    for (let i = 0; i < 3; i++) more()!.send('click');
+    expect(more()).toBeUndefined();
+    const places = viewer.rows().filter((row) => row.endsWith('[1]'));
+    expect(places).toEqual(Array.from({ length: 450 }, (_, i) => `${i}: [1]`));
+  });
+
+  test('Find leaves Pretty and Raw to the search of the page, which holds the whole answer there', () => {
+    const viewer = openViewer({ a: { b: 1 } });
+    viewer.button('Raw')!.send('click');
+    expect(viewer.find('b')).toBeNull();
+    viewer.button('Tree')!.send('click');
+    expect(viewer.find('b')!.count).toBe(1);
+  });
+
+  test('a lone value is one row, and Find finds it', () => {
+    const viewer = openViewer('hello');
+    expect(viewer.rows()).toEqual(['"hello"']);
+    expect(viewer.find('ell')!.reveal(0).range.from).toBe(2);
   });
 });

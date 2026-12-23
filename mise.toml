@@ -3,7 +3,7 @@
 # Xcode is pinned in .xcode-version, Python in .python-version.
 [tools]
 bun = "1.4.5"
-uv = "0.13.14"
+uv = "0.13.15"
 
 [settings]
 idiomatic_version_file_enable_tools = ["python"]
@@ -64,7 +64,7 @@ description = "swift-format, failing on any finding"
 run = "xcrun swift-format lint --strict --recursive Browser BrowserUITests TopShelf Packages scripts"
 
 [tasks."lint:pending-page"]
-description = "A site's choice read for the tab's address, which names a load the page may have started while it stays on screen, only where pending-page.allow says why (scripts/lint/pending-page.py)"
+description = "A site's choice read for the tab's address, which names a load the page may have started while it stays on screen, and any web view's url outside the tab and the engine, only where pending-page.allow says why (scripts/lint/pending-page.py)"
 run = "python -I scripts/lint/pending-page.py"
 
 [tasks."lint:player-assets"]
@@ -302,6 +302,10 @@ run = "bun scripts/smoke/sites.mts"
 description = "Merge a branch into main after lint, a Release device build and the package tests pass (scripts/merge-gate.sh)"
 run = "scripts/merge-gate.sh"
 
+[tasks.prune-builds]
+description = "List build output in $WB_WORK_ROOT whose worktree is gone; -- --yes deletes it (scripts/prune-builds.sh)"
+run = "scripts/prune-builds.sh"
+
 [tasks.atv]
 description = "Touch-surface swipes, clicks and typing on the Apple TV through pyatv"
 run = "uv run --locked --script scripts/touch/atv.py"
@@ -321,7 +325,9 @@ run = "uv run --locked --script scripts/touch/atv_deps_check.py"
 [tasks."test:scripts"]
 description = "The scripts' own tests: bun test and unittest over the folders in run below"
 run = [
-  "bun test scripts/blocklists scripts/pdfjs scripts/text-viewer scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/bun-pinned.test.mts scripts/lint/issue-forms.test.mts",
+  # Bun stops a test after 5 s by default. Tests that start shell scripts passed that on a Mac at
+  # load 150 and failed a merge gate on 2026-12-22; a hang still ends, after 60 s.
+  "bun test --timeout 60000 scripts/blocklists scripts/pdfjs scripts/text-viewer scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/prune-builds.test.mts scripts/bun-pinned.test.mts scripts/lint/issue-forms.test.mts",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/touch",
   "python -I -m unittest discover -s scripts/git",

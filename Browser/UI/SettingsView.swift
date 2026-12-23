@@ -612,6 +612,10 @@ struct SettingsView: View {
                 Text("This Site can choose differently for one site.")
             }
         }
+        Section {
+            SettingToggle("Format JSON and Text", isOn: $settings.textViewer, about: About.textViewer)
+                .accessibilityIdentifier("settings.textViewer")
+        }
         readAloudSection
     }
 
@@ -1315,6 +1319,8 @@ enum About {
     static let boldText: LocalizedStringKey = "Thickens thin text and darkens faint text."
     static let hideStickyBars: LocalizedStringKey =
         "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
+    static let textViewer: LocalizedStringKey =
+        "JSON opens as a tree and plain text wraps at a readable size. Off shows the text as the website sent it. Takes effect when a page loads."
     static let showRemotePresses: LocalizedStringKey =
         "A Siri Remote drawn in the corner lights up each button you press, for screen recordings. TV, Siri and volume stay dark: the Apple TV keeps those presses."
     static let checkVideoStreams: LocalizedStringKey =
@@ -1326,7 +1332,7 @@ enum About {
     /// The same text as `SponsorCategory.settingAbout`, the phone's, with the credit
     /// SponsorBlock's licence asks for.
     static let sponsorBlock: LocalizedStringKey =
-        "Skips parts of YouTube videos that SponsorBlock's community marked, in the Native Player. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+        "Skips parts of YouTube videos that SponsorBlock's community marked. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0."
     static let rememberSubtitleLanguage: LocalizedStringKey =
         "The Native Player starts the next video with the subtitles you chose last, when it has them. Private tabs keep nothing."
     static let rememberAudioLanguage: LocalizedStringKey =

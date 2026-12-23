@@ -150,7 +150,7 @@ final class PhoneScreen {
     /// addresses, hosts and sites (`PrivateTabs.revealingTexts`).
     static func privateTexts(_ browser: BrowserViewController) -> [String] {
         browser.tabManager.tabs.filter(\.isPrivate).flatMap { tab in
-            PrivateTabs.revealingTexts(title: tab.displayTitle, url: tab.url, history: tab.navigationTree)
+            PrivateTabs.revealingTexts(title: tab.displayTitle, address: tab.address, history: tab.navigationTree)
         }
     }
 

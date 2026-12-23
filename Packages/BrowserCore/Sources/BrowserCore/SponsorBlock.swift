@@ -4,7 +4,7 @@
 //
 //  Skip Sponsored Segments: the parts of a YouTube video that SponsorBlock's community marked
 //  (a sponsor read, self-promotion, a "like and subscribe" reminder) are skipped in the native
-//  player. The lookup sends only the first four hex digits of the SHA-256 of the video's id
+//  player and in the page's own (`PageSponsorSkipper`). The lookup sends only the first four hex digits of the SHA-256 of the video's id
 //  (`GET /api/skipSegments/<prefix>`, wiki.sponsor.ajay.app/w/API_Docs); the server answers with
 //  every video in that bucket, and only this video's segments are kept. The data is
 //  CC BY-NC-SA 4.0 (sponsor.ajay.app/database), credited where the setting is
@@ -51,12 +51,16 @@ public struct SponsorSegment: Equatable, Sendable {
     public var category: SponsorCategory
     /// SponsorBlock's id for it: what the skipper remembers a segment by.
     public var id: String
+    /// How long the video was when the segment was marked, nil when the server does not know. The
+    /// page's player tells the video from an ad by it (`PageSponsorSkipper`).
+    public var videoDuration: Double?
 
-    public init(start: Double, end: Double, category: SponsorCategory, id: String) {
+    public init(start: Double, end: Double, category: SponsorCategory, id: String, videoDuration: Double? = nil) {
         self.start = start
         self.end = end
         self.category = category
         self.id = id
+        self.videoDuration = videoDuration
     }
 }
 
@@ -108,9 +112,10 @@ public enum SponsorBlock {
             var category: String
             var actionType: String?
             var uuid: String?
+            var videoDuration: Double?
 
             enum CodingKeys: String, CodingKey {
-                case segment, category, actionType
+                case segment, category, actionType, videoDuration
                 case uuid = "UUID"
             }
         }
@@ -122,9 +127,13 @@ public enum SponsorBlock {
             else { return nil }
             let start = max(0, segment.segment[0])
             let end = segment.segment[1]
-            guard start.isFinite, end.isFinite, end > start else { return nil }
+            // An end past any video's length is no segment, and not a time to seek to.
+            guard start.isFinite, end > start, end <= PageVideo.longestPosition else { return nil }
+            // 0 is the server's "unknown".
+            let duration = segment.videoDuration.flatMap { $0 > 0 ? $0 : nil }
             return SponsorSegment(
-                start: start, end: end, category: category, id: segment.uuid ?? "\(category.rawValue)@\(start)")
+                start: start, end: end, category: category, id: segment.uuid ?? "\(category.rawValue)@\(start)",
+                videoDuration: duration)
         }
         return found.sorted { $0.start < $1.start }
     }
@@ -133,12 +142,32 @@ public enum SponsorBlock {
     /// (`-WBTestSponsorBlock`) a page on that server's host and port with an 11-character `v`.
     public static func videoID(onPage url: URL?, testServer: URL? = nil) -> String? {
         if let id = YouTubeLink.videoID(onPage: url) { return id }
-        guard let url, let testServer, url.host() == testServer.host(), url.port == testServer.port,
+        guard let url, isTestServer(host: url.host(), port: url.port, testServer),
             let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: {
                 $0.name == "v"
             })?.value, YouTubeLink.isVideoID(id)
         else { return nil }
         return id
+    }
+
+    /// The video a frame's player shows. An embed's address names the video it was opened with; a
+    /// playlist (`/embed/videoseries`) or a page that loads another video into it leaves the
+    /// address as it was, and the player's title link (`playerLink`) names the one playing.
+    public static func videoID(inFrame url: URL?, playerLink: URL?, testServer: URL? = nil) -> String? {
+        let page = videoID(onPage: url, testServer: testServer)
+        guard let url, YouTubeLink.isEmbed(url) else { return page }
+        return YouTubeLink.videoID(onPage: playerLink) ?? page
+    }
+
+    /// Whether a frame from `host` may hold YouTube's player, so its video's time is worth asking
+    /// for: a YouTube host, or the test server's host and port.
+    public static func mayHoldPlayer(host: String, port: Int?, testServer: URL? = nil) -> Bool {
+        YouTubeLink.isYouTubeHost(host.lowercased()) || isTestServer(host: host, port: port, testServer)
+    }
+
+    private static func isTestServer(host: String?, port: Int?, _ testServer: URL?) -> Bool {
+        guard let testServer else { return false }
+        return host == testServer.host() && port == testServer.port
     }
 }
 

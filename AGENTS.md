@@ -51,6 +51,8 @@ Once per clone: the String Catalog merge driver
   pushes (`--e2e`: also the phone remote's quick tier, for remote and
   profile work; `--ui-smoke`: a few UI tests, for page-world scripts,
   windows and the video shim).
+- `mise run prune-builds [-- --yes]`: lists (deletes) build output of
+  worktrees that are gone; run it after removing a worktree.
 - `mise run wb -- …`: agent access (read the screen, press, move, click).
 - `mise run e2e:quick -- --sim <udid>` (about a minute) for everyday checks
   of the phone remote; `mise run e2e` and `mise run e2e-secure` in full

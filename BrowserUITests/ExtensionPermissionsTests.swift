@@ -10,7 +10,9 @@
 //  lists the reports in /test-state's "ext-perms"; nothing of a page shows in the accessibility
 //  tree, so the server is the witness. Bugs: docs/bugs/2026-11-15-extension-optional-permissions-granted.md,
 //  docs/bugs/2026-11-15-extension-reaches-private-tab.md, docs/bugs/2026-11-15-extension-fetch-redirect.md
-//  and docs/bugs/2026-11-15-extension-tabs-without-permission.md.
+//  and docs/bugs/2026-11-15-extension-tabs-without-permission.md. The WB Quiet Extension
+//  (`/extension/quiet.crx`) asks for even less
+//  (docs/bugs/2026-12-22-extension-reads-tab-addresses-through-webnavigation.md).
 //
 //  Needs the test server (`mise run ui:only` starts one). Simulator only.
 //
@@ -31,12 +33,7 @@ nonisolated final class ExtensionPermissionsTests: XCTestCase {
         // 1. Install. The background hears onInstalled, makes its tries, opens a normal tab on
         // localhost (which only its optional permission names) and one on 127.0.0.1, and probes.
         let first = launch(["-WBOpenURL", server + "/extension/perms.crx"])
-        let install = first.buttons["tvOnly.installSheet.install"]
-        XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet")
-        Thread.sleep(forTimeInterval: 2)
-        XCUIRemote.shared.press(.up)
-        Thread.sleep(forTimeInterval: 0.5)
-        XCUIRemote.shared.press(.select)
+        install(first)
         XCTAssertTrue(wait(for: "page-control"), "the background did not open its tabs: \(reports())")
         XCTAssertTrue(wait(for: "probed-1"), "the background did not probe: \(reports())")
         Thread.sleep(forTimeInterval: 3)
@@ -84,7 +81,41 @@ nonisolated final class ExtensionPermissionsTests: XCTestCase {
         XCTAssertFalse(afterPrivate.contains("page-moved-by-id"), "tabs.update by id moved the private tab: \(list)")
     }
 
+    /// An extension that never asked for `webNavigation` counts tab numbers up and asks for each
+    /// one's address. Until 2026-12-22 it got every normal tab's, query included.
+    @MainActor
+    func testAnExtensionWithoutWebNavigationReadsNoTabsAddress() {
+        _ = state(reset: true)
+        let first = launch(["-WBOpenURL", server + "/extension/quiet.crx"])
+        install(first)
+        XCTAssertTrue(wait(for: "quiet-probed-0"), "the background did not start: \(reports())")
+        first.terminate()
+
+        // The next launch opens a normal tab; the background starts by itself 8 s in and probes.
+        _ = state(reset: true)
+        let second = launch(["-WBOpenURL", server + "/ext-perms/page?kind=normal"])
+        XCTAssertTrue(wait(for: "page-normal"), "the page did not load: \(reports())")
+        XCTAssertTrue(wait(for: "quiet-probed-1", after: "page-normal"), "no probe: \(reports())")
+        Thread.sleep(forTimeInterval: 3)
+        second.terminate()
+        // Its own lines: the other test's extension, in the same profile, may read this tab.
+        let list = reports().filter { $0.hasPrefix("quiet-") }
+        XCTAssertFalse(list.contains { $0.contains("kind=normal") }, "the tab's address went to it: \(list)")
+        XCTAssertTrue(list.contains("quiet-getFrame-refused"), "getFrame was not refused: \(list)")
+        XCTAssertTrue(list.contains("quiet-getAllFrames-refused"), "getAllFrames was not refused: \(list)")
+    }
+
     // MARK: Helpers
+
+    /// Presses Install on the sheet a `.crx` address opens.
+    @MainActor
+    private func install(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["tvOnly.installSheet.install"].waitForExistence(timeout: 15), "no install sheet")
+        Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.5)
+        XCUIRemote.shared.press(.select)
+    }
 
     private var server: String {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"

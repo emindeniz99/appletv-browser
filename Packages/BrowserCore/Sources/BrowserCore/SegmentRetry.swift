@@ -39,6 +39,14 @@ public enum SegmentRetry {
         return wait <= maxWait ? wait : nil
     }
 
+    /// A `Retry-After` for the log: the seconds, or what kind of text it was, never a server's own
+    /// words (docs/bugs/2026-12-22-playlist-tag-names-reach-the-log.md).
+    public static func forLog(retryAfter: String) -> String {
+        let value = retryAfter.trimmingCharacters(in: .whitespaces)
+        if let seconds = Int(value) { return "\(seconds) s" }
+        return httpDate(value) == nil ? "unreadable" : "a date"
+    }
+
     /// An HTTP date (RFC 9110's IMF-fixdate), nil for anything else.
     private static func httpDate(_ text: String) -> Date? {
         let formatter = DateFormatter()

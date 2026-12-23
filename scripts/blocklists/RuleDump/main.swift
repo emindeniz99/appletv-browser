@@ -7,8 +7,9 @@
 //  rules (scripts/blocklists/reference.mts). One JSON line per distinct rule line, in the order
 //  the group has them:
 //
-//  1. `ConverterInput` and `Badfilter`, which run before the converter (`drop`, and `routed` for a
-//     hiding rule `ConverterInput.hidingRule` rewrote);
+//  1. `ConverterInput` and `Badfilter`, which run before the converter (`drop`, also for
+//     a `$removeparam` rule for pages, set aside for the app, and `routed` for a hiding rule
+//     `ConverterInput.hidingRule` rewrote);
 //  2. the converter's rewrite into AdGuard syntax (`RuleConverter.convertRule`), with each
 //     scriptlet call written with the library's name for it (`ScriptletNames`, as
 //     `SafariListConverter` writes the advanced rules), and its parse (`RuleFactory.createRule`),
@@ -146,6 +147,13 @@ func dump(group: URL, library: ScriptletLibrary, out: URL, json: URL?) throws {
             continue
         }
         if routed != raw { record["routed"] = routed }
+        // The app applies it to a page's address itself (`RemoveParamRules`).
+        if RemoveParamRules.isRule(routed) {
+            record["drop"] = "removeparam"
+            record["inAdvanced"] = advanced[routed] != nil
+            try write(record)
+            continue
+        }
         if !keptSet.contains(routed) {
             record["drop"] = "badfilter"
             try write(record)

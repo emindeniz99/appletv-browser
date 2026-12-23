@@ -13375,6 +13375,77 @@
         }
       }
     },
+    "Apple TV can't play this live stream's format." : {
+      "comment" : "Can't Play This Video, and a toast: a live stream in a format (DASH) the browser can convert only for a whole film, not live",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kann das Format dieses Livestreams nicht abspielen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV no puede reproducir el formato de esta emisión en directo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Apple TV ne peut pas lire le format de ce direct."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV non può riprodurre il formato di questa diretta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TVではこのライブ配信のフォーマットを再生できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV에서 이 라이브 스트림의 형식을 재생할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kan de indeling van deze livestream niet afspelen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Apple TV não consegue reproduzir o formato desta transmissão ao vivo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV не может воспроизвести формат этой прямой трансляции."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV bu canlı yayının biçimini oynatamıyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV 无法播放此直播的格式。"
+          }
+        }
+      }
+    },
     "Apple TV can't play this video's format." : {
       "comment" : "Can't Play This Video: the video's container or codec is one Apple TV cannot decode",
       "localizations" : {
@@ -21850,6 +21921,77 @@
         }
       }
     },
+    "Collapse All" : {
+      "comment" : "JSON viewer: folds every open row of the tree",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle einklappen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraer todo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout replier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimi tutto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて折りたたむ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두 접기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles inklappen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recolher Tudo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свернуть все"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tümünü Katla"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部折叠"
+          }
+        }
+      }
+    },
     "Compiled Lists" : {
       "localizations" : {
         "de" : {
@@ -29656,6 +29798,76 @@
         }
       }
     },
+    "Format JSON and Text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON und Text formatieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar formato a JSON y texto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre en forme le JSON et le texte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatta JSON e testo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSONとテキストを整形"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON 및 텍스트 서식 지정"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak JSON en tekst op"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formatar JSON e Texto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Форматировать JSON и текст"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON ve Metni Biçimlendir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "格式化 JSON 和文本"
+          }
+        }
+      }
+    },
     "Forward" : {
       "localizations" : {
         "de" : {
@@ -37216,6 +37428,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其服务器仅支持TLS 1.0或1.1，而此App需要TLS 1.2或更高版本。"
+          }
+        }
+      }
+    },
+    "JSON opens as a tree and plain text wraps at a readable size. Off shows the text as the website sent it. Takes effect when a page loads." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON wird als Baum geöffnet, und reiner Text wird in lesbarer Größe umbrochen. Ausgeschaltet erscheint der Text so, wie die Website ihn gesendet hat. Gilt, sobald eine Seite geladen wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El JSON se abre como un árbol y el texto sin formato se ajusta a un tamaño legible. Si está desactivado, el texto se muestra tal como lo envió el sitio web. Se aplica al cargar una página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le JSON s’ouvre sous forme d’arbre et le texte brut passe à la ligne dans une taille lisible. Désactivé, le texte s’affiche tel que le site web l’a envoyé. S’applique au chargement d’une page."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il JSON si apre come albero e il testo semplice va a capo in una dimensione leggibile. Se disattivato, il testo appare come lo ha inviato il sito web. Ha effetto quando una pagina viene caricata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSONはツリーで開き、プレーンテキストは読みやすいサイズで折り返されます。オフにすると、Webサイトが送信したままのテキストを表示します。ページの読み込み時に反映されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON은 트리로 열리고 일반 텍스트는 읽기 좋은 크기로 줄바꿈됩니다. 끄면 웹 사이트가 보낸 텍스트를 그대로 표시합니다. 페이지를 불러올 때 적용됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON opent als een boom en platte tekst loopt door op een leesbare grootte. Uit toont de tekst zoals de website die stuurde. Gaat in wanneer een pagina wordt geladen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O JSON abre como uma árvore e o texto simples quebra as linhas em um tamanho legível. Desativado, mostra o texto como o site o enviou. Entra em vigor quando uma página é carregada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON открывается в виде дерева, а простой текст переносится по строкам и показывается в удобном для чтения размере. Если выключено, текст показан так, как его прислал веб-сайт. Действует при загрузке страницы."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON ağaç olarak açılır, düz metin okunabilir bir boyutta satırlara bölünür. Kapalıyken metin, web sitesinin gönderdiği gibi görünür. Bir sayfa yüklendiğinde geçerli olur."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON 以树形打开，纯文本以易读的大小自动换行。关闭后按网站发送的原样显示文本。在载入页面时生效。"
           }
         }
       }
@@ -66115,72 +66397,72 @@
         }
       }
     },
-    "Skips parts of YouTube videos that SponsorBlock's community marked, in the Native Player. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0." : {
+    "Skips parts of YouTube videos that SponsorBlock's community marked. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Überspringt im integrierten Player Teile von YouTube-Videos, die die SponsorBlock-Community markiert hat. Fragt sponsor.ajay.app nur mit einem Teil eines Hashs der Video-ID. Verwendet SponsorBlock-Daten von https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Überspringt Teile von YouTube-Videos, die die SponsorBlock-Community markiert hat. Fragt sponsor.ajay.app nur mit einem Teil eines Hashs der Video-ID. Verwendet SponsorBlock-Daten von https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Omite en el reproductor integrado las partes de los vídeos de YouTube que la comunidad de SponsorBlock ha marcado. Consulta a sponsor.ajay.app solo con parte de un hash del ID del vídeo. Usa datos de SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Omite las partes de los vídeos de YouTube que la comunidad de SponsorBlock ha marcado. Consulta a sponsor.ajay.app solo con parte de un hash del ID del vídeo. Usa datos de SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ignore dans le lecteur intégré les parties des vidéos YouTube que la communauté SponsorBlock a marquées. Interroge sponsor.ajay.app avec seulement une partie d’un hachage de l’identifiant de la vidéo. Utilise les données SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Ignore les parties des vidéos YouTube que la communauté SponsorBlock a marquées. Interroge sponsor.ajay.app avec seulement une partie d’un hachage de l’identifiant de la vidéo. Utilise les données SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salta nel player integrato le parti dei video di YouTube segnalate dalla community di SponsorBlock. Interroga sponsor.ajay.app solo con una parte di un hash dell’ID del video. Usa i dati di SponsorBlock da https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Salta le parti dei video di YouTube segnalate dalla community di SponsorBlock. Interroga sponsor.ajay.app solo con una parte di un hash dell’ID del video. Usa i dati di SponsorBlock da https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SponsorBlockのコミュニティがマークしたYouTubeビデオの区間を内蔵プレーヤーでスキップします。sponsor.ajay.appへの問い合わせには、ビデオIDのハッシュの一部だけを使います。https://sponsor.ajay.app のSponsorBlockデータを使用しています（CC BY-NC-SA 4.0）。"
+            "value" : "SponsorBlockのコミュニティがマークしたYouTubeビデオの区間をスキップします。sponsor.ajay.appへの問い合わせには、ビデオIDのハッシュの一部だけを使います。https://sponsor.ajay.app のSponsorBlockデータを使用しています（CC BY-NC-SA 4.0）。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SponsorBlock 커뮤니티가 표시한 YouTube 비디오 구간을 내장 플레이어에서 건너뜁니다. sponsor.ajay.app에는 비디오 ID 해시의 일부만 보내 조회합니다. https://sponsor.ajay.app의 SponsorBlock 데이터를 사용합니다(CC BY-NC-SA 4.0)."
+            "value" : "SponsorBlock 커뮤니티가 표시한 YouTube 비디오 구간을 건너뜁니다. sponsor.ajay.app에는 비디오 ID 해시의 일부만 보내 조회합니다. https://sponsor.ajay.app의 SponsorBlock 데이터를 사용합니다(CC BY-NC-SA 4.0)."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slaat in de ingebouwde speler delen van YouTube-video’s over die de SponsorBlock-community heeft gemarkeerd. Vraagt sponsor.ajay.app alleen met een deel van een hash van de video-ID. Gebruikt SponsorBlock-gegevens van https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Slaat delen van YouTube-video’s over die de SponsorBlock-community heeft gemarkeerd. Vraagt sponsor.ajay.app alleen met een deel van een hash van de video-ID. Gebruikt SponsorBlock-gegevens van https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pula no Reprodutor Integrado as partes de vídeos do YouTube que a comunidade do SponsorBlock marcou. Consulta sponsor.ajay.app apenas com parte de um hash do ID do vídeo. Usa dados do SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Pula as partes de vídeos do YouTube que a comunidade do SponsorBlock marcou. Consulta sponsor.ajay.app apenas com parte de um hash do ID do vídeo. Usa dados do SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пропускает во встроенном плеере части видео YouTube, отмеченные сообществом SponsorBlock. Обращается к sponsor.ajay.app только с частью хеша идентификатора видео. Использует данные SponsorBlock с https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Пропускает части видео YouTube, отмеченные сообществом SponsorBlock. Обращается к sponsor.ajay.app только с частью хеша идентификатора видео. Использует данные SponsorBlock с https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YouTube videolarında SponsorBlock topluluğunun işaretlediği bölümleri Yerleşik Oynatıcı'da atlar. sponsor.ajay.app'e yalnızca video kimliğinin karmasının bir parçasıyla sorar. https://sponsor.ajay.app adresinden SponsorBlock verilerini kullanır, CC BY-NC-SA 4.0."
+            "value" : "YouTube videolarında SponsorBlock topluluğunun işaretlediği bölümleri atlar. sponsor.ajay.app'e yalnızca video kimliğinin karmasının bir parçasıyla sorar. https://sponsor.ajay.app adresinden SponsorBlock verilerini kullanır, CC BY-NC-SA 4.0."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在内置播放器中跳过 SponsorBlock 社区标记的 YouTube 视频片段。向 sponsor.ajay.app 查询时只发送视频 ID 哈希值的一部分。使用来自 https://sponsor.ajay.app 的 SponsorBlock 数据，CC BY-NC-SA 4.0。"
+            "value" : "跳过 SponsorBlock 社区标记的 YouTube 视频片段。向 sponsor.ajay.app 查询时只发送视频 ID 哈希值的一部分。使用来自 https://sponsor.ajay.app 的 SponsorBlock 数据，CC BY-NC-SA 4.0。"
           }
         }
       }
@@ -77346,6 +77628,77 @@
         }
       }
     },
+    "This video comes in several parts, which the player can't join." : {
+      "comment" : "Can't Play This Video, and a toast: a DASH video made of several periods (often a film with ads between its parts), of which the player could take only one",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Video besteht aus mehreren Teilen, die der Player nicht zusammenfügen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo consta de varias partes que el reproductor no puede unir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette vidéo est en plusieurs parties, que le lecteur ne peut pas réunir."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo video è composto da più parti, che il player non può unire."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このビデオは複数のパートに分かれており、プレーヤーでつなげて再生できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 비디오는 여러 부분으로 나뉘어 있어 플레이어에서 이어서 재생할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze video bestaat uit meerdere delen, die de speler niet kan samenvoegen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo tem várias partes, que o reprodutor não consegue juntar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это видео состоит из нескольких частей, которые плеер не может объединить."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu video birkaç parçadan oluşuyor; oynatıcı bunları birleştiremiyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此视频由多个部分组成，播放器无法将其连接起来。"
+          }
+        }
+      }
+    },
     "This video exists only inside the page, so the site's player plays it." : {
       "comment" : "A toast when a video stays with the web page's own player: its source is a blob: address and the page loaded no stream the TV's player could open",
       "localizations" : {
@@ -77694,6 +78047,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此视频只能在页面上的框架中播放"
+          }
+        }
+      }
+    },
+    "This video's subtitles are in a format Apple TV can't show." : {
+      "comment" : "A line shown for a few seconds over a video as it starts: it has subtitles, but none the player can show",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kann das Format der Untertitel dieses Videos nicht anzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV no puede mostrar el formato de los subtítulos de este vídeo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Apple TV ne peut pas afficher le format des sous-titres de cette vidéo."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV non può mostrare il formato dei sottotitoli di questo video."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TVではこのビデオの字幕のフォーマットを表示できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV에서 이 비디오의 자막 형식을 표시할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV kan de indeling van de ondertitels van deze video niet weergeven."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Apple TV não consegue mostrar o formato das legendas deste vídeo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV не может показать субтитры этого видео в их формате."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV bu videonun altyazılarının biçimini gösteremiyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV 无法显示此视频的字幕格式。"
           }
         }
       }
@@ -80817,6 +81241,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "撤销跳过"
+          }
+        }
+      }
+    },
+    "Undo Skip is in the toolbar" : {
+      "comment" : "The second line of the toast after a SponsorBlock skip in a web page's own video player",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Rückgängig“ ist in der Symbolleiste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Deshacer salto” está en la barra de herramientas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Annuler le saut » est dans la barre d’outils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Annulla salto” è nella barra strumenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“スキップ取消”はツールバーにあります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도구 막대에 ‘건너뛰기 취소’가 있습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'Herstel' staat in de knoppenbalk"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Desfazer pulo” está na barra de ferramentas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кнопка «Отменить» — на панели инструментов"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Geri Al” araç çubuğunda"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“撤销跳过”在工具栏中"
           }
         }
       }

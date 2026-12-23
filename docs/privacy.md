@@ -37,11 +37,11 @@ rule ([`engine.md`](engine.md#the-apps-own-requests)).
 | A userscript and its `@require` and `@resource` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > General > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` and `@resource` file's (https only, or http on the script's own host for a local test server; their redirects too). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
 | Update check | At launch and each return to the front, at most once every 5 minutes, while Settings > About > Check for Updates is on (on by default); and Check Now. Never before a time a 403 or 429 named | The address in `UPDATE_FEED_URL`: `api.github.com`, this repository's latest release, once the repository is public (empty until then, and the check is off); Debug builds ask the test server on the Mac. One `GET` with the app's user agent, `Accept`, `X-GitHub-Api-Version` and the last answer's ETag; no cookies, no token. Nothing is downloaded or installed | not per tab |
 | Userscript update check | Once a day, 20 s after a launch, when the last check is a day old | Each installed script's `@updateURL` (else `@downloadURL`, else the address it came from); no cookies. Nothing is installed | not per tab |
-| `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered for the run only |
+| `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered until the last private tab closes |
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > General > Extensions | The extension's server | same |
 | An extension's background `fetch` | An extension's background page fetches an http(s) address the hosts it holds cover: those its manifest requires, and optional ones only once you turned them on (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address, with the browser's user agent (the Request Websites As choice); no cookies. A redirect is followed only to an address the same hosts cover | not per tab |
 | Now Playing image | The native player opens in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
-| Skip Sponsored Segments (SponsorBlock) | Settings > General > Skip Sponsored Segments is on (the default) and the native player opens a YouTube video page's video; once per video per run, and after a failure not again for 5 minutes | `sponsor.ajay.app`, SponsorBlock's server: `GET /api/skipSegments/<prefix>` with the first 4 hex digits of the SHA-256 of the video's id, never the id; the categories and `skip` in the query; the app's user agent, no cookies, 8 s at most, 1 MB at most. The answer lists every video in that bucket, and the app keeps only this one's segments ([Skip Sponsored Segments](#skip-sponsored-segments)) | same; the answer is kept in memory only |
+| Skip Sponsored Segments (SponsorBlock) | Settings > General > Skip Sponsored Segments is on (the default) and a YouTube video plays: the native player opens a YouTube video page's video, or YouTube's own player starts it in its page or in an embed on another site; once per video per run, and after a failure not again for 5 minutes | `sponsor.ajay.app`, SponsorBlock's server: `GET /api/skipSegments/<prefix>` with the first 4 hex digits of the SHA-256 of the video's id, never the id; the categories and `skip` in the query; the app's user agent, no cookies, 8 s at most, 1 MB at most. The answer lists every video in that bucket, and the app keeps only this one's segments ([Skip Sponsored Segments](#skip-sponsored-segments)) | same; the answer is kept in memory only |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. It carries the Referer a browser would send (strict-origin-when-cross-origin) from the document that loaded the video, which is the video's frame when it sits in one: that document's full address for its own origin, its origin alone (scheme, host, port) for any other origin, another site included, and nothing for http from an https page. The tab's cookies for that URL go only when the video, its frame and the page are one site, and not over http from an https page. The user agent is the page's own. Subtitle files follow the same rules from the video's frame. With Check Video Streams on (Settings > Advanced, the default), the browser fetches the video, every playlist, key and initialization section itself with the same headers, and a playlist may name only http(s) addresses; plain http in an https playlist is upgraded to https (refused when its host is an IP address), so nothing of an https stream goes over http; the stream's segments are fetched by AVPlayer with the same headers. When such a video fails and nothing else recovers it, the player tries once more without the check, by itself (since 2026-12-13; before, you pressed Play Without Checking): AVPlayer fetches everything as with the setting off, plain http from an https playlist included, with the same Referer and the cookies that are not Secure; it does not do this once the browser refused part of the stream. After an expired address the player may reload the page you are on, under the player, to take the video's new address from it. The video's first 1 KB is read once to tell a playlist from a file. With it off, AVPlayer fetches everything, and an address whose path names no media type is read once first (its first 1 KB, same headers), to tell an HLS playlist served as text from a file. Before playing, the browser asks for the video's first byte once, with the same headers, to see whether the address redirects to another host; no media request carries an `Origin`, and after a redirect to another host none carries the Referer or the first host's cookies (the subtitle and 1 KB requests on every hop) | same, with the private tab's in-memory cookies; nothing reaches disk |
 
 Because the update check runs at every return to the front, GitHub can
@@ -72,14 +72,23 @@ defaults, because the lookup does not name the video. The server gets four
 hex digits of the video id's SHA-256, a bucket shared with about one video
 in 65,536, and answers with every video in it; the app picks its own
 video from the answer. What SponsorBlock still learns is the TV's IP
-address, that this TV opened a YouTube video in the native player at that
-time, and the bucket. The request carries no cookie, page, tab or profile,
+address, that this TV played a YouTube video at that time, and the
+bucket. The request carries no cookie, page, tab or profile,
 and private tabs send the same request, so the server cannot tell them
 apart. The answer is kept in memory for the run and nothing is written. A
-page's own player, and every page that is not a YouTube video page, send
+page without a YouTube video, and an embed that nobody plays, send
 nothing. Turning the switch off stops the request; the data comes from
 SponsorBlock's community under CC BY-NC-SA 4.0 (Settings credits it under
 the switch).
+
+In the page's own player (2026-12-22) the video's time is read and set in
+the browser's own world, only in frames from YouTube, and the app makes the
+request, not the page: no name, script or request of it is in the page's
+world, and a site with an embed gets no message. YouTube's player sees its
+video move, as after any seek. A site that loaded the embed with YouTube's
+JavaScript API (`enablejsapi=1`) hears the player's time from YouTube, so
+it can see that jump too; it cannot tell it from a viewer's seek except by
+where it lands.
 
 ### Send Feedback
 
@@ -157,7 +166,12 @@ rules, which are bundled) come out of the addresses you open before they
 load, so the site never receives them; a known redirector such as
 Google's `/url?q=` is skipped for the page it leads to, so the redirector
 never sees the click. This happens in private tabs too. This Site in the
-menu keeps a site's parameters, for a page that breaks without them.
+menu keeps a site's parameters, for a page that breaks without them. While
+blocking is on for the site, the block lists' `$removeparam` rules take out
+more of them (`ttclid`, `gbraid`, `ysclid` and others;
+[`engine.md`](engine.md#the-lists-removeparam-rules)). The rules are applied
+on the TV and nothing is sent anywhere; the log may name a rule that ran too
+long, never the address.
 
 HTTPS first: a host typed without a scheme opens over https, and over http
 only when https cannot connect; a toast says so. Links and addresses typed
@@ -314,7 +328,13 @@ a backup from the phone, a copy between profiles, and iCloud
 
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory
-  for the run.
+  until the last private tab closes, `storage.session` included. An
+  extension's background page is one for all its tabs: what it keeps of a
+  message from a private tab is its own, as in Chrome.
+- What an extension keeps in memory (`storage.session`) ends with the app,
+  a switch to another profile, or the extension's deletion. It never
+  reaches another profile that has the same extension
+  ([bug](bugs/2026-12-22-extension-memory-values-survive-profile-switch.md)).
 - A userscript with `@grant none` runs among the page's scripts with no way
   to reach the app. One whose GM functions only touch its own values, the
   DOM and the browser's UI runs there too, with `unsafeWindow` or
@@ -437,7 +457,9 @@ a backup from the phone, a copy between profiles, and iCloud
 - An extension that is off in private tabs cannot find, read, reload or
   navigate a private tab, nor send to one. A tab's address and title reach
   an extension only with the `tabs` permission, a host it holds or a
-  content script for that page, or after you pressed its button there.
+  content script for that page, or after you pressed its button there, and
+  a tab's address also with the `webNavigation` permission. The install
+  sheet lists both permissions.
 - An extension's background page is a hidden web view on `wbext://<id>/`
   with a non-persistent data store; its main frame stays on the
   extension's own pages. Its cross-origin requests go through the app only
@@ -837,10 +859,22 @@ It is a household control, as a PIN is a household lock:
   the owner profile's PIN, and for the profile's own only while the owner
   has none. The footer names whose PIN it asks for. Without a PIN on
   either, anyone at the TV can change it.
-- Guest is outside the fence: it has its own settings, no PIN, and the
-  picker always offers it.
-- The list is a setting of the profile, stored and synced with its other
-  settings.
+- The switch and the list stay on this Apple TV. iCloud, a backup file and
+  a copy between profiles leave them out, so the same profile on another
+  Apple TV opens every website until the fence is set up there too. A
+  restore or a copy cannot take the fence down either. Until 2026-12-22
+  this page said the list was synced
+  ([bug](bugs/2026-12-22-allowed-websites-not-synced-as-documented.md)).
+- It fences one profile's pages, and the profile can be left:
+  - **Guest** has its own settings and no PIN, and the picker always
+    offers it.
+  - **Add Profile**, in the picker, in Settings and on a paired phone,
+    makes a profile without the fence and asks for no PIN.
+  - **Another profile without a PIN** opens from the picker.
+  - **Play Stream Address** on a paired phone plays any address in the
+    native player: it opens no page, so nothing checks the list.
+  - What a userscript or an extension fetches is not checked, only the
+    pages the tabs open.
 
 ## Third-party requests
 
@@ -868,7 +902,8 @@ to no server of its own for it.
   addresses and titles, and when each was saved and read.
 - Never sent: the history list (the pages visited and when), open tabs,
   video positions, add-on code and what add-ons store, cookies and website
-  data, PINs, paired phones, the diagnostics log, Guest and private tabs.
+  data, PINs, paired phones, the diagnostics log, Guest, private tabs and
+  Allowed Websites Only with its list.
 - Site names are sent all the same: the website settings unit lists the
   sites the person changed something for, up to 200 per list for per-site
   zoom, This Site's choices and ad blocking turned off, and 100 each for
@@ -1159,7 +1194,10 @@ docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
 `mise run lint:pending-page` fails on a new read of a site's choice for
 that address, of the engine's page being loaded, or of an extension's
 view checked against it, unless `scripts/lint/pending-page.allow` says
-why it is right there.
+why it is right there. Since 2026-12-22 it fails on every read of a web
+view's address outside the tab and the engine: a page's window was named
+for the address asked for, over what its opener wrote there
+(docs/bugs/2026-12-22-window-names-uncommitted-address.md).
 
 ## What a page sees of Find on Page
 
