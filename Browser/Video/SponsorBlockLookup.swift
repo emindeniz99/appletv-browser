@@ -64,12 +64,13 @@ enum SponsorBlockLookup {
         SponsorBlock.videoID(onPage: pageURL, testServer: testServer)
     }
 
-    /// `videoID`'s segments, or nil when the server could not be asked.
-    static func segments(for videoID: String) async -> [SponsorSegment]? {
-        await cache.segments(for: videoID) { await fetch(videoID) }
+    /// `videoID`'s segments, or nil when the server could not be asked. The log gets a line for a
+    /// normal tab's video only.
+    static func segments(for videoID: String, isPrivate: Bool) async -> [SponsorSegment]? {
+        await cache.segments(for: videoID) { await fetch(videoID, isPrivate: isPrivate) }
     }
 
-    private static func fetch(_ videoID: String) async -> [SponsorSegment]? {
+    private static func fetch(_ videoID: String, isPrivate: Bool) async -> [SponsorSegment]? {
         let server = server
         var request = URLRequest(url: SponsorBlock.lookup(videoID: videoID, server: server))
         request.timeoutInterval = SponsorBlock.timeout
@@ -82,17 +83,18 @@ enum SponsorBlockLookup {
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             // 404 is the server's answer for a bucket with no segments.
             if status == 404 {
-                Diagnostics.log(.video, "SponsorBlock: no segments for this video")
+                Diagnostics.log(.video, isPrivate: isPrivate, "SponsorBlock: no segments for this video")
                 return []
             }
             guard status == 200, let segments = SponsorBlock.segments(from: data, videoID: videoID) else {
-                Diagnostics.log(.video, "SponsorBlock: the server answered \(status)")
+                Diagnostics.log(.video, isPrivate: isPrivate, "SponsorBlock: the server answered \(status)")
                 return nil
             }
-            Diagnostics.log(.video, "SponsorBlock: \(segments.count) segment(s) for this video")
+            Diagnostics.log(.video, isPrivate: isPrivate, "SponsorBlock: \(segments.count) segment(s) for this video")
             return segments
         } catch {
-            Diagnostics.log(.video, "SponsorBlock: the lookup failed (\((error as NSError).code))")
+            Diagnostics.log(
+                .video, isPrivate: isPrivate, "SponsorBlock: the lookup failed (\((error as NSError).code))")
             return nil
         }
     }

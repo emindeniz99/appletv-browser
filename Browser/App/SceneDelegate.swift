@@ -135,7 +135,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         browser?.removePrivacyCover()
         guard wasAway else { return }
         wasAway = false
-        if TestMode.iCloudDelete { ICloudService.shared.testDeleteOpenProfile() }
+        if let id = TestMode.iCloudDelete { ICloudService.shared.testDelete(id == "YES" ? nil : id) }
         if let command = TestMode.siriOnReturn {
             Task {
                 try? await Task.sleep(for: .seconds(1))

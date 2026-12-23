@@ -705,6 +705,13 @@ final class PhoneRemote {
         ProfileSwitch.isSwitching || closingPad?.presentingViewController != nil
     }
 
+    /// Whether what a phone asked for may still run in `browser` after a wait: no switch runs, and none
+    /// that ended meanwhile left it. A quick switch ends before a screen has closed
+    /// (docs/bugs/2026-12-23-waiting-phone-command-runs-in-the-left-browser.md).
+    private func mayStillAct(in browser: BrowserViewController) -> Bool {
+        !isChangingProfile && !ProfileSwitch.isLeaving(browser)
+    }
+
     /// The TV asks a question only the Siri Remote answers: these, and `TVQuestions`' (its own
     /// questions and the install sheets). Meanwhile the phones' commands answer `busy` and their
     /// screen list has no control (`PhoneScreen.isTVOnlyQuestionUp`); every view with `tvOnly.`
@@ -725,7 +732,7 @@ final class PhoneRemote {
             }
             Diagnostics.log(
                 .remote, ask ? "Shared link opened without asking (accepted for a day)" : "Shared link opened")
-            return openShared(link, for: [client], from: phoneName(link.phone))
+            return openShared(link, for: [client], from: phoneName(link.phone), in: browser)
         }
         switch shares.add(link, from: client, at: Self.uptime) {
         case .full:
@@ -767,14 +774,17 @@ final class PhoneRemote {
         sharePrompt = nil
         Diagnostics.log(.remote, "Shared link answered: \(answer.rawValue)")
         let link = request.link
+        // The browser the TV answered in; by the time the question has closed, another profile's may
+        // have taken its place.
+        let asked = browser
         let then = { [weak self] in
             guard let self else { return }
             switch answer {
             case .once:
-                openShared(link, for: request.clients, from: nil)
+                openShared(link, for: request.clients, from: nil, in: asked)
             case .day:
                 if phoneList.trustShares(link.phone, from: Date()) { saveList() }
-                openShared(link, for: request.clients, from: nil)
+                openShared(link, for: request.clients, from: nil, in: asked)
             case .reject:
                 for client in request.clients { notice(ShareNotice.rejected, to: client) }
             case .remove:
@@ -816,12 +826,14 @@ final class PhoneRemote {
     /// Opens a shared link: in a new tab of the same kind as the tab on screen (a private tab gets a
     /// private one), or in the tab on screen. `name` shows a toast, for a link that opened without
     /// a question.
-    private func openShared(_ link: SharedLink, for clients: [Int], from name: String?) {
+    private func openShared(
+        _ link: SharedLink, for clients: [Int], from name: String?, in browser: BrowserViewController?
+    ) {
         guard let browser else { return }
-        let open: (BrowserViewController) -> Void = { [weak self] browser in
+        let open: (BrowserViewController?) -> Void = { [weak self] browser in
             // The TV's answer to the question, or the screen that closed first, can come while the
-            // profile is being left.
-            if self?.isChangingProfile == true {
+            // profile is being left, or after.
+            guard let browser, self?.mayStillAct(in: browser) == true else {
                 for client in clients { self?.notice("busy", to: client) }
                 return
             }
@@ -849,7 +861,7 @@ final class PhoneRemote {
             for client in clients { notice("busy", to: client) }
             return
         }
-        browser.dismiss(animated: true) { [weak browser] in if let browser { open(browser) } }
+        browser.dismiss(animated: true) { [weak browser] in open(browser) }
     }
 
     /// Send to Phone (`SendToPhone`): `message` to every connected phone that may see the active
@@ -1202,10 +1214,17 @@ final class PhoneRemote {
             {
                 self?.unlockAfterSwitch = client
             }
+            let asker = self?.switchRequest
             self?.switchRequest = nil
             guard let shown = host else { return }
             if unlocked { self?.closingPad = shown }
-            shown.dismiss(animated: true) { if unlocked { ProfileActions.open(profile.id) } }
+            shown.dismiss(animated: true) {
+                guard unlocked, !ProfileActions.open(profile.id), let asker else { return }
+                // Deleted while the pad was up, or another switch came first.
+                let isGone = !ProfileOpening.mayOpen(profile.id, in: Profiles.shared.list)
+                self?.unlockAfterSwitch = nil
+                self?.notice(isGone ? "profile-gone" : "busy", to: asker)
+            }
         }
         padModel = model
         let controller = UIHostingController(rootView: PinPadView(model: model))
@@ -1341,9 +1360,9 @@ final class PhoneRemote {
         guard let presented = browser.presentedViewController else { return action(browser) }
         if presented === browser.nativePlayer?.controller { return notice("busy", to: client) }
         browser.dismiss(animated: true) { [weak self, weak browser] in
-            guard let self, let browser else { return }
-            // A switch may have begun while the screen closed.
-            if isChangingProfile { return notice("busy", to: client) }
+            guard let self else { return }
+            // A switch may have begun, or ended, while the screen closed.
+            guard let browser, mayStillAct(in: browser) else { return notice("busy", to: client) }
             action(browser)
         }
     }
@@ -1398,6 +1417,8 @@ final class PhoneRemote {
                     json = state
                 }
             }
+            // Its profile may have been left meanwhile: the next one's phones hear nothing of it.
+            guard !tab.isClosed else { return }
             self.pageMedia = PhoneRemoteScripts.decode(json, title: tab.displayTitle)
             self.schedulePublish()
         }

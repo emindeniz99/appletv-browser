@@ -201,23 +201,28 @@ final class Profiles {
 
     /// Deletes profile `id` for good, keeping nothing: another Apple TV deleted it (iCloud), or
     /// Delete Now in Recently Deleted. In the order `ProfileRemoval` keeps: its store is closed
-    /// before its folders go. Not the active one (the caller switches away first).
+    /// before its folders go, and it is off the lists before anything waits. Not the active one (the
+    /// caller switches away first).
     func deleteForGood(_ id: String) async -> ProfileRemoval.Outcome {
         let place = number(of: id)
+        let wasListed = list.profile(id) != nil
         let outcome = await ProfileRemoval.run(id, active: activeID, host: ProfileRemover())
         if outcome != .refused {
-            if recentlyDeleted.entry(id) != nil {
-                recentlyDeleted.remove(id)
-                saveDeleted()
-            }
-            if list.profile(id) != nil {
-                leaveList(id)
-                Diagnostics.log(.storage, DiagnosticsLog.deletedProfile(place, now: outcome == .deleted))
-            } else {
-                Diagnostics.log(.storage, "Deleted a profile in Recently Deleted for good")
-            }
+            Diagnostics.log(
+                .storage,
+                wasListed
+                    ? DiagnosticsLog.deletedProfile(place, now: outcome == .deleted)
+                    : "Deleted a profile in Recently Deleted for good")
         }
         return outcome
+    }
+
+    fileprivate func takeOffLists(_ id: String) {
+        if recentlyDeleted.entry(id) != nil {
+            recentlyDeleted.remove(id)
+            saveDeleted()
+        }
+        if list.profile(id) != nil { leaveList(id) }
     }
 
     private func leaveList(_ id: String) {
@@ -251,6 +256,15 @@ final class Profiles {
         device.set(pending, forKey: Keys.pendingDelete)
     }
 
+    fileprivate func deletionEnded(_ id: String) {
+        let pending = (device.stringArray(forKey: Keys.pendingDelete) ?? []).filter { $0 != id }
+        if pending.isEmpty {
+            device.removeObject(forKey: Keys.pendingDelete)
+        } else {
+            device.set(pending, forKey: Keys.pendingDelete)
+        }
+    }
+
     private func save() {
         device.set(list.encoded(), forKey: Keys.list)
     }
@@ -263,13 +277,16 @@ final class Profiles {
 /// The app's side of `ProfileRemoval`.
 @MainActor
 private final class ProfileRemover: ProfileRemovalHost {
+    func takeOffLists(_ id: String) { Profiles.shared.takeOffLists(id) }
+
     func closeWebViews(of id: String) {
         // Only the active profile has web views, and the active profile is never deleted: its
         // tabs went with the switch away from it.
     }
 
     func removeWebsiteDataAndReleaseStore(of id: String) async -> Bool {
-        await WebsiteData.removeData(ofProfile: id)
+        if let hold = TestMode.slowDeletion { try? await Task.sleep(for: .seconds(hold)) }
+        return await WebsiteData.removeData(ofProfile: id)
     }
 
     func deleteFiles(of id: String) {
@@ -281,4 +298,6 @@ private final class ProfileRemover: ProfileRemovalHost {
         Profiles.shared.deleteAtNextLaunch(id)
         ProfileSecrets.deleteAll(of: id)
     }
+
+    func deletionEnded(_ id: String) { Profiles.shared.deletionEnded(id) }
 }
