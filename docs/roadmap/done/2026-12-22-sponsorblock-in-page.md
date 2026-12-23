@@ -85,6 +85,10 @@ getting there takes a few. While an ad plays there is no offer.
   66 s to 125 s, and in the embed Undo Skip went back. YouTube asked for no
   consent. In the bucket used, 55 of 58 segments had a `videoDuration`.
 
+Changed on 2026-12-23: a part that runs to the video's end now waits for
+Undo Skip, and parts marked in another cut are left out in both players
+([bug](../../bugs/2026-12-22-sponsor-skip-to-the-end-has-no-undo.md)).
+
 ## What is left
 
 - An ad and a change of video on the real site were not seen: both rest on
