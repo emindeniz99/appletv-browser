@@ -1,6 +1,6 @@
 # The find bar covered half of a match below the screen
 
-Status: open
+Status: fixed (ffff470b)
 
 A step of Find on Page to a match further down the page stopped with the
 match half behind the find bar. Found on 2026-12-23 in the tvOS 27.2

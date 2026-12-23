@@ -82,23 +82,45 @@ choice per site would add a row to This Site for little.
 - **Script tests** (`scripts/text-viewer`, Bun): what opens at 100 rows and
   at 101, the seven levels, Collapse All, and the search. The viewer runs
   whole on a stand-in document. One test compares the fast search with a
-  walk of every row for 13 kinds of words. Fourteen deliberate faults in
-  the script (the limit off, the way not opened, all rows above drawn,
-  the search on in Raw, …) each failed at least one test.
+  look at every row for 39 kinds of words. Nineteen deliberate faults in the
+  script (the limit off, the way not opened, all rows above drawn, the
+  search on in Raw, …) each failed at least one test. A 20th did not:
+  opening at 99 rows instead of 100, since the tests take the limit from
+  the script and hold it only to at most 100.
 - **Unit tests** (BrowserCore): `TextViewerTests` (the switch off gives no
-  answer the viewer), `PageFindTests` (a step that opened rows says so),
-  `SettingsCatalogTests` (the phone lists it, in the TV's order).
-- **UI tests** (`TextViewerTests`, test page 56): three new ones, for the small
-  answer and Collapse All, for Find on a folded row, and for the switch.
-  Written and compiled, **not run yet**: the Mac's disk was full on the day.
+  answer the viewer), `PageFindTests` (a step that opened rows says so, and
+  a match stops above the find bar), `SettingsCatalogTests` (the phone lists
+  the switch, in the TV's order). The first and third, and the first half
+  of the second, were run without their change and failed.
+- **UI tests** (`TextViewerTests`, test page 56, all eight passed in the
+  tvOS 27.2 simulator on 2026-12-23): a small answer and Collapse All, Find
+  on folded rows, and the switch are new, and each failed without its
+  change. All 25 of `PageIsolationTests` passed on 2026-12-22, and its Find
+  test again after the last change to Find. `e2e:quick` passed (84 and 98
+  checks).
+
+The UI run and its screenshots found four faults that no script test could:
+
+1. Find scrolled before the page had grown, so the match stayed off the
+   screen.
+2. Rows opened above the screen moved the page again after the scroll, so
+   the match ended under the toolbar (WebKit's scroll anchoring).
+3. A second search lost WebKit's overlay, on every page
+   ([bug](../../bugs/2026-12-23-find-again-loses-the-overlay.md)).
+4. The find bar covered half of a match from further down, on every page
+   ([bug](../../bugs/2026-12-23-find-bar-covers-the-match.md)).
 
 ## Left
 
-- Running `TextViewerTests` in the simulator. Until then, Find's scroll, ring
-  and overlay in the tree are unseen: the script tests have no WebKit.
 - The Apple TV (device checklist 123), above all how long Find takes on a
   large answer.
 
 ## Commits
 
 - `04d4cdcd` feat(engine): find, fold and switch off the JSON viewer's tree
+- `a36fdf95` perf(engine): bound Find on a large JSON answer to about two seconds
+- `3491796b` fix(engine): skip a flat object's rows when Find cannot match them
+- `cc9b3bf7` fix(engine): wait for the grown page before Find scrolls to its match
+- `a7aa5bcf` fix(find): keep WebKit's overlay when the bar searches again
+- `ffff470b` fix(find): stop a match from below above the find bar
+- `29425165` fix(engine): stop scroll anchoring after Find opens rows in the tree

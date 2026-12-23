@@ -1,6 +1,6 @@
 # A second search in the find bar lost the overlay
 
-Status: open
+Status: fixed (a7aa5bcf)
 
 Find on Page dims the page and leaves each match clear. Searching a second
 time while the bar was open, with the same words, left the page undimmed

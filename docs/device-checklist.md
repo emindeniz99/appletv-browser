@@ -1567,8 +1567,8 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         Video): note whether the read plays. The page's player is not
         covered yet (the done entry, What is left).
 
-123. **Find, Collapse All and the switch in the JSON viewer** (2026-12-22,
-     script tests only; about ten minutes;
+123. **Find, Collapse All and the switch in the JSON viewer** (2026-12-23,
+     simulator only; about ten minutes;
      [engine.md](engine.md#json-and-text)). Test page 56 over the Mac's
      address, in a private tab.
      a. `small.json` opens with all eight rows on screen. Right to

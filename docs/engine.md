@@ -2535,7 +2535,9 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   them with document markers and draws WebKit's find overlay, a layer over
   the page that dims it and leaves each match clear, in the page's own
   colours, with a white edge. It follows scrolling and fixed elements.
-  `_hideFindUI` takes it off when the bar closes or the words change
+  `_hideFindUI` takes it off when the bar closes or nothing is found; a new
+  search marks again without it
+  ([why](bugs/2026-12-23-find-again-loses-the-overlay.md))
   (`BrowserWebView.markFindMatches`, `WebKitWebViewFind`). It shows the
   matches WebKit's own search finds, which can include one split across
   elements (`wb<b>find</b>`) that the bar does not count. A WebKit without
@@ -2545,7 +2547,8 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   (`PageScripts.findStep`) scrolls the page's own scrolling boxes around
   the match (`PageFunctions.revealInside`) and answers its box
   (`PageFind.Match`); the browser scrolls the page so the match sits in
-  the middle band (`LinkNavigation.safeArea`) and puts the ring on it. The
+  the middle band (`LinkNavigation.safeArea`), which ends above the bar
+  (`PageFind.area`), and puts the ring on it. The
   ring follows the match when the page changes or scrolls
   (`tabPageDidChange`, `PageScripts.findRect`).
 - **The bar** stays at the bottom, and moves to the top while the current
@@ -8860,10 +8863,14 @@ when it was asked, so a step that drew or opened anything
   opening the way under thousands of brackets could end the page's
   process. Raw holds all of it.
 
-**Checked** in the tvOS 27.2 simulator by `TextViewerTests` (test page
-56), as it was on 2026-12-18. The tests for Find in Tree, Collapse All and
-the switch are written and not run yet. Not checked: the Apple TV (device
-checklist 119 and 123).
+- The page gets taller in its own process, so a step that opened rows waits,
+  at most 2 s, until the scroll view holds the match, and then scrolls. The
+  viewer turns WebKit's scroll anchoring off (`overflow-anchor: none`): rows
+  opened above the screen moved the page once more after that scroll.
+
+**Checked** in the tvOS 27.2 simulator by `TextViewerTests` (test page 56)
+on 2026-12-23, Find in Tree, Collapse All and the switch included. Not
+checked: the Apple TV (device checklist 119 and 123).
 
 ## The scroll edge effect under the toolbar
 
