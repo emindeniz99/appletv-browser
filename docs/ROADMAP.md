@@ -1209,8 +1209,11 @@ key-value store, which needs no container
 Postponed by the owner (2026-11-07), to come back to after the steps above:
 
 - **Reading.** Reader view and Read Aloud are built (`50ef8b5`,
-  [done entry](roadmap/done/2026-11-15-reader-view.md)). Left: a text size
-  that scales text rather than the whole page. Dark pages are settled:
+  [done entry](roadmap/done/2026-11-15-reader-view.md)). So is a text size
+  that scales text rather than the whole page
+  ([done entry](roadmap/done/2026-11-07-reading.md), measured against Zoom
+  in [`research/2026-12-22-text-size.md`](research/2026-12-22-text-size.md)).
+  Dark pages are settled:
   WebKit's colour filter, not Dark Reader (owner, 2026-11-16;
   [done entry](roadmap/done/2026-11-16-dark-pages-colour-filter.md)).
 - **SponsorBlock.** Skip sponsor segments of YouTube videos, asking the
@@ -1246,7 +1249,8 @@ Proven JavaScript in the page instead of our own code (owner, 2026-11-15:
   Media Source stand-in so that dash.js asks for its manifest.
 - **A JSON and text viewer**, as Firefox has, so a large JSON answer opens
   folded and readable instead of as raw text: done on 2026-12-18
-  ([`roadmap/done/2026-12-18-json-text-viewer.md`](roadmap/done/2026-12-18-json-text-viewer.md)).
+  ([`roadmap/done/2026-12-18-json-text-viewer.md`](roadmap/done/2026-12-18-json-text-viewer.md),
+  [`roadmap/done/2026-12-22-json-viewer-leftovers.md`](roadmap/done/2026-12-22-json-viewer-leftovers.md)).
 
 FilterLists.com as a third catalog waits until people ask for it.
 
@@ -1414,9 +1418,6 @@ Open:
   allowed to agents. So do item 84's last two steps: the Open on TV
   Shortcut added again on the owner's iPhone, and a test launch still
   answering on 47801.
-- **The README's plain Xcode path** (its Steps, item 7) probably misses
-  registering a new Apple TV, as `build.sh --device` now does for the
-  distribution build.
 - **The old repository** is deleted once the owner grants the CLI the
   `delete_repo` scope.
 
@@ -1577,16 +1578,13 @@ Each its own decision, none chosen; sizes measured on our 2026-11-09 lists
 - **uBlock Origin's scriptlets** (GPL-3.0) for the 697 calls AdGuard's
   library has no alias for, as `wbe` and uBlock Origin Lite run them. Each
   needs reading; `ScriptletTrust` covers them already.
-- **`$redirect=` read as a block** (970 rules), uBlock Origin's meaning
-  without the stand-in. A page that expects the stand-in may break: count
-  first how many of the 970 addresses other rules block anyway, then test
-  on real pages.
-- **The lists' `$removeparam` rules** (268, 215 of them in uBlock filters
-  – Privacy) for main-frame loads, in the tracking-parameter step that
-  already strips ClearURLs' parameters before load.
-- **`! Diff-Path:` differential list updates**, as uBlock Origin and wBlock
-  do; AdGuard's lists carry the header. It saves bandwidth only; our
-  refreshes mostly get 304s.
+- **`$redirect=` read as a block, `$removeparam` and `! Diff-Path:`** were
+  measured on 2026-12-22
+  ([`2026-12-22-removeparam-and-redirect.md`](research/2026-12-22-removeparam-and-redirect.md)):
+  `$removeparam` is built for page loads
+  ([done](roadmap/done/2026-12-22-removeparam-rules.md)); the other two are
+  not worth building. Runner-up for `$redirect=`, if the owner wants it: the
+  50 rules for empty scripts and frames that name no site.
 
 ### Moved here by the owner
 

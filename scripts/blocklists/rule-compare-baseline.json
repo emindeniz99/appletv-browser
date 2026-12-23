@@ -50,6 +50,20 @@
         "68e2b63836044939"
       ]
     },
+    "json: valid selector lost, joined with one WebKit rejects": {
+      "severity": "changed",
+      "count": 1,
+      "rules": [
+        "05da398eb2bf4a5a"
+      ]
+    },
+    "cosmetic: selector WebKit rejects, sent to the JSON": {
+      "severity": "changed",
+      "count": 1,
+      "rules": [
+        "502149bd5d987a2e"
+      ]
+    },
     "cosmetic: HTML filter kept as another kind": {
       "severity": "changed",
       "count": 1,
@@ -98,6 +112,10 @@
       "severity": "dropped",
       "count": 4
     },
+    "scriptlet: the engine cannot read it": {
+      "severity": "dropped",
+      "count": 2
+    },
     "scriptlet: dropped by the converter": {
       "severity": "dropped",
       "count": 1
@@ -126,9 +144,13 @@
       "severity": "expected",
       "count": 333
     },
+    "network: $removeparam, applied to page addresses by the app": {
+      "severity": "expected",
+      "count": 241
+    },
     "network: dropped for $removeparam": {
       "severity": "expected",
-      "count": 309
+      "count": 80
     },
     "cosmetic: raw JavaScript, kept but never run": {
       "severity": "expected",
@@ -217,10 +239,6 @@
     "network: dropped for $header": {
       "severity": "expected",
       "count": 12
-    },
-    "network: dropped for $removeparam, $to": {
-      "severity": "expected",
-      "count": 11
     },
     "network: dropped for $object, $redirect": {
       "severity": "expected",

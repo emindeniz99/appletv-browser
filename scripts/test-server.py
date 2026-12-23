@@ -173,7 +173,7 @@ def index(handler, query):
             ("/shader-cache?mark=abc123", "A WebGL program named after the mark, compiled, drawn and timed (the GPU process's shared shader cache)"),
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start; ?window=1: window.open instead of a link)"),
             ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large, too many pages"),
-            ("/text-view", "JSON and plain text answers for the viewer: JSON, JSON behind a strict CSP, .json as text/plain, broken JSON, 20 MB, prose, a log, an HTML page of JSON"),
+            ("/text-view", "JSON and plain text answers for the viewer: JSON, small JSON, JSON behind a strict CSP, .json as text/plain, broken JSON, 20 MB, prose, a log, an HTML page of JSON"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/allowed-sites", "A link to a page on the other name, for Allowed Websites Only (C36)"),
@@ -225,6 +225,7 @@ def index(handler, query):
             ("/cookie-prehide", "A OneTrust-style banner that watches for what hides it before it is answered (Answer Cookie Banners)"),
             ("/cookie-notice", "A cookie notice whose only button is its close button, which Reject leaves and Reject or Dismiss presses (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
+            ("/removeparam", "A link with a parameter only a block list's $removeparam rule takes out (?auto=1: the page clicks it by itself, to make a loop)"),
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
             ("/addons", "Add-ons on the phone: a script's box, a box for site CSS and an element to hide, each reported"),
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
@@ -3348,8 +3349,11 @@ def cookie_prehide(handler, query):
     # (autoconsent's Onetrust rule knows its ids) and the dark filter that rule prehides too;
     # ?kind=cosmetic a banner only a cosmetic rule knows (cc_banner), which autoconsent hides
     # instead of answering. The page watches its DOM and document.styleSheets for anything the
-    # answerer adds, and samples the banner's and the filter's opacity and display every frame
-    # until 3 s after the answer (25 s at most).
+    # answerer adds, and samples the banner's and the filter's opacity and display every frame,
+    # every 50 ms and when a button is pressed, until 3 s after the answer (25 s at most). Not by
+    # frames alone: on a busy Mac the page drew one frame before the answer and saw neither the
+    # filter go nor come back, though both happened (2026-12-22). `done` says how many frames came
+    # before the answer (early) and how often the page looked after it (looks).
     # Reports go to /cookie-prehide/report (GET /cookie-prehide/state lists them, ?reset=1 empties
     # the list): step=start (the style and link elements and sheets already there), added and
     # removed (a style or link element), sheets (document.styleSheets or adoptedStyleSheets
@@ -3403,23 +3407,27 @@ def cookie_prehide(handler, query):
         " Array.prototype.forEach.call(m.removedNodes, function (n) {"
         "  if (n.nodeName === 'STYLE' || n.nodeName === 'LINK') { report({step: 'removed', node: name(n)}); } });"
         " }); }).observe(document, {subtree: true, childList: true});"
-        "var lastSheets = sheets(), frames = 0, visible = 0, first = '', hidden = false, wasHidden = false, answered = 0;"
+        "var lastSheets = sheets(), frames = 0, visible = 0, first = '', hidden = false, wasHidden = false, answered = 0,"
+        " early = 0, looks = 0, finished = false;"
         "function opacity(e) { return getComputedStyle(e).opacity; }"
         "function display(e) { return getComputedStyle(e).display; }"
         "function answer() { answered = ms(); if (go) { setTimeout(function () { location.href = go; }, 1000); } }"
-        "function frame() { var now = sheets(); if (now !== lastSheets) { lastSheets = now; report({step: 'sheets', sheets: now}); }"
-        " var b = opacity(banner), f = opacity(filter); if (!frames) { first = b; } frames++;"
-        " if (!wasHidden && b === '1' && display(banner) !== 'none') { visible++; }"
+        "function look() { var f = opacity(filter); if (answered) { looks++; }"
         " if (f === '0' && !hidden) { hidden = wasHidden = true; report({step: 'hidden'}); }"
         " if (f === '1' && hidden) { hidden = false; report({step: 'shown'}); }"
         " if (filter === banner && !answered && display(banner) === 'none') {"
         "  report({step: 'cosmetic', display: 'none'}); answer(); }"
-        " if (ms() < (answered ? Math.min(answered + 3000, 25000) : 25000)) { requestAnimationFrame(frame); }"
-        " else if (!go) { report({step: 'done', frames: frames, visible: visible, first: first, sheets: now}); } }"
-        "requestAnimationFrame(frame);"
+        " if (!finished && ms() >= (answered ? Math.min(answered + 3000, 25000) : 25000)) { finished = true;"
+        "  clearInterval(timer); if (!go) { report({step: 'done', frames: frames, visible: visible, first: first,"
+        "  early: early, looks: looks, sheets: sheets()}); } } }"
+        "function frame() { var now = sheets(); if (now !== lastSheets) { lastSheets = now; report({step: 'sheets', sheets: now}); }"
+        " var b = opacity(banner); if (!frames) { first = b; } frames++; if (!answered) { early++; }"
+        " if (!wasHidden && b === '1' && display(banner) !== 'none') { visible++; }"
+        " look(); if (!finished) { requestAnimationFrame(frame); } }"
+        "var timer = setInterval(look, 50); requestAnimationFrame(frame);"
         "addEventListener('pageshow', function (e) { if (e.persisted) { setTimeout(function () {"
         " report({step: 'restored', display: display(banner), sheets: sheets()}); }, 1000); } });"
-        "function choose(c) { report({step: 'clicked', choice: c, banner: opacity(banner), filter: opacity(filter)});"
+        "function choose(c) { look(); report({step: 'clicked', choice: c, banner: opacity(banner), filter: opacity(filter)});"
         " answer(); document.getElementById('choice').textContent = 'Chose: ' + c; banner.style.display = 'none'; }"
         "var accept = document.getElementById('onetrust-accept-btn-handler'),"
         " reject = document.getElementById('onetrust-reject-all-handler');"
@@ -3471,6 +3479,42 @@ def tracking_links(handler, query):
         f'<a {big} href="https://www.google.com/url?q=http://{html.escape(handler.headers.get("Host", ""))}'
         '/find%3Fvia%3Dgoogle%26gclid%3Dx&amp;sa=D">/find?via=google through google.com/url</a>'
         "<p>Expect /find?id=5 and /find?via=google in the log, without the trackers.</p>",
+    )
+
+
+@route("/removeparam")
+def removeparam(handler, query):
+    # For a block list's $removeparam rule (docs/test-pages.md has the launch argument). The link
+    # carries wbtrack, which ClearURLs' rules do not know, and keep, which must stay. Each load is
+    # listed at GET /removeparam/state (?reset=1 empties it): "start" without keep, "kept" with
+    # wbtrack in the address the server got, "cleaned" without it.
+    # ?auto=1: the page clicks the link by itself while its own address has no wbtrack, as a site
+    # that wants its parameter back would. A browser that cleaned every such click would load the
+    # page for ever. Until the first "cleaned" (the rules may still be building) it starts again
+    # every 3 s, at most 80 times. &again=<seconds>: after that it clicks the link once more every
+    # so many seconds, past the browser's guard against the loop, for Pause Blocking and back.
+    seen = "kept" if "wbtrack" in query else "cleaned" if "keep" in query else "start"
+    STATE.setdefault("removeparam", []).append(seen)
+    again = query.get("again", [""])[0]
+    again = again if again.isdigit() else "0"
+    auto = f"&auto=1&again={again}" if query.get("auto", [""])[0] == "1" else ""
+    script = (
+        f"<script>var seen = '{seen}', store = sessionStorage, again = {again};"
+        "if (seen === 'cleaned') { store.wbCleaned = 1; }"
+        "if (seen !== 'kept') { setTimeout(function () { document.getElementById('go').click(); }, 500); }"
+        "else if (!store.wbCleaned && (store.wbTries = +(store.wbTries || 0) + 1) < 80) {"
+        " setTimeout(function () { location.replace('/removeparam?auto=1&again=' + again); }, 3000); }"
+        "else if (store.wbCleaned && again) { setTimeout(function () { document.getElementById('go').click(); }, again * 1000); }"
+        "</script>"
+        if auto
+        else ""
+    )
+    return page(
+        "A list's $removeparam rule",
+        f"<p id=seen style='font-size:44px'>{seen}</p>"
+        f'<a id=go style="display:block;font-size:44px;margin:40px 0" href="/removeparam?wbtrack=1&amp;keep=2{html.escape(auto)}">'
+        "/removeparam?keep=2 with wbtrack</a>"
+        f"<p>Expect with the test rule: cleaned after the click, and kept while blocking is off.</p>{script}",
     )
 
 
@@ -7787,6 +7831,7 @@ PDF_UNREADABLE = {
 def text_view_index(handler, query):
     links = [
         ("/text-view/data.json", "JSON (application/json): an object with 250 items and an integer past 2^53"),
+        ("/text-view/small.json", "Small JSON (application/json): 8 rows on three levels, opened fully"),
         ("/text-view/csp.json", "The same behind Content-Security-Policy: default-src 'none'"),
         ("/text-view/problem.json", "The same as application/problem+json"),
         ("/text-view/plain.json", "The same as text/plain under a .json name"),
@@ -7922,6 +7967,9 @@ class Handler(BaseHTTPRequestHandler):
         json_type = "application/json; charset=utf-8"
         if name == "data.json":
             return self.send(200, data, json_type)
+        if name == "small.json":
+            small = {"service": "test server", "limits": {"perMinute": 60, "burst": {"size": 10}}, "regions": ["eu", "us"]}
+            return self.send(200, json.dumps(small), json_type)
         if name == "csp.json":
             # As an API answers: no style or script may load, only the probe's report.
             return self.send(200, data, json_type, [("Content-Security-Policy", "default-src 'none'; connect-src 'self'")])
@@ -8305,6 +8353,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/rule-guard/report":
             STATE.setdefault("rule-guard", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
+        if url.path == "/removeparam/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("removeparam", None)
+            return self.send(200, json.dumps(STATE.get("removeparam", [])), "application/json")
         if url.path == "/rule-guard/state":
             if "reset" in parse_qs(url.query):
                 STATE.pop("rule-guard", None)

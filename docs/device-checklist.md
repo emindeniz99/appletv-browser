@@ -1564,6 +1564,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         is skipped, and the log has no `SponsorBlock` line. Put the switch
         back.
      e. The page's own player is item 122.
+
 121. **DASH films** (2026-12-22, simulator only; about ten minutes;
      [`2026-12-22-dash-films.md`](roadmap/done/2026-12-22-dash-films.md)).
      In a private tab, with Play Stream Address from the phone:
@@ -1581,6 +1582,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         captions; they show.
      e. `https://media.axprod.net/TestVectors/Dash/protected_dash_1080p_h264_singlekey/manifest.mpd`:
         no player opens, and a line says the video is protected.
+
 122. **Skip Sponsored Segments in the page's player** (2026-12-22, simulator
      only; about ten minutes;
      [`2026-12-22-sponsorblock-in-page.md`](roadmap/done/2026-12-22-sponsorblock-in-page.md)).
@@ -1613,6 +1615,20 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         the video waits on, and Undo Skip plays the read. Note what one
         Play/Pause press does while it waits.
 
+124. **The lists' tracking parameters** (2026-12-22, simulator only; about
+     five minutes;
+     [`2026-12-22-removeparam-rules.md`](roadmap/done/2026-12-22-removeparam-rules.md)).
+     In a private tab, after the log's `Advanced rules ready` line, which
+     should count about 200 `$removeparam` rules:
+     a. Open `https://example.com/?ysclid=1&keep=2` from the phone or by deep
+        link: the address bar shows `?keep=2` alone.
+     b. Pause Blocking for the site and open it again: `ysclid` stays. Turn
+        blocking back on.
+     c. Open a page from a newsletter or a social app's link (Send to TV) and
+        use it for a minute: it loads and works as before.
+     d. Note the seconds in the `Advanced rules ready` line on the first
+        launch and on the next one, against the build before.
+
 125. **A window is named only for its own page** (2026-12-22, simulator
      only; about five minutes;
      [`2026-12-22-window-names-uncommitted-address.md`](bugs/2026-12-22-window-names-uncommitted-address.md)).
@@ -1627,6 +1643,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         window says `about:blank` for a moment, then the provider's name
         with its lock before anything is typed. Note how long the moment
         lasts, and whether it disturbs.
+
 126. **The fixes of the 2026-12-22 review** (2026-12-22, simulator and Mac
      only; about ten minutes;
      [`2026-12-22-review-1222-lows.md`](roadmap/done/2026-12-22-review-1222-lows.md)).
@@ -1642,6 +1659,23 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         private tab and open a new one on the same site: the extension
         works, and starts there without what it had kept from the tab
         before.
+
+123. **Find, Collapse All and the switch in the JSON viewer** (2026-12-23,
+     simulator only; about ten minutes;
+     [engine.md](engine.md#json-and-text)). Test page 56 over the Mac's
+     address, in a private tab.
+     a. `small.json` opens with all eight rows on screen. Right to
+        Collapse All and Select: three rows are left.
+     b. `data.json`, Tree: Find on Page for `item 183` says 1 of 1, opens
+        `items` and its row 183, and the ring is on the value, clear of
+        the find bar. The rest of the page is dimmed and the match is not.
+     c. A JSON answer of 5 to 10 MB from the Mac: note how long Find takes
+        to answer for a word that is not in it, and for one near its end.
+        The web content on the TV has no JIT, so the Mac's times do not
+        carry over.
+     d. Settings > Reading > Format JSON and Text off, then reload
+        `data.json`: the raw text. Turn it on again from the phone's
+        Settings and reload: the tree.
 
 ## Results
 

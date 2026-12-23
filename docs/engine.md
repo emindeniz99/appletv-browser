@@ -2553,7 +2553,9 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   them with document markers and draws WebKit's find overlay, a layer over
   the page that dims it and leaves each match clear, in the page's own
   colours, with a white edge. It follows scrolling and fixed elements.
-  `_hideFindUI` takes it off when the bar closes or the words change
+  `_hideFindUI` takes it off when the bar closes or nothing is found; a new
+  search marks again without it
+  ([why](bugs/2026-12-23-find-again-loses-the-overlay.md))
   (`BrowserWebView.markFindMatches`, `WebKitWebViewFind`). It shows the
   matches WebKit's own search finds, which can include one split across
   elements (`wb<b>find</b>`) that the bar does not count. A WebKit without
@@ -2563,7 +2565,8 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   (`PageScripts.findStep`) scrolls the page's own scrolling boxes around
   the match (`PageFunctions.revealInside`) and answers its box
   (`PageFind.Match`); the browser scrolls the page so the match sits in
-  the middle band (`LinkNavigation.safeArea`) and puts the ring on it. The
+  the middle band (`LinkNavigation.safeArea`), which ends above the bar
+  (`PageFind.area`), and puts the ring on it. The
   ring follows the match when the page changes or scrolls
   (`tabPageDidChange`, `PageScripts.findRect`).
 - **The bar** stays at the bottom, and moves to the top while the current
@@ -3323,8 +3326,13 @@ the builder and the app (`SafariListConverter` in BrowserBlocking), so a
 group converted on the TV equals the bundled one for the same text. What
 WebKit's rules cannot express (scriptlets, extended CSS, cosmetic CSS with
 styles) comes out as advanced rules, which the app applies itself
-([Advanced rules](#advanced-rules)); what neither can (HTML filtering, raw
-JavaScript), about 3,600 source rules, is dropped.
+([Advanced rules](#advanced-rules)), the `$removeparam` rules for pages
+among them ([The lists' `$removeparam` rules](#the-lists-removeparam-rules));
+what neither can (HTML filtering, raw JavaScript), about 3,600 source rules,
+is dropped. So are the `$redirect=` and `$redirect-rule=` rules: tvOS has no
+way to answer a request with a stand-in, and read as plain blocks they would
+add little and stop some players
+([measured](research/2026-12-22-removeparam-and-redirect.md#redirect-rules)).
 
 Before conversion, `ConverterInput` drops three shapes of line that crash
 the converter or its engine ([audit](audits/2026-11-07-safariconverterlib.md)),
@@ -7487,12 +7495,17 @@ hides the prehide from the page; DuckDuckGo's own apps keep the element
 
 `TrackingParameterRemoval` takes tracking parameters out of an address
 before it loads, with ClearURLs' rules (`Browser/Resources/ClearURLs`,
-LGPL-3.0; `TrackingParameters` in BrowserCore). It covers what the user
+LGPL-3.0; `TrackingParameters` in BrowserCore) and then with the block
+lists' own ([below](#the-lists-removeparam-rules)). It covers what the user
 opens: a typed address, a deep link, a favourite, a history row, a new
 tab's page, and a link clicked in the main frame (the navigation is
 cancelled and the cleaned address loaded). Redirects and script
 navigations are left alone, so a server that adds a parameter back cannot
-make a loop. Known redirectors (Google's `/url?q=`, and the others in the
+make a loop. A script can also click a link, and WebKit reports that as the
+user's click: a page that wants its parameter back could load for ever. So
+a link that would open an address a cleaned link opened in the last 10
+seconds loads as it is written (`CleanedClicks`, one per tab, in memory).
+Known redirectors (Google's `/url?q=`, and the others in the
 rules) open their target directly.
 
 The cleaning follows ClearURLs' own, provider by provider: raw rules on the
@@ -7508,6 +7521,49 @@ A cleaned click loads as a new navigation, so it carries no Referer.
 On the Apple TV a deep link to `/tracking-links?utm_source=tv&fbclid=x`
 loaded `/tracking-links`, and a click on its first link loaded
 `/find?id=5`.
+
+### The lists' `$removeparam` rules
+
+uBlock Origin's and AdGuard's lists name parameters to remove with
+`$removeparam`: `$removeparam=ysclid` everywhere,
+`||x.com/*/status/$doc,removeparam=a` on some addresses. WebKit's content
+rules cannot change an address, so the converter dropped them. The app now
+applies those that can apply to a page (`RemoveParamRules` in BrowserCore),
+after ClearURLs' rules. The rest name requests a page makes (`$xhr`,
+`$script`), which nothing in WebKit lets an app change. Numbers and the
+choices are in
+[`2026-12-22-removeparam-and-redirect.md`](research/2026-12-22-removeparam-and-redirect.md).
+
+- **Where they come from.** The conversion sets them aside
+  (`SafariListConverter`) and appends them, as written, to the group's
+  advanced rules. So they follow the lists each profile has on, refreshes,
+  lists added by address and My Filters with no file of their own.
+  `AdvancedBlocker` takes them out again before it builds the engine.
+- **When they apply.** Only with Block Ads & Trackers on and blocking not
+  paused for the site being opened, in private tabs by the private choice.
+  Remove Tracking Parameters under This Site turns off both sets for a
+  site.
+- **How a rule is read** (`RemoveParamRule`), as uBlock Origin reads a page
+  load: a plain value is a parameter's exact name; `/…/` is a regular
+  expression tried on `name=value` with the value decoded; no value removes
+  every parameter; `~` removes every other one. `domain=`, `from=` and `to=`
+  all name the page being opened, with what is below it, `~` and `name.*`.
+  A page is its own first party, so a `3p` rule never applies to one.
+- **Exceptions.** `@@…$removeparam` keeps every parameter from the lists'
+  rules on the addresses it names, `@@…$removeparam=x` cancels the rules
+  with that value, and `$badfilter` cancels the same rule. ClearURLs' rules
+  have exceptions of their own and do not read these.
+- **What is refused.** A rule with an option the app cannot honour
+  (`denyallow`, `method`, `important`, a negated type, a regular expression
+  as address or domain, any name it does not know) is not used at all, since
+  a rule applied without its condition would break the pages the condition
+  protects. My Filters names such a line and the option.
+- **A list cannot hang the app.** A short regular expression can keep a
+  backtracking engine busy for years. ICU reports its progress when asked
+  and can be stopped there (`BoundedRegex`): a test ends after 10 ms of
+  processor time, and that expression is then off until the lists are
+  loaded again, with a line in the log. All rules together get 50 ms for one
+  address; past that it loads as it is.
 
 ## Automatic redirects
 
@@ -8921,6 +8977,10 @@ there) reads the main frame's answer in
 - Anything else, a subframe, and an HTML page whatever its text: nothing.
   Only the declared type counts, never the bytes.
 
+Settings > Reading > Format JSON and Text (`settings.textViewer`, on by
+default, also in the phone's Settings) turns it off: every answer then
+stays as WebKit draws it. It is read as each page loads.
+
 **What it does.** When the page has loaded, `BrowserTab.showTextViewer`
 gives the document `text-viewer.css` as a user style sheet for that
 document only (a page's `Content-Security-Policy` cannot refuse one), then
@@ -8931,15 +8991,17 @@ so a page that is not WebKit's text document is left alone. A WebKit
 without the client world shows the raw text, since the script would
 otherwise run in the page's world.
 
-- **JSON:** Tree, Pretty and Raw buttons over a tree. The top level is
-  open, every object and array below it is a folded `<details>` row
+- **JSON:** Tree, Pretty, Raw and Collapse All buttons over a tree. An
+  answer of at most 100 rows opens fully, seven levels deep; in a larger
+  one the top level is open, every object and array below it is a folded `<details>` row
   showing `{count}` or `[count]`, and every value is a row with
   `tabindex=0`, so smart focus walks the rows and Select opens one. Once
   the tree is drawn the tab asks for a fresh first highlight
   (`tabDidRedrawPage`), which lands on Tree: the one placed at load time
   had only WebKit's `<pre>` to choose from. A
   row's children are drawn the first time it opens, 100 at a time, with a
-  Show More button after each hundred. Pretty writes the value with two
+  Show More button after each hundred. Collapse All closes every open row
+  and shows only in Tree, when there is something to fold. Pretty writes the value with two
   spaces a level; Raw is WebKit's own `<pre>`, as the server sent it. An
   integer past 2^53 keeps its digits where the engine's `JSON.parse`
   gives a reviver the source text.
@@ -8956,13 +9018,43 @@ otherwise run in the page's world.
 
 **What stays the same.** The answer is WebKit's page: Back, Forward,
 Reload, the address bar, history, Send to Phone and Find on Page work as
-on any page. Find on Page searches what is drawn, so in Tree it misses the
-rows of folded objects; Raw holds all of it. The log line `Text viewer on
+on any page. The log line `Text viewer on
 <page>: <mode>` says what the script did (`tree`, `text`, `too-large`,
 `not-json`, `left`).
 
-**Checked** in the tvOS 27.2 simulator by `TextViewerTests` (test page
-56). Not checked: the Apple TV (device checklist 119).
+**Find on Page in Tree** searches the parsed answer, not the drawn rows.
+The viewer leaves a function in the client world
+(`window.__wbTextViewerFind`); `PageScripts.find` and `findCount` ask it
+first, and it answers only while Tree shows. A match is a path of places
+from the top level. A step (`PageScripts.findStep`) opens the rows on that
+path and draws the hundred rows around each place on it; the rows between
+them and the ones above stay one Show More button, which says which places
+are missing. The step then hands Find the match's range, so the scroll and
+the ring work as on any page. WebKit's overlay marks only what was drawn
+when it was asked, so a step that drew or opened anything
+(`PageFind.Match.openedRows`) asks again.
+
+- It finds what a row says: a key with its colon, a value as JSON writes
+  it, a folded row's count, and an array's places.
+- The TV's web content has no JIT
+  ([`research/2026-11-17-tv-jit.md`](research/2026-11-17-tv-jit.md)), so
+  a look at every row of a 10 MB answer takes many seconds. Find asks the
+  JSON text of each run of 1,000 siblings first (`JSON.stringify` and
+  `indexOf`, both native) and looks only at the runs that can hold the
+  words. The slowest search measured on the Mac takes about a second
+  ([done entry](roadmap/done/2026-12-22-json-viewer-leftovers.md)).
+- It looks 200 levels deep. WebKit lays out nested boxes recursively, so
+  opening the way under thousands of brackets could end the page's
+  process. Raw holds all of it.
+
+- The page gets taller in its own process, so a step that opened rows waits,
+  at most 2 s, until the scroll view holds the match, and then scrolls. The
+  viewer turns WebKit's scroll anchoring off (`overflow-anchor: none`): rows
+  opened above the screen moved the page once more after that scroll.
+
+**Checked** in the tvOS 27.2 simulator by `TextViewerTests` (test page 56)
+on 2026-12-23, Find in Tree, Collapse All and the switch included. Not
+checked: the Apple TV (device checklist 119 and 123).
 
 ## The scroll edge effect under the toolbar
 

@@ -100,6 +100,7 @@ public enum BackupSettings {
         "settings.textSize": .integer(ReadingScale.textSizes),
         "settings.boldText": .flag,
         "settings.hideStickyBars": .flag,
+        "settings.textViewer": .flag,
         "settings.cookieBanners": .choice(CookieBannerMode.allCases.map(\.rawValue)),
         "settings.pageMargins": .choice(appChoices["settings.pageMargins"] ?? []),
         "settings.tabSwitchMedia": .choice(TabSwitchMedia.allCases.map(\.rawValue)),

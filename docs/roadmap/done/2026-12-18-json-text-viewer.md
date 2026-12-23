@@ -94,10 +94,9 @@ drawn a tree, and the highlight starts on Tree.
 
 - The Apple TV (device checklist 119): readability from the sofa at the
   default zoom, and how long the 20 MB answer takes to draw.
-- Find on Page in Tree finds only the rows that are open.
-- Collapse All, and opening small answers fully as Firefox does: left out
-  to keep the first version small.
-- A setting to turn the viewer off: none; Raw is one press away.
+- Find on Page in folded rows, Collapse All, opening small answers fully
+  and a setting to turn the viewer off were left out here and built on
+  2026-12-22 ([done entry](2026-12-22-json-viewer-leftovers.md)).
 
 ## Commits
 

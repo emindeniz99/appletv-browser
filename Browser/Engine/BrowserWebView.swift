@@ -639,11 +639,15 @@ final class BrowserWebView: UIView {
     /// WebKit's find overlay over every match of `query` (`WebKitWebViewFind`): it dims the page
     /// and leaves the matches clear, in a layer over the page and in nothing the page can read; nil
     /// takes it off. Nothing on a WebKit without it: Find on Page then shows only the ring on the
-    /// current match.
+    /// current match. Marking again needs no `hideFindUI` first, and must not have one: it fades the
+    /// overlay out, and a count during the fade keeps the overlay that is about to go
+    /// (docs/bugs/2026-12-23-find-again-loses-the-overlay.md).
     func markFindMatches(_ query: String?) {
         guard WebKitRuntime.canMarkFindMatches, let find = (engine as AnyObject) as? WebKitWebViewFind else { return }
-        find.hideFindUI()
-        guard let query, !query.isEmpty else { return }
+        guard let query, !query.isEmpty else {
+            find.hideFindUI()
+            return
+        }
         find.countStringMatches(query, options: PageFind.overlayOptions, maxCount: UInt(PageFind.maxMatches))
     }
 

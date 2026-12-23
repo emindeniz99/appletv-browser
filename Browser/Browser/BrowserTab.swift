@@ -209,6 +209,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// What the user started, for Block Automatic Redirects (`RedirectGuard`): their clicks and
     /// the browser's own loads, the load in progress and the sites they came through.
     @ObservationIgnored private var redirectGuard = RedirectGuard()
+
+    /// The clicked links opened without their tracking parameters lately, so a page that clicks by
+    /// itself cannot go round in a loop.
+    @ObservationIgnored private var cleanedClicks = CleanedClicks()
     /// The page the main frame last committed. WebKit's own `url` already names a load in
     /// progress, so a redirect is judged from this one.
     @ObservationIgnored private var committedPage: URL?
@@ -2229,10 +2233,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             return false
         }
         // A link the user clicked opens without its tracking parameters. Only clicks: a redirect
-        // or a script that put them back would otherwise go round in a loop.
+        // or a script that put them back would otherwise go round in a loop. A script can click
+        // too, and WebKit calls that a click, so `cleanedClicks` ends that loop.
         if destination == .mainFrame, kind == .linkActivated, request.httpMethod ?? "GET" == "GET" {
             let cleaned = TrackingParameterRemoval.cleaned(target, isPrivate: isPrivate)
-            if cleaned != target {
+            if cleaned != target, cleanedClicks.mayClean(to: cleaned, at: Date()) {
                 DispatchQueue.main.async { [weak self] in self?.load(cleaned, byBrowser: byBrowser) }
                 return false
             }
@@ -2298,7 +2303,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if webView.zoomStyle == .reflow, status != 204, status != 205 {
             webView.viewScale = ZoomSteps.clamped(settings.zoom(for: response.url, isPrivate: isPrivate))
         }
-        textViewerKind = TextViewer.kind(mimeType: response.mimeType, url: response.url, isMainFrame: true)
+        textViewerKind = TextViewer.kind(
+            mimeType: response.mimeType, url: response.url, isMainFrame: true, isOn: settings.textViewer)
     }
 
     /// A JSON or plain text answer gets the viewer (`TextViewer`, docs/engine.md, JSON and text):
@@ -2321,6 +2327,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             pretty: String(localized: "Pretty", comment: "JSON viewer: shows the answer indented, one value a line"),
             raw: String(localized: "Raw", comment: "JSON viewer: shows the answer as the server sent it"),
             more: String(localized: "Show More", comment: "JSON viewer: draws the next 100 rows of a long list"),
+            collapse: String(localized: "Collapse All", comment: "JSON viewer: folds every open row of the tree"),
             tooLarge: String(localized: "This JSON is too large to fold, so it shows as text."),
             notJSON: String(localized: "This answer says it is JSON but is not valid JSON, so it shows as text."))
         let address = webView.url
