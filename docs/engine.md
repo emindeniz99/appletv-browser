@@ -9046,8 +9046,10 @@ otherwise run in the page's world.
   (`tabDidRedrawPage`), which lands on Tree: the one placed at load time
   had only WebKit's `<pre>` to choose from. A
   row's children are drawn the first time it opens, 100 at a time, with a
-  Show More button after each hundred. Collapse All closes every open row
-  and shows only in Tree, when there is something to fold. Pretty writes the value with two
+  Show More button after each hundred. Collapse All closes every open row.
+  It shows only in Tree, for an answer with something to fold, and is
+  dimmed while every row on screen is folded
+  ([bug](bugs/2026-12-24-collapse-all-offered-with-nothing-open.md)). Pretty writes the value with two
   spaces a level; Raw is WebKit's own `<pre>`, as the server sent it. An
   integer past 2^53 keeps its digits where the engine's `JSON.parse`
   gives a reviver the source text.
