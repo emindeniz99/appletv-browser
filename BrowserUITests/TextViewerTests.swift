@@ -88,6 +88,8 @@ nonisolated final class TextViewerTests: XCTestCase {
             _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
         }
         let ring = app.descendants(matching: .any)["find.match"].firstMatch
+        // The page is as tall as its rows only once WebKit has drawn them; a scroll before that
+        // stopped at its old end, with the match and its ring off the screen.
         XCTAssertTrue(ring.waitForExistence(timeout: 5), "no ring on the match")
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(ring.frame), "the match is off screen: \(ring.frame)")
@@ -182,10 +184,12 @@ nonisolated final class TextViewerTests: XCTestCase {
 
     @MainActor
     private func launch(_ page: String, extra: [String] = []) -> XCUIApplication {
+        // The last test's page would otherwise report once more after the reset.
+        let app = XCUIApplication()
+        app.terminate()
         XCTAssertNotNil(
             KeysPage.state(reset: true),
             "No test server answers at \(KeysPage.server); start scripts/test-server.py (docs/testing.md)")
-        let app = XCUIApplication()
         app.launchArguments =
             TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-AppleLanguages", "(en)",

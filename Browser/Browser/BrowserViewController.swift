@@ -5167,9 +5167,26 @@ final class BrowserViewController: UIViewController {
     private func stepFind(_ delta: Int, in tab: BrowserTab?) async -> String {
         guard let tab, let match = PageFind.Match(json: await tab.evaluateClientWorld(PageScripts.findStep(delta)))
         else { return "0/0" }
-        if match.openedRows, findTab === tab { tab.webView?.markFindMatches(findWords) }
+        if match.openedRows, findTab === tab {
+            tab.webView?.markFindMatches(findWords)
+            await waitForPage(toHold: match, in: tab)
+        }
         showFindMatch(match, in: tab, scrolls: true)
         return match.position
+    }
+
+    /// Waits, at most 2 s, until the scroll view is as tall as the page has become. The rows a step
+    /// opens are drawn in the page's process, and the scroll view learns of the new height with
+    /// WebKit's next frame; before that a scroll to the match stops at the old end of the page.
+    private func waitForPage(toHold match: PageFind.Match, in tab: BrowserTab) async {
+        guard let rect = match.pageRect else { return }
+        for _ in 0..<40 {
+            guard let webView = tab.webView else { return }
+            let scrollView = webView.scrollView
+            let bottom = scrollView.convert(screenRect(forPage: rect, in: webView), from: view).maxY
+            if bottom <= scrollView.contentSize.height + 1 { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// Puts the ring on `match`. `scrolls`: a step, which also scrolls the page to it and moves the
