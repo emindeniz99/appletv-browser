@@ -36,6 +36,13 @@ public enum TabAddress: Equatable, Sendable {
         }
     }
 
+    /// Whether this is the page on screen, and not one still on its way: `committed` is WebKit's
+    /// committed address, which follows `pushState`, nil before the first page. What belongs to the
+    /// page on screen (its title, its count of blocked loads) is not this address's before that.
+    public func names(committed: URL?) -> Bool {
+        self == (committed.map(TabAddress.page(at:)) ?? .blank)
+    }
+
     /// The web address, nil without one: what may be bookmarked, shared, sent to a phone, looked
     /// up in the site settings or written into history.
     public var url: URL? {

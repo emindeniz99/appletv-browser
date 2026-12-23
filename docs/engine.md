@@ -1820,6 +1820,16 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   answered sat under that host's name and lock
   (docs/bugs/2026-12-07-toolbar-names-pending-load.md;
   `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`).
+- **What belongs to a page goes with it.** The title is the one the
+  document on screen gave (`TabTitle` in BrowserCore, tested there): it goes
+  when another document commits, and already when the tab names an address
+  still on its way, since WebKit gives the old page's title until then
+  (`TabAddress.names`). A page without a title (JSON, text) is named by its
+  host, in the sidebar and in History
+  ([bug](bugs/2026-12-23-untitled-page-keeps-the-last-pages-title.md)). A
+  reload and a restored tab keep their name until the page has loaded. The
+  blocked count follows the same rule, and the pill takes the site's colour
+  only from a page of the site it names.
 - **A page with no site** shows `about:blank`, `blob:` or `data:` in the
   address's place and is never secure (`TabAddress.unnamed`). A page's
   window is such a page until its own first page commits, even for a typed
@@ -4011,6 +4021,10 @@ for the page's site: its host without `www.`, and its subdomains
 (`BlockingOffSites`). The sites live in `UserDefaults` (`blocking.offSites`,
 8 KB share). The tab reloads, its count starts again, and the status capsule
 shows a crossed-out shield. Clear History empties it.
+
+The count is the page's: it starts again with every document, and an address
+still on its way shows 0
+([bug](bugs/2026-12-23-blocked-count-carries-to-a-typed-address.md)).
 
 In a private tab the switch makes a choice for private tabs only, kept in
 memory like every This Site choice there (see [This Site](#this-site)); the
