@@ -2569,6 +2569,11 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   (`PageFind.area`), and puts the ring on it. The
   ring follows the match when the page changes or scrolls
   (`tabPageDidChange`, `PageScripts.findRect`).
+- **Closing the bar** takes the overlay and the ring off, whoever closes it:
+  Done, Menu, or the phone's Back. A search of a large page can still wait
+  for its answer then; each opening of the bar is a `PageFindBar`, and an
+  answer for one that is over is dropped
+  ([bug](bugs/2026-12-23-find-closed-during-a-search-dims-the-page.md)).
 - **The bar** stays at the bottom, and moves to the top while the current
   match is at the very end of the page, where no scroll lifts it above the
   bar (`PageFind.barAtTop`). Until 2026-11-21 the find script gave the

@@ -17,6 +17,20 @@ final class FindBarPlacement {
     @ObservationIgnored var bottomBarTop: CGFloat?
 }
 
+/// One opening of the find bar over a page. What a search left waiting belongs to this opening, not
+/// only to its tab: the bar can be closed, and opened again over the same page, before a large page
+/// has answered (`BrowserViewController.ask`).
+final class PageFindBar {
+    private(set) weak var tab: BrowserTab?
+    let placement = FindBarPlacement()
+    /// The words its matches were found with, nil without a match.
+    var words: String?
+    /// The panel on screen.
+    weak var host: UIViewController?
+
+    init(tab: BrowserTab) { self.tab = tab }
+}
+
 struct FindBarView: View {
     /// Highlights matches and returns how many there are.
     let onFind: (String) async -> Int
