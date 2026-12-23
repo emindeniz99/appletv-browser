@@ -7,7 +7,9 @@
 //  (docs/bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md). A phone hears that
 //  the TV is busy; a link from outside (Top Shelf, Siri, `appletvbrowser://`) opens in the next
 //  profile. The leave takes milliseconds, so `-WBTestSlowSwitch` holds it before the old tabs are
-//  saved.
+//  saved. Deleting the open profile leaves it too: `-WBTestDeleteLink` opens a link one turn of the
+//  main queue after the deletion was asked for, where a phone's next message runs as well
+//  (ProfileTests does the same for the Delete in Settings).
 //
 //  Needs the test server (`mise run ui:only` starts one). Simulator only.
 //
@@ -53,6 +55,43 @@ nonisolated final class SwitchCommandTests: XCTestCase {
         try await expectNoTrace(of: mark)
     }
 
+    /// A phone deletes the open profile and a link comes right behind: the next profile opens it, once,
+    /// and the deleted one, whose data Recently Deleted keeps, has no trace of it.
+    @MainActor
+    func testLinkBehindAPhonesDeleteOpensInTheNextProfile() async throws {
+        let mark = "deleted\(Int.random(in: 100_000...999_999))"
+        let (app, phone) = try await launch(["-WBTestDeleteLink", server + "/find?mark=\(mark)"])
+        await phone.send(["t": "prof", "op": "delete", "id": Self.old])
+        let next = await settled(phone, in: "default", mark: mark)
+        XCTAssertEqual(
+            next?.tabs.filter { $0.contains(mark) }.count, 1, "the next profile's tabs: \(next?.tabs ?? [])")
+        phone.close()
+        app.terminate()
+        // A launch in the deleted profile lists it again under its id, over the data it kept.
+        try await expectNoTrace(of: mark)
+    }
+
+    /// The same when another Apple TV deleted the open profile and iCloud says so here. It keeps
+    /// nothing, so only the link can be lost.
+    @MainActor
+    func testLinkBehindICloudsDeleteOpensInTheNextProfile() async throws {
+        let mark = "cloud\(Int.random(in: 100_000...999_999))"
+        let pairing = RemotePairing.generate()
+        let (app, phone) = try await launch(
+            ["-WBTestDeleteLink", server + "/find?mark=\(mark)", "-WBTestICloudDelete", "YES"], pairing: pairing)
+        // The app stops listening in the background; the deletion comes with its return.
+        phone.close()
+        XCUIRemote.shared.press(.home)
+        try await Task.sleep(for: .seconds(2))
+        app.activate()
+        let again = try await connect(pairing)
+        let next = await settled(again, in: "default", mark: mark)
+        XCTAssertEqual(
+            next?.tabs.filter { $0.contains(mark) }.count, 1, "the next profile's tabs: \(next?.tabs ?? [])")
+        again.close()
+        app.terminate()
+    }
+
     // MARK: Helpers
 
     /// The old profile, open again with its saved tabs: neither they nor its history hold `mark`.
@@ -72,9 +111,8 @@ nonisolated final class SwitchCommandTests: XCTestCase {
     /// The old profile open, on `page` when given, and a phone connected to it.
     @MainActor
     private func launch(
-        _ arguments: [String], page: String? = "/find"
+        _ arguments: [String], page: String? = "/find", pairing: RemotePairing = .generate()
     ) async throws -> (XCUIApplication, PhoneClient) {
-        let pairing = RemotePairing.generate()
         let app = XCUIApplication()
         app.launchArguments =
             TestLaunch.arguments + [
@@ -84,14 +122,18 @@ nonisolated final class SwitchCommandTests: XCTestCase {
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
+        let phone = try await connect(pairing)
+        if page != nil {
+            let open = await settled(phone, in: Self.old, mark: "/find")
+            XCTAssertGreaterThan(open?.visits ?? 0, 0, "the old profile's page did not load")
+        }
+        return (app, phone)
+    }
+
+    @MainActor
+    private func connect(_ pairing: RemotePairing) async throws -> PhoneClient {
         for _ in 0..<20 {
-            if let phone = await PhoneClient.connect(pairing) {
-                if page != nil {
-                    let open = await settled(phone, in: Self.old, mark: "/find")
-                    XCTAssertGreaterThan(open?.visits ?? 0, 0, "the old profile's page did not load")
-                }
-                return (app, phone)
-            }
+            if let phone = await PhoneClient.connect(pairing) { return phone }
             try await Task.sleep(for: .milliseconds(500))
         }
         throw NoPhone()

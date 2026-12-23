@@ -196,6 +196,11 @@ final class ICloudService {
         passSoon(after: .seconds(3))
     }
 
+    /// `-WBTestICloudDelete YES`: as a pass that finds the open profile deleted on another Apple TV.
+    func testDeleteOpenProfile() {
+        ICloudHost(device: device).deleteProfile(ProfileContext.current.id)
+    }
+
     /// Apply Now: the open profile is left and opened again, as a restore does, so its waiting
     /// changes land.
     func applyNow() async {
@@ -274,7 +279,7 @@ private final class ICloudHost: ICloudSyncHost {
     var recentlyDeleted: [DeletedProfile] { Profiles.shared.recentlyDeleted.entries }
 
     func deleteProfile(_ id: String) {
-        Task { @MainActor in await ProfileActions.deleteForGood(id) }
+        ProfileActions.deleteForGood(id)
     }
 
     func loadState() -> ICloudSyncState {

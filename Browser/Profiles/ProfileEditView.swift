@@ -255,8 +255,9 @@ struct ProfileEditView: View {
         ) {
             Button(String(localized: "profiles.delete.confirm", defaultValue: "Delete"), role: .destructive) {
                 guard let id = profile?.id else { return }
+                let deletion = ProfileActions.delete(id)
                 Task {
-                    await ProfileActions.delete(id)
+                    await deletion.value
                     onDone(nil)
                     dismiss()
                 }
