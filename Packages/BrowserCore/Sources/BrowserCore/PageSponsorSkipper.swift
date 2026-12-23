@@ -73,13 +73,20 @@ public struct PageSponsorSkipper: Sendable {
     public enum Step: Equatable, Sendable {
         /// The video started: ask for its segments (`set`).
         case lookUp(videoID: String)
-        /// Move `element` to `to`, then say so (`moved`).
-        case skip(SponsorSegment, element: String, to: Double)
+        /// Move `element` to `to`, and with `holds` pause it there (as for `hold`), then say so
+        /// (`moved`).
+        case skip(SponsorSegment, element: String, to: Double, holds: Bool)
+        /// The video is about to end while the notice of a skip still shows: pause `element`, say
+        /// so, and play it on (`release`) once the notice has gone.
+        case hold(element: String)
     }
 
-    /// How far a source's length may be from the one a segment was marked in. The API gives it to
-    /// about a second.
-    static let durationSlack = 2.0
+    /// Seconds a skip's notice shows, and the longest the end of a video waits for Undo Skip: a
+    /// site plays its next video the moment one ends, and what Undo would go back to is gone.
+    public static let noticeShown = MotionToken.hintVisible.value
+    /// Seconds before the end at which the video waits. A player moved to its very end counts as
+    /// finished; from here it ends by itself, so the site's next video starts as it would have.
+    public static let endMargin = SponsorSkipper.lastSecond
     /// Seconds after a skip in which the toolbar and the page menu offer Undo Skip. Longer than the
     /// native player's 8, whose notice holds Select meanwhile: these hold no press, and reaching
     /// them takes a few.
@@ -104,6 +111,11 @@ public struct PageSponsorSkipper: Sendable {
     /// The last sample was the video, not an ad: Undo may move it.
     private var showsVideo = false
     private var lastSkip: (segment: SponsorSegment, element: String, at: Double)?
+    /// The video waits before its end for the last skip's notice. It waits once for each skip.
+    public private(set) var isHolding = false
+    private var hasHeld = false
+    /// The last sample of the video stood in its last seconds, or at its end.
+    private var isNearEnd = false
 
     public init() {}
 
@@ -138,29 +150,51 @@ public struct PageSponsorSkipper: Sendable {
         guard !isMoving else { return nil }
         showsVideo = false
         guard !sample.isAd, let duration = sample.duration, let marked = segments(forSourceOf: duration) else {
+            isHolding = false
             return nil
         }
         showsVideo = true
-        if followedDuration.map({ abs($0 - duration) > Self.durationSlack }) ?? true {
+        let waitsAt = duration - Self.endMargin
+        isNearEnd = sample.time >= waitsAt - 0.5
+        // The viewer moved it away, or played it to its end.
+        if !isNearEnd || sample.time >= duration - 0.05 { isHolding = false }
+        if followedDuration.map({ abs($0 - duration) > SponsorBlock.durationSlack }) ?? true {
             // Followed before the segments told an ad from the video: that time was not the video's.
             skipper = SponsorSkipper()
             followedDuration = duration
         }
         skipper.set(segments: marked, categories: categories)
-        guard let skip = skipper.observe(time: sample.time, wall: wall, rate: sample.rate) else { return nil }
+        if let skip = skipper.observe(time: sample.time, wall: wall, rate: sample.rate) {
+            isMoving = true
+            lastSkip = (skip.segment, sample.element, wall)
+            hasHeld = skip.to >= waitsAt
+            isHolding = hasHeld
+            return .skip(skip.segment, element: sample.element, to: skip.to, holds: hasHeld)
+        }
+        guard let last = lastSkip, !hasHeld, sample.rate > 0, sample.time >= waitsAt, sample.time < duration - 0.05,
+            wall - last.at < Self.noticeShown
+        else { return nil }
         isMoving = true
-        lastSkip = (skip.segment, sample.element, wall)
-        return .skip(skip.segment, element: sample.element, to: min(skip.to, duration))
+        hasHeld = true
+        isHolding = true
+        return .hold(element: sample.element)
+    }
+
+    /// The notice has gone: the element to play on, unless the viewer moved or played it meanwhile.
+    public mutating func release() -> String? {
+        guard isHolding, let last = lastSkip else { return nil }
+        isHolding = false
+        return last.element
     }
 
     /// The segments for a source this long, or nil when it is not the video they were marked in.
     /// Without a length in any of them the player's own word for an ad has to do, and a source that
     /// played as the address changed is not taken for the new video.
     private func segments(forSourceOf duration: Double) -> [SponsorSegment]? {
-        let timed = segments.filter { $0.videoDuration != nil }
-        guard !timed.isEmpty else { return segments.isEmpty || source != lastVideosSource ? segments : nil }
-        let fitting = timed.filter { abs(($0.videoDuration ?? 0) - duration) <= Self.durationSlack }
-        return fitting.isEmpty ? nil : fitting + segments.filter { $0.videoDuration == nil }
+        if !segments.isEmpty, source == lastVideosSource, !segments.contains(where: { $0.videoDuration != nil }) {
+            return nil
+        }
+        return SponsorBlock.segments(segments, markedIn: duration)
     }
 
     /// When the last skip that Undo can still take back was made.
@@ -171,12 +205,15 @@ public struct PageSponsorSkipper: Sendable {
         undoableSince.map { wall - $0 <= Self.undoOffered } ?? false
     }
 
-    /// The viewer undid the last skip: where to move which element. Nil when there is none, or an
-    /// ad plays in the element now.
-    public mutating func undo() -> (element: String, to: Double)? {
+    /// The viewer undid the last skip: where to move which element, and whether to play it, which
+    /// a video that waits at its end or has reached it does not do by itself. Nil when there is
+    /// none, or an ad plays in the element now.
+    public mutating func undo() -> (element: String, to: Double, plays: Bool)? {
         guard showsVideo, let last = lastSkip else { return nil }
+        let plays = isHolding || isNearEnd
         lastSkip = nil
+        isHolding = false
         isMoving = true
-        return (last.element, skipper.undo(last.segment))
+        return (last.element, skipper.undo(last.segment), plays)
     }
 }
