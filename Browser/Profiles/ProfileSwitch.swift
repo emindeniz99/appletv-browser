@@ -35,16 +35,28 @@ enum ProfileSwitch {
         browser === leaving || browser.isLeavingProfile
     }
 
+    /// Over the scene while a profile is left, until the next one's browser is the window's root. The
+    /// leave closes the picker first and the tabs last, and between them WebKit can take seconds to
+    /// answer: a locked profile's page stood on the screen of whoever chose another card
+    /// (docs/bugs/2026-12-23-locked-page-shows-during-a-switch.md). It has the colour of the picker and
+    /// of the next start page, and takes neither focus nor the remote's presses.
+    private static var cover: UIWindow?
+
     private static func claim(_ window: UIWindow) -> Bool {
         guard !isSwitching else { return false }
         isSwitching = true
         leaving = window.rootViewController as? BrowserViewController
+        if leaving != nil, let scene = window.windowScene {
+            cover = SceneCover.show(in: scene, identifier: "profiles.cover")
+        }
         return true
     }
 
     private static func finish() {
         isSwitching = false
         leaving = nil
+        cover?.isHidden = true
+        cover = nil
         let ready = waiting
         waiting = []
         for continuation in ready { continuation.resume() }

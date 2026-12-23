@@ -180,7 +180,7 @@ extension ProfileTests {
     }
 
     /// Any of a grid of points, every 40 pixels, is the painted green.
-    private static func hasGreen(_ image: UIImage) -> Bool {
+    static func hasGreen(_ image: UIImage) -> Bool {
         guard let pixels = rgba(of: image) else { return false }
         for y in stride(from: 20, to: pixels.height, by: 40) {
             for x in stride(from: 20, to: pixels.width, by: 40) where isGreen(pixels.color(x, y)) {
@@ -188,6 +188,22 @@ extension ProfileTests {
             }
         }
         return false
+    }
+
+    /// The part of the screen that is a pure green, dimmed or not: a green page under the open sidebar
+    /// is as dark as (0, 139, 0).
+    static func greenShare(_ image: UIImage) -> Double {
+        guard let pixels = rgba(of: image) else { return 0 }
+        var green = 0
+        var all = 0
+        for y in stride(from: 20, to: pixels.height, by: 40) {
+            for x in stride(from: 20, to: pixels.width, by: 40) {
+                let color = pixels.color(x, y)
+                all += 1
+                if color.g > 90, color.r < 40, color.b < 40 { green += 1 }
+            }
+        }
+        return Double(green) / Double(max(all, 1))
     }
 
     private static func color(of image: UIImage, at point: CGPoint) -> (r: Int, g: Int, b: Int) {

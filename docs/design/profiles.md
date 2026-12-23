@@ -557,7 +557,11 @@ What a switch does, in order:
 1. The picker comes up over the page. The page's media is suspended under
    it, as under any panel ([`engine.md`](../engine.md#page-media),
    "Suspended, not paused"), and plays on if Menu backs out.
-2. On a choice (and a right PIN), before anything waits, everything of the
+2. On a choice (and a right PIN) a plain screen in the picker's colour covers
+   everything until the next profile's browser is in place, so the page left
+   does not come back between the two, a locked profile's least of all
+   ([bug](../bugs/2026-12-23-locked-page-shows-during-a-switch.md)). It takes
+   neither focus nor the remote's presses. Then, before anything waits, everything of the
    old profile goes silent (`ProfileLeave` in BrowserCore,
    `BrowserViewController.silenceForLeave`): every tab's media is suspended
    for a reason nothing lifts, a page's element full screen ends, Read
@@ -586,13 +590,13 @@ What a switch does, in order:
    phone's commands answer `busy`, and a link from outside or a Siri command
    waits for the next profile
    ([bug](../bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md)).
+   A browser that was left opens and saves nothing any more, also when a
+   command that waited for a screen to close comes after the switch
+   ([bug](../bugs/2026-12-23-waiting-phone-command-runs-in-the-left-browser.md)).
 5. Userscript and extension background pages of the old profile stop.
    Then WebKit's web content processes are told to end, and its GPU
    process after them, so its shader cache can be removed
    (`WebKitProcesses`, the leave's last step): every profile shares that
-   A browser that was left opens and saves nothing any more, also when a
-   command that waited for a screen to close comes after the switch
-   ([bug](../bugs/2026-12-23-waiting-phone-command-runs-in-the-left-browser.md)).
    cache, and a page could time what the previous person's pages compiled.
    The switch goes on at once; the new profile's first web view waits for
    the GPU process, at most 5 s, beside its cookie restore (step 7)
@@ -648,13 +652,14 @@ covers it.
    `removeDataOfTypes:modifiedSince:distantPast`, and drop it.
 3. Delete `Caches/WebKit/Profiles/<id>`, its cookie file, `Caches/Store/<id>.store`
    with `-wal` and `-shm`, the code of its userscripts and extensions, its
-   `p.<id>.` keys, its Keychain items (cookie copy, PIN) and its row in
-   `profiles.list`.
+   `p.<id>.` keys and its Keychain items (cookie copy, PIN), and take the id off
+   `profiles.pendingDelete`.
 
 Measured in the simulator: after step 2 the folder could be deleted at
 once, and a store made again on the same folders read nothing. Should a
-file still be in use, the id goes on a `profiles.pendingDelete` list and
-the next launch deletes its folders before any store is made.
+file still be in use, or the app end in between, the next launch deletes
+the folders of what is still on `profiles.pendingDelete`, before any store is
+made.
 
 ## Limits
 
