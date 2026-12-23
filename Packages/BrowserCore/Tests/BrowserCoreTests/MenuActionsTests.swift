@@ -76,6 +76,16 @@ import Testing
         #expect(memory.focus(tab: tab, page: page, at: start + MenuFocusMemory.lifetime + 1) == PageMenu.initialFocus)
     }
 
+    @Test("The menu never opens on a button with nothing to do, which would leave the focus to the system")
+    func startFocus() {
+        #expect(PageMenu.startFocus(remembered: .reader) { _ in true } == .reader)
+        // The level back at Default; Larger pressed up to the largest zoom; Hide Reader over a feed.
+        #expect(PageMenu.startFocus(remembered: .zoomReset) { $0 != .zoomReset } == .zoomIn)
+        #expect(PageMenu.startFocus(remembered: .zoomIn) { $0 != .zoomIn } == .zoomOut)
+        #expect(PageMenu.startFocus(remembered: .reader) { $0 != .reader } == .zoomIn)
+        #expect(PageMenu.startFocus(remembered: .zoomIn) { _ in false } == .siteSettings)
+    }
+
     @Test("Going somewhere forgets the remembered button")
     func goingSomewhereForgets() {
         var memory = MenuFocusMemory()
