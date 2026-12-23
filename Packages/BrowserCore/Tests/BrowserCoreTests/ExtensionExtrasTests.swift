@@ -116,6 +116,8 @@ import Testing
         #expect(!matches(regex, "https://badads.example.com/"))
         #expect(!matches(regex, "https://ads.example.com.evil.test/"))
         #expect(!matches(regex, "https://example.org/?u=ads.example.com"))
+        // The site as a user name: an allow rule for it must not let evil.test through.
+        #expect(!matches(regex, "http://ads.example.com:x@evil.test/"))
     }
 
     @Test("| anchors an end, * is anything, a trailing ^ is a separator or the end of the address")
@@ -191,6 +193,8 @@ import Testing
         #expect((list[1]["action"] as? [String: Any])?["type"] as? String == "ignore-previous-rules")
         let address = try #require((list[1]["trigger"] as? [String: Any])?["url-filter"] as? String)
         #expect(matches(address, "https://good.test/ad.js"))
+        #expect(matches(address, "https://good.test:8443/ad.js"))
+        #expect(!matches(address, "http://good.test:x@evil.test/ad.js"), "good.test is a user name there")
     }
 
     @Test("Frame types split by load context: the top page alone is document in the top frame")

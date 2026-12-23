@@ -58,6 +58,15 @@ import Testing
         #expect(video.duration == nil)
         #expect(video.startTime == 3600)
     }
+
+    // A script can set an empty video's currentTime to any number and WebKit gives it back: the
+    // native player's log lines stopped the app on it until 2026-12-22
+    // (docs/bugs/2026-12-22-numbers-from-outside-stop-native-player.md).
+    @Test("A position no video has is no position", arguments: [1e300, 1e15, 700_000, .infinity, .nan, -1])
+    func impossiblePosition(time: Double) {
+        #expect(PageVideo(id: "1", src: "https://e.com/a.mp4", time: time, duration: nil).startTime == 0)
+        #expect(PageVideo(id: "1", src: "https://e.com/a.mp4", time: time, duration: 1e301).startTime == 0)
+    }
 }
 
 @Suite struct NativePlaybackTests {

@@ -20,8 +20,8 @@ enum UserscriptHost {
     /// Every userscript handler's name starts with this (`UserscriptRuntime.handlerName`).
     static let handlerPrefix = UserscriptRuntime.handlerPrefix
 
-    /// What scripts stored from private tabs, over their stored values, for this run only (nil
-    /// for a deleted key). Nothing a private tab stores reaches the disk.
+    /// What scripts stored from private tabs, over their stored values, until the last private
+    /// tab closes (nil for a deleted key). Nothing a private tab stores reaches the disk.
     static var privateValues: [String: [String: String?]] = [:]
 
     /// `stored` with a private tab's changes on top.
@@ -128,18 +128,24 @@ enum UserscriptHost {
         init(_ tab: BrowserTab) { self.tab = tab }
     }
 
-    /// Hosts the user answered for scripts in private tabs, kept for this run only.
+    /// Hosts the user answered for scripts in private tabs, until the last private tab closes.
     private static var privateAnswers: [String: [String: Bool]] = [:]
     /// Questions being asked, by script and host, so a burst of requests asks once.
     private static var asking: [String: Task<Bool?, Never>] = [:]
     /// GM functions a script called that the browser lacks, logged once per launch.
     private static var reportedUnsupported: Set<String> = []
 
+    /// The last private tab closed: what scripts stored from private tabs, and the hosts answered
+    /// for there, go with it.
+    static func endPrivateSession() {
+        privateValues = [:]
+        privateAnswers = [:]
+    }
+
     /// Leaving a profile: what its scripts kept in memory for private tabs, and the questions
     /// still open, go with it.
     static func endProfile() {
-        privateValues = [:]
-        privateAnswers = [:]
+        endPrivateSession()
         for task in asking.values { task.cancel() }
         asking = [:]
     }
@@ -401,7 +407,7 @@ enum UserscriptHost {
         }
     }
 
-    /// The hosts the user answered for a script: stored ones, then this run's private ones.
+    /// The hosts the user answered for a script: stored ones, then the private tabs' ones.
     private static func answers(for id: String) -> [String: Bool] {
         var answers = BrowserStore.shared.scriptValues(owner: UserscriptLibrary.connectOwner(id))
             .mapValues { $0 == "true" }

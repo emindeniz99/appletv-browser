@@ -37,7 +37,7 @@ rule ([`engine.md`](engine.md#the-apps-own-requests)).
 | A userscript and its `@require` and `@resource` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > General > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` and `@resource` file's (https only, or http on the script's own host for a local test server; their redirects too). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
 | Update check | At launch and each return to the front, at most once every 5 minutes, while Settings > About > Check for Updates is on (on by default); and Check Now. Never before a time a 403 or 429 named | The address in `UPDATE_FEED_URL`: `api.github.com`, this repository's latest release, once the repository is public (empty until then, and the check is off); Debug builds ask the test server on the Mac. One `GET` with the app's user agent, `Accept`, `X-GitHub-Api-Version` and the last answer's ETag; no cookies, no token. Nothing is downloaded or installed | not per tab |
 | Userscript update check | Once a day, 20 s after a launch, when the last check is a day old | Each installed script's `@updateURL` (else `@downloadURL`, else the address it came from); no cookies. Nothing is installed | not per tab |
-| `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered for the run only |
+| `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered until the last private tab closes |
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > General > Extensions | The extension's server | same |
 | An extension's background `fetch` | An extension's background page fetches an http(s) address the hosts it holds cover: those its manifest requires, and optional ones only once you turned them on (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address, with the browser's user agent (the Request Websites As choice); no cookies. A redirect is followed only to an address the same hosts cover | not per tab |
 | Now Playing image | The native player opens in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
@@ -323,7 +323,13 @@ a backup from the phone, a copy between profiles, and iCloud
 
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory
-  for the run.
+  until the last private tab closes, `storage.session` included. An
+  extension's background page is one for all its tabs: what it keeps of a
+  message from a private tab is its own, as in Chrome.
+- What an extension keeps in memory (`storage.session`) ends with the app,
+  a switch to another profile, or the extension's deletion. It never
+  reaches another profile that has the same extension
+  ([bug](bugs/2026-12-22-extension-memory-values-survive-profile-switch.md)).
 - A userscript with `@grant none` runs among the page's scripts with no way
   to reach the app. One whose GM functions only touch its own values, the
   DOM and the browser's UI runs there too, with `unsafeWindow` or
@@ -446,7 +452,9 @@ a backup from the phone, a copy between profiles, and iCloud
 - An extension that is off in private tabs cannot find, read, reload or
   navigate a private tab, nor send to one. A tab's address and title reach
   an extension only with the `tabs` permission, a host it holds or a
-  content script for that page, or after you pressed its button there.
+  content script for that page, or after you pressed its button there, and
+  a tab's address also with the `webNavigation` permission. The install
+  sheet lists both permissions.
 - An extension's background page is a hidden web view on `wbext://<id>/`
   with a non-persistent data store; its main frame stays on the
   extension's own pages. Its cross-origin requests go through the app only
@@ -846,10 +854,22 @@ It is a household control, as a PIN is a household lock:
   the owner profile's PIN, and for the profile's own only while the owner
   has none. The footer names whose PIN it asks for. Without a PIN on
   either, anyone at the TV can change it.
-- Guest is outside the fence: it has its own settings, no PIN, and the
-  picker always offers it.
-- The list is a setting of the profile, stored and synced with its other
-  settings.
+- The switch and the list stay on this Apple TV. iCloud, a backup file and
+  a copy between profiles leave them out, so the same profile on another
+  Apple TV opens every website until the fence is set up there too. A
+  restore or a copy cannot take the fence down either. Until 2026-12-22
+  this page said the list was synced
+  ([bug](bugs/2026-12-22-allowed-websites-not-synced-as-documented.md)).
+- It fences one profile's pages, and the profile can be left:
+  - **Guest** has its own settings and no PIN, and the picker always
+    offers it.
+  - **Add Profile**, in the picker, in Settings and on a paired phone,
+    makes a profile without the fence and asks for no PIN.
+  - **Another profile without a PIN** opens from the picker.
+  - **Play Stream Address** on a paired phone plays any address in the
+    native player: it opens no page, so nothing checks the list.
+  - What a userscript or an extension fetches is not checked, only the
+    pages the tabs open.
 
 ## Third-party requests
 
@@ -877,7 +897,8 @@ to no server of its own for it.
   addresses and titles, and when each was saved and read.
 - Never sent: the history list (the pages visited and when), open tabs,
   video positions, add-on code and what add-ons store, cookies and website
-  data, PINs, paired phones, the diagnostics log, Guest and private tabs.
+  data, PINs, paired phones, the diagnostics log, Guest, private tabs and
+  Allowed Websites Only with its list.
 - Site names are sent all the same: the website settings unit lists the
   sites the person changed something for, up to 200 per list for per-site
   zoom, This Site's choices and ad blocking turned off, and 100 each for

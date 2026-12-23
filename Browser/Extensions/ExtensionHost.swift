@@ -8,7 +8,7 @@
 //  the frames each content script said hello from, routes `runtime.sendMessage` to the background
 //  and the open pages and `tabs.sendMessage` back to the frames, joins the two ends of each
 //  `runtime.connect`/`tabs.connect` port (`ExtensionPorts`), keeps `storage.local`/`sync` in the
-//  store in Caches and `session` in memory, makes the background's cross-origin requests that its
+//  store in Caches and `session` in memory (`ExtensionMemory`), makes the background's cross-origin requests that its
 //  host permissions cover, and hands declarativeNetRequest calls to `ExtensionRules`. Rules in
 //  docs/engine.md.
 //
@@ -239,28 +239,40 @@ enum ExtensionHost {
 
     // MARK: Storage
 
-    /// `session` lives here, for this run only.
-    private static var sessionValues: [String: [String: String]] = [:]
-    /// What private tabs wrote, for this run only, over the stored values.
-    private static var privateValues: [String: [String: String?]] = [:]
+    /// `session`, and what private tabs wrote over the stored values, in memory only.
+    private static var memory = ExtensionMemory()
+
+    /// The last private tab closed: what extensions stored from private tabs goes with it.
+    static func endPrivateSession() { memory.endPrivateTabs() }
+
+    /// Leaving a profile: its extensions' background pages stop, and what they and their content
+    /// scripts kept in memory goes. An extension has the same id in every profile.
+    static func endProfile() {
+        stopAllBackgrounds()
+        memory.endProfile()
+        listeners = [:]
+        activeTabGrants = [:]
+    }
+
+    /// Everything kept in memory for an extension that was deleted.
+    static func forget(_ id: String) {
+        stopBackground(id)
+        memory.forget(id)
+        listeners[id] = nil
+        activeTabGrants[id] = nil
+    }
 
     private static func values(_ id: String, area: String, isPrivate: Bool) -> [String: String] {
-        switch area {
-        case "session": return sessionValues[id] ?? [:]
-        case "managed": return [:]
-        default:
+        if area == "managed" { return [:] }
+        var stored: [String: String] = [:]
+        if area != "session" {
             let prefix = area + ":"
-            var values: [String: String] = [:]
             for (key, value) in BrowserStore.shared.scriptValues(owner: ExtensionLibrary.owner(id))
             where key.hasPrefix(prefix) {
-                values[String(key.dropFirst(prefix.count))] = value
+                stored[String(key.dropFirst(prefix.count))] = value
             }
-            guard isPrivate else { return values }
-            for (key, value) in privateValues[id] ?? [:] where key.hasPrefix(prefix) {
-                values[String(key.dropFirst(prefix.count))] = value
-            }
-            return values
         }
+        return memory.values(id, area: area, stored: stored, isPrivate: isPrivate)
     }
 
     /// One storage call; the answer for the shim. Private tabs never write to the store.
@@ -273,19 +285,10 @@ enum ExtensionHost {
         var changes: [String: [String: Any]] = [:]
         let owner = ExtensionLibrary.owner(id)
         func write(_ key: String, _ value: String?) -> Bool {
-            if area == "session" {
-                var session = sessionValues[id] ?? [:]
-                session[key] = value
-                guard value == nil || ScriptStorageBudget.allows(setting: key, to: value!, in: sessionValues[id] ?? [:])
-                else { return false }
-                sessionValues[id] = session
-                return true
+            if ExtensionMemory.keeps(area: area, isPrivate: isPrivate) {
+                return memory.write(id, area: area, key: key, value: value, isPrivate: isPrivate)
             }
             let stored = area + ":" + key
-            if isPrivate {
-                privateValues[id, default: [:]][stored] = .some(value)
-                return true
-            }
             guard let value else {
                 BrowserStore.shared.removeScriptValue(forKey: stored, owner: owner)
                 return true

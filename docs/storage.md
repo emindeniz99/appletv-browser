@@ -689,9 +689,10 @@ text, one blob per owner (`userscript:<id>`, `extension:<id>`, with `local:`
 and `sync:` keys for an extension; [The add-on data suite](#the-add-on-data-suite)).
 Each owner has `ScriptStorageBudget`: 256 KB, 64 KB a value, 500 keys, and
 all of them together 400 KB; a write past either is refused in the page and
-again in the app. `storage.session` stays in memory.
-What a script or extension stores from a private tab stays in memory for the
-run and is never written. Deleting a script or an extension deletes its
+again in the app. `storage.session` stays in memory (`ExtensionMemory`) until
+the app ends or another profile opens. What a script or extension stores from
+a private tab stays in memory until the last private tab closes and is never
+written. Deleting a script or an extension deletes its
 values.
 
 The same suite keeps, under their own owners: the hosts the user allowed or

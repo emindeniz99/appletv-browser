@@ -58,6 +58,8 @@ public struct StreamChoice: Equatable, Sendable {
     /// The host the stream came from, without its path or query: an address's path and query can
     /// carry a token (as `DiagnosticsLog.stream` cuts them).
     public var host: String { URLResolver.displayHost(stream.url) }
+
+    var isDASH: Bool { stream.kind == .dash || PlaylistSniff.isDASH(stream.url) }
 }
 
 public enum StreamChooser {
@@ -69,12 +71,11 @@ public enum StreamChooser {
     /// playlist and its variants, or its audio playlist.
     public static let sameLength: TimeInterval = 1
 
-    /// The streams worth reading, newest first: each address once, DASH never (AVPlayer cannot play
-    /// it), at most `readLimit`.
+    /// The streams worth reading, newest first: each address once, at most `readLimit`.
     public static func candidates(_ capture: StreamCapture) -> [CapturedStream] {
         var seen = Set<URL>()
         var found: [CapturedStream] = []
-        for stream in capture.recent(StreamCapture.capacity) where stream.kind != .dash {
+        for stream in capture.recent(StreamCapture.capacity) {
             guard seen.insert(stream.url).inserted else { continue }
             found.append(stream)
             if found.count == readLimit { break }
@@ -94,7 +95,7 @@ public enum StreamChooser {
     /// `NativeOnPlay.shortClip` or shorter is left out, as When You Start a Video leaves a pre-roll
     /// in the page, unless it plays now, so the viewer sees where they are. Streams from one host
     /// of the same length are one row, the one the page loaded first (a master playlist before its
-    /// variants), or the one playing.
+    /// variants), or the one playing; HLS before DASH, which the browser converts first.
     public static func choices(
         _ candidates: [CapturedStream], details: [URL: StreamDetails], playing: URL?
     ) -> [StreamChoice] {
@@ -108,7 +109,8 @@ public enum StreamChooser {
                 continue
             }
             if let index = kept.firstIndex(where: { isSameFilm($0, choice) }) {
-                if choice.isPlaying { kept[index] = choice }
+                let winsOverDASH = kept[index].isDASH && !choice.isDASH && !kept[index].isPlaying
+                if choice.isPlaying || winsOverDASH { kept[index] = choice }
                 continue
             }
             kept.append(choice)

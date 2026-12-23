@@ -4061,7 +4061,10 @@ the navigation itself goes through as before.
 **Block, Allow Video.** For a video site: media requests from any host
 go through, and so do stream files by their ending (`.m3u8`, `.mpd`,
 `.m4s`, `.ts`, `.mp4`, `.m4v`, `.m4a`, `.webm`, `.vtt`, `.aac`), so
-the player's segments and subtitles load from a CDN nobody named.
+the player's segments and subtitles load from a CDN nobody named. The
+ending counts in the address's path only, so a tracker that is told the
+film's address in a query stays blocked. A stream behind an address such
+as `/play?file=film.m3u8` then needs its host allowed.
 Choosing the preset over a page also allows the hosts the page's player
 used, by registrable domain (`VideoHostInference` in BrowserCore):
 
@@ -4083,7 +4086,12 @@ stay on the TV.
 `block` rule for `.*` with `load-type: third-party` and the resource
 types above, then an `ignore-previous-rules` rule per allowed host (its
 host pattern, and `.*` with `if-frame-url` for its frames), then for the
-preset the `media` rule and the stream file patterns. A list is named
+preset the `media` rule and the stream file patterns. A host pattern ends
+in the port and the path's slash: WebKit matches the address with its user
+name and password, and `http://allowed.example:x@tracker.example/` once
+passed as the allowed host
+([bug](bugs/2026-12-22-third-party-block-passed-by-address-with-password.md)).
+An extension's network rules end a site the same way. A list is named
 `wb-thirdparty-` and 16 hex digits of a SHA-256 over its JSON, so sites
 with the same choice share one list, and a new choice is a new name. The
 lists compile into a store of their own (`Caches/ThirdPartyRuleLists`),
@@ -4173,10 +4181,22 @@ lock is only as strong as the PINs. The phone asks for the
 same PIN through the profiles' round trip
 ([`remote.md`](remote.md#settings-on-the-phone)).
 
-Not covered: Guest has its own settings and no PIN, and the picker always
-offers it, so anyone who can open the picker can browse outside the list
-in Guest. Closing that gap needs a way to turn Guest off, which the app
-does not have.
+**Not covered.** Guest has its own settings and no PIN, and the picker
+always offers it, so anyone who can open the picker can browse outside the
+list in Guest. Closing that gap needs a way to turn Guest off, which the
+app does not have. Three more ways lead out: Add Profile (the picker,
+Settings, a paired phone) asks for no PIN and makes a profile without the
+fence; another profile without a PIN opens from the picker; and Play
+Stream Address from a paired phone plays any address in the native player
+(`playStreamAddress` opens no page, so `NavigationRules` is not asked).
+Requests of userscripts and extensions are not checked. Whether any of
+these should ask for the owner's PIN is the owner's decision
+([bug](bugs/2026-12-22-allowed-websites-not-synced-as-documented.md)).
+
+**Not synced.** `settings.allowedSitesOnly` and `settings.allowedSites`
+are not in `BackupSettings.rules`, so iCloud, a backup and a copy between
+profiles leave them out: another Apple TV has no fence until it is set
+there.
 
 ### My Filters
 
@@ -5028,7 +5048,11 @@ the same extension installs over it, and it has no Check for Updates.
   to the web view's `URL`, which is already the next address, with the old
   page's title, checked against the next address; the app did the same
   until 2026-12-04 (docs/bugs/2026-12-04-pending-load-reaches-old-page.md). `webNavigation` events go only to an extension with that permission
-  (docs/bugs/2026-11-15-extension-tabs-without-permission.md).
+  (docs/bugs/2026-11-15-extension-tabs-without-permission.md), and its
+  `getFrame` and `getAllFrames` are refused without it
+  (docs/bugs/2026-12-22-extension-reads-tab-addresses-through-webnavigation.md).
+  `ExtensionPermissions.namespaces` says what each namespace of calls needs;
+  one that is not listed there is refused.
 - **Tab and navigation events.** For a tab's main frame:
   `webNavigation.onCommitted` and `tabs.onUpdated` (`loading`, the address)
   when it commits a document, `webNavigation.onDOMContentLoaded`,
@@ -5038,8 +5062,9 @@ the same extension installs over it, and it has no Check for Updates.
   background as Chrome wakes a service worker; a private tab's go only to
   extensions on in private tabs. `onBeforeNavigate`,
   `onHistoryStateUpdated`, `tabs.onActivated` and frames' events never
-  fire. `webNavigation.getFrame` and `getAllFrames` list the top frame and
-  the frames the extension's content scripts reached.
+  fire. `webNavigation.getFrame` and `getAllFrames` list the top frame,
+  with the address of the page on screen, and the frames the extension's
+  content scripts reached.
 - **Background page** (`ExtensionBackground`): a hidden, one-point,
   transparent web view in the window (WebKit throttles one outside a
   window) with a non-persistent data store. It loads `wbext://<id>/` plus
@@ -6611,10 +6636,18 @@ own AVPlayerViewController
     ([`2026-12-05-mixed-content-in-streams.md`](research/2026-12-05-mixed-content-in-streams.md)). Interstitials
     (`EXT-X-DATERANGE` with `X-ASSET-URI` or `X-ASSET-LIST`), content
     steering and any tag that carries an address the rewrite does not know
-    (a lower-case spelling of a known one too) are left out. `EXT-X-DEFINE`
+    (a lower-case spelling of a known one too) are left out. The log names
+    what was left out by the specification's own tags; any other is "other
+    tag", since a page chooses the name. `EXT-X-DEFINE`
     variables are substituted before the check and the tag left out;
     `IMPORT` needs the master's, which a media playlist is fetched
-    without, so an address using one is refused. A playlist with tags of a
+    without, so an address using one is refused. A value goes in once and
+    as it is, as AVFoundation does it, and a playlist has limits
+    (`PlaylistRewrite.maxVariables` and the three beside it: 1,000
+    variables, 64 KB for an address with its variables in, 1 MB a line,
+    32 MB rewritten), far under what AVFoundation takes
+    ([measured](research/2026-12-22-hls-variable-limits.md)); 3 KB of
+    variables that named each other used up the app's memory before. A playlist with tags of a
     master and of a media playlist together, or with neither, is not read,
     since AVFoundation and the rewrite could take its address lines
     differently.
@@ -6634,6 +6667,37 @@ own AVPlayerViewController
     whose first bytes open a playlist, or whose type is a playlist's, is
     refused: the loader never hands AVFoundation a playlist it has not
     rewritten.
+  - **DASH films** (2026-12-22,
+    [research](research/2026-12-18-videos-the-native-player-cannot-take.md),
+    [done entry](roadmap/done/2026-12-22-dash-films.md)). AVFoundation
+    cannot read a DASH manifest, so the loader writes it as HLS
+    (`DashStream` in BrowserCore). It knows one by the `.mpd` ending, the
+    type `application/dash+xml`, or `<MPD` in the first bytes. The master
+    playlist answers the video's own address; each track's playlist comes
+    back as `wbmedia-dash-https://<host>/<number>.m3u8` and is written then,
+    from a `SegmentTemplate` (`$Number$`, `$Time$`, `SegmentTimeline`), a
+    `SegmentList`, or the file's `sidx` index, hierarchical ones too, which
+    the loader reads with range requests. Sound goes into one group per
+    codec and channel count, WebVTT files and CEA-608 channels come along,
+    and what the TV cannot decode (`isPlayableExtendedMIMEType`, `hev1`,
+    VP9, Opus) is left out while something else remains.
+    - The manifest is a stranger's file. A document type or an entity is
+      refused; bytes (8 MB), elements, an element's children and
+      attributes, depth, reading time (8 s), segments (100,000 a track,
+      200,000 in all lists together) and index boxes are bounded; numbers
+      are checked against overflow. What a set declares is copied into each
+      of its representations, so the totals count
+      ([bug](bugs/2026-12-23-dash-manifest-uses-up-memory.md)). A track's playlist holds the manifest's addresses
+      and goes through `PlaylistRewrite` as any playlist does, and an
+      index's address through the same check (`PlaylistRewrite.address`),
+      so `file:`, `data:` and http from https end as they do in HLS.
+    - Refused before the player opens, with the reason in a toast: a live
+      stream, several periods, encryption (`ContentProtection`), no codec
+      the TV has (`DashRefusal`, `VideoReason`). Subtitles in TTML or in
+      MP4 are left out and the film plays; when it has no others, a line
+      says so for 8 s.
+    - A DASH video uses the loader with Check Video Streams off too, when
+      its address ends in `.mpd`, and is never tried without it.
   - Segments are the one thing the loader does not fetch. AVFoundation
     takes a segment from a resource loader only as a redirect
     (`CoreMediaErrorDomain -12881`, "custom url not redirect", for TS and
@@ -6874,8 +6938,8 @@ own AVPlayerViewController
   source is `blob:` or missing, and for Play Video on a page whose video
   sits in another origin's frame, the player takes the newest `<video>`
   source, else the first playlist of the newest burst (within 3 s: the
-  master, not its variants), else the newest whole file; never a DASH
-  manifest. Its Referer and cookies follow `MediaRequest` from the
+  master, not its variants), else the newest whole file, else the newest
+  DASH manifest. Its Referer and cookies follow `MediaRequest` from the
   stream's own address and the frame WebKit says loaded it. On the
   TV, `/stream` played `/hls/master.m3u8` with the page as Referer, and
   `/stream?frame=1` (the same page in a frame on the Mac's `.local`
@@ -6912,8 +6976,7 @@ own AVPlayerViewController
 - **Video Streams** (C20, `StreamChooser` in BrowserCore): the streams
   the page loaded, to pick the film when the browser's own pick (the
   newest stream) is a pre-roll or a trailer. The page menu offers it
-  above Zoom while the page has two streams AVPlayer can open (DASH
-  never), and the native player's transport bar has it while the page
+  above Zoom while the page has two streams, and the native player's transport bar has it while the page
   has one besides the stream playing. Both open one system sheet. Before
   it opens, the browser reads each stream once more through Check Video
   Streams' loader, with the player's Referer, cookies and agent
@@ -6924,7 +6987,8 @@ own AVPlayerViewController
   Video's length for a pre-roll (`NativeOnPlay.shortClip`), unless it
   plays now. Streams from one host whose lengths differ by under a second
   are one film (a master and its variants and audio) and get one row,
-  the one the page loaded first. A row reads "1:30:00 · 720p · host" and
+  the one the page loaded first, HLS before DASH. A DASH film's length
+  and size come from its manifest. A row reads "1:30:00 · 720p · host" and
   never shows the address's path or query. A pick from the page plays
   like Play Video with that stream; a pick in the player closes it
   without handing the time back to the page and opens the next player,

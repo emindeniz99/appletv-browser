@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Flags code that can stop the app: closures given to system APIs that call back off the main
-thread from main-actor code, and the constructs that trap on purpose.
+thread from main-actor code, the constructs that trap on purpose, and a Double turned into an Int
+without a bound.
 
 The app, Shared and TopShelf compile with the main actor as their default isolation. A closure
 made there is main-actor code, and when a framework calls it on its own queue, Swift's runtime
@@ -86,6 +87,17 @@ TRAP_RULES = [
     ("view-window", r"\bbrowser\??\.view\.window\b",
      "the browser's view is out of its window while the native player is full screen; use SceneDelegate.window"),
 ]
+
+# `Int(_: Double)` traps on NaN, on infinity and past Int's range, and a page, a media file or a
+# server can hand the app any of those. `Int(saturating:)` (BrowserCore) does not. A regular
+# expression cannot see a type, so in the app every `Int(` is a finding unless it plainly reads
+# text or a radix; in the package, where most are integers from bytes, only one of a rounded
+# number. Until 2026-12-22 the native player's log lines stopped the app on a page's position
+# (docs/bugs/2026-12-22-numbers-from-outside-stop-native-player.md).
+INT_IN_APP = re.compile(
+    r"(?<!compactMap \{ )(?<!flatMap \{ )(?<![\w.])Int\((?!saturating:|exactly:|String\()(?![^()]*radix:)")
+INT_OF_ROUNDED = re.compile(r"(?<![\w.])Int\((?!saturating:|exactly:).*\.rounded\(")
+INT_WHY = "Int(_: Double) stops the app on NaN, infinity or a huge number; use Int(saturating:)"
 
 FUNC_RE = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|fileprivate|internal|static|final|override|"
                      r"nonisolated|class|mutating|@objc)\s+)*(?:func|init|deinit|var\s+\w+\s*:)\b")
@@ -184,6 +196,9 @@ def findings_for(path, rel):
                     window = " ".join(shown for _, _, shown in lines[index:index + 4])
                     if not re.search(queue, window):
                         report(rule, why)
+        # As written: most of these are inside a log line's `\(…)`, which `code` has blanked.
+        if (INT_IN_APP if main_actor else INT_OF_ROUNDED).search(shown):
+            report("int-of-double", INT_WHY)
         # UIKit's `required init?(coder:)`, marked unavailable: nothing can call it.
         if "init?(coder:" in code:
             continue

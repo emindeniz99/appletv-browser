@@ -173,6 +173,7 @@ import Testing
         #expect(MediaSeek.clock(42.9) == "0:42")
         #expect(MediaSeek.clock(725) == "12:05")
         #expect(MediaSeek.clock(3723) == "1:02:03")
+        #expect(MediaSeek.clock(1e300).hasSuffix(":07"), "a finite number past Int's range stopped the app")
         #expect(MediaSeek.clock(-3) == "0:00")
         #expect(MediaSeek.clock(.nan) == "0:00")
     }

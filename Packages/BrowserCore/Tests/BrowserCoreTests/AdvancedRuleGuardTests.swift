@@ -40,6 +40,9 @@ import Testing
         #expect(locked.first?.reason.contains("90%") == true)
         let blurred = AdvancedRuleGuard.verdicts(.init(inlineScripts: 0, hiddenCover: cover, blurred: true))
         #expect(blurred.map(\.key) == [rule])
+        // A share of a viewport of no size: the percentage in the log line stopped the app.
+        let endless = AdvancedRuleGuard.verdicts(.init(inlineScripts: 0, hiddenCover: [rule: .infinity], blurred: true))
+        #expect(endless.map(\.key) == [rule])
     }
 
     @Test("Hiding rules are bare selectors or rules that set display: none; other styles are not watched")

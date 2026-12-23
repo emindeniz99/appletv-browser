@@ -271,10 +271,17 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         return (system, .system)
     }
 
+    /// The furthest second a page's video can stand at, a week in: the longest film and a live
+    /// stream left on for days are within it. A script may set `currentTime` to any number on a
+    /// video that has loaded nothing, and gets it back
+    /// (docs/bugs/2026-12-22-numbers-from-outside-stop-native-player.md).
+    public static let longestPosition: Double = 7 * 24 * 3600
+
     /// Where the native player starts: where the page video is, except that a video that
-    /// played to its end starts over, as a play button on an ended video does.
+    /// played to its end starts over, as a play button on an ended video does, and so does one
+    /// that says it is past `longestPosition`.
     public var startTime: Double {
-        guard time.isFinite, time > 0 else { return 0 }
+        guard time > 0, time <= Self.longestPosition else { return 0 }
         if let duration, time >= duration - 1 { return 0 }
         return time
     }

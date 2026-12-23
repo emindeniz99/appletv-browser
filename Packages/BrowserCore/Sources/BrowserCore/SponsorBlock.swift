@@ -127,7 +127,8 @@ public enum SponsorBlock {
             else { return nil }
             let start = max(0, segment.segment[0])
             let end = segment.segment[1]
-            guard start.isFinite, end.isFinite, end > start else { return nil }
+            // An end past any video's length is no segment, and not a time to seek to.
+            guard start.isFinite, end > start, end <= PageVideo.longestPosition else { return nil }
             // 0 is the server's "unknown".
             let duration = segment.videoDuration.flatMap { $0 > 0 ? $0 : nil }
             return SponsorSegment(

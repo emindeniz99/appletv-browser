@@ -4,7 +4,7 @@ import Testing
 
 /// A video whose source is `blob:` has no address AVPlayer can open, but the page fetched the
 /// stream that fills it. The browser keeps those addresses per tab and plays the right one: the
-/// master playlist rather than a variant or a segment, and never a DASH manifest AVPlayer cannot
+/// master playlist rather than a variant or a segment, and a DASH manifest only when nothing AVPlayer can
 /// play.
 @Suite struct StreamCaptureTests {
     private let start = Date(timeIntervalSinceReferenceDate: 1_000)
@@ -115,11 +115,11 @@ import Testing
         #expect(capture.preferred?.url.absoluteString == "https://e.com/new/master.m3u8")
     }
 
-    @Test("Without a source or a manifest the newest whole file plays; a DASH manifest never")
+    @Test("Without a source or a manifest the newest whole file plays; a DASH manifest only when nothing else came")
     func progressiveThenNothing() {
         var capture = StreamCapture()
         capture.record(message: message("https://e.com/manifest.mpd", "request"), frameHost: "", at: at(0))
-        #expect(capture.preferred == nil)
+        #expect(capture.preferred?.kind == .dash)
         capture.record(message: message("https://e.com/a.mp4", "request"), frameHost: "", at: at(1))
         capture.record(message: message("https://e.com/b.mp4", "request"), frameHost: "", at: at(2))
         capture.record(message: message("https://e.com/manifest2.mpd", "request"), frameHost: "", at: at(3))
@@ -141,7 +141,7 @@ import Testing
         #expect(StreamCapture.source(for: empty, captured: stream) == .stream(stream))
         #expect(StreamCapture.source(for: nil, captured: stream) == .stream(stream))
         #expect(StreamCapture.source(for: blob, captured: nil) == .inPage)
-        #expect(StreamCapture.source(for: blob, captured: dash) == .inPage)
+        #expect(StreamCapture.source(for: blob, captured: dash) == .stream(dash))
         #expect(StreamCapture.source(for: empty, captured: nil) == .unavailable)
         #expect(StreamCapture.source(for: nil, captured: nil) == .unavailable)
         // A protected video's captured manifest is protected too: the page plays it.
@@ -180,12 +180,12 @@ import Testing
         #expect(capture.fresh(since: at(5), now: at(7.6))?.kind == .element)
     }
 
-    @Test("A reloaded frame's own captures count, not another frame's; DASH never")
+    @Test("A reloaded frame's own captures count, not another frame's; DASH only when nothing else came")
     func freshFromItsFrame() {
         var capture = StreamCapture()
         _ = capture.record(stream("https://ads.example/ad.m3u8", .manifest, "ads.example", at: 6))
         _ = capture.record(stream("https://player.example/x.mpd", .dash, "player.example", at: 6))
-        #expect(capture.fresh(since: at(5), frameHost: "player.example", now: at(9)) == nil)
+        #expect(capture.fresh(since: at(5), frameHost: "player.example", now: at(9))?.kind == .dash)
         _ = capture.record(stream("https://cdn.example/x.m3u8", .manifest, "player.example", at: 7))
         #expect(
             capture.fresh(since: at(5), frameHost: "player.example", now: at(9))?.url.host() == "cdn.example")
