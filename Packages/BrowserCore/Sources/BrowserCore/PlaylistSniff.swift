@@ -47,6 +47,15 @@ public enum PlaylistSniff {
                 == "application/dash+xml"
     }
 
+    /// True when the page on screen is a DASH manifest itself, opened by its address. WebKit gives an
+    /// HLS playlist or a video file a page with a player, and draws a manifest as the text between
+    /// its tags, so the browser offers the film (`BrowserTab`). An error's page, or a web page
+    /// under an address that ends in `.mpd`, is none.
+    public static func isDASHDocument(_ url: URL, mimeType: String?, status: Int?) -> Bool {
+        let type = mimeType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased()
+        return (200..<300).contains(status ?? 200) && type != "text/html" && isDASH(url, mimeType: mimeType)
+    }
+
     /// True when `prefix` opens a DASH manifest: XML whose first element is `MPD`, as far as the
     /// prefix goes (a long comment before it can push it out; the type or the ending says so then).
     public static func isDASHManifest(_ prefix: Data) -> Bool {

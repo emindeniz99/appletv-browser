@@ -625,6 +625,19 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    /// A DASH film opened by its own address: WebKit draws the manifest as a run of file names, so the
+    /// toolbar offers Play Video, as over the page it gives an HLS address
+    /// (docs/bugs/2026-12-24-typed-dash-address-shows-file-names.md).
+    @MainActor
+    func testADashAddressOpenedByItselfOffersPlayVideo() throws {
+        let app = launch(page: "/schemes/dash/number.mpd")
+        let container = clearAppLog()
+        openNativePlayer(app)
+        let log = waitForAppLog(container, containing: "first picture after", timeout: 30)
+        XCTAssertTrue(log.contains("first picture after"), "no picture: \(log)")
+        pressMenu(app, until: [Self.surface])
+    }
+
     /// What the browser cannot convert stays with the site, with the reason on screen and no player
     /// that opens to fail.
     @MainActor

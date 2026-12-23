@@ -143,6 +143,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// What the JSON and text viewer does with the load in progress (`TextViewer`), from the main
     /// frame's answer; nil for any other page.
     private var textViewerKind: TextViewer.Kind?
+    /// Whether the answer in progress is a DASH manifest (`PlaylistSniff.isDASHDocument`); nil for a
+    /// page without an answer of its own (from the back-forward cache), whose address says it.
+    private var answersDASH: Bool?
     /// The looks at an error answer's page after its load (`checkErrorPage`), cancelled when the
     /// next load starts.
     private var errorPageCheck: Task<Void, Never>?
@@ -2284,6 +2287,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         failure = nil
         errorAnswer = nil
         textViewerKind = nil
+        answersDASH = nil
         errorPageCheck?.cancel()
         errorPageCheck = nil
         syncFromEngine()
@@ -2305,6 +2309,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         textViewerKind = TextViewer.kind(
             mimeType: response.mimeType, url: response.url, isMainFrame: true, isOn: settings.textViewer)
+        answersDASH = response.url.map {
+            PlaylistSniff.isDASHDocument($0, mimeType: response.mimeType, status: status)
+        }
     }
 
     /// A JSON or plain text answer gets the viewer (`TextViewer`, docs/engine.md, JSON and text):
@@ -3045,6 +3052,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         awaitedStart = nil
         delegate?.tabMediaDidChange(self)
         streams.clear()
+        // A DASH manifest opened by its address is a film with no player on its page: Play Video is
+        // offered, as on the page WebKit gives an HLS address
+        // (docs/bugs/2026-12-24-typed-dash-address-shows-file-names.md).
+        if let page = webView.url,
+            answersDASH ?? PlaylistSniff.isDASHDocument(page, mimeType: nil, status: nil)
+        {
+            streams.record(CapturedStream(url: page, kind: .dash, date: Date()))
+        }
+        answersDASH = nil
         probeBudget.reset()
         frameTargets = [:]
     }
