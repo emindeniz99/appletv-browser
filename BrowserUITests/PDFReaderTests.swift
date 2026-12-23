@@ -145,6 +145,13 @@ nonisolated final class PDFReaderTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["2 of 5"].waitForExistence(timeout: 5), "Next did not go to the second match")
         expectLabel(reader, "Sample Test Document, Page 2 of 5", "Next did not turn to the match's page")
+        // Done goes to the document, at the match, and not to the toolbar.
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Menu did not close the find bar")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(ToolbarPath.focusedControl(app).exists, "the focus went back to the toolbar")
+        XCUIRemote.shared.press(.right)
+        expectLabel(reader, "Sample Test Document, Page 3 of 5", "the arrows do not turn the pages after Done")
     }
 
     /// A private tab's reader keeps its place for the private session only: the link opens again

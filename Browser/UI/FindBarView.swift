@@ -25,6 +25,8 @@ final class PageFindBar {
     let placement = FindBarPlacement()
     /// The words its matches were found with, nil without a match.
     var words: String?
+    /// The match the ring was last put on, where the focus goes when the bar closes; nil without one.
+    var match: PageFind.Match?
     /// The panel on screen.
     weak var host: UIViewController?
 

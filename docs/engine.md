@@ -2586,6 +2586,11 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   for its answer then; each opening of the bar is a `PageFindBar`, and an
   answer for one that is over is dropped
   ([bug](bugs/2026-12-23-find-closed-during-a-search-dims-the-page.md)).
+  With a match on screen the focus then goes to the page, at the match: the
+  pointer onto it, smart focus's highlight onto what is nearest. Without
+  one it goes back to the control Find was opened from, as from any screen.
+  Over the PDF reader it goes to the document, on the match's page
+  ([bug](bugs/2026-12-24-find-closes-away-from-its-match.md)).
 - **The bar** stays at the bottom, and moves to the top while the current
   match is at the very end of the page, where no scroll lifts it above the
   bar (`PageFind.barAtTop`). Until 2026-11-21 the find script gave the
