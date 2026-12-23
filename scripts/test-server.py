@@ -194,7 +194,7 @@ def index(handler, query):
             ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
             ("/dark-sample", "Dark Pages' sampling page: default-coloured text, a black box, a picture, one in a shadow root, one in a background shorthand (?own=1: its own dark theme)"),
             ("/dark-attack", "A light page that looks for Dark Pages' colour filter rule in every style sheet it can reach"),
-            ("/dark-syntax", "Dark Pages' test of whether a page is dark already, one background per ?case= (white, oklch-light, lab-light, p3-white, dark, oklch-dark, wrapper-dark); the title reports on, own or none"),
+            ("/dark-syntax", "Dark Pages' test of whether a page is dark already, one background per ?case= (white, oklch-light, lab-light, p3-white, none, dark, oklch-dark, root-dark, layer-dark, wrapper-dark, inherit-dark); the title reports on, own or none, and how often the mark was changed"),
             ("/dark-mix", "Dark Pages' hard cases: a dark logo, pictures, inline styles, a canvas, a video, a card styled from another origin without CORS (?cors=1 with it; ?images=N pictures)"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
@@ -2370,20 +2370,40 @@ def next_page(handler, query):
 
 @route("/heavy")
 def heavy(handler, query):
+    # A page that is expensive to style and draw: 5,000 rows (?rows=N, 1 to 100000) and a long
+    # script. Its line says which piece was slow (docs/bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md),
+    # each time counted from the end of the script: when the page's own DOMContentLoaded listener
+    # ran (the browser's was added at document start and runs before it, so its work is in this
+    # figure), and how long the longest frame was and when it ended. `Dark Pages changes` counts the
+    # writes to the root's data-wb-dark since the script ran: each one that turns the filter on or
+    # off styles every row again. ?own=1 makes the page dark by itself, ?own=said also has it say so
+    # (color-scheme), which the browser reads before it styles anything. The line goes to the server
+    # log too, 6 s after the load (/beacon?heavy=).
+    rows = query.get("rows", ["5000"])[0]
+    rows = min(max(int(rows), 1), 100000) if re.fullmatch(r"[0-9]{1,6}", rows) else 5000
+    own = query.get("own", [""])[0]
+    dark = '<meta name="color-scheme" content="dark">' if own == "said" else ""
+    dark += "<style>body{background:#111;color:#eee}</style>" if own in ("1", "said") else ""
     return page(
         "Heavy JavaScript",
-        "<p id=stats>Working…</p><div id=list></div>"
+        f"{dark}<p id=stats>Working…</p><div id=list></div>"
         "<script>"
         "var t0 = performance.now(), list = document.getElementById('list'), frag = document.createDocumentFragment();"
-        "for (var i = 0; i < 5000; i++) { var d = document.createElement('div'); d.textContent = 'Row ' + i; frag.appendChild(d); }"
+        f"for (var i = 0; i < {rows}; i++) {{ var d = document.createElement('div'); d.textContent = 'Row ' + i; frag.appendChild(d); }}"
         "list.appendChild(frag);"
         "var x = 0; for (var j = 0; j < 3e7; j++) { x += Math.sqrt(j); }"
-        "var built = Math.round(performance.now() - t0), longest = 0, last = performance.now(), frames = 0;"
-        "function tick(now) { longest = Math.max(longest, now - last); last = now; frames++;"
-        "  if (frames % 60 === 0) { document.getElementById('stats').textContent ="
-        "    'Built in ' + built + ' ms. Longest frame since: ' + Math.round(longest) + ' ms.'; }"
+        "var end = performance.now(), built = Math.round(end - t0), parsed = 0, longest = 0, longestAt = 0, last = end, frames = 0, changes = 0;"
+        "new MutationObserver(function(records) { changes += records.length; })"
+        ".observe(document.documentElement, {attributes: true, attributeFilter: ['data-wb-dark']});"
+        "document.addEventListener('DOMContentLoaded', function() { parsed = performance.now() - end; });"
+        "function line() { return 'Built in ' + built + ' ms. DOMContentLoaded after ' + Math.round(parsed) + ' ms. Longest frame since: '"
+        "  + Math.round(longest) + ' ms, ended at ' + Math.round(longestAt) + ' ms. Dark Pages changes: ' + changes + '.'; }"
+        "function tick(now) { if (now - last > longest) { longest = now - last; longestAt = now - end; }"
+        "  last = now; frames++;"
+        "  if (frames % 60 === 0) { document.getElementById('stats').textContent = line(); }"
         "  requestAnimationFrame(tick); }"
         "requestAnimationFrame(tick);"
+        "addEventListener('load', function() { setTimeout(function() { fetch('/beacon?heavy=' + encodeURIComponent(line())); }, 6000); });"
         "</script>",
     )
 
@@ -5333,35 +5353,46 @@ def dark_state(handler, query):
 
 # The backgrounds Dark Pages must judge, by their colour syntax and where they are painted
 # (docs/bugs/2026-12-07-dark-pages-misreads-modern-colours.md): the light ones it darkens (`on`),
-# the dark ones it leaves as the page's own (`own`).
+# the dark ones it leaves as the page's own (`own`). `none` and `inherit` leave the root to the
+# browser's own default background, which must not be read as the page's, also not through the
+# body, or the dark wrapper over them is missed (docs/bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md).
 DARK_SYNTAX = {
     "white": "body{background:#fff}",
     "oklch-light": "body{background:oklch(98.5% 0.002 247.8)}",
     "lab-light": "body{background:lab(98 0 0)}",
     "p3-white": "body{background:color(display-p3 1 1 1)}",
+    "none": "",
     "dark": "body{background:#111;color:#eee}",
     "oklch-dark": "body{background:oklch(20% 0.01 250);color:#eee}",
+    "root-dark": "html{background:#111;color:#eee}",
+    "layer-dark": "@layer base{html{background:#111;color:#eee}}",
     "wrapper-dark": "html,body{background:transparent;margin:0}#app{position:fixed;inset:0;background:#111;color:#eee}",
+    "inherit-dark": "body{background:inherit;margin:0}#app{position:fixed;inset:0;background:#111;color:#eee}",
 }
 
 
 @route("/dark-syntax")
 def dark_syntax(handler, query):
-    # The title reads `Dark syntax <case> dark=<on|own|none>`, the root's data-wb-dark, so a UI test
-    # reads Dark Pages' decision from the sidebar's tab (DarkPagesTests).
+    # The title reads `Dark syntax <case> dark=<on|own|none> changes=<n>`: the root's data-wb-dark, so
+    # a UI test reads Dark Pages' decision from the sidebar's tab (DarkPagesTests), and how often it
+    # was written since the page's first script. Each change of it styles the whole page again. The
+    # title gains ` settled` 3 s after the load, when the browser's second look is over.
     case = query.get("case", ["white"])[0]
     css = DARK_SYNTAX.get(case)
     if css is None:
         return handler.send(404, "unknown case", "text/plain")
     script = (
-        "<script>function report(){var t='Dark syntax " + case + " dark='+"
-        "(document.documentElement.getAttribute('data-wb-dark')||'none');"
-        "if(document.title!==t){document.title=t;}}report();"
-        "new MutationObserver(report).observe(document.documentElement,{attributes:true});</script>"
+        "<script>var changes=0,settled='';function report(){var t='Dark syntax " + case + " dark='+"
+        "(document.documentElement.getAttribute('data-wb-dark')||'none')+' changes='+changes+settled;"
+        "if(document.title!==t){document.title=t;}}"
+        "new MutationObserver(function(records){changes+=records.length;report();})"
+        ".observe(document.documentElement,{attributes:true,attributeFilter:['data-wb-dark']});"
+        "addEventListener('load',function(){setTimeout(function(){settled=' settled';report();},3000);});</script>"
     )
     return (
-        f"<!doctype html><html><head><meta charset=utf-8><title>Dark syntax {case}</title>"
-        f"<style>{css}</style></head><body><div id=app><p>Dark Pages test: {case}.</p></div>{script}</body></html>"
+        f"<!doctype html><html><head><meta charset=utf-8><title>Dark syntax {case}</title>{script}"
+        f"<style>{css}</style></head><body><div id=app><p>Dark Pages test: {case}.</p></div>"
+        "<script>report();</script></body></html>"
     )
 
 

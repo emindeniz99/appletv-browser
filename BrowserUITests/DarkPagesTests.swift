@@ -86,17 +86,22 @@ nonisolated final class DarkPagesTests: XCTestCase {
     /// background written as `oklch()`, `lab()` or `color(display-p3 …)` is darkened, and a dark
     /// wrapper over a transparent body is the page's own theme
     /// (docs/bugs/2026-12-07-dark-pages-misreads-modern-colours.md). `/dark-syntax` puts the
-    /// decision, the root's `data-wb-dark`, in the title.
+    /// decision, the root's `data-wb-dark`, in the title, and how often it was changed: never on a
+    /// light page and once on a dark one, also when the browser looks again after the load, since
+    /// each change styles the whole page again
+    /// (docs/bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md).
     @MainActor
     func testEveryColourSyntaxIsJudgedByItsColour() {
         let cases = [
-            ("white", "on"), ("oklch-light", "on"), ("lab-light", "on"), ("p3-white", "on"),
-            ("dark", "own"), ("oklch-dark", "own"), ("wrapper-dark", "own"),
+            ("white", "on"), ("oklch-light", "on"), ("lab-light", "on"), ("p3-white", "on"), ("none", "on"),
+            ("dark", "own"), ("oklch-dark", "own"), ("root-dark", "own"), ("layer-dark", "own"),
+            ("wrapper-dark", "own"), ("inherit-dark", "own"),
         ]
         for (name, expected) in cases {
             let app = launch(page: "/dark-syntax?case=\(name)", ["-settings.darkPages", "on"])
+            let title = "Dark syntax \(name) dark=\(expected) changes=\(expected == "on" ? 0 : 1) settled"
             XCTAssertTrue(
-                ToolbarPath.waitForTitle(app, containing: "Dark syntax \(name) dark=\(expected)", timeout: 15),
+                ToolbarPath.waitForTitle(app, containing: title, timeout: 20),
                 "\(name): \(ToolbarPath.pageTitle(app))")
             app.terminate()
         }

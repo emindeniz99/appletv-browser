@@ -35,14 +35,27 @@ public enum DarkPagesStyle {
         \(darkened) { -apple-color-filter: \(filter) !important; }
         """
 
+    /// The browser's own white for a root with no background, one step off `#fff` so that `script`
+    /// tells it from a page's white (`defaultBackgroundComputed`, as WebKit gives it back) and need
+    /// not take the attribute off to read the page's own colours: every change of the attribute
+    /// styles the whole page again
+    /// (docs/bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md). It stays an `rgb()` a page
+    /// can read as a light colour.
+    static let defaultBackground = "#fffffe"
+    static let defaultBackgroundComputed = "rgb(255, 255, 254)"
+
     /// The colours a page leaves to the browser, given as plain colours at the author level with
     /// no specificity, so any colour of the page's own wins: the filter leaves system colours
     /// alone, so a page that sets no background would show the canvas's white, and text and links
     /// left at their defaults would stay black and dark blue (BBC News showed a white page with
-    /// light text before this).
+    /// light text before this). In a cascade layer, the first one, since any rule outside a layer
+    /// beats the page's rules inside one, whatever its specificity: without it these colours would
+    /// hide a layered page's own, and `script` would not see its dark background.
     public static let defaultColorsCSS = """
-        :where(\(darkened)) { background-color: #fff; color: #000; }
+        @layer {
+        :where(\(darkened)) { background-color: \(defaultBackground); color: #000; }
         :where(\(darkened)) :where(:any-link) { color: #0000ee; }
+        }
         """
 
     /// The two user style sheets, for every page; each applies only under the attribute.
@@ -68,9 +81,10 @@ public enum DarkPagesStyle {
     /// The script that darkens the page or takes it back, in the browser's isolated world; it
     /// answers `on`, `own` (the page is dark itself and left alone) or `off`. `atDocumentStart`:
     /// it runs before the page's own content, so the root is marked at once and the page tested
-    /// when it is parsed. `fallback`: today's inversion, in a style element of the page and one
-    /// in each open shadow root, swept again after the page loads, since a page fills its shadow
-    /// roots late.
+    /// when it is parsed. The test reads the page as it is marked and writes the mark only when it
+    /// changes: the filter is inherited, so each change styles every element again. `fallback`:
+    /// today's inversion, in a style element of the page and one in each open shadow root, swept
+    /// again after the page loads, since a page fills its shadow roots late.
     public static func script(on: Bool, fallback: Bool, atDocumentStart: Bool) -> String {
         """
         (function(on, fallback, early){
@@ -95,6 +109,12 @@ public enum DarkPagesStyle {
             if (!d || d[3] === 0) { return null; }
             return (0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2]) / 255;
           }
+          // The luminance of an element's background, or null when the page paints none: the
+          // browser's own default for the root (`defaultColorsCSS`) is not the page's.
+          function ground(e) {
+            var c = getComputedStyle(e).backgroundColor;
+            return c === '\(defaultBackgroundComputed)' ? null : lum(c);
+          }
           // A page that paints its background on a wrapper over a transparent body and root: the
           // lowest painted element at the screen's centre that covers most of the screen.
           function wrapper() {
@@ -105,16 +125,31 @@ public enum DarkPagesStyle {
               if (e === root || e === document.body) { continue; }
               var box = e.getBoundingClientRect();
               if (box.width < innerWidth * 0.75 || box.height < innerHeight * 0.75) { continue; }
-              var bg = lum(getComputedStyle(e).backgroundColor);
+              var bg = ground(e);
               if (bg !== null) { return bg; }
             }
             return null;
           }
           function ownDark() {
-            var bg = document.body ? lum(getComputedStyle(document.body).backgroundColor) : null;
-            if (bg === null) { bg = lum(getComputedStyle(root).backgroundColor); }
+            var bg = document.body ? ground(document.body) : null;
+            if (bg === null) {
+              // The inversion's `!important` white covers the root's own background.
+              if (fallback && root.getAttribute(attr) === 'on') { root.removeAttribute(attr); }
+              bg = ground(root);
+            }
             if (bg === null) { bg = wrapper(); }
             return bg !== null && bg < 0.4;
+          }
+          // Whether the page calls itself dark: its colour scheme, or the word in an attribute of the
+          // root or the body (`class="dark"`, `data-theme="dark"`). Read from the markup, so nothing is
+          // styled for it. It never decides; it only picks how the page is read first.
+          function saysDark() {
+            var word = /(^|[\\s_-])dark($|[\\s_-])/i, meta = document.querySelector('meta[name="color-scheme"]');
+            if (meta && word.test(meta.content)
+              && (!/light/i.test(meta.content) || matchMedia('(prefers-color-scheme: dark)').matches)) { return true; }
+            return [root, document.body].some(function(e) {
+              return !!e && Array.from(e.attributes).some(function(a) { return word.test(a.value); });
+            });
           }
           function shadows(each) {
             var walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT), node;
@@ -147,12 +182,13 @@ public enum DarkPagesStyle {
             (document.head || root).appendChild(style);
           }
           function decide() {
-            // Tested without the browser's default colours, which would read as the page's own.
-            root.removeAttribute(attr);
-            var own = ownDark();
-            root.setAttribute(attr, own ? 'own' : 'on');
+            // A parsed page may not be styled yet: one that will turn out dark is then styled once,
+            // without the filter, instead of with it and again without.
+            if (early && saysDark()) { root.removeAttribute(attr); }
+            var mark = ownDark() ? 'own' : 'on';
+            if (root.getAttribute(attr) !== mark) { root.setAttribute(attr, mark); }
             sweep();
-            return own ? 'own' : 'on';
+            return mark;
           }
           if (early && document.readyState === 'loading') {
             root.setAttribute(attr, 'on');
