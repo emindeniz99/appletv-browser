@@ -160,9 +160,11 @@ struct PhoneRemoteView: View {
     }
 
     /// `address` for a line that wraps: a break after the hyphen of "Living-Room.local" reads as if the
-    /// hyphen were the line's, so it is drawn as the hyphen that does not break.
+    /// hyphen were the line's, so it is drawn as the hyphen that does not break, and a word joiner
+    /// keeps "http://" with its host (German broke there).
     private static func unbroken(_ address: String) -> String {
         address.replacingOccurrences(of: "-", with: "\u{2011}")
+            .replacingOccurrences(of: "://", with: "://\u{2060}")
     }
 
     @ViewBuilder private var code: some View {
