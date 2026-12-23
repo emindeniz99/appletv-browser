@@ -40,14 +40,17 @@ import Testing
         #expect(!isOK(await fetch("http://127.0.0.1/local-out", isCustom: true)))
         #expect(StubServer.sent("/local-far") == 0)
         // Within the loopback it may.
-        StubServer.serve("/local-in", .init(chunks: 1, chunkSize: 10, redirectTo: "http://127.0.0.1/local-near"))
+        StubServer.serve(
+            "/local-in", .init(chunks: 1, chunkSize: 10, redirectTo: "http://127.0.0.1/local-near", isFollowed: true))
         StubServer.serve("/local-near", .init(chunks: 1, chunkSize: 10))
         #expect(isOK(await fetch("http://127.0.0.1/local-in", isCustom: true)))
     }
 
     @Test("A redirect to another https host stays allowed, as for the list itself")
     func httpsToHTTPS() async {
-        StubServer.serve("/list-moved", .init(chunks: 1, chunkSize: 10, redirectTo: "https://mirror.example/list-new"))
+        StubServer.serve(
+            "/list-moved",
+            .init(chunks: 1, chunkSize: 10, redirectTo: "https://mirror.example/list-new", isFollowed: true))
         StubServer.serve("/list-new", .init(chunks: 1, chunkSize: 10))
         #expect(isOK(await fetch("https://lists.example/list-moved")))
     }
