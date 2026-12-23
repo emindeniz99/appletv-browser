@@ -1,6 +1,6 @@
 # A held Play/Pause over playing media often never reaches the app
 
-Status: open
+Status: closed
 
 `FocusTransitions.testHoldPlayPauseOpensMenuWhileMediaPlays` fails in
 many runs in the tvOS 27.2 simulator: the menu does not open and the
@@ -93,3 +93,24 @@ open. The held press itself still never reaches the app over playing
 media on the TV, so this stays open until the TV shows the double press
 ([`device-checklist.md`](../device-checklist.md), item 22e).
 
+**On the TV (2026-12-22, tvOS 27.2.1, build `b6d8875b`, `-WBLogPresses YES`,
+`/audio?autoplay=1&session=1`, presses from `atv.py`).** The double press
+works, and the hold is measured:
+
+- Held for 1 s over playing media: the log has no press at all, only `Media
+  session pause (the browser's handler)`, and the audio pauses.
+- Held for 5 s: the same single line, and the page paused at the release,
+  about 5 s after the press began (the page reported its pause to the server
+  at 18:40:53.56; the script ended 1.5 s later, after its closing waits). So
+  tvOS sends one command when the button goes up, and nothing tells the app
+  how long it was down. No code in the app can see the hold.
+- Twice, 0.2 s apart: `Media session pause (the browser's handler)`, then
+  the second press reaches the app (`Play/Pause twice over page media, the
+  second to the app: the toolbar`), the toolbar is up and the audio plays on.
+  The same with the page's own handlers (`&handlers=1`, `the page's
+  handler`).
+- With the audio paused, a single press reaches the app and raises the
+  toolbar.
+
+What this bug waited for, the double press on the TV, is seen. The hold
+itself is tvOS's routing and stays as it is.

@@ -110,3 +110,14 @@ the mouse handlers). Our events are not trusted:
   turn Popup Blocker off; This Site > Pop-ups is the browser's own rule
   and does not reach the add-on. Opening its options page by address was
   not tried.
+
+## On the TV with the new default (2026-12-22)
+
+tvOS 27.2.1, main `70ccaf23` plus the mute flag, a private tab in a test
+profile, Trusted Clicks untouched (on). With the pointer on Continue
+Blocking, Select on the remote removed the notice at once. Reaching it
+through a held Select and arrows took a script longer than the 10 s the
+notice stays; a resting pointer keeps it. `/trusted-select`: choosing First
+in the browser's list set the menu, and the page got `trusted=false`, so the
+Options menu still does nothing on tvOS 27.2.1. The bug stays open for that
+menu.

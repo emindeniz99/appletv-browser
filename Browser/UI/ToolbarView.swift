@@ -30,6 +30,8 @@ final class ToolbarModel {
     /// the toolbar's default stays the address.
     var focusTarget: ToolbarControl = .address
     var focusRequest = 0
+    /// The control with focus, nil outside the toolbar.
+    @ObservationIgnored var focused: ToolbarControl?
     /// The sidebar is open beside the toolbar, at this width: the toolbar moves into the width that
     /// is left (DESIGN.md, The toolbar). Nil: centred.
     var besideSidebar: SidebarWidth?
@@ -104,6 +106,7 @@ struct ToolbarView: View {
         }
         .onChange(of: focus) { old, new in
             if old == nil, new != nil { heldForHistory = false }
+            model.focused = new
         }
         .onChange(of: model.context) {
             // A control that has just been dimmed keeps no focus: Back on the first page, Forward
@@ -253,11 +256,12 @@ struct ToolbarView: View {
         return Text(verbatim: prefix + host + ", " + security)
     }
 
-    /// Play Video or Send Enter, in a slot that keeps its width when the page offers nothing.
+    /// Play Video, Send Enter or Undo Skip, in a slot that keeps its width when the page offers nothing.
     @ViewBuilder private var offerButton: some View {
         switch model.context.offer {
         case .playVideo?: button(.pageOffer, "play.fill", size: ToolbarGeometry.inner)
         case .sendEnter?: button(.pageOffer, "return", size: ToolbarGeometry.inner)
+        case .undoSkip?: button(.pageOffer, "arrow.uturn.backward", size: ToolbarGeometry.inner)
         case nil: Color.clear.frame(width: ToolbarGeometry.offerWidth, height: ToolbarGeometry.inner)
         }
     }
@@ -399,7 +403,12 @@ struct ToolbarView: View {
         case .forward: "Forward"
         case .pageMenu: "Page Menu"
         case .address: model.host == nil ? "Search or enter website" : "Address"
-        case .pageOffer: model.context.offer == .sendEnter ? "Send Enter" : "Play Video"
+        case .pageOffer:
+            switch model.context.offer {
+            case .sendEnter?: "Send Enter"
+            case .undoSkip?: "Undo Skip"
+            case .playVideo?, nil: "Play Video"
+            }
         case .reload: model.isLoading ? "Stop" : "Reload"
         case .share: "Share"
         case .newTab: "New Tab"

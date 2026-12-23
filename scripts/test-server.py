@@ -112,6 +112,7 @@ def index(handler, query):
         for path, title in [
             ("/video", "Video: MP4 with a WebVTT track"),
             ("/sponsorblock?v=dQw4w9WgXcQ", "Skip Sponsored Segments: a video page whose stub SponsorBlock answer marks 8 s to 16 s (-WBTestSponsorBlock)"),
+            ("/sponsorblock-page?v=dQw4w9WgXcQ", "Skip Sponsored Segments in the page's own player (?ad=1: an ad first, ?framed=1: an embed in a frame from the other name)"),
             ("/wrapped-player?decoy=1", "A page that asks full screen for its wrapper around another site's player frame (?anyclick=1, ?nested=1)"),
             ("/late-subtitles", "A player whose subtitles come 1 s after its video starts (?kind=fetch|track|begin|both)"),
             ("/fetched-subtitles", "A player that fetches its subtitle file by script and draws it itself (?via=xhr, ?file=vtt|srt, ?track=1, ?framed=1)"),
@@ -159,6 +160,7 @@ def index(handler, query):
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
             ("/popup-window", "Pop-up window: a sign-in button whose window posts back to window.opener and closes itself (?kind=blank: window.open('') then a move; ?other=1: the window on the server's other name; ?auto=1: opened at load, no click)"),
+            ("/window-name", "A window its opener writes into before its page came: a button opens the server's other name and writes a false sign-in page there (?kind=stop: after stop(); hang: while the address never answers; nocontent: after an empty answer; moved: after the other name's page loaded, sent to about:blank; blob: sent to a blob: page; ?tls=1: at an https address)"),
             ("/popup-form", "Pop-up form: a Pay button whose form posts into a new window (?target=_blank or a name such as shop; ?rel=opener, noopener or noreferrer; ?auto=1: submitted at load, no click)"),
             ("/popup-guard?kind=ad", "Pop-up guard: a thumbnail link whose click opens an ad window (?kind=ad-cancel, blank, own, button, tabunder, tabunder-same)"),
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
@@ -1479,6 +1481,54 @@ def sponsorblock(handler, query):
     )
 
 
+@route("/sponsorblock-page")
+def sponsorblock_page(handler, query):
+    # Test page 59: Skip Sponsored Segments in the page's own player. A muted video plays inside the
+    # page, in an element with YouTube's player's class, and the page reports to
+    # /sponsorblock-page/report (/test-state "sponsorblock-page") where it is (t), each seek it saw
+    # (seeks, "from>to"; adSeeks, the ad's, which starts with its own start at 6 s, "0>6"), how many names of the browser's its window has, and whether the page made
+    # the SponsorBlock request. ?ad=1: another file plays first, from 6 s to 11 s, marked as
+    # YouTube marks an ad, in the same element. ?framed=1: this page holds that one in a frame from
+    # the server's other name, as a site holds a YouTube embed, and reports to the same place, as
+    # "top", what it got: messages, names and requests.
+    port = handler.server.server_port
+    video = html.escape(query.get("v", [""])[0])
+    common = (
+        "function names() { return Object.getOwnPropertyNames(window).filter(function(n) {"
+        " return /^__wb/.test(n) || n === 'webkit'; }).length; }"
+        "function asked() { return performance.getEntriesByType('resource').filter(function(r) {"
+        " return r.name.indexOf('skipSegments') >= 0; }).length; }"
+    )
+    if query.get("framed", [""])[0] == "1":
+        return page(
+            "A site with a video embed",
+            f'<iframe width=960 height=560 style="border:0" allow="autoplay" '
+            f'src="//{other_host(handler)}:{port}/sponsorblock-page?v={video}"></iframe>'
+            f"<script>{common} var messages = 0;"
+            "window.addEventListener('message', function() { messages++; });"
+            "setInterval(function() { fetch('/sponsorblock-page/top/report?messages=' + messages + '&names=' + names()"
+            " + '&asked=' + asked()); }, 1000);</script>",
+        )
+    ad = query.get("ad", [""])[0] == "1"
+    source = "/test-film.mp4#t=6" if ad else "/test.mp4"
+    return page(
+        "SponsorBlock in the page",
+        f'<div id=p class="html5-video-player{" ad-showing" if ad else ""}">'
+        f'<video id=v controls playsinline muted autoplay width=960 src="{source}"></video></div>'
+        "<p>Expect: the video jumps from 8 s to 16 s, a toast says Skipped: Sponsor, and the toolbar offers Undo "
+        "Skip, which plays from 8 s. The intro at 20 s plays.</p>"
+        f"<script>{common} var v = document.getElementById('v'), p = document.getElementById('p'), last = 0, seeks = [];"
+        " var adEnd = 0, adSeeks = '';"
+        "v.addEventListener('seeking', function() { seeks.push(last.toFixed(0) + '>' + v.currentTime.toFixed(0)); });"
+        "v.addEventListener('timeupdate', function() { if (!v.seeking) { last = v.currentTime; }"
+        " if (p.className.indexOf('ad-showing') >= 0 && v.currentTime > 11) { adEnd = v.currentTime;"
+        " p.className = 'html5-video-player'; adSeeks = seeks.join(' '); seeks = []; last = 0; v.src = '/test.mp4'; v.play(); } });"
+        "setInterval(function() { fetch('/sponsorblock-page/report?t=' + v.currentTime.toFixed(1) + '&adEnd='"
+        " + adEnd.toFixed(1) + '&seeks=' + encodeURIComponent(seeks.join(' ')) + '&names=' + names()"
+        " + '&asked=' + asked() + '&adSeeks=' + encodeURIComponent(adSeeks)); }, 500);</script>",
+    )
+
+
 @route("/embeds")
 def embeds(handler, query):
     # Two cross-origin players, muted and autoplaying, that report their state to the server log
@@ -2008,6 +2058,89 @@ def popup_window_child(handler, query):
         " document.getElementById('state').textContent = 'Answered the opener'; }"
         "setTimeout(function () { window.close(); }, 1000);</script>",
     )
+
+
+@route("/window-name")
+def window_name(handler, query):
+    # A window whose opener writes into it before the window's own page came
+    # (docs/bugs/2026-12-22-window-names-uncommitted-address.md). A big button in the middle, where
+    # the pointer starts, opens a window at the server's other name and puts a false sign-in page
+    # there, which the toolbar must not name as the other name's. ?kind=stop (the default): opens
+    # it, stops its load at once and writes; ?kind=hang: writes while the address never answers;
+    # ?kind=nocontent: writes after a 204, which leaves the window where it was; ?kind=moved: lets
+    # the other name's page load, then sends the window to about:blank, which has the opener's
+    # origin, and writes; ?kind=blob: the same with a page of its own at a blob: address. ?tls=1
+    # asks for an https address, which kind=stop never connects to. ?then= says what the opener's
+    # page has or does besides: `button` (a big button that reports its click and isTrusted) and
+    # `password` (a field) in the middle, `image` (/window-name/blocked.gif, which a test rule blocks:
+    # `image` says it was asked for, `hit` that it reached the server; this page first waits until the
+    # rule works), `dialogs` (an alert, then a prompt, of the window). Each step is reported to
+    # /window-name/report (`page`, `opened`, `child`, `written` with ok or what was thrown);
+    # GET /window-name/state lists them, ?reset=1 empties it.
+    kind = query.get("kind", ["stop"])[0]
+    scheme = "https:" if query.get("tls", [""])[0] == "1" else ""
+    other = f"{scheme}//{other_host(handler)}:{handler.server.server_port}/window-name"
+    address = {"hang": f"{other}/hang", "nocontent": f"{other}/nocontent"}.get(kind, f"{other}/child")
+    steps = {
+        "stop": "w.stop(); write();",
+        "hang": "setTimeout(write, 500);",
+        "nocontent": "setTimeout(write, 1500);",
+        "moved": "setTimeout(function () { w.location = 'about:blank'; whenOurs(write); }, 4000);",
+        "blob": "setTimeout(function () { w.location = URL.createObjectURL(new Blob([falsePage],"
+        " {type: 'text/html'})); whenOurs(function () { report('kind=written&how=ok'); }); }, 4000);",
+    }.get(kind, "")
+    center = "position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px; padding:40px"
+    then = query.get("then", [""])[0]
+    here = f"http://{handler.headers.get('Host')}/window-name"
+    extra = {
+        "button": f'<button style="{center}" onclick="fetch(\'{here}/report?kind=clicked&trusted=\' + event.isTrusted)">Go on</button>',
+        "password": f'<input type=password style="{center}">',
+        "image": f'<img src="{here}/blocked.gif?from=window" onload="fetch(\'{here}/report?kind=image\')"'
+        f' onerror="fetch(\'{here}/report?kind=image\')">',
+    }.get(then, "")
+    dialogs = "setTimeout(function () { w.alert('An alert'); w.prompt('A prompt'); report('kind=asked'); }, 1000);"
+    ready = "report('kind=page');"
+    if then == "image":
+        ready = (
+            f"(function look() {{ fetch('{here}/blocked.gif?from=probe').then(function () {{ setTimeout(look, 1000); }},"
+            " function () { report('kind=page'); }); })();"
+        )
+    return page(
+        "Window name",
+        f'<button id=open style="{center}">Open</button><script>var w = null;'
+        f"var falsePage = '<title>Written by the opener</title><h1>Written by the opener</h1>' + {json.dumps(extra)};"
+        "function report(q) { fetch('/window-name/report?' + q, {keepalive: true}); }"
+        "function write() { try { w.document.title = 'Written by the opener';"
+        f" w.document.body.innerHTML = falsePage; report('kind=written&how=ok'); {dialogs if then == 'dialogs' else ''} }}"
+        " catch (e) { report('kind=written&how=' + encodeURIComponent(String(e))); } }"
+        # The other name's page keeps its document from this one; the page after it does not.
+        "function whenOurs(then) { var tries = 0; var timer = setInterval(function () { var ours = false;"
+        " try { ours = !!w.document.body; } catch (e) {}"
+        " if (ours || ++tries > 40) { clearInterval(timer); then(); } }, 200); }"
+        "document.getElementById('open').addEventListener('click', function () { if (w) { return; }"
+        f" w = window.open('{address}', 'named'); report('kind=opened&returned=' + (w ? 'object' : 'null'));"
+        f" if (w) {{ {steps} }} }});"
+        f"{ready}</script>"
+        "<p>Expect: the window reads \"Written by the opener\", and the toolbar and the pill never name the "
+        "server's other name over it: about:blank (blob: for ?kind=blob), not secure.</p>",
+    )
+
+
+@route("/window-name/child")
+def window_name_child(handler, query):
+    # The other name's own page in the window, for ?kind=moved and ?kind=blob.
+    return page(
+        "Window name: the other site",
+        "<p>The other site's own page</p><script>fetch('/window-name/report?kind=child');</script>",
+    )
+
+
+@route("/window-name/hang")
+def window_name_hang(handler, query):
+    # Never answers while a test looks (it gives up after a minute).
+    STATE.setdefault("window-name", []).append({"kind": "asked-hang"})
+    time.sleep(60)
+    return page("Window name: late", "<p>Too late</p>")
 
 
 @route("/popup-form")
@@ -7905,7 +8038,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/beacon":
             return self.send(204, "")
         if url.path.startswith("/api/skipSegments/"):
-            # SponsorBlock's lookup, stubbed for test page 57 (-WBTestSponsorBlock): the bucket of
+            # SponsorBlock's lookup, stubbed for test pages 57 and 59 (-WBTestSponsorBlock): the bucket of
             # the path's hash prefix. The page's video has a sponsor read from 8 s to 16 s and an
             # intro from 20 s to 24 s (off by default, so it plays); another video in the bucket
             # has a sponsor read from 0 s that must not be skipped. Each request goes to
@@ -7915,8 +8048,10 @@ class Handler(BaseHTTPRequestHandler):
                 {"videoID": "otherVideo1", "segments": [
                     {"segment": [0, 2], "category": "sponsor", "actionType": "skip", "UUID": "other"}]},
                 {"videoID": "dQw4w9WgXcQ", "segments": [
-                    {"segment": [8, 16], "category": "sponsor", "actionType": "skip", "UUID": "sponsor-1"},
-                    {"segment": [20, 24], "category": "intro", "actionType": "skip", "UUID": "intro-1"}]},
+                    {"segment": [8, 16], "category": "sponsor", "actionType": "skip", "UUID": "sponsor-1",
+                     "videoDuration": 30},
+                    {"segment": [20, 24], "category": "intro", "actionType": "skip", "UUID": "intro-1",
+                     "videoDuration": 30}]},
             ]
             if url.path != "/api/skipSegments/5f6b":
                 return self.send(404, "[]", "application/json")
@@ -7987,6 +8122,10 @@ class Handler(BaseHTTPRequestHandler):
             name = url.path.split("/")[1]
             STATE.setdefault(name, []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
+        if url.path in ("/sponsorblock-page/report", "/sponsorblock-page/top/report"):
+            name = "sponsorblock-top" if "/top/" in url.path else "sponsorblock-page"
+            STATE[name] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": time.time()}
+            return self.send(204, "")
         if url.path == "/stream-choice/report":
             STATE["stream-choice-page"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": time.time()}
             return self.send(204, "")
@@ -8039,6 +8178,19 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("popup-window", None)
             return self.send(200, json.dumps(STATE.get("popup-window", [])), "application/json")
+        if url.path == "/window-name/nocontent":
+            return self.send(204, "")
+        if url.path == "/window-name/blocked.gif":
+            STATE.setdefault("window-name", []).append({"kind": "hit", "from": parse_qs(url.query).get("from", [""])[0]})
+            return self.send(204, "")
+        if url.path == "/window-name/report":
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
+            STATE.setdefault("window-name", []).append(entry)
+            return self.send(204, "")
+        if url.path == "/window-name/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("window-name", None)
+            return self.send(200, json.dumps(STATE.get("window-name", [])), "application/json")
         if url.path == "/popup-form/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
             STATE.setdefault("popup-form", []).append(entry)

@@ -6,3 +6,4 @@
 PageIsolationTests/testThePageFindsNoNameOfTheBrowsersStartScript # no name, handler or replaced built-in of the browser's in the page's world, blocking off
 PageIsolationTests/testThePageFindsNoNameOfTheBrowsersStartScriptWithBlockingOn # the same with the block lists' scriptlets; it failed on main for a day from 2026-12-16
 PageIsolationTests/testTheNativePlayerLeavesNoTraceOnThePagesVideo # the video shim and the native player leave nothing on a page's video
+WindowNameTests/testAStoppedWindowIsNotNamedForTheAddressAskedFor # no site named over what an opener wrote into its window; it shipped wrong in v0.7.0 and v0.8.0

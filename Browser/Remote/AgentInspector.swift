@@ -145,7 +145,8 @@ enum AgentInspector {
         guard let tab = browser.currentTab else { return nil }
         let tip = browser.presentedViewController == nil && !browser.isPageCovered ? browser.pointerTip : nil
         return AgentSnapshot.Page(
-            title: tab.displayTitle, url: tab.isStartPage ? nil : tab.url?.absoluteString, isPrivate: tab.isPrivate,
+            title: tab.displayTitle, url: tab.isStartPage ? nil : tab.address.shown?.absoluteString,
+            isPrivate: tab.isPrivate,
             isStartPage: browser.isStartPageVisible, pointer: tip.map { (Int($0.x.rounded()), Int($0.y.rounded())) },
             mode: browser.isPageCovered ? nil : String(describing: browser.mode))
     }

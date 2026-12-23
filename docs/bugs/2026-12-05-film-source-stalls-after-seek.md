@@ -129,3 +129,22 @@ pause are tested too.
   it.
 - Whether Safari on a Mac or iPhone, or AVPlayer with no resource loader,
   stalls on the same stream.
+
+## On the TV again, 2026-12-22
+
+Main `70ccaf23` plus the mute flag, tvOS 27.2.1, a private tab, seeks sent as
+the phone's commands (+600, -300, then 3000, 1000 and 3300 s), device
+checklist 95:
+
+| Stream | Check Video Streams | Seeks that played on |
+|---|---|---|
+| Test page 1i (this bug's old shape) | on | 5 of 5 |
+| Source B | on, address log on | 15 of 15 |
+| Source B | off (`loaded by AVFoundation`) | 5 of 5 |
+
+No freeze, no `the same segment` line, no failure line. Source B is not the
+stream that froze: since 2026-12-18 it is a `.txt` master whose segments sit
+on five hosts, with no `.urlset`. The old shape does not freeze on the TV
+from our own server either, so what froze was that stream on its own server,
+and it is gone. Nothing is left to measure here unless a freeze comes back;
+the guard and the stall watchdog stay.

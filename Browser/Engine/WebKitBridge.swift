@@ -162,6 +162,9 @@ enum WebKitRuntime {
             className: "WKWebView", proto: WebKitWebViewMediaPlayback.self, isRequired: false,
             feature: "suspending media under a screen and in background tabs, and WebKit's playback state"),
         .init(
+            className: "WKWebView", proto: WebKitWebViewPageMute.self, isRequired: false,
+            feature: "silent test launches"),
+        .init(
             className: "WKContentWorldConfiguration", proto: WebKitContentWorldConfiguration.self, isRequired: false,
             feature: "the pointer inside closed shadow roots"),
         .init(
@@ -305,8 +308,21 @@ enum WebKitRuntime {
         guard let webView else { return nil }
         WebKitProcesses.willMakeWebView(for: owner)
         let made = webView.init(frame: frame, configuration: configuration)
+        if TestMode.muteMedia { mutePage(of: made, for: owner) }
         WebKitProcesses.didMakeWebView(made)
         return made
+    }
+
+    /// A silent test launch (`-WBMuteMedia`): the page is muted before anything loads in it, and stays
+    /// so across its navigations. The log says when this WebKit cannot, so a check stops there.
+    private static func mutePage(of made: WebKitWebView, for owner: String) {
+        guard canMutePages, let page = (made as AnyObject) as? WebKitWebViewPageMute
+        else {
+            Diagnostics.log(.video, "Mute flag: this WebKit has no page mute; \(owner) can make sound")
+            return
+        }
+        page.setPageMuted(1)
+        Diagnostics.log(.video, "Mute flag: muted \(owner) (WebKit's state \(page.mediaMutedState))")
     }
 
     static var configuration: WebKitWebViewConfiguration.Type? {
@@ -561,6 +577,9 @@ enum WebKitRuntime {
         configuration.allowAccessingClosedShadowRoots = true
         return worldClass.world(configuration: configuration)
     }()
+
+    /// Whether a page can be muted (`-WBMuteMedia`).
+    static var canMutePages: Bool { isAvailable && passes("WKWebView", WebKitWebViewPageMute.self) }
 
     /// Whether a web view can suspend and resume all its media, and say what its media is doing.
     static var canSuspendMedia: Bool { isAvailable && passes("WKWebView", WebKitWebViewMediaPlayback.self) }
@@ -896,6 +915,14 @@ enum WebKitRuntime {
     func setAllMediaPlaybackSuspended(_ suspended: Bool, completionHandler: (() -> Void)?)
     @objc(requestMediaPlaybackStateWithCompletionHandler:)
     func requestMediaPlaybackState(completionHandler: @escaping (Int) -> Void)
+}
+
+/// `WKWebView`'s page mute (WKWebViewPrivate.h), for silent test launches (`-WBMuteMedia`).
+/// `_WKMediaMutedState`: bit 0 mutes the page's audio, whatever its elements say; the page cannot see
+/// it. `_isPlayingAudio` stays true on a muted page, so it says nothing about the mute.
+@objc protocol WebKitWebViewPageMute: NSObjectProtocol {
+    @objc(_setPageMuted:) func setPageMuted(_ state: UInt)
+    @objc(_mediaMutedState) var mediaMutedState: UInt { get }
 }
 
 /// `WKWebView`'s back and forward list (WKWebView.h, iOS 8), for Tab History.

@@ -24,6 +24,15 @@ import Testing
         #expect(MenuContext.pick(field: .remembered, hasVideo: false, isMediaPlaying: true) == .sendEnter)
     }
 
+    @Test("Undo Skip, offered for seconds after a skip, comes before Play Video, not before a field being typed in")
+    func undoSkip() {
+        #expect(MenuContext.pick(field: nil, hasVideo: true, isMediaPlaying: true, canUndoSkip: true) == .undoSkip)
+        #expect(
+            MenuContext.pick(field: .remembered, hasVideo: true, isMediaPlaying: true, canUndoSkip: true) == .undoSkip)
+        #expect(
+            MenuContext.pick(field: .focused, hasVideo: true, isMediaPlaying: true, canUndoSkip: true) == .sendEnter)
+    }
+
     @Test("A page with a video offers Play Video; a page with neither leaves the slot empty")
     func videoOrNothing() {
         #expect(MenuContext.pick(field: nil, hasVideo: true, isMediaPlaying: false) == .playVideo)

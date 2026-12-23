@@ -172,3 +172,14 @@ command sent to WebKit's player by name arrived, and PineBoard's own
 Play/Pause, which names no player either, was resolved to WebKit's
 player. So the system's resolution can find WebKit's player; a client
 without PineBoard's entitlements cannot.
+
+**Looked at again on the TV (2026-12-22, tvOS 27.2.1, build `b6d8875b`).**
+In Guest, `/audio?autoplay=1&session=1` playing in the page with its sound on
+(at 3% volume), then the TV button held: Control Center opens over the page
+and the audio plays on (its position kept moving). There is no Now Playing
+card, and stepping through its top bar with the
+arrows, one page at a time (users, controls, home, HomePods), shows none for
+what plays. The capture cuts about 210 points off the right edge, so an icon
+past the users' would not show. The bare app with only an `AVPlayerViewController` was not built: it
+needs an app ID and a second install on the TV, and it must play with sound.
+It is still the next test.
