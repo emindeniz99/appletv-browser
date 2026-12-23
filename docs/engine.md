@@ -5893,7 +5893,12 @@ own AVPlayerViewController
   until the next step) and, once its metadata is in, moved to the player's
   position or the live edge; a last look at 12 s only reports. A video
   gone from the page is replaced by the page's largest one, for a player
-  that made a new element. The ladder stops as soon as the video is back,
+  that made a new element. The hand-back also tells the bridge how long the
+  player found the video (`PageVideo.lengths`). An element that cannot open
+  its source, a DASH manifest, never learns its length, and without one a
+  film left at its end does not read as ended
+  ([bug](bugs/2026-12-23-dash-film-ends-at-once-when-played-again.md)).
+  The ladder stops as soon as the video is back,
   never acts while the page's media is suspended (the menu, another tab,
   the player again), and ends with a new document. The log names the
   outcome without an address: `Hand-back: the page's live stream went to

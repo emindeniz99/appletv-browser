@@ -19,7 +19,8 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     public var sources: [String]
     /// `currentTime` in seconds.
     public var time: Double
-    /// `duration` in seconds, or nil while unknown or for a live stream.
+    /// `duration` in seconds, or the length the native player found where the element has none
+    /// (`lengths`); nil while unknown or for a live stream.
     public var duration: Double?
     public var paused: Bool
     /// `playbackRate`, 1 when the page did not say.
@@ -276,6 +277,34 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     /// video that has loaded nothing, and gets it back
     /// (docs/bugs/2026-12-22-numbers-from-outside-stop-native-player.md).
     public static let longestPosition: Double = 7 * 24 * 3600
+
+    /// `function() -> {tell(v, seconds), of(v)}`: how long the page's videos are, for `duration`.
+    /// A video WebKit cannot open (a DASH manifest) never learns its length, though the native
+    /// player plays it and knows. `tell` keeps what the player said as it handed the video back,
+    /// and `of` answers it while the element has no length of its own; without it a film that
+    /// had ended looked stopped at its last second, and playing it again ended it at once
+    /// (docs/bugs/2026-12-23-dash-film-ends-at-once-when-played-again.md). A length counts for the
+    /// source it was told for only: a page plays its next film in the same element. -1 is unknown,
+    /// or live.
+    public static let lengths = """
+        function() {
+          var told = new WeakMap();
+          // Not `currentSrc`, which a reload of a video that will not open takes through its sources.
+          function source(v) {
+            var all = [v.src || ''], list = v.querySelectorAll('source');
+            for (var i = 0; i < list.length; i++) { all.push(list[i].src || ''); }
+            return JSON.stringify(all);
+          }
+          return {
+            tell: function(v, seconds) { if (seconds > 0) { told.set(v, {source: source(v), seconds: seconds}); } },
+            of: function(v) {
+              if (isFinite(v.duration)) { return v.duration; }
+              var known = v.duration === Infinity ? null : told.get(v);
+              return known && known.source === source(v) ? known.seconds : -1;
+            }
+          };
+        }
+        """
 
     /// Where the native player starts: where the page video is, except that a video that
     /// played to its end starts over, as a play button on an ended video does, and so does one

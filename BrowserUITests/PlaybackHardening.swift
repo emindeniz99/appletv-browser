@@ -625,6 +625,58 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    /// A film that has ended plays again from its start, as an MP4 does. The page's own video cannot
+    /// open a manifest and so has no length: the film's last second, handed back to it, did not read
+    /// as an end, and Play Video opened the player there, which closed at once
+    /// (docs/bugs/2026-12-23-dash-film-ends-at-once-when-played-again.md).
+    @MainActor
+    func testADashFilmPlaysAgainAfterItsEnd() {
+        for via in ["video", "source"] {
+            let app = launch(page: "/dash?kind=number&via=\(via)")
+            let container = clearAppLog()
+            openNativePlayer(app)
+            let first = waitForAppLog(container, containing: "first picture after", timeout: 30)
+            XCTAssertTrue(first.contains("first picture after"), "\(via): no picture")
+            for _ in 0..<2 {
+                XCUIRemote.shared.press(.right)
+                Thread.sleep(forTimeInterval: 0.7)
+            }
+            XCTAssertTrue(
+                waitForAppLog(container, containing: "playedToEnd", timeout: 30).contains("playedToEnd"),
+                "\(via): the film did not end")
+            FocusLook.wait(app, "\(via): the browser after the film's end", timeout: 10) {
+                $0 == Self.surface || $0.hasPrefix("toolbar.")
+            }
+            // Before the page's video is loaded again (1.5 s) and after its last try (12 s).
+            for wait in [0.0, 13] {
+                Thread.sleep(forTimeInterval: wait)
+                let again = clearAppLog()
+                openNativePlayer(app)
+                XCTAssertTrue(
+                    waitForAppLog(again, containing: "first picture after", timeout: 30)
+                        .contains("first picture after"), "\(via): no picture the second time")
+                Thread.sleep(forTimeInterval: 6)
+                XCTAssertFalse(appLog(again).contains("playedToEnd"), "\(via): the film ended at once")
+                pressMenu(app, until: [Self.surface])
+                if wait == 0 {
+                    // Left in the middle, it goes on there; the next round plays it to its end again.
+                    openNativePlayer(app)
+                    for _ in 0..<2 {
+                        XCUIRemote.shared.press(.right)
+                        Thread.sleep(forTimeInterval: 0.7)
+                    }
+                    XCTAssertTrue(
+                        waitForAppLog(again, containing: "playedToEnd", timeout: 30).contains("playedToEnd"),
+                        "\(via): the film did not end the second time")
+                    FocusLook.wait(app, "\(via): the browser after the second end", timeout: 10) {
+                        $0 == Self.surface || $0.hasPrefix("toolbar.")
+                    }
+                }
+            }
+            app.terminate()
+        }
+    }
+
     /// What the browser cannot convert stays with the site, with the reason on screen and no player
     /// that opens to fail.
     @MainActor

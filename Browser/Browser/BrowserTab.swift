@@ -1977,15 +1977,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Moves the page's video to where the native player stopped, at the speed it was left at
-    /// (nil leaves the page's own). With `like` the page is told its video left full screen; answers
-    /// how (`PageFunctions.fullscreenEvent`).
+    /// (nil leaves the page's own), and tells the page's bridge how long the player found it
+    /// (`length`, `PageVideo.lengths`). With `like` the page is told its video left full screen;
+    /// answers how (`PageFunctions.fullscreenEvent`).
     @discardableResult
     func restoreVideo(
-        _ video: PageVideo, time: Double?, rate: Double?, like: Bool, in frame: WebKitFrameInfo?
+        _ video: PageVideo, time: Double?, rate: Double?, length: Double?, like: Bool, in frame: WebKitFrameInfo?
     ) async -> String? {
         lastMediaGesture = Date()
         return await webView?.evaluateVideo(
-            PageScripts.restoreVideo(id: video.id, time: time, rate: rate, like: like), in: frame)
+            PageScripts.restoreVideo(id: video.id, time: time, rate: rate, length: length, like: like), in: frame)
     }
 
     /// The hand-back ladder running for this tab (`HandbackReattach`); a new hand-back or a new

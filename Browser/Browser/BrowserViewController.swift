@@ -5832,7 +5832,8 @@ final class BrowserViewController: UIViewController {
             // page's stream to its live edge instead (`HandbackReattach`).
             let time = ending.isLive ? nil : ending.handbackTime
             Task {
-                let told = await tab.restoreVideo(video, time: time, rate: rate, like: likeIPhone, in: frame)
+                let told = await tab.restoreVideo(
+                    video, time: time, rate: rate, length: ending.duration, like: likeIPhone, in: frame)
                 if likeIPhone {
                     Diagnostics.log(
                         .video, "Hand-back: the page was told its video left full screen (\(told ?? "no answer"))")
