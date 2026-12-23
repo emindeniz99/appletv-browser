@@ -141,7 +141,7 @@ enum ExtensionHost {
         case .portDisconnect(let port, let noListener):
             portDisconnect(id, port: port, from: endpoint, noListener: noListener)
         case .unsupported(let name, let ignored):
-            noteUnsupported(record, api: name, ignored: ignored)
+            noteUnsupported(record, api: name, ignored: ignored, isPrivate: view.isPrivate)
         case .injected(let call, let text):
             injectionFinished(call, text: text, from: id)
         case .listen, .api:
@@ -156,11 +156,11 @@ enum ExtensionHost {
     private static var reportedUnsupported: Set<String> = []
 
     /// One line per extension and API a launch: which call stopped an extension, or did nothing.
-    static func noteUnsupported(_ record: InstalledExtension, api: String, ignored: Bool) {
-        guard reportedUnsupported.insert(record.id + " " + api).inserted else { return }
+    static func noteUnsupported(_ record: InstalledExtension, api: String, ignored: Bool, isPrivate: Bool) {
+        guard reportedUnsupported.insert((isPrivate ? "private " : "") + record.id + " " + api).inserted else { return }
         Diagnostics.log(
             .engine,
-            "Extension \(record.name) called \(api), "
+            DiagnosticsLog.addOn(.addOnExtension, record.name, isPrivate: isPrivate) + " called \(api), "
                 + (ignored ? "which does nothing here" : "which this browser does not have"))
     }
 
@@ -319,20 +319,31 @@ enum ExtensionHost {
         default:
             return ["error": "storage.\(action) is not supported"]
         }
-        if !changes.isEmpty { broadcastStorage(id, area: area, changes: changes) }
+        if !changes.isEmpty { broadcastStorage(id, area: area, changes: changes, fromPrivate: isPrivate) }
         return [:]
     }
 
-    /// `storage.onChanged` in the background and in every frame that said hello.
-    private static func broadcastStorage(_ id: String, area: String, changes: [String: [String: Any]]) {
+    /// `storage.onChanged` in the background and in every frame that said hello, each with the changes
+    /// it may hear of (`ExtensionMemory.heard`): a private tab's stay with private tabs.
+    private static func broadcastStorage(
+        _ id: String, area: String, changes: [String: [String: Any]], fromPrivate: Bool
+    ) {
         let library = ExtensionLibrary.shared
-        let payload: [String: Any] = ["area": area, "changes": changes]
-        backgrounds[id]?.evaluate(
-            ExtensionRuntime.deliver(library.replyName(id), kind: "storage", id: 0, payload: payload))
-        let script = ExtensionRuntime.deliver(library.replyName(id), kind: "storage", id: 0, payload: payload)
+        func script(isPrivate: Bool) -> String? {
+            let heard = memory.heard(
+                id, area: area, keys: changes.keys, fromPrivate: fromPrivate, isPrivate: isPrivate)
+            guard !heard.isEmpty else { return nil }
+            return ExtensionRuntime.deliver(
+                library.replyName(id), kind: "storage", id: 0,
+                payload: ["area": area, "changes": changes.filter { heard.contains($0.key) }])
+        }
+        let normal = script(isPrivate: false)
+        let inPrivate = script(isPrivate: true)
+        if let normal { backgrounds[id]?.evaluate(normal) }
         guard let record = library.record(id) else { return }
         for (tab, tabFrames) in frames[id] ?? [:] {
-            guard let view = ExtensionTabs.view(tab, for: record) else { continue }
+            guard let view = ExtensionTabs.view(tab, for: record), let script = view.isPrivate ? inPrivate : normal
+            else { continue }
             for frame in tabFrames.values {
                 Task { _ = await view.evaluate(script, in: frame.info, worldNamed: ExtensionLibrary.worldName(id)) }
             }
@@ -552,7 +563,7 @@ enum ExtensionHost {
         case .hello, .reload, .ready, .respond:
             break
         case .unsupported(let name, let ignored):
-            noteUnsupported(loaded.record, api: name, ignored: ignored)
+            noteUnsupported(loaded.record, api: name, ignored: ignored, isPrivate: false)
         case .api(let namespace, let action, let args):
             handleAPI(loaded, namespace: namespace, action: action, args: args, answer: answer)
         case .injected(let call, let text):

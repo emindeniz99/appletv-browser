@@ -232,6 +232,7 @@ def index(handler, query):
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
             ("/ext-extras", "Extension extras: ports, network rules, a popup and an options page"),
             ("/ext-perms/page?kind=x", "Extension permissions: a page whose loads /test-state counts, for /extension/perms.crx"),
+            ("/ext-store?value=x", "Extension storage: a page whose ?value= the WB Store Extension (/extension/store.crx) stores"),
             ("/ext-styles", "Extension styles: a page that looks for the WB Styles Extension's CSS and tries to drop it (?undo=1, ?next=1)"),
             ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
             ("/theme-color?c=%230a5c36", "A theme-color for the menu's header (?c=, ?late=1 sets it after 2 s, ?bg= the page colour)"),
@@ -6552,6 +6553,47 @@ chrome.storage.session.get('kept').then(function (held) {{
     }
 
 
+def store_extension(port):
+    """The WB Store Extension (ExtensionMemoryUITests): its content script, on /ext-store pages only,
+    wakes the background with a message, stores the page's ?value= and reports what it hears back;
+    the background reports every storage.onChanged it gets."""
+    base = f"http://127.0.0.1:{port}"
+    report = (
+        "var report = function (what) { return fetch('" + base + "/ext-perms/report?what=' + encodeURIComponent(what))"
+        ".catch(function () {}); };\n"
+    )
+    heard = """
+chrome.storage.onChanged.addListener(function (changes, area) {
+  Object.keys(changes).forEach(function (key) {
+    report('store-' + WHERE + '-heard-' + area + '-' + changes[key].newValue);
+  });
+});
+"""
+    return {
+        "manifest.json": json.dumps({
+            "manifest_version": 3,
+            "name": "WB Store Extension",
+            "version": "1.0",
+            "description": "Stores a page's value and reports who hears of it",
+            "background": {"service_worker": "background.js"},
+            "permissions": ["storage"],
+            "host_permissions": ["http://127.0.0.1/*"],
+            "content_scripts": [{"matches": ["http://127.0.0.1/ext-store*"], "js": ["content.js"]}],
+        }),
+        "background.js": "var WHERE = 'background';\n" + report + heard + """
+chrome.runtime.onMessage.addListener(function (message, sender, answer) { answer('awake'); });
+""",
+        "content.js": "var WHERE = 'tab';\n" + report + heard + """
+var value = new URLSearchParams(location.search).get('value') || 'none';
+chrome.runtime.sendMessage('wake').then(function () {
+  return chrome.storage.local.set({ local: value + '-l' });
+}).then(function () {
+  return chrome.storage.session.set({ session: value + '-s' });
+}).then(function () { setTimeout(function () { report('store-done-' + value); }, 1500); });
+""",
+    }
+
+
 def zipped_extension(files):
     import io
     import struct
@@ -8698,6 +8740,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/extension/quiet.crx":
             port = self.server.server_address[1]
             return self.send(200, zipped_extension(quiet_extension(port)), "application/x-chrome-extension")
+        if url.path == "/extension/store.crx":
+            port = self.server.server_address[1]
+            return self.send(200, zipped_extension(store_extension(port)), "application/x-chrome-extension")
+        if url.path == "/ext-store":
+            return self.send(200, page("Extension store", "<p>The WB Store Extension stores this page's ?value=.</p>"))
         if url.path == "/ext-perms/report":
             # What the WB Permissions Extension tried, in order, for /test-state's "ext-perms".
             what = parse_qs(url.query).get("what", [""])[0]

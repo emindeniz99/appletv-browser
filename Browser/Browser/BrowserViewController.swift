@@ -232,7 +232,7 @@ final class BrowserViewController: UIViewController {
     /// The newest Now Playing update, so an older answer from WebKit is dropped.
     private var mediaUpdate = 0
     /// Set as the profile is being left (`silenceForLeave`): page full screen is no longer followed.
-    private var isLeavingProfile = false
+    private(set) var isLeavingProfile = false
     /// True while an element of the page is full screen in WebKit's own window and the browser's
     /// window sits over it, clear, so the pointer, the remote and the toolbar keep working.
     private var isOverPageFullscreen = false
@@ -1110,12 +1110,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Covers the whole scene with a black window when private content is on screen
-    /// (`PrivacyCover`), so the app switcher's card never shows it. A window of its own, above the
-    /// highest one, and not a view in the browser's window: the native player, presented full
-    /// screen, takes the browser's view out of its window, so the old cover, added to
-    /// `view.window`, was skipped under the player
-    /// (docs/bugs/2026-11-08-app-switcher-private-video.md); and WebKit's page full screen draws in
-    /// a window of its own.
+    /// (`PrivacyCover`), so the app switcher's card never shows it (`SceneCover`).
     func coverIfPrivate(in scene: UIWindowScene) {
         let screen = PrivacyCover.Screen(
             shownTabIsPrivate: currentTab?.isPrivate == true,
@@ -1124,20 +1119,11 @@ final class BrowserViewController: UIViewController {
             hasPrivateTabs: tabManager.tabs.contains(where: \.isPrivate),
             profileIsLocked: Profiles.shared.active?.hasPIN == true)
         guard privacyCover == nil, PrivacyCover.isNeeded(screen) else { return }
-        let levels = scene.windows.map(\.windowLevel.rawValue)
-        let cover = UIWindow(windowScene: scene)
-        cover.windowLevel = UIWindow.Level((levels.max() ?? UIWindow.Level.normal.rawValue) + 1)
-        let content = UIViewController()
-        content.view.backgroundColor = Theme.uiColor(.neutral)
-        content.view.isAccessibilityElement = true
-        content.view.accessibilityIdentifier = "privacy.cover"
-        cover.rootViewController = content
-        // Shown, not made key: the key window keeps focus and the remote's presses.
-        cover.isHidden = false
-        privacyCover = cover
+        let windows = scene.windows.count
+        privacyCover = SceneCover.show(in: scene, identifier: "privacy.cover")
         Diagnostics.log(
             .launch,
-            "Privacy cover over \(levels.count) windows (browser's view in a window: \(view.window != nil ? "yes" : "no"))"
+            "Privacy cover over \(windows) windows (browser's view in a window: \(view.window != nil ? "yes" : "no"))"
         )
     }
 
@@ -4398,7 +4384,7 @@ final class BrowserViewController: UIViewController {
 
     /// Opens another app at `url`; with the test opener the address shows in a toast instead.
     func openApp(_ url: URL, failure: String) {
-        AppOpener.open(url) { [weak self] opened in
+        AppOpener.open(url, isPrivate: currentTab?.isPrivate == true) { [weak self] opened in
             guard let self else { return }
             if !opened {
                 self.toast.show(failure)
@@ -4654,7 +4640,7 @@ final class BrowserViewController: UIViewController {
         }
         let load = { [weak self] in
             guard let self else { return }
-            // A switch may have begun while the screen in front closed.
+            // A switch may have begun, or ended, while the screen in front closed.
             if ProfileSwitch.keepsForNext(url, resume: resume, asApp: asApp, from: self) { return }
             // A Top Shelf tile of a favourite marked Open as App (C32), while the profile still has
             // it so; otherwise the page opens as any other.
@@ -4688,6 +4674,8 @@ final class BrowserViewController: UIViewController {
     func perform(_ command: SiriCommand) {
         if case .open(let url) = command { return open(url) }
         let run = { [weak self] in
+            // A switch began while the screen in front closed: the command is for the next profile.
+            if let self, ProfileSwitch.isLeaving(self) { return SiriRouter.run(command) }
             switch command {
             case .open: break
             case .newPrivateTab: self?.run(.newPrivateTab)
@@ -5776,7 +5764,8 @@ final class BrowserViewController: UIViewController {
             "Native player audio session: \(session.category.rawValue), \(session.mode.rawValue), options \(session.categoryOptions.rawValue)\(session.isOtherAudioPlaying ? ", other audio playing" : "")"
         )
         let hidesNowPlaying = settings.hidesNowPlaying
-        let player = NativeVideoPlayer(source: source, session: playerSession, hidesNowPlaying: hidesNowPlaying)
+        let player = NativeVideoPlayer(
+            source: source, session: playerSession, isPrivate: tab.isPrivate, hidesNowPlaying: hidesNowPlaying)
         // Full Screen from the small window. A menu or panel over the page gives way, as the
         // viewer asked for the video; a locked profile gets nothing back (the lock ended it).
         player.restoreUserInterface = { [weak self, weak tab] controller, completion in
@@ -5830,7 +5819,8 @@ final class BrowserViewController: UIViewController {
         {
             let categories = profileSettings.sponsorBlockCategories
             Task { [weak player] in
-                guard let segments = await SponsorBlockLookup.segments(for: videoID), let player else { return }
+                guard let segments = await SponsorBlockLookup.segments(for: videoID, isPrivate: isPrivate), let player
+                else { return }
                 player.skipSponsorSegments(segments, categories: categories)
             }
         }
@@ -6728,6 +6718,11 @@ extension BrowserViewController: BrowserTabDelegate {
             closed?(installed)
         }
         let present = { [weak self] () -> Void in
+            // A switch began while the screen in front closed: nothing is installed for the next profile.
+            guard self.map({ !ProfileSwitch.isLeaving($0) }) == true else {
+                closed?(nil)
+                return
+            }
             self?.installSheet = self?.presentPanel(
                 PanelContainer(title: sheet.title, width: .list, dismiss: { close(nil) }) { sheet.content(done: close) }
             )

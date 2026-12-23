@@ -299,13 +299,22 @@ import Testing
         var storeOpen = true
         var webViews = 2
         var releases = true
+        /// On the list or in Recently Deleted, where somebody can choose it.
+        var isListed = true
+        var isPending = false
 
+        func takeOffLists(_ id: String) {
+            isListed = false
+            steps.append("off")
+        }
         func closeWebViews(of id: String) {
             webViews = 0
             steps.append("close")
         }
         func removeWebsiteDataAndReleaseStore(of id: String) async -> Bool {
             #expect(webViews == 0, "WebKit removes the data only after the web views are gone")
+            #expect(!isListed, "somebody could open the profile while its data goes")
+            #expect(isPending, "an app ended here would keep the files of a profile in no list")
             steps.append("remove")
             if releases { storeOpen = false }
             return releases
@@ -314,7 +323,14 @@ import Testing
             #expect(!storeOpen, "deleting an open store's folders crashed WebKit on the TV")
             steps.append("delete")
         }
-        func deleteAtNextLaunch(_ id: String) { steps.append("pending") }
+        func deleteAtNextLaunch(_ id: String) {
+            isPending = true
+            steps.append("pending")
+        }
+        func deletionEnded(_ id: String) {
+            #expect(steps.last == "delete")
+            isPending = false
+        }
     }
 
     @MainActor
@@ -322,12 +338,14 @@ import Testing
     func removal() async {
         let host = Host()
         #expect(await ProfileRemoval.run("0000000a", active: Profile.defaultID, host: host) == .deleted)
-        #expect(host.steps == ["close", "remove", "delete"])
+        #expect(host.steps == ["off", "pending", "close", "remove", "delete"])
+        #expect(!host.isPending, "the next launch has nothing left to delete")
 
         let held = Host()
         held.releases = false
         #expect(await ProfileRemoval.run("0000000a", active: Profile.defaultID, host: held) == .deferred)
-        #expect(held.steps == ["close", "remove", "pending"], "a store still referenced keeps its folders")
+        #expect(held.steps == ["off", "pending", "close", "remove"], "a store still referenced keeps its folders")
+        #expect(held.isPending, "the next launch deletes them")
 
         let refused = Host()
         #expect(await ProfileRemoval.run("0000000a", active: "0000000a", host: refused) == .refused)

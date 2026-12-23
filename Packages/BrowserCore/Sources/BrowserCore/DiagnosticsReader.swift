@@ -12,6 +12,8 @@
 //  everywhere, never by name. A phone sees the addresses of its active profile's lines only:
 //
 //  - another profile's line: each address becomes "(another profile)";
+//  - a line that tells the site without an address (`tellsSite`) carries the tag too, and becomes
+//    "(another profile)" as a whole;
 //  - a line from before the tags: shown when no profile has a PIN, else its addresses are hidden;
 //  - Guest sees no address at all; a private tab's page is "(private tab)" already.
 //
@@ -51,10 +53,13 @@ extension DiagnosticsLog {
     /// What a page line carries after its category: the writing profile's place.
     public static func profileTag(_ place: Int) -> String { "[profile \(place)]" }
 
-    /// `line(_:_:at:)` with the place of the active profile: a message that names an address gets
-    /// that place as its tag (`profileTag`), so a phone of another profile can be kept from it.
+    /// `line(_:_:at:)` with the place of the active profile: a message that names an address, or
+    /// tells the site without one, gets that place as its tag (`profileTag`), so a phone of another
+    /// profile can be kept from it.
     public static func line(_ category: Category, _ message: String, at date: Date, profile: Int?) -> String {
-        guard let profile, DiagnosticsReader.namesAddress(message) else { return line(category, message, at: date) }
+        guard let profile, DiagnosticsReader.namesAddress(message) || DiagnosticsReader.tellsSite(message) else {
+            return line(category, message, at: date)
+        }
         return line(category, "\(profileTag(profile)) \(message)", at: date)
     }
 
@@ -204,15 +209,24 @@ public enum DiagnosticsReader {
         } else {
             replacement = viewer.anyPIN ? hidden : nil
         }
-        guard let replacement, namesAddress(entry.message) else { return entry }
+        guard let replacement else { return entry }
+        let isTold = tellsSite(entry.message)
+        guard isTold || namesAddress(entry.message) else { return entry }
         var entry = entry
-        let message = replacingAddresses(in: entry.message, with: replacement)
+        let message = isTold ? replacement : replacingAddresses(in: entry.message, with: replacement)
         // The message ends the line; the time, the category and the tag stay as they were.
         if entry.line.hasSuffix(entry.message) {
             entry.line = String(entry.line.dropLast(entry.message.count)) + message
         }
         entry.message = message
         return entry
+    }
+
+    /// Whether `message` tells the site with no address in it. Only YouTube has SponsorBlock's
+    /// segments, and their times name the video, since that database is public; the app's other lines
+    /// about YouTube name it (docs/bugs/2026-12-24-log-tells-another-profiles-video.md).
+    public static func tellsSite(_ message: String) -> Bool {
+        ["SponsorBlock", "YouTube"].contains { message.range(of: $0, options: .caseInsensitive) != nil }
     }
 
     /// Whether `message` names an address: a URL (`scheme://…`), a host name (two or more labels,

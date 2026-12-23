@@ -25,9 +25,11 @@ enum AppOpener {
         isFake || UIApplication.shared.canOpenURL(probe)
     }
 
-    /// Opens `url` in its app; `done` hears whether it opened.
-    static func open(_ url: URL, done: @escaping (Bool) -> Void = { _ in }) {
-        Diagnostics.log(.navigation, "Opening the \(url.scheme ?? "") app")
+    /// Opens `url` in its app; `done` hears whether it opened. The log does not name the app a private
+    /// tab opened: the YouTube app is a site's.
+    static func open(_ url: URL, isPrivate: Bool, done: @escaping (Bool) -> Void = { _ in }) {
+        let app = isPrivate ? "another app" : "the \(url.scheme ?? "") app"
+        Diagnostics.log(.navigation, "Opening \(app)")
         if isFake {
             lastFakeAddress = url
             done(true)
@@ -35,7 +37,7 @@ enum AppOpener {
         }
         Task {
             let opened = await UIApplication.shared.open(url)
-            if !opened { Diagnostics.log(.navigation, "The \(url.scheme ?? "") app did not open") }
+            if !opened { Diagnostics.log(.navigation, "Opening \(app) failed") }
             done(opened)
         }
     }

@@ -1263,6 +1263,39 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(seeks.last?.hasSuffix(">8") == true, "\(seeks)")
     }
 
+    /// The same in a private tab: the read is skipped and Undo Skip works, and the log keeps no word of
+    /// it. Only YouTube has segments, and their times name the video
+    /// (docs/bugs/2026-12-23-log-names-a-private-tabs-video.md).
+    @MainActor
+    func testASponsorSkipInAPrivateTabIsNotInTheLog() throws {
+        resetState()
+        let app = launch(
+            page: "/sponsorblock-page?v=dQw4w9WgXcQ",
+            arguments: ["-WBTestSponsorBlock", server, "-WBTestPrivate", "YES"])
+        let report = waitForReport("sponsorblock-page", timeout: 40) { !($0["seeks"] ?? "").isEmpty }
+        XCTAssertEqual(report?["seeks"], "8>16", "the read was not skipped once, from its start")
+        undoSkipInToolbar(app)
+        let back = waitForReport("sponsorblock-page", timeout: 10) { ($0["seeks"] ?? "").hasSuffix(">8") }
+        XCTAssertNotNil(back, "Undo Skip did nothing in a private tab")
+        Thread.sleep(forTimeInterval: 1)
+        let page = appLog(appContainer())
+        XCTAssertTrue(page.contains("Launch "), "the app's log was not found")
+        XCTAssertFalse(page.contains("SponsorBlock"), "the log tells what the private tab played")
+        app.terminate()
+
+        // The native player, over a private tab's YouTube page.
+        let player = launch(
+            page: "/sponsorblock?v=dQw4w9WgXcQ",
+            arguments: ["-WBTestSponsorBlock", server, "-WBTestPrivate", "YES"])
+        openNativePlayer(player)
+        XCTAssertTrue(player.staticTexts["player.skipBadge"].waitForExistence(timeout: 20), "nothing was skipped")
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(appLog(appContainer()).contains("SponsorBlock"), "the log tells what the private tab played")
+        pressMenu(player, until: [Self.surface])
+    }
+
     /// A YouTube embed in another site's page, a frame from another origin: the read is skipped and
     /// can be undone there too, and the site around it gets no message, name or request.
     @MainActor

@@ -1,0 +1,16 @@
+# Lines that can name a site and are no private tab's, checked by scripts/lint/private-log.py:
+# path | the call's text, spaces folded | why no private tab gets here.
+
+Browser/Browser/BrowserTab.swift | .navigation, "Probe on \(url.host() ?? ""): \(value ?? "no value")" | a testing flag's line (-WBPageProbe), in a private tab only with -WBTestPrivate
+Browser/Browser/BrowserViewController.swift | .video, "No source the player can open (\(video.flatMap { URL(string: $0.src)?.scheme } ?? "empty"))" | the scheme alone (blob, data, empty), never a host
+Browser/Engine/AdvancedBlocker.swift | .navigation, "Advanced rules for \(url.host() ?? ""): \(rules.scriptlets.count) scriptlets, \(rules.css.count) CSS, " + "\(rules.extendedCSS.count) extended CSS, \(rules.skippedScripts) scripts not run; " + "\(bytes / 1024) KB in \(elapsed.components.seconds * 1_000_000 + elapsed.components.attoseconds / 1_000_000_000_000) µs" | `log` is false for a private tab (PageAddOns.scripts)
+Browser/Extensions/ExtensionAPI.swift | .engine, "Extension \(loaded.record.name): a tab it opened was refused (one every 5 s)" | the extension's background page asked, not a tab
+Browser/Extensions/ExtensionAPI.swift | .engine, "Extension \(record.name) asked for an optional permission that is off" | the extension's background or its own page asked, not a tab
+Browser/Extensions/ExtensionBackground.swift | .engine, "Extension \(name): background page did not load: \(error.localizedDescription)" | the extension's own page; WebKit's error for its wbext address
+Browser/Store/BlocklistLibrary.swift | .storage, "Block list catalog \(url.host() ?? "") was unreadable; kept the old one" | the block list catalog's address, not a tab's
+Browser/Store/BlocklistLibrary.swift | .storage, "Block list catalog \(url.host() ?? "") answered 304 with no cached copy; kept the old one" | the block list catalog's address, not a tab's
+Browser/Store/BlocklistLibrary.swift | .storage, "Fetching the block list catalog \(url.host() ?? "") failed: \(reason); kept the old one" | the block list catalog's address, not a tab's
+Browser/Store/BlocklistLibrary.swift | .storage, "Fetching the block list catalog \(url.host() ?? "") failed: \(TLSFloor.reason); kept the old one" | the block list catalog's address, not a tab's
+Browser/Store/ProfileBackupStore.swift | .storage, "A restored add-on file could not be written: \(error.localizedDescription)" | a file of a restored add-on that could not be written, not a tab's
+Browser/Userscripts/UserscriptHost.swift | .engine, "Userscript \(record.name): \(request.method) \(request.url.host() ?? "") answered \(response.status)" | test launches with -WBTestPrivate only (`if TestMode.privateTabs`)
+Browser/Userscripts/UserscriptLibrary.swift | .engine, "Userscript \(record.name): the update check failed (\(error.localizedDescription))" | the update check of an installed script, not a tab's

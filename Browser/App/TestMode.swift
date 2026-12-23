@@ -67,9 +67,13 @@ enum TestMode {
     /// Delete runs too. Two messages cannot be timed that closely from a test.
     static let deleteLink = LaunchArguments.current.string("WBTestDeleteLink").flatMap(URL.init(string:))
 
-    /// `-WBTestICloudDelete YES`: each return to the front acts as if iCloud said that another Apple TV
-    /// deleted the open profile; a simulator has no second TV.
-    static let iCloudDelete = LaunchArguments.current.bool("WBTestICloudDelete")
+    /// `-WBTestICloudDelete YES` or `<profile id>`: each return to the front acts as if iCloud said that
+    /// another Apple TV deleted the open profile, or that one; a simulator has no second TV.
+    static let iCloudDelete = LaunchArguments.current.string("WBTestICloudDelete")
+
+    /// `-WBTestSlowDeletion <seconds>`: deleting a profile for good waits that long before WebKit removes
+    /// its website data, so a UI test can choose the profile meanwhile.
+    static let slowDeletion: Double? = LaunchArguments.current.string("WBTestSlowDeletion").flatMap(Double.init)
 
     /// `-WBTestDownAsSwipe YES`: the Down press over the raised toolbar goes to the focus engine, as
     /// a touch-surface swipe down does, so a UI test reaches the strip under the toolbar
