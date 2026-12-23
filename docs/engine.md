@@ -6710,7 +6710,9 @@ own AVPlayerViewController
       200,000 in all lists together) and index boxes are bounded; numbers
       are checked against overflow. What a set declares is copied into each
       of its representations, so the totals count
-      ([bug](bugs/2026-12-23-dash-manifest-uses-up-memory.md)). A track's playlist holds the manifest's addresses
+      ([bug](bugs/2026-12-23-dash-manifest-uses-up-memory.md)). An address a
+      template fills in is at most 8 KB, checked before it is written
+      (`DashTemplate`, [bug](bugs/2026-12-23-dash-initialization-uses-up-memory.md)). A track's playlist holds the manifest's addresses
       and goes through `PlaylistRewrite` as any playlist does, and an
       index's address through the same check (`PlaylistRewrite.address`),
       so `file:`, `data:` and http from https end as they do in HLS.
