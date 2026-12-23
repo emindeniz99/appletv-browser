@@ -663,6 +663,25 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(ToolbarPath.waitForSidebar(app), "Back on Settings' first page did not return to the sidebar")
     }
 
+    /// A list of choices opens on the current one, scrolled to it when it is below the screen's edge
+    /// (DESIGN.md, Focus; docs/bugs/2026-12-23-choice-lists-open-on-the-first-row.md: 175% opened on
+    /// 25%, with the check mark out of sight). In Settings and in Website Settings, one list.
+    @MainActor
+    func testAListOfChoicesOpensOnTheCurrentOne() {
+        let app = launch(
+            page: "/find", arguments: ["-settings.defaultZoom", "3", "-settings.cookieBanners", "reject"])
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "General")
+        for (title, current) in [("Answer Cookie Banners", "Reject"), ("Default Page Zoom", "300%")] {
+            let row = NSPredicate(format: "hasFocus == true AND label BEGINSWITH %@", title)
+            XCTAssertTrue(pressDown(app, until: row, presses: 40), "General has no \(title) row")
+            XCUIRemote.shared.press(.select)
+            expectFocusedLabel(app, current, "the \(title) list as it opens")
+            XCUIRemote.shared.press(.menu)
+            expectFocusedLabel(app, title, "General after the \(title) list")
+        }
+    }
+
     /// The reading and zoom lists are long (15 and 21 choices, the owner asked for no ceiling,
     /// 2026-11-08): focus must scroll the list down to its last choice, and Menu must come back.
     @MainActor

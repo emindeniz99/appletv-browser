@@ -1356,8 +1356,31 @@ struct ChoiceList<Value: Hashable>: View {
     /// The picture of the page that opened it.
     var picture: PanelPicture?
     @Environment(\.dismiss) private var dismiss
+    /// The row with focus, by its place in `choices`.
+    @FocusState private var focused: Int?
+
+    private var current: Int? { choices.firstIndex { $0.1 == selection } }
 
     var body: some View {
+        // The list opens on the current choice (DESIGN.md, Where focus starts), scrolled to it first:
+        // a row below the screen's edge is not made yet, and focus skips it.
+        ScrollViewReader { scroller in
+            list
+                .defaultFocus($focused, current)
+                .onAppear {
+                    guard let current else { return }
+                    scroller.scrollTo(current, anchor: .center)
+                    focused = current
+                }
+        }
+        .panelPage(title, picture: picture)
+        // Menu goes back a page. In This Site it closed the whole panel instead
+        // (docs/bugs/2026-11-08-choice-list-menu-closes-panel.md, 2026-11-08): the innermost
+        // handler wins over the panel's own.
+        .onExitCommand { dismiss() }
+    }
+
+    private var list: some View {
         Form {
             ForEach(choices.indices, id: \.self) { index in
                 let choice = choices[index]
@@ -1375,13 +1398,10 @@ struct ChoiceList<Value: Hashable>: View {
                     }
                 }
                 .accessibilityAddTraits(choice.1 == selection ? .isSelected : [])
+                .focused($focused, equals: index)
+                .id(index)
             }
         }
-        .panelPage(title, picture: picture)
-        // Menu goes back a page. In This Site it closed the whole panel instead
-        // (docs/bugs/2026-11-08-choice-list-menu-closes-panel.md, 2026-11-08): the innermost
-        // handler wins over the panel's own.
-        .onExitCommand { dismiss() }
     }
 }
 
