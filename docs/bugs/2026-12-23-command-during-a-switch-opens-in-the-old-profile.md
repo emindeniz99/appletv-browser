@@ -87,13 +87,16 @@ The other ways a profile stops being the open one, read on main `0021775d`:
 
 A deletion also waits for a switch that already runs. Before, it was refused
 while that switch was leaving the profile, and one from iCloud could delete the
-profile the switch was about to open. It then looks again whether the profile
-is open, since iCloud's pass can ask for the deletion while a launch or a
-switch is still opening it.
+profile the switch was about to open. It then looks again
+(`ProfileDeletion` in BrowserCore): open, since iCloud's pass can ask while a
+launch or a switch is still opening the profile, it is left first; deleted
+another way or restored meanwhile, the deletion is dropped, so iCloud's does
+not take what Recently Deleted keeps.
 
 Tests: `SwitchCommandTests` holds the leave open (`-WBTestSlowSwitch`), sends a
 page from the phone and a link, and reads the old profile's saved tabs and
 history afterwards. For a deletion it opens the link one turn of the main queue
 after the request (`-WBTestDeleteLink`), from a phone and from iCloud
-(`-WBTestICloudDelete`); `ProfileTests` does it from Settings. The wait for a
-running switch has no test. `SiriAccessTests` covers Siri's rule.
+(`-WBTestICloudDelete`); `ProfileTests` does it from Settings.
+`ProfileDeletionTests` covers what a deletion does during and after a switch;
+no UI test lets the two meet. `SiriAccessTests` covers Siri's rule.

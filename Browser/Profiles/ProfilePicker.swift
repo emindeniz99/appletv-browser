@@ -382,19 +382,38 @@ enum ProfileActions {
         if let link = TestMode.deleteLink {
             DispatchQueue.main.async { (window?.rootViewController as? BrowserViewController)?.open(link) }
         }
+        let asked = place(of: id)
         let leaving = leave(id)
         return Task {
             await leaving?.value
             // It may be open all the same: a switch that ran already was on its way to it, or the
             // launch was opening it while iCloud's pass asked for this.
             while true {
-                await ProfileSwitch.settled()
-                guard let again = leave(id) else { break }
-                await again.value
+                switch ProfileDeletion.next(
+                    asked: asked, now: place(of: id), isOpen: id == ProfileContext.current.id,
+                    isSwitching: ProfileSwitch.isSwitching)
+                {
+                case .wait:
+                    await ProfileSwitch.settled()
+                case .leave:
+                    guard let again = leave(id) else { return }
+                    await again.value
+                case .delete:
+                    await delete()
+                    BlocklistLibrary.shared.profilesChanged()
+                    return
+                case .drop:
+                    Diagnostics.log(.storage, "A profile's deletion was dropped: it was deleted or restored meanwhile")
+                    return
+                }
             }
-            await delete()
-            BlocklistLibrary.shared.profilesChanged()
         }
+    }
+
+    private static func place(of id: String) -> ProfileDeletion.Place {
+        let profiles = Profiles.shared
+        return .init(
+            isListed: profiles.list.profile(id) != nil, isRecentlyDeleted: profiles.recentlyDeleted.entry(id) != nil)
     }
 
     /// Starts leaving profile `id`; nil when it is not open, or another switch runs.
