@@ -1214,7 +1214,8 @@ address. Top to bottom:
 3. While you type, in this order: the completed address, when the text
    starts the host of a site you visited or saved (C35); a row that does
    exactly what you typed (opens the address, or searches for the
-   words); a Quick Website Search row; the top hit (a site: icon, title,
+   words; words that can be a spoken address, "cooking with dot art",
+   get both rows, the address first); a Quick Website Search row; the top hit (a site: icon, title,
    host) when nothing completed; Bookmarks and History; the search
    engine's suggestions; "Find on This Page" with the match count, when a
    page is open.

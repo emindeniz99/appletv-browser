@@ -126,7 +126,8 @@ extension SearchSuggestions {
     /// 2. the row Return would act on: Quick Website Search when the first word is an engine's
     ///    keyword, else Go to for an address or a search of the default engine. Return keeps acting
     ///    on what the field shows, not on the completion it does not show. An address left in
-    ///    spoken form by dictation goes to the address it means (`submission`);
+    ///    spoken form by dictation goes to the address it means (`submission`), and a search for the
+    ///    words as they stand follows it, since they can be words after all ("cooking with dot art");
     /// 3. the top hit, a site of the person's own, when there is no completion: the completion
     ///    is the top hit then;
     /// 4. the rest of their Bookmarks and History;
@@ -149,7 +150,11 @@ extension SearchSuggestions {
             let engine = engines.defaultEngine
             let target = submission(for: typed, engines: engines, dictated: dictated)
             let isAddress = URLResolver.url(from: target, engine: engine) != engine.searchURL(for: target)
-            rows.append(isAddress ? .goTo(target) : .search(engine: engine.name, text: typed))
+            if isAddress { rows.append(.goTo(target)) }
+            // Words are a search of their own; "example.com." is only the address it means.
+            if !isAddress || typed.contains(where: \.isWhitespace) {
+                rows.append(.search(engine: engine.name, text: typed))
+            }
         }
         let completed = completion?.url.normalizedForComparison
         let listed = sites.filter { $0.url.normalizedForComparison != completed }
