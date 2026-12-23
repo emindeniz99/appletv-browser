@@ -105,7 +105,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Kept across relaunches with the session.
     var webApp: UUID?
     private(set) var title: String = ""
-    private(set) var url: URL?
+    /// What the tab is on. Set only from what WebKit has on screen or for the browser's own load
+    /// (`ShownAddress`), never from an address a page asked for.
+    private(set) var address = TabAddress.startPage
+    /// The web address the tab may be named by, looked up, kept and shared under; nil on the start
+    /// page and on a page with no site (`TabAddress.unnamed`).
+    var url: URL? { address.url }
     private(set) var isLoading = false
     private(set) var progress: Double = 0
     private(set) var canGoBack = false
@@ -171,6 +176,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     @ObservationIgnored private(set) var webView: BrowserWebView?
     private var pendingURL: URL?
+    /// The address a page's window was opened for, until a page of its own commits. Not what is on
+    /// screen (`address`): only for opening the page again (`addressToReopen`).
+    @ObservationIgnored private var askedURL: URL?
+    /// The last web page the main frame committed, for the same.
+    @ObservationIgnored private var lastWebPage: URL?
     /// The viewer left Reader on this document (Hide Reader, Back): Use Reader Automatically leaves
     /// it alone until another document comes (`ReaderOffer.opensAutomatically`).
     @ObservationIgnored private var readerClosedOnPage = false
@@ -303,21 +313,19 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // A new tab's page (a link opened in a new tab, a deep link) loads without its tracking
         // parameters, as `load(_:)` does.
         let url = url.map { TrackingParameterRemoval.cleaned($0, isPrivate: isPrivate) }
-        self.url = url
+        if let url { address = .page(at: url) }
         self.title = title
         self.pendingURL = url
     }
 
-    /// A page's blank window (`window.open()`), until its first web page: not the start page,
-    /// though it has no address yet. The opener writes into it or sends it somewhere.
-    private var isBlankWindow = false
-
-    var isStartPage: Bool { url == nil && pendingURL == nil && !isLoading && !isBlankWindow }
+    /// A page's window is not the start page, though it has no site to name yet: the opener writes
+    /// into it or sends it somewhere.
+    var isStartPage: Bool { address == .startPage && pendingURL == nil && !isLoading }
 
     /// What the browser's chrome (progress bar, status capsule, error toast) shows for this tab.
     /// Observing it tracks exactly the properties the chrome reads.
     nonisolated struct ChromeState: Equatable, Sendable {
-        var url: URL?
+        var address: TabAddress
         var isStartPage: Bool
         var isLoading: Bool
         var progress: Double
@@ -330,16 +338,25 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     var chromeState: ChromeState {
         ChromeState(
-            url: url, isStartPage: isStartPage, isLoading: isLoading, progress: progress, blockedCount: blockedCount,
-            lastError: lastError, failure: failure, siteColor: siteColor, document: document?.id)
+            address: address, isStartPage: isStartPage, isLoading: isLoading, progress: progress,
+            blockedCount: blockedCount, lastError: lastError, failure: failure, siteColor: siteColor,
+            document: document?.id)
     }
 
-    /// The address the toolbar shows: the reader's document while it is open, else the page's.
-    var shownAddress: URL? { document?.address ?? url }
+    /// The address the toolbar shows: the reader's document while it is open, else the page's, or
+    /// what stands for it when it has no site (`TabAddress.shown`).
+    var shownAddress: URL? { document?.address ?? address.shown }
+
+    /// The address that opens the tab's page again in another engine (`TabAddress.reopening`).
+    var addressToReopen: URL? { address.reopening(asked: askedURL, lastPage: lastWebPage) }
+
+    /// The title to save with `addressToReopen`: none for a page with no site, whose title is its
+    /// opener's or its own and not that address's.
+    var titleToSave: String { url == nil ? "" : title }
 
     var displayTitle: String {
         if !title.isEmpty { return title }
-        if let url { return URLResolver.displayHost(url) }
+        if let shown = address.shown { return URLResolver.displayHost(shown) }
         return String(localized: "Start Page")
     }
 
@@ -362,9 +379,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// A page's window (`PageWindow.Opening.window`): the tab's web view is made from the
     /// configuration WebKit passed, before the tab is shown, and loads nothing: WebKit loads the
     /// window's page into it and links it to its opener. Nil when it could not be made.
+    ///
+    /// The tab is on a blank page from here, not on the address the window is for: the opener can
+    /// write into it until a page of its own commits
+    /// (docs/bugs/2026-12-22-window-names-uncommitted-address.md).
     func makeWindow(configuration: WebKitWebViewConfiguration) -> BrowserWebView? {
         guard webView == nil, let view = makeView(window: configuration) else { return nil }
-        isBlankWindow = url == nil
+        addressRule = ShownAddress(isWindow: true)
+        address = .blank
+        askedURL = pendingURL
         pendingURL = nil
         return view
     }
@@ -439,7 +462,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// from the last engine. Nil for a private tab, the start page, after Clear History, and when
     /// this WebKit has no `interactionState`.
     func historyForSaving() -> TabHistory? {
-        guard !isPrivate, !keepsNoHistory, url != nil else { return nil }
+        guard !isPrivate, !keepsNoHistory, addressToReopen != nil else { return nil }
         if let webView, historyRestore == nil, webView.url != nil {
             history = TabHistory(
                 interactionState: webView.interactionState, webKit: WebKitRuntime.version,
@@ -533,9 +556,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         keepPrivateHistory()
         historyRestore?.cancel()
         historyRestore = nil
-        let current = url
+        let current = addressToReopen
         dropWebView()
         pendingURL = current
+        // A page with no site goes with its engine, its title too, and the next engine opens the
+        // site's own page. It is the browser's load, in a view no opener can write into.
+        if let current, url == nil {
+            address = .page(at: current)
+            title = ""
+        }
         resetProgress()
         media.clear()
         mediaFrames = [:]
@@ -576,6 +605,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         webView.removeFromSuperview()
         webView.close()
         self.webView = nil
+        addressRule = ShownAddress()
+        askedURL = nil
     }
 
     /// Releases the engine to free memory (tab stays restorable). The thumbnail taken when the
@@ -729,7 +760,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         typedInput = nil
         lastError = nil
         failure = nil
-        if byBrowser { self.url = url }
+        if byBrowser {
+            address = addressRule.asked(for: url, committed: webView?.committedURL)
+            if address == .blank { askedURL = url }
+        }
         if let webView {
             webView.customUserAgent = userAgent(for: url)
             if byBrowser { addressRule.browserStarts(.address(url)) }
@@ -943,8 +977,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             return
         }
         rememberScroll()
-        if webView?.url == nil, let url {
-            load(url)
+        if webView?.url == nil, let address = addressToReopen {
+            load(address)
         } else {
             addressRule.browserStarts(.history)
             webView?.reload()
@@ -1014,7 +1048,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         failure = nil
         errorPageCheck?.cancel()
         errorPageCheck = nil
-        url = nil
+        address = .startPage
         title = ""
         pendingURL = nil
         if isReaderActive { Task { await hideReader(byViewer: false) } }
@@ -1048,12 +1082,30 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return (scheme == "http" || scheme == "https") && current != failure?.address
     }
 
+    /// The page the engine holds, for a tab that shows something else over it: what `ShownAddress`
+    /// names, but not a window whose own page never came, which has nothing to go back to.
+    private var pageInEngine: TabAddress? {
+        guard let webView, let page = addressRule.named(committed: webView.committedURL, loading: webView.url) else {
+            return nil
+        }
+        if case .unnamed = page, askedURL != nil { return nil }
+        return page
+    }
+
+    /// Takes what the tab is on from WebKit: the page on screen while a load it started waits, the
+    /// browser's own load at once (`ShownAddress`). A page with no site takes the name of the site
+    /// before it away.
+    private func takeAddress(from webView: BrowserWebView) {
+        guard let page = addressRule.named(committed: webView.committedURL, loading: webView.url),
+            page != address
+        else { return }
+        address = page
+    }
+
     /// Returns from the start page to whatever the engine was last showing.
     func resumeFromStartPage() -> Bool {
-        guard url == nil, let current = webView?.url,
-            let scheme = current.scheme, scheme == "http" || scheme == "https"
-        else { return false }
-        url = current
+        guard address == .startPage, let page = pageInEngine else { return false }
+        address = page
         suspendMedia(false, for: .startPage)
         syncFromEngine()
         return true
@@ -2056,8 +2108,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     private func syncFromEngine() {
         guard let webView else { return }
         // On the start page the engine keeps its old page underneath; ignore it until the user
-        // goes back to it. A blank window has no other page.
-        guard url != nil || isBlankWindow else {
+        // goes back to it.
+        guard address != .startPage else {
             resetProgress()
             if siteColor != nil { siteColor = nil }
             return
@@ -2070,13 +2122,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         isLoading = webView.isLoading || documentProgress != nil
         progress =
             webView.isLoading ? max(0.08, webView.estimatedProgress) : documentProgress.map { max(0.08, $0) } ?? 0
-        // The page on screen while a load it started waits; the browser's own load at once.
-        if let current = addressRule.address(committed: webView.committedURL, loading: webView.url),
-            let scheme = current.scheme?.lowercased(), scheme == "http" || scheme == "https"
-        {
-            url = current
-            isBlankWindow = false
-        }
+        takeAddress(from: webView)
         if let pageTitle = webView.title, !pageTitle.isEmpty, pageTitle != title {
             // The history entry was written when the load finished; a title the page sets later
             // reaches it here.
@@ -2109,8 +2155,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         // The start page covers the page, which stays under it for Back: a load the page starts
         // (a meta refresh, a redirect, the next item of a player) would take the start page away.
-        // Refused; the page is where it was when the user goes back to it.
-        if destination == .mainFrame, url == nil, webView.url != nil, !byBrowser {
+        // Refused; the page is where it was when the user goes back to it. A page's window has a page,
+        // its opener's, before it has an address.
+        if destination == .mainFrame, address == .startPage, webView.url != nil || webView.isWindow, !byBrowser {
             Diagnostics.log(.navigation, "Start page: refused a load the page under it started (\(kind))")
             return false
         }
@@ -2222,7 +2269,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             if url?.host != target.host { resetBlockedCount() }
             // Only the browser's own load is named before it commits (`ShownAddress`): a page that
             // sends itself to a host that never answers stays named as itself.
-            if byBrowser { url = target }
+            if byBrowser { address = addressRule.asked(for: target, committed: webView.committedURL) }
         }
         return true
     }
@@ -2487,7 +2534,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.typedInput = nil
-            if self.url == nil { self.url = target }
+            if self.address == .startPage { self.address = .page(at: target) }
             self.pendingURL = nil
             self.failure = PageFailure(reason: .notAllowed, address: target)
             self.delegate?.tabDidUpdate(self)
@@ -2609,13 +2656,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// A load that did not happen (a userscript's address, which opens the install sheet): the
     /// tab shows the page it had, or the start page when it had none.
     private func showPageAfterIntercept() {
-        if let current = webView?.url, let scheme = current.scheme?.lowercased(), scheme == "http" || scheme == "https"
-        {
-            url = current
+        if let page = pageInEngine {
+            address = page
             suspendMedia(false, for: .startPage)
             syncFromEngine()
         } else {
-            url = nil
+            address = .startPage
             pendingURL = nil
             title = ""
             resetProgress()
@@ -2934,15 +2980,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         documentCount += 1
         // The guard's question was about the document that has gone; the next one is measured anew.
         ruleQuestion = nil
+        // The title was the page's that has gone, or what an opener wrote into its window: another
+        // site's page does not keep it until it has one of its own. A restored tab's saved title
+        // stays until then.
+        if committedPage != nil || webView.isWindow, committedPage?.host() != webView.url?.host() { title = "" }
         committedPage = webView.url
         addressRule.committed()
         // The new document is on screen: the tab names it from here (the page's own load was not
         // named while it waited), and the start page's suspension ends with the page it covered.
-        if url != nil, let current = webView.url, let scheme = current.scheme?.lowercased(),
-            scheme == "http" || scheme == "https"
-        {
-            url = current
-        }
+        if address != .startPage { takeAddress(from: webView) }
+        askedURL = nil
+        if let url { lastWebPage = url }
         suspendMedia(false, for: .startPage)
         redirectGuard.committed(webView.url)
         popupGuard.committed()

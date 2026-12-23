@@ -591,7 +591,7 @@ nonisolated final class ProfileTests: XCTestCase {
     }
 
     @MainActor
-    private func fetch(_ path: String) -> Data? {
+    func fetch(_ path: String) -> Data? {
         guard let url = URL(string: server + path) else { return nil }
         let done = XCTestExpectation(description: path)
         nonisolated(unsafe) var result: Data?

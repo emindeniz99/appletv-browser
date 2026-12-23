@@ -356,7 +356,7 @@ final class ExtensionLibrary {
     }
 
     func remove(_ id: String) {
-        ExtensionHost.stopBackground(id)
+        ExtensionHost.forget(id)
         extensions.removeAll { $0.id == id }
         loaded[id] = nil
         broken.remove(id)

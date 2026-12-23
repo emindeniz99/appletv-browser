@@ -587,6 +587,109 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertNotNil(back, "the byte-range stream did not play: \(state()?["playlist-schemes"] ?? "nothing")")
     }
 
+    // MARK: DASH (docs/research/2026-12-18-videos-the-native-player-cannot-take.md)
+
+    /// AVFoundation cannot read a DASH manifest, so the browser writes it as HLS. Each way a
+    /// manifest names its segments plays, seeks and ends: 20 of the film's 30 seconds are skipped,
+    /// so the player closing by itself well before 30 s says that the seek landed and the length is
+    /// right.
+    @MainActor
+    func testDashFilmsPlaySeekAndEnd() throws {
+        for kind in ["number", "time", "list", "base", "bare"] {
+            let app = launch(page: "/dash?kind=\(kind)")
+            let container = clearAppLog()
+            resetState()
+            openNativePlayer(app)
+            let log = waitForAppLog(container, containing: "first picture after", timeout: 30)
+            XCTAssertTrue(log.contains("first picture after"), "\(kind): no picture: \(log)")
+            XCTAssertFalse(app.alerts.firstMatch.exists, "\(kind): Can't Play This Video")
+            let started = Date()
+            for _ in 0..<2 {
+                XCUIRemote.shared.press(.right)
+                Thread.sleep(forTimeInterval: 0.7)
+            }
+            FocusLook.wait(app, "\(kind): the browser after the film's end", timeout: 24) {
+                $0 == Self.surface || $0.hasPrefix("toolbar.")
+            }
+            XCTAssertLessThan(Date().timeIntervalSince(started), 24, "\(kind): the seek did not land")
+            let seen = try waitForMedia { !$0.isEmpty }
+            let manifests = seen.filter { ($0["path"] ?? "").hasSuffix(".mpd") }
+            XCTAssertFalse(manifests.isEmpty)
+            XCTAssertTrue(
+                manifests.allSatisfy { $0["session"] == "" },
+                "\(kind): AVFoundation asked for the manifest: \(manifests)")
+            XCTAssertTrue(
+                seen.contains { ($0["path"] ?? "").contains("/dash/v") && $0["session"] != "" },
+                "\(kind): the picture's segments did not come from AVFoundation: \(seen)")
+            app.terminate()
+        }
+    }
+
+    /// What the browser cannot convert stays with the site, with the reason on screen and no player
+    /// that opens to fail.
+    @MainActor
+    func testDashTheBrowserCannotConvertSaysWhy() throws {
+        for (kind, reason) in [
+            ("live", "Apple TV can't play this live stream's format."),
+            ("periods", "This video comes in several parts, which the player can't join."),
+            ("protected", "This video is protected, so only the site's player can play it."),
+        ] {
+            let app = launch(page: "/dash?kind=\(kind)&via=source")
+            ToolbarPath.raise(app)
+            let offer = app.buttons["toolbar.pageOffer"].firstMatch
+            XCTAssertTrue(offer.waitForExistence(timeout: 5), "\(kind): no Play Video in the toolbar")
+            moveFocus(app, to: offer)
+            XCUIRemote.shared.press(.select)
+            let line = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", reason))
+                .firstMatch
+            XCTAssertTrue(line.waitForExistence(timeout: 8), "\(kind): the reason is not on screen")
+            XCTAssertFalse(app.alerts.firstMatch.exists, "\(kind): a player opened to fail")
+            app.terminate()
+        }
+    }
+
+    /// TTML subtitles have no form in the player yet: the film plays and a line says they are
+    /// missing, so the viewer does not look for them.
+    @MainActor
+    func testDashSubtitlesThatCannotShowAreTold() throws {
+        let app = launch(page: "/dash?kind=ttml&via=fetch")
+        openNativePlayer(app)
+        let badge = app.staticTexts["player.skipBadge"]
+        XCTAssertTrue(badge.waitForExistence(timeout: 20), "no line over the film")
+        XCTAssertEqual(badge.label, "This video's subtitles are in a format Apple TV can't show.")
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// A manifest's `file:` and `data:` addresses reach AVFoundation no more than a playlist's do
+    /// (docs/bugs/2026-12-04-playlist-file-addresses.md): the film fails, and the log says why.
+    @MainActor
+    func testDashFileAddressesAreRefused() throws {
+        let app = launch(page: "/dash?kind=hostile")
+        let container = clearAppLog()
+        openNativePlayer(app)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 45), "no Can't Play This Video")
+        let log = appLog(container)
+        XCTAssertTrue(log.contains("addresses the browser does not load (data, file)"), "nothing was refused")
+        XCTAssertFalse(log.contains("playing without the browser's loader"), "the manifest was played unchecked")
+        XCUIRemote.shared.press(.select)
+    }
+
+    /// Video Streams lists a DASH film beside the page's other video, with its length and size from
+    /// the manifest.
+    @MainActor
+    func testVideoStreamsListsADashFilm() throws {
+        let app = launch(page: "/dash?kind=long&via=fetch&film=1")
+        openPageMenu(app)
+        let offer = app.buttons["page.offer.chooseStream"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 4), "the page menu does not offer Video Streams")
+        moveFocus(app, to: offer)
+        XCUIRemote.shared.press(.select)
+        let film = streamRow(app, "1:35")
+        XCTAssertTrue(film.waitForExistence(timeout: 8), "the DASH film is not listed: \(sheetRows(app))")
+        XCTAssertTrue(film.label.contains("720p"), "its size is missing: \(film.label)")
+        XCTAssertTrue(streamRow(app, "3:00").exists, "the page's other video is not listed: \(sheetRows(app))")
+    }
+
     /// `bytes=<first>-<last>` for an HLS byte range's length and offset.
     private static func rangeHeader(_ match: (Substring, Substring, Substring)?) -> String {
         guard let match, let length = Int(match.1), let offset = Int(match.2) else { return "" }
@@ -764,6 +867,20 @@ nonisolated final class PlaybackHardening: XCTestCase {
     func testStallWithoutAnErrorPlaysOn() throws {
         let log = try expectFaultPlays("/faults?mode=hang", past: 20, within: 48)
         XCTAssertTrue(appLog(log).contains("Native player: stalled at"), "the watchdog did not find the stall")
+    }
+
+    /// The same stall on a page whose script moved its empty video to 1e300 s, which WebKit gives
+    /// back: the film starts at its beginning, meets the stall and plays on past it. The player used
+    /// to take the number and never met the stall, and a log line for a new item at that position
+    /// stops the app
+    /// (docs/bugs/2026-12-22-numbers-from-outside-stop-native-player.md).
+    @MainActor
+    func testAPositionNoVideoHasStartsAtTheBeginning() throws {
+        let log = try expectFaultPlays("/faults?mode=hang&far=1", past: 20, within: 48)
+        XCTAssertNotNil(
+            waitForReport("faults") { (20...60).contains(Double($0["t"] ?? "") ?? 0) },
+            "the film's own position did not come back: \(state()?["faults"] ?? "nothing")")
+        XCTAssertTrue(appLog(log).contains("Native player: playing on from"), "no new item was made")
     }
 
     /// The network gone for 45 s, playlists and segments alike. AVFoundation alone gives up after
@@ -1185,16 +1302,21 @@ nonisolated final class PlaybackHardening: XCTestCase {
 
     // MARK: The app's diagnostics log, as ClosedPagesTests reads it
 
-    /// The app's data container, found from the test runner's own, and its log emptied.
-    private func clearAppLog() -> URL? {
+    /// The app's data container, found from the test runner's own; nil before its first launch.
+    private func appContainer() -> URL? {
         let bundle = (Bundle(for: Self.self).bundleIdentifier ?? "").replacingOccurrences(of: ".uitests", with: "")
         let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
         let folders =
             (try? FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil)) ?? []
-        let container = folders.first { folder in
+        return folders.first { folder in
             let metadata = folder.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
             return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == bundle
         }
+    }
+
+    /// The app's data container, its log emptied.
+    private func clearAppLog() -> URL? {
+        let container = appContainer()
         for file in logFiles(container) { try? FileManager.default.removeItem(at: file) }
         return container
     }
@@ -1211,6 +1333,52 @@ nonisolated final class PlaybackHardening: XCTestCase {
             "WB-LOG-BEGIN\n\(text.split(separator: "\n").filter { $0.contains("Native player") }.joined(separator: "\n"))\nWB-LOG-END"
         )
         return text
+    }
+
+    // MARK: Silent launches
+
+    /// Checks on an Apple TV in someone's home run with `-WBMuteMedia YES` (docs/testing.md, Silent by
+    /// default). The page is muted before its audio starts, WebKit confirms it (state 1), and the
+    /// native player is muted too, while both play on. That a muted page's player makes no sound is
+    /// WebKit's part: its own log shows it (docs/testing.md has the command).
+    @MainActor
+    func testMuteFlagMutesThePageAndTheNativePlayer() throws {
+        let text = try soundLog(["-WBMuteMedia", "YES"])
+        let muted = try XCTUnwrap(text.range(of: "Mute flag: muted a tab (WebKit's state 1)"), text)
+        let playing = try XCTUnwrap(text.range(of: "Page media playing"), text)
+        XCTAssertLessThan(muted.lowerBound, playing.lowerBound, "the page played before it was muted: \(text)")
+        XCTAssertTrue(text.contains("Mute flag: muted the native player"), text)
+    }
+
+    /// Without the flag nothing is muted: a mute left on would silence the browser for its owner.
+    @MainActor
+    func testWithoutTheMuteFlagNothingIsMuted() throws {
+        let text = try soundLog([])
+        XCTAssertTrue(text.contains("Page media playing"), text)
+        XCTAssertFalse(text.contains("Mute flag"), text)
+    }
+
+    /// The log's lines on media after a page's audio played for some seconds, then a page's video in
+    /// the native player.
+    @MainActor
+    private func soundLog(_ arguments: [String]) throws -> String {
+        // The log's lines carry the time in whole seconds; a fresh install has no container to
+        // clear a log in before the first launch.
+        let start = ISO8601DateFormatter().string(from: Date())
+        resetState()
+        let audio = launch(page: "/audio?autoplay=1&report=mute", arguments: arguments)
+        XCTAssertNotNil(
+            waitForReport("audio", timeout: 20) { Double($0["t"] ?? "") ?? 0 > 4 }, "the page's audio does not play")
+        audio.terminate()
+        let video = launch(page: "/video", arguments: arguments)
+        openNativePlayer(video)
+        Thread.sleep(forTimeInterval: 2)
+        pressMenu(video, until: [Self.surface])
+        return logFiles(appContainer()).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
+            .split(separator: "\n").filter {
+                $0.prefix(start.count) >= start && ($0.contains("Mute flag") || $0.contains("Page media"))
+            }
+            .joined(separator: "\n")
     }
 
     // MARK: The hand-off's own requests

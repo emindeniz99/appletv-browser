@@ -40,6 +40,11 @@ extension ExtensionHost {
             (try? JSONSerialization.jsonObject(with: Data(args.utf8), options: [.fragmentsAllowed])) ?? NSNull()
         func reply(_ value: Any?) { answer(["text": json(value)]) }
         func fail(_ message: String) { answer(["error": message]) }
+        if let refusal = ExtensionPermissions.refusal(
+            ofCallTo: namespace, in: loaded.manifest, granted: loaded.record.granted)
+        {
+            return fail(refusal.message)
+        }
         let id = loaded.record.id
         let library = ExtensionLibrary.shared
         switch (namespace, action) {
@@ -145,8 +150,10 @@ extension ExtensionHost {
             else {
                 return reply(nil)
             }
+            // The page the tab shows, as `tabInfo` has it; `view.url` names a load still waiting.
+            let shown = view.committedURL?.absoluteString ?? ""
             var list: [[String: Any]] = [
-                ["frameId": 0, "parentFrameId": -1, "url": view.url?.absoluteString ?? "", "errorOccurred": false]
+                ["frameId": 0, "parentFrameId": -1, "url": shown, "errorOccurred": false]
             ]
             for frame in (frames[id]?[tab] ?? [:]).values where frame.frameId != 0 {
                 list.append([
@@ -437,7 +444,7 @@ extension ExtensionHost {
         var list: [Command] = []
         for record in library.extensions where record.runs(isPrivateTab: view.isPrivate) {
             guard let loaded = library.load(record.id) else { continue }
-            for entry in library.menuItems(record.id).entries(for: view.url) {
+            for entry in library.menuItems(record.id).entries(for: view.committedURL) {
                 list.append(
                     Command(
                         extensionID: record.id, extensionName: record.name, itemID: entry.id, title: entry.title,
@@ -466,7 +473,7 @@ extension ExtensionHost {
         let name: String
         if let itemID = command.itemID {
             var menus = library.menuItems(command.extensionID)
-            guard let clicked = menus.click(itemID, page: view.url) else { return }
+            guard let clicked = menus.click(itemID, page: view.committedURL) else { return }
             library.setMenuItems(command.extensionID, menus)
             details = ["info": clicked, "tab": info]
             name = "menuClicked"

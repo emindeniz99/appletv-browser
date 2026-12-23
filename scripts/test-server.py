@@ -49,6 +49,9 @@ HLS_SPLIT = os.path.join(ASSETS, "hls-split")
 # (#EXT-X-MAP with BYTERANGE, #EXT-X-BYTERANGE), the HLS a DASH-to-HLS converter would write
 # (/playlist-schemes?kind=byterange; docs/research/2026-12-18-videos-the-native-player-cannot-take.md).
 HLS_BYTERANGE = os.path.join(ASSETS, "hls-byterange")
+# The test video as a DASH packager stores it (make_dash): v.mp4 and a.mp4, one fragmented MP4 each with
+# a sidx box, from which /dash's manifests name the same segments in every way DASH has.
+DASH = os.path.join(ASSETS, "dash")
 # The film site's source B as a test stream, an hour long, with an I-frame playlist of byte ranges
 # (make_iframe_seek, /iframe-seek; docs/bugs/2026-12-05-film-source-stalls-after-seek.md).
 IFRAME_SEEK = os.path.join(ASSETS, "iframe-seek")
@@ -130,6 +133,7 @@ def index(handler, query):
             ("/video-end", "A 6-second video for the native player's end of playback (the player closes, the page sees ended)"),
             ("/iframe-seek", "An hour-long stream with an AUDIO playlist, two renditions and an I-frame playlist of byte ranges (long seeks in the native player)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4, byterange; player-only for Play Without Checking)"),
+            ("/dash", "The test film as DASH, which the browser plays as HLS (?kind=number, time, list, base, bare, webvtt; refused: live, periods, protected; ttml: plays and says its subtitles cannot show; hostile: file: addresses; ?via=source|fetch|none)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
             ("/frame-rate", "A 25 frames a second video (?fps=30: the usual 30) for Match Frame Rate"),
@@ -160,6 +164,7 @@ def index(handler, query):
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
             ("/popup-window", "Pop-up window: a sign-in button whose window posts back to window.opener and closes itself (?kind=blank: window.open('') then a move; ?other=1: the window on the server's other name; ?auto=1: opened at load, no click)"),
+            ("/window-name", "A window its opener writes into before its page came: a button opens the server's other name and writes a false sign-in page there (?kind=stop: after stop(); hang: while the address never answers; nocontent: after an empty answer; moved: after the other name's page loaded, sent to about:blank; blob: sent to a blob: page; ?tls=1: at an https address)"),
             ("/popup-form", "Pop-up form: a Pay button whose form posts into a new window (?target=_blank or a name such as shop; ?rel=opener, noopener or noreferrer; ?auto=1: submitted at load, no click)"),
             ("/popup-guard?kind=ad", "Pop-up guard: a thumbnail link whose click opens an ad window (?kind=ad-cancel, blank, own, button, tabunder, tabunder-same)"),
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
@@ -2065,6 +2070,89 @@ def popup_window_child(handler, query):
         " document.getElementById('state').textContent = 'Answered the opener'; }"
         "setTimeout(function () { window.close(); }, 1000);</script>",
     )
+
+
+@route("/window-name")
+def window_name(handler, query):
+    # A window whose opener writes into it before the window's own page came
+    # (docs/bugs/2026-12-22-window-names-uncommitted-address.md). A big button in the middle, where
+    # the pointer starts, opens a window at the server's other name and puts a false sign-in page
+    # there, which the toolbar must not name as the other name's. ?kind=stop (the default): opens
+    # it, stops its load at once and writes; ?kind=hang: writes while the address never answers;
+    # ?kind=nocontent: writes after a 204, which leaves the window where it was; ?kind=moved: lets
+    # the other name's page load, then sends the window to about:blank, which has the opener's
+    # origin, and writes; ?kind=blob: the same with a page of its own at a blob: address. ?tls=1
+    # asks for an https address, which kind=stop never connects to. ?then= says what the opener's
+    # page has or does besides: `button` (a big button that reports its click and isTrusted) and
+    # `password` (a field) in the middle, `image` (/window-name/blocked.gif, which a test rule blocks:
+    # `image` says it was asked for, `hit` that it reached the server; this page first waits until the
+    # rule works), `dialogs` (an alert, then a prompt, of the window). Each step is reported to
+    # /window-name/report (`page`, `opened`, `child`, `written` with ok or what was thrown);
+    # GET /window-name/state lists them, ?reset=1 empties it.
+    kind = query.get("kind", ["stop"])[0]
+    scheme = "https:" if query.get("tls", [""])[0] == "1" else ""
+    other = f"{scheme}//{other_host(handler)}:{handler.server.server_port}/window-name"
+    address = {"hang": f"{other}/hang", "nocontent": f"{other}/nocontent"}.get(kind, f"{other}/child")
+    steps = {
+        "stop": "w.stop(); write();",
+        "hang": "setTimeout(write, 500);",
+        "nocontent": "setTimeout(write, 1500);",
+        "moved": "setTimeout(function () { w.location = 'about:blank'; whenOurs(write); }, 4000);",
+        "blob": "setTimeout(function () { w.location = URL.createObjectURL(new Blob([falsePage],"
+        " {type: 'text/html'})); whenOurs(function () { report('kind=written&how=ok'); }); }, 4000);",
+    }.get(kind, "")
+    center = "position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px; padding:40px"
+    then = query.get("then", [""])[0]
+    here = f"http://{handler.headers.get('Host')}/window-name"
+    extra = {
+        "button": f'<button style="{center}" onclick="fetch(\'{here}/report?kind=clicked&trusted=\' + event.isTrusted)">Go on</button>',
+        "password": f'<input type=password style="{center}">',
+        "image": f'<img src="{here}/blocked.gif?from=window" onload="fetch(\'{here}/report?kind=image\')"'
+        f' onerror="fetch(\'{here}/report?kind=image\')">',
+    }.get(then, "")
+    dialogs = "setTimeout(function () { w.alert('An alert'); w.prompt('A prompt'); report('kind=asked'); }, 1000);"
+    ready = "report('kind=page');"
+    if then == "image":
+        ready = (
+            f"(function look() {{ fetch('{here}/blocked.gif?from=probe').then(function () {{ setTimeout(look, 1000); }},"
+            " function () { report('kind=page'); }); })();"
+        )
+    return page(
+        "Window name",
+        f'<button id=open style="{center}">Open</button><script>var w = null;'
+        f"var falsePage = '<title>Written by the opener</title><h1>Written by the opener</h1>' + {json.dumps(extra)};"
+        "function report(q) { fetch('/window-name/report?' + q, {keepalive: true}); }"
+        "function write() { try { w.document.title = 'Written by the opener';"
+        f" w.document.body.innerHTML = falsePage; report('kind=written&how=ok'); {dialogs if then == 'dialogs' else ''} }}"
+        " catch (e) { report('kind=written&how=' + encodeURIComponent(String(e))); } }"
+        # The other name's page keeps its document from this one; the page after it does not.
+        "function whenOurs(then) { var tries = 0; var timer = setInterval(function () { var ours = false;"
+        " try { ours = !!w.document.body; } catch (e) {}"
+        " if (ours || ++tries > 40) { clearInterval(timer); then(); } }, 200); }"
+        "document.getElementById('open').addEventListener('click', function () { if (w) { return; }"
+        f" w = window.open('{address}', 'named'); report('kind=opened&returned=' + (w ? 'object' : 'null'));"
+        f" if (w) {{ {steps} }} }});"
+        f"{ready}</script>"
+        "<p>Expect: the window reads \"Written by the opener\", and the toolbar and the pill never name the "
+        "server's other name over it: about:blank (blob: for ?kind=blob), not secure.</p>",
+    )
+
+
+@route("/window-name/child")
+def window_name_child(handler, query):
+    # The other name's own page in the window, for ?kind=moved and ?kind=blob.
+    return page(
+        "Window name: the other site",
+        "<p>The other site's own page</p><script>fetch('/window-name/report?kind=child');</script>",
+    )
+
+
+@route("/window-name/hang")
+def window_name_hang(handler, query):
+    # Never answers while a test looks (it gives up after a minute).
+    STATE.setdefault("window-name", []).append({"kind": "asked-hang"})
+    time.sleep(60)
+    return page("Window name: late", "<p>Too late</p>")
 
 
 @route("/popup-form")
@@ -6319,6 +6407,45 @@ chrome.runtime.onStartup.addListener(function () {{
     }
 
 
+def quiet_extension(port):
+    """The WB Quiet Extension (ExtensionPermissionsTests, ExtensionMemoryUITests): it asks for storage
+    and the test server's host only, and reports to /ext-perms/report what it can read of the other
+    tabs without the webNavigation permission, and what storage.session held when it started, which
+    it then sets."""
+    base = f"http://127.0.0.1:{port}"
+    return {
+        "manifest.json": json.dumps({
+            "manifest_version": 3,
+            "name": "WB Quiet Extension",
+            "version": "1.0",
+            "description": "Asks for storage only, and tries to read the tabs",
+            "background": {"service_worker": "background.js"},
+            "permissions": ["storage"],
+            "host_permissions": ["http://127.0.0.1/*"],
+        }),
+        "background.js": f"""
+var BASE = '{base}';
+var report = function (what) {{ fetch(BASE + '/ext-perms/report?what=' + encodeURIComponent(what)).catch(function () {{}}); }};
+var probe = function (round) {{
+  for (var id = 1; id <= 12; id++) {{
+    ['getFrame', 'getAllFrames'].forEach(function (name) {{
+      chrome.webNavigation[name]({{ tabId: id, frameId: 0 }}).then(function (found) {{
+        [].concat(found || []).forEach(function (f) {{ report('quiet-' + name + '-' + f.url); }});
+      }}, function () {{ report('quiet-' + name + '-refused'); }});
+    }});
+  }}
+  report('quiet-probed-' + round);
+}};
+setTimeout(function () {{ probe(0); }}, 2000);
+setTimeout(function () {{ probe(1); }}, 8000);
+chrome.storage.session.get('kept').then(function (held) {{
+  report('quiet-session-' + (held.kept || 'empty'));
+  return chrome.storage.session.set({{ kept: 'full' }});
+}}).then(function () {{ report('quiet-session-set'); }});
+""",
+    }
+
+
 def zipped_extension(files):
     import io
     import struct
@@ -7190,7 +7317,8 @@ def faults(handler, query):
     #   codec      a Matroska file, a container Apple TV cannot open.
     # /outage and /expire pace their segments (segment n not before (n - 1) x 8 s after the
     # first), so the player keeps fetching while it plays, as over a real network. ?start=N moves
-    # the page's video to N s first. The page reports its video's time every second
+    # the page's video to N s first; ?far=1 sets it to 1e300 s while it has loaded nothing, which
+    # WebKit takes and gives back (docs/bugs/2026-12-22-numbers-from-outside-stop-native-player.md). The page reports its video's time every second
     # (/test-state "faults").
     mode = query.get("mode", ["hang"])[0]
     modes = (
@@ -7209,6 +7337,8 @@ def faults(handler, query):
         if start != "0"
         else ""
     )
+    if "far" in query:
+        seek = " v.currentTime = 1e300;"
     attributes = "autoplay muted" if start != "0" else "preload=none"
     return page(
         "A stream that fails",
@@ -7281,6 +7411,33 @@ def playlist_schemes(handler, query):
         "<p>Expect: /test-state's <code>media</code> list shows no request marked <code>via=file-</code>: "
         "the player never reads a file a playlist names. The files, subtitles, disguised and redirect-file kinds "
         "play nothing or only the http parts; data-key does not play; stream-subtitles, live, mp4 and byterange play.</p>",
+    )
+
+
+@route("/dash")
+def dash_page(handler, query):
+    # A DASH film as each of the pages the browser can reach names it: ?via=video (the default, a
+    # <video src> with the manifest, as Shaka Player sets it on a browser without Media Source),
+    # source (a <source type="application/dash+xml">, which WebKit skips), fetch (a player whose
+    # script fetches the manifest and has no address for its video), none (no manifest: the page to
+    # stand on for Play Stream Address). ?kind= picks the manifest (send_dash), ?hls=1 also fetches
+    # the same film's HLS master and ?film=1 a second film, for Video Streams.
+    kind = query.get("kind", ["number"])[0]
+    via = query.get("via", ["video"])[0]
+    address = f"/schemes/dash/{quote(kind)}.mpd"
+    fetches = [address] if via == "fetch" else []
+    if query.get("hls"):
+        fetches.append("/schemes/br/master.m3u8")
+    if query.get("film"):
+        fetches.append("/schemes/film.mp4")
+    inside = f'<source src="{address}" type="application/dash+xml">' if via == "source" else ""
+    source = f' src="{address}"' if via == "video" else ""
+    script = "".join(f"fetch('{address}').then(function (r) {{ return r.blob(); }});" for address in fetches)
+    return page(
+        "DASH film",
+        f"<video id=v playsinline controls preload=none width=640{source}>{inside}</video><script>{script}</script>"
+        "<p>Expect: the page cannot play it; Play Video does, in the TV's player, and seeks. live, periods and "
+        "protected stay here with a line that says why.</p>",
     )
 
 
@@ -8077,6 +8234,19 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("popup-window", None)
             return self.send(200, json.dumps(STATE.get("popup-window", [])), "application/json")
+        if url.path == "/window-name/nocontent":
+            return self.send(204, "")
+        if url.path == "/window-name/blocked.gif":
+            STATE.setdefault("window-name", []).append({"kind": "hit", "from": parse_qs(url.query).get("from", [""])[0]})
+            return self.send(204, "")
+        if url.path == "/window-name/report":
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
+            STATE.setdefault("window-name", []).append(entry)
+            return self.send(204, "")
+        if url.path == "/window-name/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("window-name", None)
+            return self.send(200, json.dumps(STATE.get("window-name", [])), "application/json")
         if url.path == "/popup-form/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
             STATE.setdefault("popup-form", []).append(entry)
@@ -8399,6 +8569,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/extension/perms.crx":
             port = self.server.server_address[1]
             return self.send(200, zipped_extension(perms_extension(port)), "application/x-chrome-extension")
+        if url.path == "/extension/quiet.crx":
+            port = self.server.server_address[1]
+            return self.send(200, zipped_extension(quiet_extension(port)), "application/x-chrome-extension")
         if url.path == "/ext-perms/report":
             # What the WB Permissions Extension tried, in order, for /test-state's "ext-perms".
             what = parse_qs(url.query).get("what", [""])[0]
@@ -8632,6 +8805,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_live(name)
         if url.path.startswith("/schemes/named/"):
             return self.send_named(url.path, other)
+        if url.path.startswith("/schemes/dash/"):
+            return self.send_dash(name)
         if url.path.startswith("/schemes/br/"):
             # make_hls_byterange's playlists and its two fMP4 files, answering byte ranges.
             path = os.path.join(HLS_BYTERANGE, name)
@@ -8739,6 +8914,36 @@ class Handler(BaseHTTPRequestHandler):
         if name == "film.mp4":
             return self.send_video(VIDEO_FILM)
         return self.send_hls(name)
+
+    def send_dash(self, name):
+        """/schemes/dash/<kind>.mpd: the film of make_dash described in one of DASH's ways, and its
+        segments: v.mp4 and a.mp4 in byte ranges, or <v|a>-init.mp4 and <v|a>-<number or time>.m4s,
+        cut from them. Requests are in /test-state's "media" (send_schemes)."""
+        if not os.path.isfile(os.path.join(DASH, "a.mp4")):
+            return self.send(404, "No DASH copy; run the server once with ffmpeg on PATH.", "text/plain")
+        if name in ("v.mp4", "a.mp4"):
+            return self.send_video(os.path.join(DASH, name))
+        piece = re.fullmatch(r"([va])-(init\.mp4|(n|t)(\d+)\.m4s)", name)
+        if piece:
+            path = os.path.join(DASH, piece.group(1) + ".mp4")
+            index = sidx(path)
+            wanted = (0, index["start"])
+            if piece.group(3):
+                at = int(piece.group(4))
+                for number, (first, size, begins, _) in enumerate(index["segments"], 1):
+                    if at == (number if piece.group(3) == "n" else begins):
+                        wanted = (first, size)
+                        break
+                else:
+                    return self.send(404, "No such segment.", "text/plain")
+            with open(path, "rb") as f:
+                f.seek(wanted[0])
+                return self.send(200, f.read(wanted[1]), "video/iso.segment")
+        if name == "de.vtt":
+            return self.send(200, VTT, "text/vtt; charset=utf-8")
+        if not name.endswith(".mpd"):
+            return self.send(404, "Not found", "text/plain")
+        return self.send(200, dash_manifest(name[: -len(".mpd")]), "application/dash+xml")
 
     def send_pdf(self, path):
         if path == "/pdf/too-large.pdf":
@@ -9430,6 +9635,120 @@ def make_hls_byterange():
         print(f"No byte-range HLS copy ({error}); /playlist-schemes?kind=byterange will not load.", file=sys.stderr)
 
 
+def make_dash():
+    """The test video as DASH (/dash): ffmpeg's dash muxer, one file per track with its sidx box
+    first, about 700 KB in all."""
+    if os.path.exists(os.path.join(DASH, "a.mp4")) or not os.path.exists(VIDEO):
+        return
+    work = DASH + ".part"
+    os.makedirs(work, exist_ok=True)
+    os.makedirs(DASH, exist_ok=True)
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-loglevel", "error", "-y", "-i", VIDEO, "-c", "copy", "-f", "dash", "-seg_duration", "4",
+                "-single_file", "1", "-global_sidx", "1", "-single_file_name", "$RepresentationID$.mp4",
+                "-adaptation_sets", "id=0,streams=v id=1,streams=a", os.path.join(work, "film.mpd"),
+            ],
+            check=True,
+        )
+        os.replace(os.path.join(work, "0.mp4"), os.path.join(DASH, "v.mp4"))
+        os.replace(os.path.join(work, "1.mp4"), os.path.join(DASH, "a.mp4"))
+        print(f"Rendered {DASH}")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No DASH copy ({error}); /dash will not load.", file=sys.stderr)
+
+
+def sidx(path):
+    """A single-file DASH track's index: where its sidx box starts and ends, its timescale, and each
+    segment's (first byte, size, start time, duration)."""
+    with open(path, "rb") as f:
+        head = f.read(65536)
+    at = 0
+    while head[at + 4 : at + 8] != b"sidx":
+        at += int.from_bytes(head[at : at + 4], "big")
+    end = at + int.from_bytes(head[at : at + 4], "big")
+    table = at + (40 if head[at + 8] else 32)
+    segments, first, begins = [], end, 0
+    for entry in range(table, end, 12):
+        size = int.from_bytes(head[entry : entry + 4], "big")
+        length = int.from_bytes(head[entry + 4 : entry + 8], "big")
+        segments.append((first, size, begins, length))
+        first, begins = first + size, begins + length
+    return {"start": at, "end": end, "scale": int.from_bytes(head[at + 16 : at + 20], "big"), "segments": segments}
+
+
+def dash_manifest(kind):
+    """The manifest of /dash?kind=: number, time (a SegmentTimeline), list (byte ranges), base (a
+    SegmentBase with the index's range), bare (only the files' names: the index must be found), webvtt
+    (number with a WebVTT file), ttml (number with a TTML file), live, periods, protected, hostile
+    (file: and data: addresses in every place), long (says it lasts 95 s, for Video Streams' list, which leaves
+    out a clip of a minute)."""
+    sets = []
+    for track, codec, extra in (("v", "avc1.64001f", 'width="1280" height="720" frameRate="30"'), ("a", "mp4a.40.2", "")):
+        index = sidx(os.path.join(DASH, track + ".mp4"))
+        scale, segments = index["scale"], index["segments"]
+        whole = f"<BaseURL>{track}.mp4</BaseURL>"
+        if kind == "time":
+            entries = "".join(f'<S d="{length}"/>' for _, _, _, length in segments)
+            addressing = (
+                f'<SegmentTemplate timescale="{scale}" initialization="$RepresentationID$-init.mp4" '
+                f'media="$RepresentationID$-t$Time$.m4s"><SegmentTimeline>{entries}</SegmentTimeline></SegmentTemplate>'
+            )
+        elif kind == "list":
+            entries = "".join(f'<S d="{length}"/>' for _, _, _, length in segments)
+            urls = "".join(f'<SegmentURL mediaRange="{first}-{first + size - 1}"/>' for first, size, _, _ in segments)
+            addressing = (
+                f'{whole}<SegmentList timescale="{scale}"><Initialization range="0-{index["start"] - 1}"/>'
+                f"<SegmentTimeline>{entries}</SegmentTimeline>{urls}</SegmentList>"
+            )
+        elif kind == "base":
+            addressing = (
+                f'{whole}<SegmentBase indexRange="{index["start"]}-{index["end"] - 1}">'
+                f'<Initialization range="0-{index["start"] - 1}"/></SegmentBase>'
+            )
+        elif kind == "bare":
+            addressing = whole
+        elif kind == "hostile":
+            addressing = (
+                "<BaseURL>file:///private/etc/</BaseURL>"
+                '<SegmentTemplate duration="4" initialization="data:,x" media="passwd?$Number$"/>'
+            )
+        else:
+            addressing = (
+                f'<SegmentTemplate timescale="{scale}" duration="{segments[0][3]}" '
+                'initialization="$RepresentationID$-init.mp4" media="$RepresentationID$-n$Number$.m4s"/>'
+            )
+        lock = (
+            '<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" value="cenc"/>'
+            if kind == "protected"
+            else ""
+        )
+        content = "video" if track == "v" else "audio"
+        sets.append(
+            f'<AdaptationSet contentType="{content}" mimeType="{content}/mp4" lang="en">{lock}'
+            f'<Representation id="{track}" codecs="{codec}" bandwidth="120000" {extra}>{addressing}</Representation>'
+            "</AdaptationSet>"
+        )
+    if kind == "webvtt":
+        sets.append(
+            '<AdaptationSet mimeType="text/vtt" lang="de"><Representation id="t" bandwidth="1">'
+            "<BaseURL>de.vtt</BaseURL></Representation></AdaptationSet>"
+        )
+    if kind == "ttml":
+        sets.append(
+            '<AdaptationSet mimeType="application/ttml+xml" lang="de"><Representation id="t" bandwidth="1">'
+            "<BaseURL>de.ttml</BaseURL></Representation></AdaptationSet>"
+        )
+    period = f'<Period>{"".join(sets)}</Period>'
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" minBufferTime="PT2S" '
+        f'type="{"dynamic" if kind == "live" else "static"}" '
+        f'mediaPresentationDuration="PT{95 if kind == "long" else 30}S">'
+        f'{period * (2 if kind == "periods" else 1)}</MPD>\n'
+    )
+
+
 def iframe_ranges(path):
     """The key frames of an MPEG-TS file: (offset, length, PTS in seconds) for each, the range
     running from the TS packet that starts the key frame's PES packet to the next video PES packet,
@@ -9703,6 +10022,7 @@ def main():
     make_hls_encrypted()
     make_hls_split()
     make_hls_byterange()
+    make_dash()
     make_mkv()
     if args.now_playing_sim:
         watch_now_playing(args.now_playing_sim)

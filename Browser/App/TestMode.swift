@@ -323,6 +323,13 @@ enum TestMode {
     /// that plays with Check Video Streams off and not with it on.
     static let mediaAddressLog = LaunchArguments.current.bool("WBMediaAddressLog")
 
+    /// `-WBMuteMedia YES`: a silent launch, for checks on an Apple TV in someone's home: every web view
+    /// is muted through WebKit's page mute before its first load (the page still sees its media
+    /// unmuted), and the native player and Read Aloud make no sound. Nothing is stored. The log's
+    /// `Mute flag:` lines say what was muted. Now Playing, Control Center and the audio session may
+    /// differ while muted: check those without the flag.
+    static let muteMedia = LaunchArguments.current.bool("WBMuteMedia")
+
     /// `-WBPlayerPause N`: the native player pauses itself 8 s after its first picture, for N
     /// seconds, then plays again, as a viewer's Play/Pause would. The simulator's remote does not
     /// pause a live stream in AVKit's player, and the live window test needs a pause

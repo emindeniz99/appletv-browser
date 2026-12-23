@@ -776,15 +776,15 @@ app.js was 1.27 MB.
 
 **Dependencies** (`PhonePanel/package.json`, exact versions;
 `PhonePanel/bunfig.toml` refuses a release younger than seven days and
-runs no install scripts): react and react-dom 19.3.1,
-react-aria-components 1.22.1, lucide-react 1.82.0, and the types
-@types/react 19.3.3 and @types/react-dom 19.3.0. With their dependencies, 20
-packages. Read before they came in (2026-11-08): no install scripts, no
+runs no install scripts): react and react-dom, react-aria-components,
+lucide-react, and the types @types/react and @types/react-dom. With their
+dependencies, 20 packages. The versions, and what was read of each update,
+are in [the dependency note](research/2026-12-08-dependencies.md). Read
+before they came in (2026-11-08): no install scripts, no
 network, `eval` or storage access in any of them; react, react-dom and
 lucide-react carry npm provenance pointing at their release tags, and
 react-aria-components' published sourcemaps match its release tag file
-for file. lucide-react 1.82.0 and @types/react 19.3.3 were read as diffs
-from the versions before them (2026-12-04). Licences in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+for file. Licences in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
 ## Protocol
 
@@ -1858,8 +1858,9 @@ simulator's player and reads the line back off its screen
 ## Play Stream Address
 
 C22 of the comparison. Media > Play Stream Address takes an address
-pasted on the phone, a video file or an HLS playlist, and plays it in the
-TV's native player. Its button stays off until the field holds an http
+pasted on the phone, a video file, an HLS playlist or a DASH manifest
+(`.mpd`, [on demand only](engine.md#video)), and plays it in the TV's
+native player. Its button stays off until the field holds an http
 or https address. The TV checks it again as it checks a shared link
 (`SharedLink.url`: http or https, a host, no spaces, at most 2,048
 characters); anything else never reaches the app, and the phone hears

@@ -34,6 +34,25 @@ public enum MediaLoaderAddress {
         case segment
         /// A key, an initialization section or session data: read by the loader.
         case resource
+        /// A track of a DASH film: a playlist the browser writes from the manifest
+        /// (`DashStream.playlist`), named by its number (`dashTrack`).
+        case dash
+    }
+
+    /// The address of track `index` of the DASH film whose manifest came from `manifest`: on the
+    /// manifest's host, so a failure names the right one; nothing asks a server for it.
+    public static func dashTrack(_ index: Int, of manifest: URL) -> URL? {
+        guard var components = URLComponents(url: manifest, resolvingAgainstBaseURL: true) else { return nil }
+        components.percentEncodedPath = "/\(index).m3u8"
+        components.percentEncodedQuery = nil
+        components.user = nil
+        components.password = nil
+        return components.url.flatMap { loaderURL(for: $0, kind: .dash) }
+    }
+
+    /// The track number in such an address, as `original` gives it.
+    public static func dashTrackIndex(of url: URL) -> Int? {
+        Int(url.deletingPathExtension().lastPathComponent)
     }
 
     private static let prefix = "wbmedia-"
@@ -76,7 +95,27 @@ public enum PlaylistRewrite {
         case masterAndMedia
         /// Neither kind of tag: nothing tells what its addresses are.
         case noTags
+        /// Longer than the app holds: a line past `maxLineBytes`, or a rewrite past
+        /// `maxRewrittenBytes`.
+        case tooLong
     }
+
+    // What one playlist may take. A page's server writes it, and a few KB of variables that named
+    // each other, or millions of short addresses under a long one, grew to more memory than the app
+    // has (docs/bugs/2026-12-22-playlist-variables-use-up-memory.md). AVFoundation itself read
+    // 100,000 variables and an address of a million characters
+    // (docs/research/2026-12-22-hls-variable-limits.md), so these are the app's own limits, far
+    // above what a stream uses.
+
+    /// `EXT-X-DEFINE` tags read; an address that names a later one is refused.
+    static let maxVariables = 1000
+    /// An address once its variables are in; a longer one is refused.
+    static let maxAddressBytes = 64 * 1024
+    /// One line, a megabyte.
+    static let maxLineBytes = 1024 * 1024
+    /// The whole playlist as AVFoundation gets it. A day of two-second segments with addresses
+    /// of 300 characters is 13 MB.
+    static let maxRewrittenBytes = 32 * 1024 * 1024
 
     public struct Result: Equatable, Sendable {
         /// The playlist as AVFoundation gets it, lines ending in LF.
@@ -86,7 +125,9 @@ public enum PlaylistRewrite {
         /// else "other scheme"), "http from https", or "unreadable". For the log, which names no
         /// address.
         public var refused: [String]
-        /// The tags left out, by name.
+        /// The tags left out, by name, one the specification does not have as "other tag": the
+        /// log names them, from a private tab too, and a page can call a tag what it likes
+        /// (docs/bugs/2026-12-22-playlist-tag-names-reach-the-log.md).
         public var dropped: [String]
         /// How many plain http addresses in an https playlist were upgraded to https (`upgraded`).
         public var upgraded = 0
@@ -111,6 +152,15 @@ public enum PlaylistRewrite {
         "#EXT-X-PROGRAM-DATE-TIME", "#EXT-X-PRELOAD-HINT", "#EXT-X-SKIP", "#EXT-X-PART-INF",
     ]
 
+    /// The tags of RFC 8216bis (draft 18) that carry an attribute list: the only names that go into
+    /// `Result.dropped`.
+    private static let attributeTags: Set<String> = [
+        "EXT-X-CONTENT-STEERING", "EXT-X-DATERANGE", "EXT-X-DEFINE", "EXT-X-I-FRAME-STREAM-INF", "EXT-X-KEY",
+        "EXT-X-MAP", "EXT-X-MEDIA", "EXT-X-PART", "EXT-X-PART-INF", "EXT-X-PRELOAD-HINT", "EXT-X-RENDITION-REPORT",
+        "EXT-X-SERVER-CONTROL", "EXT-X-SESSION-DATA", "EXT-X-SESSION-KEY", "EXT-X-SKIP", "EXT-X-START",
+        "EXT-X-STREAM-INF",
+    ]
+
     /// `data`, a playlist fetched from `base` (its address after redirects), with every address
     /// rewritten for the loader.
     public static func rewrite(_ data: Data, base: URL) throws(Failure) -> Result {
@@ -123,6 +173,7 @@ public enum PlaylistRewrite {
             lines.append(line.trimmingCharacters(in: .whitespaces))
         }
         guard lines.first(where: { !$0.isEmpty }) == "#EXTM3U" else { throw .notAPlaylist }
+        guard lines.allSatisfy({ $0.utf8.count <= maxLineBytes }) else { throw .tooLong }
         let upper = lines.map { $0.uppercased() }
         let isMaster = upper.contains { line in masterTags.contains { line.hasPrefix($0) } }
         let isMedia = upper.contains { line in mediaTags.contains { line.hasPrefix($0) } }
@@ -133,8 +184,12 @@ public enum PlaylistRewrite {
         rewriter.collectDefinitions(lines)
         var out: [String] = []
         out.reserveCapacity(lines.count)
+        var bytes = 0
         for line in lines {
-            if let rewritten = rewriter.rewrite(line) { out.append(rewritten) }
+            guard let rewritten = rewriter.rewrite(line) else { continue }
+            bytes += rewritten.utf8.count + 1
+            guard bytes <= maxRewrittenBytes else { throw .tooLong }
+            out.append(rewritten)
         }
         return Result(
             text: out.joined(separator: "\n") + "\n", isMaster: isMaster, refused: rewriter.refused,
@@ -148,6 +203,30 @@ public enum PlaylistRewrite {
     static func isFairPlay(_ attributes: AttributeList) -> Bool {
         attributes.value(of: "KEYFORMAT")?.lowercased() == "com.apple.streamingkeydelivery"
             || attributes.value(of: "URI")?.lowercased().hasPrefix("skd:") == true
+    }
+
+    /// What the browser makes of an address a playlist or a DASH manifest names.
+    public enum Address: Equatable, Sendable {
+        /// Absolute, http(s) with a host; `isUpgraded` from plain http (`upgraded`).
+        case load(URL, isUpgraded: Bool)
+        /// Not loaded, and why (`Result.refused`).
+        case refused(String)
+    }
+
+    /// `raw` made absolute against `base` and checked: the one rule for every address a stranger's
+    /// playlist or manifest names.
+    public static func address(_ raw: String, base: URL) -> Address {
+        guard let url = URL(string: raw, relativeTo: base)?.absoluteURL, let scheme = url.scheme?.lowercased() else {
+            return .refused("unreadable")
+        }
+        guard scheme == "http" || scheme == "https" else {
+            // The log names only schemes it knows: a page chooses the rest.
+            return .refused(["file", "data", "skd", "blob", "ftp"].contains(scheme) ? scheme : "other scheme")
+        }
+        guard url.host()?.isEmpty == false else { return .refused("unreadable") }
+        guard base.scheme?.lowercased() == "https", scheme == "http" else { return .load(url, isUpgraded: false) }
+        guard let upgraded = upgraded(url) else { return .refused("http from https") }
+        return .load(upgraded, isUpgraded: true)
     }
 
     /// A plain http address named by an https playlist, upgraded to https as browsers upgrade
@@ -189,7 +268,8 @@ public enum PlaylistRewrite {
         /// IMPORT needs the master's variables, which a media playlist is fetched without: its
         /// references stay, and an address holding one is refused as unreadable.
         mutating func collectDefinitions(_ lines: [String]) {
-            for line in lines where line.uppercased().hasPrefix("#EXT-X-DEFINE:") {
+            let definitions = lines.lazy.filter { $0.uppercased().hasPrefix("#EXT-X-DEFINE:") }
+            for line in definitions.prefix(PlaylistRewrite.maxVariables) {
                 let attributes = AttributeList(line.dropFirst("#EXT-X-DEFINE:".count))
                 if let name = attributes.value(of: "NAME"), let value = attributes.value(of: "VALUE") {
                     variables[name] = value
@@ -219,14 +299,14 @@ public enum PlaylistRewrite {
             }
             switch name {
             case "#EXT-X-DEFINE", "#EXT-X-CONTENT-STEERING":
-                dropped.append(String(name.dropFirst()))
+                drop(name)
                 return nil
             case "#EXT-X-DATERANGE":
                 let isInterstitial =
                     attributes.value(of: "CLASS") == "com.apple.hls.interstitial"
                     || attributes.contains("X-ASSET-URI") || attributes.contains("X-ASSET-LIST")
                 if isInterstitial || attributes.hasAddress {
-                    dropped.append("EXT-X-DATERANGE")
+                    drop(name)
                     return nil
                 }
                 return line
@@ -238,7 +318,7 @@ public enum PlaylistRewrite {
             let known = String(line[..<colon]) == name
             guard let kind = Self.addressKind(of: name, attributes: attributes), known else {
                 if attributes.hasAddress {
-                    dropped.append(String(name.dropFirst()))
+                    drop(name)
                     return nil
                 }
                 return line
@@ -246,6 +326,12 @@ public enum PlaylistRewrite {
             guard attributes.contains("URI") else { return line }
             attributes.rewriteValues(named: "URI") { address($0, kind: kind) ?? "" }
             return String(line[...colon]) + attributes.text
+        }
+
+        /// Notes that the tag `name`, with its `#`, was left out.
+        private mutating func drop(_ name: String) {
+            let tag = String(name.dropFirst())
+            dropped.append(PlaylistRewrite.attributeTags.contains(tag) ? tag : "other tag")
         }
 
         /// What the loader does with a tag's URI attribute; nil for a tag that has none.
@@ -262,19 +348,13 @@ public enum PlaylistRewrite {
         /// `raw` made absolute against the playlist and given to the loader, or the refused
         /// address with the reason kept.
         mutating func address(_ raw: String, kind: MediaLoaderAddress.Kind) -> String? {
-            let substituted = substitute(raw)
-            guard !substituted.contains("{$"), let url = URL(string: substituted, relativeTo: base)?.absoluteURL,
-                let scheme = url.scheme?.lowercased()
-            else { return refuse("unreadable") }
-            guard scheme == "http" || scheme == "https" else {
-                // The log names only schemes it knows: a page chooses the rest.
-                return refuse(["file", "data", "skd", "blob", "ftp"].contains(scheme) ? scheme : "other scheme")
-            }
-            var target = url
-            if base.scheme?.lowercased() == "https" && scheme == "http" {
-                guard let upgraded = PlaylistRewrite.upgraded(url) else { return refuse("http from https") }
-                target = upgraded
-                self.upgraded += 1
+            guard let substituted = substitute(raw), !substituted.contains("{$") else { return refuse("unreadable") }
+            let target: URL
+            switch PlaylistRewrite.address(substituted, base: base) {
+            case .refused(let reason): return refuse(reason)
+            case .load(let url, let wasUpgraded):
+                target = url
+                if wasUpgraded { upgraded += 1 }
             }
             guard let loader = MediaLoaderAddress.loaderURL(for: target, kind: kind) else {
                 return refuse("unreadable")
@@ -290,12 +370,22 @@ public enum PlaylistRewrite {
             return MediaLoaderAddress.refused?.absoluteString
         }
 
-        /// `{$name}` replaced by the playlist's variable of that name; an unknown one stays.
-        func substitute(_ text: String) -> String {
-            guard !variables.isEmpty, text.contains("{$") else { return text }
-            var result = text
-            for (name, value) in variables { result = result.replacingOccurrences(of: "{$\(name)}", with: value) }
-            return result
+        /// `{$name}` replaced by the playlist's variable of that name, once and left to right: a
+        /// value is put in as it is, as AVFoundation does. Nil for a name the playlist does not
+        /// define and for an address past `maxAddressBytes`.
+        func substitute(_ text: String) -> String? {
+            var result = ""
+            var rest = text[...]
+            while let open = rest.range(of: "{$") {
+                guard let close = rest[open.upperBound...].firstIndex(of: "}"),
+                    let value = variables[String(rest[open.upperBound..<close])]
+                else { return nil }
+                result += rest[..<open.lowerBound]
+                result += value
+                guard result.utf8.count <= PlaylistRewrite.maxAddressBytes else { return nil }
+                rest = rest[rest.index(after: close)...]
+            }
+            return result + rest
         }
     }
 }
@@ -314,11 +404,10 @@ struct AttributeList {
     init(_ text: Substring) {
         var rest = text[...]
         while !rest.isEmpty {
-            let equals = rest.firstIndex(of: "=")
-            let comma = rest.firstIndex(of: ",")
-            // A piece with no `=` before the next comma is kept as a value without a name.
-            guard let equals, comma.map({ $0 > equals }) ?? true else {
-                let end = comma ?? rest.endIndex
+            // A piece with no `=` before the next comma is kept as a value without a name. Looked for
+            // only up to that comma, so a line of commas is not read once for each of them.
+            let end = rest.firstIndex(of: ",") ?? rest.endIndex
+            guard let equals = rest[..<end].firstIndex(of: "=") else {
                 attributes.append(Attribute(name: "", value: String(rest[..<end]), isQuoted: false))
                 rest = end < rest.endIndex ? rest[rest.index(after: end)...] : ""
                 continue

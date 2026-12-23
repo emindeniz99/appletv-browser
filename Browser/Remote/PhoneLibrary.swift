@@ -87,7 +87,7 @@ final class PhoneLibrary {
                         "items": entries.prefix(count).map {
                             [
                                 "id": $0.id.uuidString, "title": $0.title, "url": $0.url.absoluteString,
-                                "at": Int($0.lastVisited.timeIntervalSince1970),
+                                "at": Int(saturating: $0.lastVisited.timeIntervalSince1970),
                             ] as [String: any Sendable]
                         },
                     ], client)
@@ -101,7 +101,7 @@ final class PhoneLibrary {
                     "items": library.savedPages.pages.map {
                         [
                             "id": $0.id.uuidString, "title": $0.title, "url": $0.url.absoluteString, "read": $0.isRead,
-                            "at": Int($0.dateAdded.timeIntervalSince1970),
+                            "at": Int(saturating: $0.dateAdded.timeIntervalSince1970),
                         ] as [String: any Sendable]
                     },
                 ], client)

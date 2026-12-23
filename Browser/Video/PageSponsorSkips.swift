@@ -83,8 +83,8 @@ final class PageSponsorSkips {
         case .skip(let segment, let element, let target, let holds)?:
             Diagnostics.log(
                 .video,
-                "SponsorBlock: skipped \(segment.category.rawValue) in the page from \(Int(sample.time)) s to "
-                    + "\(Int(target.rounded())) s")
+                "SponsorBlock: skipped \(segment.category.rawValue) in the page from \(Int(saturating: sample.time)) s to "
+                    + "\(Int(saturating: target.rounded())) s")
             command(holds ? [.seek(target), .pause] : [.seek(target)], for: element, frame: token)
             if holds { releaseLater(frame: token) }
             onSkip(segment)
@@ -103,7 +103,7 @@ final class PageSponsorSkips {
         let last = players.compactMap { token, player in player.skipper.undoableSince.map { (token, $0) } }
             .max { $0.1 < $1.1 }
         guard let token = last?.0, let back = players[token]?.skipper.undo() else { return }
-        Diagnostics.log(.video, "SponsorBlock: undone in the page, back to \(Int(back.to)) s")
+        Diagnostics.log(.video, "SponsorBlock: undone in the page, back to \(Int(saturating: back.to)) s")
         if back.plays { willPlay() }
         command(back.plays ? [.seek(back.to), .play] : [.seek(back.to)], for: back.element, frame: token)
     }
