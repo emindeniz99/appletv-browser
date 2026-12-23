@@ -1,6 +1,6 @@
 # A profile can be opened while it is deleted for good
 
-Status: open
+Status: fixed (3da1b214)
 
 Found by the review of 2026-12-23 (L3). In 0.9.0 and before.
 

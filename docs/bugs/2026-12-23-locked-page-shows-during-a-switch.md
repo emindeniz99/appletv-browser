@@ -1,6 +1,6 @@
 # A locked profile's page shows while another profile opens
 
-Status: open
+Status: fixed (05f3bd71)
 
 Found by the review of 2026-12-23 (L7). In 0.9.0 and before.
 

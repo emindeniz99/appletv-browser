@@ -1,6 +1,6 @@
 # A phone command that waited runs in the browser a quick switch left
 
-Status: open
+Status: fixed (45eff1ee)
 
 Found by the review of 2026-12-23 (L2). In 0.9.0 and before.
 

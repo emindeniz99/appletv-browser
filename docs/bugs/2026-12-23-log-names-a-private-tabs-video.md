@@ -1,6 +1,6 @@
 # The log tells what a private tab played on YouTube
 
-Status: open
+Status: fixed (46b54ed5)
 
 Found by the review of 2026-12-23 (L4). The native player's lines are in the
 releases since SponsorBlock came, the page player's in 0.9.0.

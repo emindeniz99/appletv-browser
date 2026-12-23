@@ -1,6 +1,6 @@
 # What an extension stores in a private tab reaches its other scripts
 
-Status: open
+Status: fixed (2b6fa531)
 
 Found by the review of 2026-12-23 (L6). In 0.9.0 and before.
 
