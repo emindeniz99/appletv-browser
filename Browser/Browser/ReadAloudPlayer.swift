@@ -116,6 +116,7 @@ final class ReadAloudPlayer: NSObject {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         utterance.rate = ReadAloudSpeed.rate(settings.readAloudSpeed)
+        if TestMode.muteMedia { utterance.volume = 0 }
         utterance.prefersAssistiveTechnologySettings =
             followsVoiceOver && settings.readAloudSpeed == ReadAloudSpeed.normal
         return utterance
