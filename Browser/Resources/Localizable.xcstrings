@@ -35119,6 +35119,76 @@
         }
       }
     },
+    "In a music video, skips the parts without music, such as talking." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringt in Musikvideos die Teile ohne Musik, zum Beispiel Gespräche."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En un vídeo musical, omite las partes sin música, como las conversaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans un clip musical, ignore les parties sans musique, comme les dialogues."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In un video musicale, salta le parti senza musica, come i dialoghi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ミュージックビデオで、会話など音楽のない部分をスキップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "뮤직비디오에서 대화처럼 음악이 없는 부분을 건너뜁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaat in een muziekvideo de delen zonder muziek over, zoals gesprekken."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em um videoclipe, pula as partes sem música, como conversas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В музыкальном видео пропускает части без музыки, например разговоры."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Müzik videolarında konuşma gibi müziksiz bölümleri atlar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在音乐视频中，跳过没有音乐的部分，例如对话。"
+          }
+        }
+      }
+    },
     "In private tabs it can read what it stored, but nothing it stores there is kept." : {
       "localizations" : {
         "de" : {
@@ -62341,6 +62411,76 @@
         }
       }
     },
+    "Segments to Skip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu überspringende Abschnitte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segmentos que omitir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segments à ignorer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segmenti da saltare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキップする区間"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "건너뛸 구간"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over te slaan fragmenten"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trechos a Pular"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Какие фрагменты пропускать"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atlanacak Bölümler"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要跳过的片段"
+          }
+        }
+      }
+    },
     "Select a website to remove it." : {
       "localizations" : {
         "de" : {
@@ -66397,6 +66537,496 @@
         }
       }
     },
+    "Skips a part about the maker's own shop, donations or other channels, or someone they recommend without being paid." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringt einen Teil über den Shop, Spenden oder andere Kanäle der Macher oder über jemanden, den sie unbezahlt empfehlen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omite una parte sobre la tienda, las donaciones u otros canales del autor, o sobre alguien a quien recomienda sin cobrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore une partie sur la boutique, les dons ou les autres chaînes de l’auteur, ou sur quelqu’un qu’il recommande sans être payé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta una parte sul negozio, le donazioni o gli altri canali dell’autore, o su qualcuno che consiglia senza essere pagato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "制作者自身のショップ、寄付、ほかのチャンネルの紹介や、報酬なしで誰かをすすめる部分をスキップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제작자 자신의 상점, 후원, 다른 채널에 관한 부분이나 대가 없이 다른 사람을 추천하는 부분을 건너뜁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaat een stuk over dat gaat over de winkel, donaties of andere kanalen van de maker, of over iemand die de maker onbetaald aanraadt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pula uma parte sobre a loja, as doações ou outros canais do autor, ou sobre alguém que ele recomenda sem receber por isso."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропускает часть о магазине, пожертвованиях или других каналах автора либо о ком-то, кого он советует бесплатно."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videoyu hazırlayanın kendi mağazası, bağışları ya da diğer kanallarıyla ilgili bölümü veya para almadan birini önerdiği bölümü atlar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过介绍作者自己的商店、捐款或其他频道的部分，或无偿推荐他人的部分。"
+          }
+        }
+      }
+    },
+    "Skips a part the maker of the video was paid for, such as an ad they read out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringt einen Teil, für den die Macher des Videos bezahlt wurden, etwa eine vorgelesene Werbung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omite una parte por la que han pagado al autor del vídeo, como un anuncio leído en voz alta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore une partie pour laquelle l’auteur de la vidéo a été payé, par exemple une publicité qu’il lit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta una parte per cui l’autore del video è stato pagato, come una pubblicità letta a voce."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオの制作者が報酬を受け取っている部分（読み上げ広告など）をスキップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 제작자가 대가를 받은 부분(예: 직접 읽는 광고)을 건너뜁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaat een deel over waarvoor de maker van de video is betaald, zoals een voorgelezen reclame."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pula uma parte pela qual o autor do vídeo foi pago, como um anúncio lido em voz alta."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропускает часть, за которую автору видео заплатили, например зачитанную рекламу."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videoyu hazırlayanın para aldığı bölümü atlar, örneğin kendi okuduğu bir reklamı."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过视频作者收取了费用的部分，例如口播广告。"
+          }
+        }
+      }
+    },
+    "Skips a short reminder to like, subscribe or follow." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringt kurze Aufrufe zum Liken, Abonnieren oder Folgen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omite un breve recordatorio para dar a me gusta, suscribirse o seguir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore un court rappel invitant à aimer, à s’abonner ou à suivre."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta un breve invito a mettere mi piace, iscriversi o seguire."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高評価、登録、フォローを促す短い呼びかけをスキップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "좋아요, 구독, 팔로우를 부탁하는 짧은 부분을 건너뜁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaat een korte oproep over om te liken, te abonneren of te volgen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pula um lembrete curto para curtir, se inscrever ou seguir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропускает короткое напоминание поставить лайк или подписаться."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beğenmeyi, abone olmayı ya da takip etmeyi hatırlatan kısa bölümü atlar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过提醒点赞、订阅或关注的简短片段。"
+          }
+        }
+      }
+    },
+    "Skips a teaser meant to keep you watching, a greeting or a goodbye." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringt einen Teaser, der dich dranbleiben lassen soll, eine Begrüßung oder eine Verabschiedung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omite un adelanto pensado para que sigas viendo, un saludo o una despedida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore une accroche destinée à vous retenir, un bonjour ou un au revoir."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta un’anticipazione pensata per farti restare, un saluto o un congedo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴を続けさせるための導入や、あいさつ、別れの言葉をスキップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 보게 하려는 예고성 말, 인사 또는 작별 인사를 건너뜁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaat een lokkertje om je te laten blijven kijken, een begroeting of een afscheid over."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pula uma chamada feita para você continuar assistindo, uma saudação ou uma despedida."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропускает затравку, которая должна Вас удержать, приветствие или прощание."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzlemeye devam ettirmek için söylenen merak uyandırıcı girişi, selamlaşmayı ya da vedayı atlar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过吸引观众继续观看的开场、问候或告别。"
+          }
+        }
+      }
+    },
+    "Skips an opening animation, a title card or a pause where nothing happens." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringt eine Anfangsanimation, eine Titeltafel oder eine Pause, in der nichts passiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omite una animación de apertura, un rótulo de título o una pausa en la que no pasa nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore une animation d’ouverture, un écran-titre ou une pause où il ne se passe rien."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta un’animazione iniziale, una schermata del titolo o una pausa in cui non succede nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オープニングアニメーション、タイトル画面、何も起こらない休止をスキップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오프닝 애니메이션, 제목 화면 또는 아무 일도 없는 휴식 부분을 건너뜁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaat een openingsanimatie, een titelscherm of een pauze waarin niets gebeurt over."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pula uma animação de abertura, uma tela de título ou uma pausa em que nada acontece."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропускает заставку в начале, титульный кадр или паузу, в которой ничего не происходит."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılış animasyonunu, başlık ekranını ya da hiçbir şey olmayan bir arayı atlar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过片头动画、标题画面或没有内容的停顿。"
+          }
+        }
+      }
+    },
+    "Skips clips of what comes later in the video, or of what happened in an earlier one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringt Ausschnitte aus dem, was im Video noch kommt oder in einem früheren geschah."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omite fragmentos de lo que viene después en el vídeo o de lo que pasó en uno anterior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore les extraits de la suite de la vidéo ou d’une vidéo précédente."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta gli spezzoni di ciò che arriva più avanti nel video o di ciò che è successo in uno precedente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオのこの先の場面や、前のビデオの場面を見せる部分をスキップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 뒷부분이나 이전 비디오의 장면을 보여 주는 부분을 건너뜁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaat beelden over van wat later in de video komt of wat in een eerdere gebeurde."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pula trechos do que vem depois no vídeo ou do que aconteceu em um anterior."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропускает кадры из дальнейшей части видео или из предыдущего видео."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videonun ilerisinden ya da önceki bir videodan gösterilen parçaları atlar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过预告视频后续内容或回顾以往视频的片段。"
+          }
+        }
+      }
+    },
+    "Skips jokes and side stories the video does not need. This can take out a lot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringt Witze und Nebengeschichten, die das Video nicht braucht. Das kann viel herausnehmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omite bromas e historias secundarias que el vídeo no necesita. Puede quitar mucho."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore les blagues et les digressions dont la vidéo n’a pas besoin. Cela peut enlever beaucoup."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta battute e storie secondarie di cui il video non ha bisogno. Può togliere molto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオに必要のない冗談や脇道の話をスキップします。多くの部分が飛ばされることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오에 필요하지 않은 농담과 곁가지 이야기를 건너뜁니다. 많은 부분이 빠질 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaat grappen en zijverhalen over die de video niet nodig heeft. Dat kan veel zijn."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pula piadas e histórias paralelas de que o vídeo não precisa. Isso pode tirar muita coisa."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропускает шутки и побочные истории, без которых видео обойдется. Может убрать многое."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videonun ihtiyaç duymadığı şakaları ve yan hikâyeleri atlar. Çok şey çıkarabilir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过视频不需要的玩笑和题外话。可能会跳过很多内容。"
+          }
+        }
+      }
+    },
     "Skips parts of YouTube videos that SponsorBlock's community marked. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0." : {
       "localizations" : {
         "de" : {
@@ -66463,6 +67093,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跳过 SponsorBlock 社区标记的 YouTube 视频片段。向 sponsor.ajay.app 查询时只发送视频 ID 哈希值的一部分。使用来自 https://sponsor.ajay.app 的 SponsorBlock 数据，CC BY-NC-SA 4.0。"
+          }
+        }
+      }
+    },
+    "Skips the credits and the cards for other videos at the end." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringt den Abspann und die Hinweise auf andere Videos am Ende."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omite los créditos y las sugerencias de otros vídeos al final."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore le générique et les vignettes d’autres vidéos à la fin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta i titoli di coda e i riquadri di altri video alla fine."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のクレジットや、ほかのビデオの案内をスキップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끝부분의 크레딧과 다른 비디오 카드를 건너뜁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaat de aftiteling en de verwijzingen naar andere video’s aan het einde over."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pula os créditos e os cartões de outros vídeos no final."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропускает титры и ссылки на другие видео в конце."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sondaki jeneriği ve diğer videoların kartlarını atlar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过结尾的演职员表和其他视频的卡片。"
           }
         }
       }

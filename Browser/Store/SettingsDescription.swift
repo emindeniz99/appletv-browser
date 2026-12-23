@@ -310,7 +310,7 @@ enum SettingsDescription {
         case .sponsorBlockSponsor, .sponsorBlockSelfPromo, .sponsorBlockInteraction, .sponsorBlockIntro,
             .sponsorBlockOutro, .sponsorBlockPreview, .sponsorBlockHook, .sponsorBlockFiller, .sponsorBlockMusic:
             let category = SponsorCategory.allCases.first { $0.settingID == id } ?? .sponsor
-            var item = toggle(id, category.localizedName, s, \.[skips: category])
+            var item = toggle(id, category.localizedName, s, \.[skips: category], about: category.about)
             item.enabled = s.sponsorBlock
             return item
         case .blockRedirects:

@@ -428,8 +428,11 @@ struct SettingsView: View {
                 about: About.sponsorBlock
             )
             .accessibilityIdentifier("settings.sponsorBlock")
-            // The kinds it skips, while it is on.
-            if settings.sponsorBlock {
+        }
+        // The kinds it skips, while it is on: under a header, since between the other rows
+        // "Sponsor" and "Filler Tangent" read as settings of their own.
+        if settings.sponsorBlock {
+            Section {
                 sponsorCategoryRow(.sponsor)
                     .accessibilityIdentifier("settings.sponsorBlockSponsor")
                 sponsorCategoryRow(.selfpromo)
@@ -448,7 +451,13 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.sponsorBlockFiller")
                 sponsorCategoryRow(.musicOfftopic)
                     .accessibilityIdentifier("settings.sponsorBlockMusic")
+            } header: {
+                FormNote {
+                    Text("Segments to Skip")
+                }
             }
+        }
+        Section {
             SettingToggle("Let Clicks Through", isOn: $settings.clickThroughLayers, about: About.clickThrough)
                 .accessibilityIdentifier("settings.clickThroughLayers")
             SettingToggle("Block Automatic Redirects", isOn: $settings.blockRedirects, about: About.blockRedirects)
@@ -459,9 +468,10 @@ struct SettingsView: View {
     /// One kind of segment Skip Sponsored Segments skips, by SponsorBlock's name for it.
     private func sponsorCategoryRow(_ category: SponsorCategory) -> some View {
         let settings = settings
-        return Toggle(
-            category.localizedName,
-            isOn: Binding(get: { settings[skips: category] }, set: { settings[skips: category] = $0 }))
+        return SettingToggle(
+            LocalizedStringKey(category.localizedName),
+            isOn: Binding(get: { settings[skips: category] }, set: { settings[skips: category] = $0 }),
+            about: LocalizedStringKey(category.about))
     }
 
     /// Website Language and App Language, apart (docs/research/2026-11-16-language-settings.md):

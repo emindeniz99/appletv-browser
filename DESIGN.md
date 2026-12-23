@@ -1378,7 +1378,10 @@ Profiles and the profile editor. They follow tvOS's own Settings (owner,
   appeared inside a focused row, so a row keeps its height when focus
   moves. VoiceOver still reads the explanation as the row's hint.
 - **What goes where:** text about one row is that row's explanation. Text
-  about a whole section stays under the section as its footer.
+  about a whole section stays under the section as its footer. Rows that
+  belong to a switch, as the kinds under Skip Sponsored Segments, get a
+  section of their own under it, with a header ("Segments to Skip"), and
+  each says what it does.
 
 The picture each page shows:
 
