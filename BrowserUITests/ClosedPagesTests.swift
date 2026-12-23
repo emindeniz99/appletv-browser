@@ -406,7 +406,8 @@ nonisolated final class ClosedPagesTests: XCTestCase {
             "the page under the start page played on: \(quiet)")
 
         // The page's own load: it reports `go`, then the load it starts would report `ready`.
-        guard expectAudio(id, "go", "the page's own load under the start page") != nil else { return }
+        // It comes 20 s after the page loaded, however soon Home was pressed.
+        guard expectAudio(id, "go", "the page's own load under the start page", within: 30) != nil else { return }
         try await Task.sleep(for: .seconds(4))
         XCTAssertEqual(
             audioReport()?["e"] as? String, "go",
@@ -461,10 +462,12 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         return box.value ?? [:]
     }
 
-    /// Up to 15 s for a report of `event` from the page `id`; its time, or nil after a failure.
+    /// Up to `seconds` for a report of `event` from the page `id`; its time, or nil after a failure.
     @MainActor
-    func expectAudio(_ id: String, _ event: String, _ what: String, line: UInt = #line) -> Double? {
-        let deadline = Date().addingTimeInterval(15)
+    func expectAudio(
+        _ id: String, _ event: String, _ what: String, within seconds: TimeInterval = 15, line: UInt = #line
+    ) -> Double? {
+        let deadline = Date().addingTimeInterval(seconds)
         repeat {
             if let report = audioReport(), report["id"] as? String == id, report["e"] as? String == event,
                 let at = report["at"] as? Double
