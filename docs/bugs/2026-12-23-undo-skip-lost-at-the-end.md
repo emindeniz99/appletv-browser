@@ -1,6 +1,6 @@
 # Undo Skip at the video's end is sometimes lost in the native player
 
-Status: open
+Status: fixed (54237a10)
 
 Found by the full check of 2026-12-23 (Release, simulator, main `1d56e5f9`):
 `testSponsorSegmentAtTheEndCanBeUndone` failed with "Undo Skip did not come
