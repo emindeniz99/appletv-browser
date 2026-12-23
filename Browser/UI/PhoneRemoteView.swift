@@ -142,6 +142,8 @@ struct PhoneRemoteView: View {
                         // A button centres the lines of its label.
                         .multilineTextAlignment(.leading)
                     }
+                    // Both choices as wide as the column, whatever their text.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .disabled(choice == .shared && !PhoneRemote.offersSharedNetwork)
                 .accessibilityLabel(Text(choice.localizedName))
