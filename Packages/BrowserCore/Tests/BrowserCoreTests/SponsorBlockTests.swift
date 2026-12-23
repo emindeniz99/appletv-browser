@@ -60,6 +60,22 @@ import Testing
         #expect(segments?.map(\.videoDuration) == [212.1, nil])
     }
 
+    @Test("Parts marked in another cut are left out, by the length or by an end past this one's")
+    func anotherCut() {
+        func part(_ id: String, _ end: Double, _ length: Double?) -> SponsorSegment {
+            SponsorSegment(start: 10, end: end, category: .sponsor, id: id, videoDuration: length)
+        }
+        func kept(_ parts: [SponsorSegment]) -> [String]? {
+            SponsorBlock.segments(parts, markedIn: 1120)?.map { "\($0.id) \(Int($0.end))" }
+        }
+        // The Apple TV's case: a video of 1120 s, a part up to 1133 s, no length known.
+        #expect(kept([part("past", 1133, nil), part("unknown", 40, nil)]) == ["unknown 40"])
+        #expect(kept([part("this", 1121, 1121), part("longer", 40, 1133), part("past", 1133, nil)]) == ["this 1119"])
+        // All known lengths of another video: an ad plays, or the wrong video.
+        #expect(kept([part("a", 40, 30), part("b", 50, nil)]) == nil)
+        #expect(kept([]) == [])
+    }
+
     @Test("Only YouTube video pages are asked about, and a test server only in its own host and port")
     func videoPages() {
         #expect(SponsorBlock.videoID(onPage: URL(string: "https://m.youtube.com/watch?v=dQw4w9WgXcQ")) == "dQw4w9WgXcQ")

@@ -6529,9 +6529,13 @@ extension BrowserViewController: BrowserTabDelegate {
         let undo = String(
             localized: "Undo Skip is in the toolbar",
             comment: "The second line of the toast after a SponsorBlock skip in a web page's own video player")
-        toast.show(skipped + "\n" + undo, for: MotionToken.hintVisible.value)
+        toast.show(skipped + "\n" + undo, for: PageSponsorSkipper.noticeShown)
         // A raised toolbar offers it at once, but never under the finger that is on Play Video.
         if toolbar.state.isExpanded, toolbarModel.focused != .pageOffer { refreshOffer() }
+    }
+
+    func tabIsUnderToolbar(_ tab: BrowserTab) -> Bool {
+        tab === currentTab && (toolbar.state.isExpanded || presentedViewController != nil)
     }
 
     /// "0:52 / 3:00", or for a live stream how far behind live, or "Live".

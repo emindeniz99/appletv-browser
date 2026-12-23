@@ -149,6 +149,30 @@ public enum SponsorBlock {
         return id
     }
 
+    /// How far a video's length may be from the one a segment was marked in. The API gives it to
+    /// about a second.
+    public static let durationSlack = 2.0
+
+    /// The segments that were marked in a video this long, each ending by its last second: a skip to
+    /// the very end would end the video, which closes the native player and starts a site's next
+    /// video before anyone sees Undo Skip. Nil when their
+    /// lengths say they belong to another one (an ad plays, or another video). A segment marked in
+    /// another cut would skip something nobody marked: its length says so, or, where the server
+    /// does not know the length, an end past this video's.
+    public static func segments(_ segments: [SponsorSegment], markedIn duration: Double) -> [SponsorSegment]? {
+        let timed = segments.filter { $0.videoDuration != nil }
+        let fitting = segments.filter {
+            guard let marked = $0.videoDuration else { return $0.end <= duration + durationSlack }
+            return abs(marked - duration) <= durationSlack
+        }
+        guard timed.isEmpty || fitting.contains(where: { $0.videoDuration != nil }) else { return nil }
+        return fitting.map {
+            var segment = $0
+            segment.end = min(segment.end, duration - SponsorSkipper.lastSecond)
+            return segment
+        }
+    }
+
     /// The video a frame's player shows. An embed's address names the video it was opened with; a
     /// playlist (`/embed/videoseries`) or a page that loads another video into it leaves the
     /// address as it was, and the player's title link (`playerLink`) names the one playing.

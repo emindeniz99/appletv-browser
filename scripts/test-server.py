@@ -1522,7 +1522,7 @@ def sponsorblock_page(handler, query):
         "Skip, which plays from 8 s. The intro at 20 s plays.</p>"
         f"<script>{common} var v = document.getElementById('v'), p = document.getElementById('p'), last = 0, seeks = [];"
         " var adEnd = 0, adSeeks = '';"
-        "v.addEventListener('seeking', function() { seeks.push(last.toFixed(0) + '>' + v.currentTime.toFixed(0)); });"
+        "v.addEventListener('seeking', function() { seeks.push(Math.floor(last) + '>' + v.currentTime.toFixed(0)); });"
         "v.addEventListener('timeupdate', function() { if (!v.seeking) { last = v.currentTime; }"
         " if (p.className.indexOf('ad-showing') >= 0 && v.currentTime > 11) { adEnd = v.currentTime;"
         " p.className = 'html5-video-player'; adSeeks = seeks.join(' '); seeks = []; last = 0; v.src = '/test.mp4'; v.play(); } });"

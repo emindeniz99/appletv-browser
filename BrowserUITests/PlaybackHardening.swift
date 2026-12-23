@@ -1092,12 +1092,13 @@ nonisolated final class PlaybackHardening: XCTestCase {
     /// for the notice now, and then closes as at any end. Parts marked in a longer cut play.
     @MainActor
     func testSponsorSegmentAtTheEndCanBeUndone() throws {
-        let app = launch(page: "/sponsorblock?v=aqz-KE-bpKQ&t=18", arguments: ["-WBTestSponsorBlock", server])
+        // From 12 s: the transport bar the player opens with has gone by 24 s.
+        let app = launch(page: "/sponsorblock?v=aqz-KE-bpKQ&t=12", arguments: ["-WBTestSponsorBlock", server])
         let container = clearAppLog()
         openNativePlayer(app)
         let skip = "SponsorBlock: skipped sponsor from "
-        var text = waitForAppLog(container, containing: skip, timeout: 25)
-        XCTAssertTrue(text.contains(skip + "24 s to 30 s"), "a part of another cut was skipped, or the read was not")
+        var text = waitForAppLog(container, containing: skip, timeout: 35)
+        XCTAssertTrue(text.contains(skip + "24 s to 29 s"), "a part of another cut was skipped, or the read was not")
         XCTAssertTrue(app.staticTexts["player.skipBadge"].waitForExistence(timeout: 3), "no badge at the end")
         Thread.sleep(forTimeInterval: 1)
         XCUIRemote.shared.press(.select)
@@ -1114,10 +1115,10 @@ nonisolated final class PlaybackHardening: XCTestCase {
     /// Without Undo the player closes by itself once the notice has gone.
     @MainActor
     func testPlayerClosesAfterTheNoticeOfASkipToTheEnd() throws {
-        let app = launch(page: "/sponsorblock?v=aqz-KE-bpKQ&t=18", arguments: ["-WBTestSponsorBlock", server])
+        let app = launch(page: "/sponsorblock?v=aqz-KE-bpKQ&t=12", arguments: ["-WBTestSponsorBlock", server])
         let container = clearAppLog()
         openNativePlayer(app)
-        XCTAssertTrue(app.staticTexts["player.skipBadge"].waitForExistence(timeout: 25), "no badge at the end")
+        XCTAssertTrue(app.staticTexts["player.skipBadge"].waitForExistence(timeout: 35), "no badge at the end")
         let text = waitForAppLog(container, containing: "playedToEnd", timeout: 15)
         XCTAssertTrue(text.contains("playedToEnd"), "the player stayed open after the notice")
         expectFocus(app, on: Self.surface, "the page after the end", timeout: 10)
