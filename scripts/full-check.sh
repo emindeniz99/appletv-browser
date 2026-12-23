@@ -8,12 +8,14 @@
 #   1. mise run lint
 #   2. every BrowserCore package test (mise run test)
 #   3. the distribution build and its binary check (mise run lint:distribution)
-#   4. a Release build of the app and the UI tests for a pool simulator, then every UI test class
-#      but Monkey, RemotePresses and ReadmeScreenshots, each on a fresh install
-#      (scripts/ui/only.sh --release); the classes are read from BrowserUITests/, so a new class
-#      joins the check by itself
+#   4. a Release build of the app and the UI tests, then every UI test class but Monkey,
+#      RemotePresses and ReadmeScreenshots, each on a fresh install (scripts/ui/only.sh
+#      --release), half of them in each of two pool simulators at the same time (one after the
+#      other, they took 3 h 40 min on 2026-12-23); the classes are read from BrowserUITests/
+#      (scripts/ui/classes.py), so a new class joins the check by itself
 #   5. the phone remote's full suites, e2e and e2e-secure, on that build
-# The simulator comes from the pool (mise run sim) and is released at the end. The monkey test,
+# WB_UI_SIMS=1 runs step 4 in one simulator, for a Mac short of memory.
+# The simulators come from the pool (mise run sim) and are released at the end. The monkey test,
 # RemotePresses (the Apple TV's presses) and ReadmeScreenshots (mise run screenshots) are not part
 # of it. Logs: $WB_WORK_ROOT/full-check/<checkout folder>/<step>.log, written again by every run; a
 # failed step's log is also kept as failed/<time>-<commit>-<step>.log there (scripts/gate/keep-log.sh).
@@ -52,20 +54,40 @@ step lint mise run lint
 step package-tests mise run test
 step distribution mise run lint:distribution
 
-sim=$(mise run sim -- claim tv "full-check ($(basename "$root"))") || { echo "no simulator from the pool" >&2; exit 1; }
-trap 'mise run sim -- release "$sim"' EXIT
-# Every class that declares itself an XCTestCase, but the monkey (a long random run of its own) and
-# RemotePresses (presses on the Apple TV), and ReadmeScreenshots, which checks nothing and only
-# makes the README's pictures (mise run screenshots). Until 2026-11-15 the list was typed here and held three
-# classes; StorageSurvivalTests, left out, had a failure only a hand-run found
-# (docs/bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md).
-classes=()
-while IFS= read -r class; do
-    case "$class" in Monkey | RemotePresses | ReadmeScreenshots) ;; *) classes+=("$class") ;; esac
-done < <(sed -n -E 's/^.*final class ([A-Za-z0-9_]+): XCTestCase.*$/\1/p' "$root"/BrowserUITests/*.swift | sort)
-# WB_UI_TIMEOUT bounds each class's run (ui:only runs one class at a time): FocusTransitions alone
-# took about 1700 s on 2026-11-15.
-WB_UI_TIMEOUT=2700 step ui-tests scripts/ui/only.sh --sim "$sim" --build --release "${classes[@]}"
+parts=${WB_UI_SIMS:-2}
+sims=()
+release_sims() {
+    local i
+    for i in "${!sims[@]}"; do DEVLOCK_TOKEN="$(token "$i")" mise run sim -- release "${sims[$i]}"; done
+}
+# A claim with the same token returns the same simulator, so each part has a token of its own.
+token() { if [ "$1" = 0 ]; then echo "$DEVLOCK_TOKEN"; else echo "$DEVLOCK_TOKEN-$1"; fi; }
+trap release_sims EXIT
+for ((i = 0; i < parts; i++)); do
+    udid=$(DEVLOCK_TOKEN="$(token "$i")" mise run sim -- claim tv "full-check ($(basename "$root"))") \
+        || { echo "no simulator from the pool" >&2; exit 1; }
+    sims+=("$udid")
+done
+sim=${sims[0]}
+
+# One build, then a part of the classes in each simulator, each with its own log
+# (ui-tests-<part>.log, from 1); the step's log holds them all.
+ui_tests() {
+    local i failed=0 classes runs=()
+    scripts/ui/only.sh --sim "$sim" --build --release || return 1
+    for ((i = 0; i < parts; i++)); do
+        classes=$(/usr/bin/python3 -I scripts/ui/classes.py share "$parts" "$i") || return 1
+        # shellcheck disable=SC2086 # one class a word
+        DEVLOCK_TOKEN="$(token "$i")" scripts/ui/only.sh --sim "${sims[$i]}" --release $classes \
+            >"$logs/ui-tests-$((i + 1)).log" 2>&1 &
+        runs+=($!)
+    done
+    for i in "${!runs[@]}"; do wait "${runs[$i]}" || failed=1; done
+    for i in "${!runs[@]}"; do cat "$logs/ui-tests-$((i + 1)).log"; done
+    return $failed
+}
+rm -f "$logs"/ui-tests-*.log
+step ui-tests ui_tests
 app="$derived/Build/Products/Release-appletvsimulator/Browser.app"
 # A fresh install for the e2e suites, as in their own runs: the last UI class leaves its state in
 # the app.

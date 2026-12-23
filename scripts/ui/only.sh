@@ -16,8 +16,10 @@
 # state behind (a PIN-locked profile once made the next two classes fail in full, 36 false
 # failures: docs/bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md). Every class runs even
 # after one failed; the exit status is non-zero when any did. --keep-install runs everything in one
-# xcodebuild run on the installed app, as before. WB_UI_TIMEOUT (seconds, default 1800) bounds
-# each run; FocusTransitions alone took about 1700 s on 2026-11-15.
+# xcodebuild run on the installed app, as before. A minute for each test of the class, at least
+# 1800 s, bounds a class's run (scripts/ui/classes.py); WB_UI_TIMEOUT (seconds) sets another bound.
+# A run it ends fails and says so: the tests after that never ran.
+# --build with no class only builds, for runs in several simulators after it (full-check.sh).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=${WB_WORK_ROOT:-$root/build}
@@ -46,7 +48,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-if [ -z "$sim" ] || [ ${#only[@]} = 0 ]; then echo "$usage" >&2; exit 2; fi
+if [ -z "$sim" ] || { [ ${#only[@]} = 0 ] && [ "$build" = 0 ]; }; then echo "$usage" >&2; exit 2; fi
 destination="platform=tvOS Simulator,id=$sim"
 xcode=(-project "$root/Browser.xcodeproj" -scheme Browser -configuration "$config" -destination "$destination"
     -derivedDataPath "$derived")
@@ -55,6 +57,7 @@ if [ "$build" = 1 ] || [ ! -d "$derived/Build/Products/$config-appletvsimulator/
     "$root/scripts/lock.sh" run xcode-build "ui:only build-for-testing ($(basename "$root"))" 1800 -- env WB_WORK_ROOT="$work" \
         "$root/scripts/xcodebuild.sh" "${xcode[@]}" build-for-testing -quiet
 fi
+[ ${#only[@]} -gt 0 ] || exit 0
 
 # This checkout's own test server, on a free port and the one after it (HTTPS), so a run never
 # reuses another worktree's server, which lacks this branch's new pages (2026-11-09). A
@@ -105,8 +108,15 @@ fi
 TEST_RUNNER_WB_REMOTE_PORT_BASE=$(bun "$root/scripts/sim/ports.mts" "$sim")
 export TEST_RUNNER_WB_REMOTE_PORT_BASE
 
-limit=${WB_UI_TIMEOUT:-1800}
-# `<names>`: runs those tests in one xcodebuild run under the native-tests lock.
+# `<class>`: the most seconds its run may take.
+limit_for() {
+    local tests
+    if [ -n "${WB_UI_TIMEOUT:-}" ]; then echo "$WB_UI_TIMEOUT"; return; fi
+    tests=$(/usr/bin/python3 -I "$root/scripts/ui/classes.py" count "$1") || return 1
+    echo $((tests * 60 > 1800 ? tests * 60 : 1800))
+}
+# `<names>`: runs those tests in one xcodebuild run of at most $limit seconds, under the
+# native-tests lock.
 run_tests() {
     local args=() name
     for name in "$@"; do args+=("-only-testing:BrowserUITests/$name"); done
@@ -115,6 +125,8 @@ run_tests() {
 }
 
 if [ "$fresh" = 0 ]; then
+    limit=0
+    for class in "${classes[@]}"; do limit=$((limit + $(limit_for "$class"))); done
     run_tests "${only[@]}"
     exit
 fi
@@ -134,9 +146,15 @@ for class in "${classes[@]}"; do
     xcrun simctl keychain "$sim" reset
     xcrun simctl privacy "$sim" reset all
     xcrun simctl install "$sim" "$app"
+    limit=$(limit_for "$class")
     started=$(date +%s)
-    if run_tests "${names[@]}"; then
+    status=0
+    run_tests "${names[@]}" || status=$?
+    if [ "$status" = 0 ]; then
         summary+=("ok      $class ($(($(date +%s) - started)) s)")
+    elif [ "$status" = 124 ]; then
+        summary+=("FAILED  $class (ended by its limit of $limit s: the tests after that never ran)")
+        failed=1
     else
         summary+=("FAILED  $class ($(($(date +%s) - started)) s)")
         failed=1

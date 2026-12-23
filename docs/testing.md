@@ -289,8 +289,8 @@ mise run sim -- release "$udid"
   ([`2026-11-15-ui-failed-pin-test-locks-later-classes.md`](bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md)).
   Every class runs after one failed; the exit status says whether any did.
   `--keep-install` runs them all in one xcodebuild run on the app as it is
-  installed, the old behaviour. `WB_UI_TIMEOUT` (seconds, default 1800)
-  bounds each class's run. It starts this checkout's test
+  installed, the old behaviour. A minute for each test of the class, at
+  least 1800 s, bounds a class's run, or `WB_UI_TIMEOUT` (seconds). It starts this checkout's test
   server for the run on a free port from 8300 (HTTPS on the next one) and
   passes it as `TEST_RUNNER_WB_SERVER`. It used to reuse whatever answered
   on 8200, often another worktree's server, which lacked the branch's new
@@ -545,9 +545,11 @@ on 2026-11-08.
 `mise run full-check` (`scripts/full-check.sh`) runs everything the
 repository can test without the Apple TV: `mise run lint`, every package
 test, the distribution build and its binary check (`lint:distribution`,
-[The distribution build](#the-distribution-build)), a Release build of the app and the UI tests for a pool simulator,
-every UI test class but `Monkey` and `RemotePresses`, each on a fresh
-install (`ui:only`, below), then the phone remote's full `e2e` and
+[The distribution build](#the-distribution-build)), a Release build of the app and the UI tests,
+every UI test class but `Monkey`, `RemotePresses` and `ReadmeScreenshots`,
+each on a fresh install (`ui:only`, below), half of them in each of two pool
+simulators at the same time (`WB_UI_SIMS=1` for one), then the phone
+remote's full `e2e` and
 `e2e-secure` on that build. The script reads the classes from
 `BrowserUITests/`, so a new class joins the check without an edit. Each step
 runs under its own lock, every step runs even after one failed, and it ends
@@ -585,8 +587,13 @@ From that day's logs, the ten classes take about 58 minutes of test time
 390 s, `ProfileTests` 192 s, `SidebarTests` 167 s, `TabHistoryTests` 164 s,
 `PlayerAndSignIn` 105 s, `StorageSurvivalTests` 86 s, `AllTabsTests` 22 s,
 `TrustedClickTests` 14 s), the seven added classes about 21 of them, plus
-a reinstall and an xcodebuild start for each class. `WB_UI_TIMEOUT=2700`
-bounds each class's run.
+a reinstall and an xcodebuild start for each class.
+
+On 2026-12-23 the classes took 3 h 40 min in one simulator, and the fixed
+bound of 2700 s a class ended `PlaybackHardening` with 28 of its 124 tests
+never run. So the bound now follows the number of tests, a run it ends says
+so in the summary, and the classes are split over two simulators by
+`scripts/ui/classes.py`.
 
 ### The fresh-clone check
 
