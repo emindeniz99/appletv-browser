@@ -72,7 +72,8 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         FocusLook.wait(app, "the alpha profile's first screen", timeout: 15) {
             ["start.first", Self.surface].contains($0)
         }
-        XCTAssertTrue(waitForLog(in: container, containing: "Switched to profile"), "no switch in the log")
+        XCTAssertTrue(
+            waitForLog(in: container, after: before, containing: "Switched to profile"), "no switch in the log")
         Thread.sleep(forTimeInterval: 4)
         let last = audioReport()
         XCTAssertEqual(
@@ -80,7 +81,7 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         let after = logText(in: container).dropFirst(before).split(separator: "\n")
         let played = after.filter { $0.contains("Page media playing") }
         XCTAssertTrue(played.isEmpty, "WebKit played the old profile's page after the card was chosen: \(played)")
-        expectReleased(in: container, "Old profile's tabs: ")
+        expectReleased(in: container, after: before, "Old profile's tabs: ")
         app.terminate()
     }
 
@@ -100,15 +101,17 @@ nonisolated final class ClosedPagesTests: XCTestCase {
             let phone = await connect(pairing)
         else { return }
 
+        let logBefore = logText(in: container).count
         let sent = Date().timeIntervalSince1970
         await phone.send(["t": "profile", "id": Self.alpha])
-        XCTAssertTrue(waitForLog(in: container, containing: "Switched to profile"), "no switch in the log")
+        XCTAssertTrue(
+            waitForLog(in: container, after: logBefore, containing: "Switched to profile"), "no switch in the log")
         try await Task.sleep(for: .seconds(4))
         let at = audioReport()?["at"] as? Double ?? 0
         XCTAssertLessThan(
             at, sent + Self.grace,
             "the old profile's private page made sound \(String(format: "%.2f", at - sent)) s after the switch")
-        expectReleased(in: container, "Old profile's tabs: ")
+        expectReleased(in: container, after: logBefore, "Old profile's tabs: ")
         phone.close()
         app.terminate()
     }
@@ -132,6 +135,7 @@ nonisolated final class ClosedPagesTests: XCTestCase {
             return
         }
 
+        let logBefore = logText(in: container).count
         let sent = Date().timeIntervalSince1970
         await phone.send(["t": "tab", "op": "close", "id": tab])
         try await Task.sleep(for: .seconds(4))
@@ -139,7 +143,7 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         XCTAssertLessThan(
             at, sent + Self.grace,
             "the closed tab's page made sound \(String(format: "%.2f", at - sent)) s after the close")
-        expectReleased(in: container, "Closed 1 tab: ")
+        expectReleased(in: container, after: logBefore, "Closed 1 tab: ")
         phone.close()
         app.terminate()
     }
@@ -190,7 +194,8 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         let switched = Date()
         let logBefore = logText(in: container).count
         await phone.send(["t": "profile", "id": "default"])
-        XCTAssertTrue(waitForLog(in: container, containing: "Switched to profile"), "no switch in the log")
+        XCTAssertTrue(
+            waitForLog(in: container, after: logBefore, containing: "Switched to profile"), "no switch in the log")
         // At once, while the old GPU process may still be ending: the default profile asks for the
         // same program. Its page must wait for the end (the new browser's engine gate), so the
         // program compiles in a new process with an empty cache. Made sooner, it would be warm and
@@ -338,8 +343,10 @@ nonisolated final class ClosedPagesTests: XCTestCase {
             titles.contains("Secret Song") || titles.contains("Secret Artist"),
             "Guest's Media Session title reached Now Playing: \(Set(titles))")
 
+        let logBefore = logText(in: container).count
         await phone.send(["t": "profile", "id": "default"])
-        XCTAssertTrue(waitForLog(in: container, containing: "Switched to profile"), "no switch in the log")
+        XCTAssertTrue(
+            waitForLog(in: container, after: logBefore, containing: "Switched to profile"), "no switch in the log")
         expectNowPlayingClear("after the switch")
         phone.close()
         app.terminate()
@@ -367,10 +374,12 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         XCTAssertTrue(
             titled, "Now Playing never showed the page's title: the check cannot tell a cleared title from none")
 
+        let logBefore = logText(in: container).count
         XCUIRemote.shared.press(.home)
         try await Task.sleep(for: .seconds(4))
         app.activate()
-        XCTAssertTrue(waitForLog(in: container, containing: "locked after"), "the profile did not lock")
+        XCTAssertTrue(
+            waitForLog(in: container, after: logBefore, containing: "locked after"), "the profile did not lock")
         expectNowPlayingClear("after the lock")
         XCTAssertEqual(
             tmpFiles(in: container).map(\.lastPathComponent), [], "the temporary folder holds files after the lock")
@@ -523,12 +532,13 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     /// The log line that starts with `prefix` says none of the closed pages' web views is still in
     /// memory ("… 0 of 2 web views still in memory …").
     @MainActor
-    func expectReleased(in container: URL, _ prefix: String, line: UInt = #line) {
-        guard waitForLog(in: container, containing: prefix) else {
+    func expectReleased(in container: URL, after mark: Int, _ prefix: String, line: UInt = #line) {
+        guard waitForLog(in: container, after: mark, containing: prefix) else {
             XCTFail("no \"\(prefix)\" line in the diagnostics log", line: line)
             return
         }
-        let found = logText(in: container).split(separator: "\n").last { $0.contains(prefix) } ?? ""
+        let found =
+            logText(in: container).dropFirst(mark).split(separator: "\n").last { $0.contains(prefix) } ?? ""
         XCTAssertTrue(
             found.contains(prefix + "0 of "), "a closed page's web view is still in memory: \(found)", line: line)
     }
@@ -713,11 +723,15 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         logFiles(in: container).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
     }
 
+    /// Whether `text` was logged after `mark`, the log's length (`logText(in:).count`) the caller read
+    /// before it did what should log it. The log outlives a launch and a test: on 2026-12-23 a wait
+    /// for "Switched to profile" found the test before's line, and the phone's next command went to
+    /// the profile still being left.
     @MainActor
-    private func waitForLog(in container: URL, containing text: String) -> Bool {
+    private func waitForLog(in container: URL, after mark: Int, containing text: String) -> Bool {
         let deadline = Date().addingTimeInterval(10)
         repeat {
-            if logText(in: container).contains(text) { return true }
+            if logText(in: container).dropFirst(mark).contains(text) { return true }
             Thread.sleep(forTimeInterval: 0.5)
         } while Date() < deadline
         print("WB-LOG-BEGIN\n\(logText(in: container))\nWB-LOG-END")
