@@ -193,9 +193,11 @@ nonisolated final class FocusTransitions: XCTestCase {
         ToolbarPath.chooseInSidebar(app, app.buttons["sidebar.bookmarks"])
         expectFocus(app, notOn: Self.surface, "Bookmarks")
         // A favourite carries the star badge, which reads "On Start Page" ahead of the title and host.
-        let tile = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Google, google.com'")).firstMatch
+        // The first tile: a new profile's first starter site (`SuggestedSites`).
+        let tile = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'YouTube, youtube.com'")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "Bookmarks has no tile with the title and its host under it")
-        XCTAssertTrue(tile.hasFocus, "focus did not open on the first tile")
+        // The tile can be there a moment before focus moves to it.
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: tile, timeout: 5), "focus did not open on the first tile")
         XCTAssertGreaterThanOrEqual(tile.frame.width, 132, "the tile is narrower than the shared 132 pt icon")
         XCTAssertLessThanOrEqual(tile.frame.width, 260 + 4, "the tile is wider than the shared 260 pt cell")
         // The first tile stands under its section's title, on the safe area's edge: centred in its

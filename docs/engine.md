@@ -8179,16 +8179,18 @@ shader cache, in memory and in `Library/Caches/com.apple.WebKit.GPU`, is
 shared by every profile: in the simulator a WebGL program Guest compiled
 took 28 ms in the next profile, against 1614 ms the first time, so a page
 could tell what the previous person's pages compiled. WebKit has no
-setting for the folder and no call that ends the GPU process; the process
-ends by itself once no web content process needs it, and a web content
-process can stay after its page in WebKit's process cache. So the step
-ends every web content process (`_terminateAllWebContentProcesses`, a
+setting for the folder. The process tries to end by itself only once,
+when WebKit tells it to prepare for suspension, and stays if a web content
+process's connection is still open then; on the TV it stayed after media
+([bug](bugs/2026-12-22-gpu-process-outlives-switch-after-media.md)). So the
+step ends every web content process (`_terminateAllWebContentProcesses`, a
 private `WKProcessPool` method checked as `WebKitProcessPoolProcesses`) in
 the pool of every web view made since the last leave: each configuration
 the app makes has a pool of its own, and WebKit's `_sharedProcessPool` is
-yet another, which knew no GPU process and ended nothing
-and goes on; in the background the app waits up to 5 s for the GPU
-process to end (`_gpuProcessIdentifier`), then removes the folder. The
+yet another, which knew no GPU process and ended nothing. Then it ends the
+GPU process with WebKit's C SPI `WKContextTerminateGPUProcess` and goes on;
+in the background the app waits up to 5 s for the process to be gone
+(`_gpuProcessIdentifier`), then removes the folder. The
 next profile shows at once, but makes no web view before that: the new
 browser's engine gate waits for it beside the cookie restore, and so do
 the extensions' background pages and the PDF reader. Every web view is

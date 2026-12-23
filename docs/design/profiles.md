@@ -583,8 +583,8 @@ What a switch does, in order:
    the picker and for seconds after a switch from the phone
    ([bug](../bugs/2026-12-01-profile-switch-old-audio.md)).
 5. Userscript and extension background pages of the old profile stop.
-   Then WebKit's web content processes are told to end, so its GPU
-   process ends with them and its shader cache can be removed
+   Then WebKit's web content processes are told to end, and its GPU
+   process after them, so its shader cache can be removed
    (`WebKitProcesses`, the leave's last step): every profile shares that
    cache, and a page could time what the previous person's pages compiled.
    The switch goes on at once; the new profile's first web view waits for

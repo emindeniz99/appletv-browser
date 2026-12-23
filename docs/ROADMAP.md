@@ -98,7 +98,8 @@ These are choices or platform limits, not planned work:
 - WebKit's shader cache is one for the app: within a profile, a normal
   tab's page can time what the profile's private tabs compiled while
   WebKit's GPU process lives, and a WebKit without the process control
-  the leave uses keeps the cache until its GPU process ends. Across
+  the leave uses (`WKContextTerminateGPUProcess` among it) keeps the cache
+  until its GPU process ends. Across
   profiles a switch ends the process and removes the cache
   ([bug](bugs/2026-12-01-profile-switch-old-audio.md), "What is left").
 
