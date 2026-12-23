@@ -79,14 +79,7 @@ extension ProfileTests {
             "the PIN typed on Add Profile was not stored")
 
         // Tidy up: the profile goes to Recently Deleted, which a fresh install clears.
-        XCTAssertTrue(
-            pressDown(
-                app, until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"), presses: 30),
-            "Edit Profile has no Delete")
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
-        focusInDialog(app, "profiles.delete.confirm.destructive")
-        XCUIRemote.shared.press(.select)
+        deleteOpenedProfile(app, name)
         app.terminate()
     }
 }
