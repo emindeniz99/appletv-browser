@@ -361,6 +361,10 @@ Record the tvOS build (Settings > General > About) with every result.
 24b. **Dark Pages while scrolling.** Test page 11 (`/heavy`) and a long
     Wikipedia article, Dark Pages Off, then On: scroll with the arrows and
     compare the page's own "Longest frame" line and how smooth it looks.
+    On `/heavy` the line also says when that frame ended and "Dark Pages
+    changes", which must read 0. On 2026-12-23 the frame was about a second
+    longer with On; the two should now be close
+    ([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md)).
 24c. **Dark Pages' memory.** Open `/dark-mix?images=40` and a large news
     site with Dark Pages Off, then On, a few minutes each: no "Web content
     process ended" line in the log with it On that Off did not have.

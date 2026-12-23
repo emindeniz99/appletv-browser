@@ -2935,7 +2935,10 @@ in [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-p
   A second one, at the author level and with no specificity, gives the
   root a white background, black text and blue links where the page sets
   none: the filter leaves system colours alone, so the canvas's own white
-  stayed white under light text (BBC News did).
+  stayed white under light text (BBC News did). It sits in a cascade layer
+  of its own, the first one, so a page that keeps its colours in a layer
+  (`@layer base`) wins over it too. Its white is `#fffffe`, one step off
+  white, so the test below can tell it from a page's own.
 - **Which page.** Both apply only while the root carries
   `data-wb-dark="on"`. A script in the browser's isolated world sets it
   from document start on a page Dark Pages darkens (`PageAddOns`), so the
@@ -2952,6 +2955,18 @@ in [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-p
   until 2026-12-08 (docs/bugs/2026-12-07-dark-pages-misreads-modern-colours.md).
   A wrapper that a script adds after the document is parsed is not seen:
   such a dark page is darkened, as before.
+  The test reads the page as it is marked and writes the attribute only
+  when the answer changes. The filter is inherited, so WebKit styles every
+  element again each time it goes on or off; until 2026-12-23 the test took
+  the attribute off to read and put it back, at `DOMContentLoaded` and
+  again when the load finished
+  (docs/bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md). A light
+  page's attribute is now never touched after document start, and a dark
+  page's once. A dark page that nothing had styled when it was parsed is
+  styled with the filter and once more without; one that says it is dark
+  (`color-scheme`, or the word `dark` in an attribute of the root or the
+  body) is first read without the filter, so it is styled once. What it
+  says never decides.
   `BrowserTab.applyDarkPages` sets or removes it on the page on screen,
   with no reload. The page can see the attribute, and so learn that Dark
   Pages is on, but not the rule; and since every web view parses

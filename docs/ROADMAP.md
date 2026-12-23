@@ -144,9 +144,10 @@ Left from it:
   whether Add Profile and Play Stream Address respect it, and which of
   Translating pages, the start page items, C54, C56, C57 and Arabic and
   Hebrew come next.
-- **Dark Pages** adds a second to a heavy page's longest frame on the TV
-  ([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md), which
-  names the measurement and the first fix to try).
+- **Dark Pages** no longer styles a light page more than once
+  ([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md)). It
+  added a second to a heavy page's longest frame on the TV; device checklist
+  24b says whether that second is gone.
 - **Xcode 27.3** (released 2026-12-14) and **AdGuard Extra 1.1.44** (seven
   days old on 2026-12-29) wait for a look.
 
