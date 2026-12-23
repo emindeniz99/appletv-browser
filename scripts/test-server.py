@@ -9569,6 +9569,10 @@ def now_playing_line(line, bundle, now):
     elif "setting nowPlayingItem to <(null)>" in line:
         state.update(item=False, title="", artist="")
         change = "cleared"
+    elif "Removing nowPlayingClient" in line:
+        # The process ended or left without clearing its item; mediaremoted drops all of it.
+        state.update(can=False, item=False, title="", artist="")
+        change = "removed"
     elif "setting nowPlayingItem to <<MRContentItem" in line:
         state.update(item=True, title="", artist="")
         NOW_PLAYING["current"] = key

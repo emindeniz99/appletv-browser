@@ -98,6 +98,12 @@ plays audio before the switch, and `testGPUProcessThatStaysIsEndedAtASwitch`
 stops the GPU process first, so only the leave can end it. The second failed
 before the fix.
 
+Ending the process does not leave its media in Now Playing: `mediaremoted`
+removed the client within 5 ms of the process's end, also for the stopped
+process, which could clear nothing itself (its log, simulator, 2026-12-23).
+The test server's reader did not know that line, so two later tests failed
+on the ended process until it did.
+
 ## To check on the TV
 
 Not yet run there. About three minutes, silent, in Guest and a throwaway test

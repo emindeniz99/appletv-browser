@@ -238,10 +238,13 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     /// WebKit's GPU process ends by itself after the web content processes only when it has seen
     /// them go before WebKit tells it to prepare for suspension; one late connection, and it stays.
     /// The simulator is always in time, so this test stops the process (SIGSTOP) before the switch:
-    /// it cannot end by itself, and the leave must end it.
+    /// it cannot end by itself, and the leave must end it. It cannot clear its Now Playing either,
+    /// which must go with it.
     @MainActor
     func testGPUProcessThatStaysIsEndedAtASwitch() async throws {
         try await expectColdCompileAfterMedia(stopGPUProcess: true)
+        try skipWithoutNowPlaying()
+        expectNowPlayingClear("after its GPU process was ended")
     }
 
     @MainActor

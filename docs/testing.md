@@ -1956,7 +1956,8 @@ MediaRemote answers a process without its entitlement nothing (tried
 `mediaremoted`'s Now Playing log of that simulator and keeps, per player
 of the app, whether it may be the now playing app, whether it has an item,
 and the item's title and artist, with every change, in `/test-state`'s
-`now-playing`. `ClosedPagesTests` reads it after a profile switch and a
+`now-playing`. A player whose process ends goes with it: `mediaremoted`
+removes the client without clearing its item. `ClosedPagesTests` reads it after a profile switch and a
 lock; a test run against a server without it skips those checks and says
 why.
 
