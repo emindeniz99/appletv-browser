@@ -47,6 +47,28 @@ import Testing
                 " engine [profile 2] Web content process ended on (another profile) (jetsam); reloading"))
     }
 
+    /// SponsorBlock's database is public, so a skip's times name the video. A phone of another
+    /// profile learned from the log what was watched, though no line held an address.
+    @Test("A line that tells the site without an address is hidden as a whole from another profile's phone")
+    func linesThatTellTheSiteAreHidden() {
+        let skip = "SponsorBlock: skipped sponsor from 61 s to 95 s"
+        let app = "Opening the youtube app"
+        let lines = [line(.video, skip, profile: 2), line(.navigation, app, profile: 2)]
+        #expect(lines.allSatisfy { $0.contains(" [profile 2] ") })
+
+        #expect(read(lines, place: 2, anyPIN: true).map(\.message) == [skip, app])
+        for entries in [read(lines, place: 1), read(lines, place: 0, guest: true)] {
+            #expect(entries.map(\.message) == ["(another profile)", "(another profile)"])
+            #expect(!entries.map(\.line).joined().contains("61"))
+            // The line stays under its own filter.
+            #expect(entries[0].kind == .video)
+        }
+        // From before the tag: whose it is cannot be known.
+        let old = [line(.video, skip)]
+        #expect(read(old, place: 1)[0].message == skip)
+        #expect(read(old, place: 1, anyPIN: true)[0].message == "(address hidden)")
+    }
+
     @Test("Lines from before the tags show only while no profile has a PIN")
     func untaggedLinesFollowThePINs() {
         let old = "2026-11-01T10:00:00Z navigation Load failed on http://10.0.0.2:8000/admin: NSURLErrorDomain -1001\n"
