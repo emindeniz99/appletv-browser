@@ -90329,6 +90329,84 @@
         }
       }
     },
+    "profiles.deletedOpen" : {
+      "comment" : "Toast after the open profile was deleted: another profile opened by itself. The arguments are the two profiles' names",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wurde gelöscht. Jetzt ist %2$@ geöffnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ was deleted. %2$@ is open now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El perfil %1$@ se ha eliminado. Ahora está abierto %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le profil %1$@ a été supprimé. %2$@ est maintenant ouvert."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il profilo %1$@ è stato eliminato. Ora è aperto %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を削除しました。現在は%2$@が開いています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 프로필이 삭제되었습니다. 지금은 %2$@ 프로필이 열려 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is verwijderd. %2$@ is nu geopend."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O perfil %1$@ foi apagado. Agora, %2$@ está aberto."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Профиль «%1$@» удален. Сейчас открыт «%2$@»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ silindi. Şimdi %2$@ açık."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”已删除。现在打开的是“%2$@”。"
+          }
+        }
+      }
+    },
     "profiles.edit" : {
       "comment" : "Title of the screen that changes a profile; also the picker card's long-press action",
       "extractionState" : "manual",

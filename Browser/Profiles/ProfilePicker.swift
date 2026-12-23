@@ -416,12 +416,28 @@ enum ProfileActions {
             isListed: profiles.list.profile(id) != nil, isRecentlyDeleted: profiles.recentlyDeleted.entry(id) != nil)
     }
 
-    /// Starts leaving profile `id`; nil when it is not open, or another switch runs.
+    /// Starts leaving profile `id`, which is being deleted; nil when it is not open, or another switch
+    /// runs. The next profile says whose pages these are now, since nobody chose it; behind the
+    /// locked picker the picker says it.
     private static func leave(_ id: String) -> Task<Void, Never>? {
         guard id == ProfileContext.current.id, let window else { return nil }
         let next = ProfileOpening.afterDeleting(id, in: Profiles.shared.list)
         // Only the default profile alone has no other to open, and it is never deleted.
         guard next.id != id else { return nil }
-        return ProfileSwitch.start(next.id, in: window, locked: next.locked)
+        let names = [id, next.id].compactMap { Profiles.shared.list.profile($0)?.name }
+        guard let leaving = ProfileSwitch.start(next.id, in: window, locked: next.locked) else { return nil }
+        return Task {
+            await leaving.value
+            guard !next.locked, names.count == 2, ProfileContext.current.id == next.id,
+                let browser = window.rootViewController as? BrowserViewController
+            else { return }
+            browser.toast.show(
+                String(
+                    localized: "profiles.deletedOpen",
+                    defaultValue: "\(names[0]) was deleted. \(names[1]) is open now.",
+                    comment:
+                        "Toast after the open profile was deleted: another profile opened by itself. The arguments are the two profiles' names"
+                ), for: MotionToken.hintVisible.value)
+        }
     }
 }

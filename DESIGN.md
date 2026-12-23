@@ -1779,6 +1779,10 @@ gets.
   profiles, so live and kept profiles together never pass that. Recently
   Deleted also offers Delete Now, which asks first: a person who deletes
   a profile to remove its data should not have to wait 30 days.
+- **Deleting the open profile opens the default one, and a toast says
+  so** ("Kids was deleted. Me is open now.", 6 s): nobody chose it, and
+  its tabs are another person's. Behind the locked picker there is none;
+  the picker shows who is asked for.
 - The picker ("Who's browsing?") is a centred row of circles with names
   in Callout under them, on `neutral`; a locked profile has a lock badge.
 - The PIN pad's keys sit on one grid, bottom row included. They are the
