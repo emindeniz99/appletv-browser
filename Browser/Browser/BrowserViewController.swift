@@ -6054,7 +6054,8 @@ final class BrowserViewController: UIViewController {
             if result.hidden > 0 {
                 toast.show(
                     String(
-                        localized: "Cleared \(result.hidden) overlays. This Site > Hide an Element hides one for good.")
+                        localized:
+                            "Cleared \(result.hidden) overlays. Website Settings > Hide an Element hides one for good.")
                 )
             } else if result.unlocked {
                 toast.show(String(localized: "No overlays found. Scrolling unlocked."))

@@ -20531,7 +20531,7 @@
         }
       }
     },
-    "Cleared %lld overlays. This Site > Hide an Element hides one for good." : {
+    "Cleared %lld overlays. Website Settings > Hide an Element hides one for good." : {
       "localizations" : {
         "de" : {
           "variations" : {
@@ -20539,13 +20539,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Overlay entfernt. „Diese Website“ > „Element ausblenden“ blendet eines dauerhaft aus."
+                  "value" : "%lld Overlay entfernt. „Website-Einstellungen“ > „Element ausblenden“ blendet eines dauerhaft aus."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Overlays entfernt. „Diese Website“ > „Element ausblenden“ blendet eines dauerhaft aus."
+                  "value" : "%lld Overlays entfernt. „Website-Einstellungen“ > „Element ausblenden“ blendet eines dauerhaft aus."
                 }
               }
             }
@@ -20557,13 +20557,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Cleared %lld overlay. This Site > Hide an Element hides one for good."
+                  "value" : "Cleared %lld overlay. Website Settings > Hide an Element hides one for good."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Cleared %lld overlays. This Site > Hide an Element hides one for good."
+                  "value" : "Cleared %lld overlays. Website Settings > Hide an Element hides one for good."
                 }
               }
             }
@@ -20575,19 +20575,19 @@
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Se han quitado %lld superposiciones. Este sitio > Ocultar un elemento oculta una para siempre."
+                  "value" : "Se han quitado %lld superposiciones. Ajustes del sitio web > Ocultar un elemento oculta una para siempre."
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Se ha quitado %lld superposición. Este sitio > Ocultar un elemento oculta una para siempre."
+                  "value" : "Se ha quitado %lld superposición. Ajustes del sitio web > Ocultar un elemento oculta una para siempre."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Se han quitado %lld superposiciones. Este sitio > Ocultar un elemento oculta una para siempre."
+                  "value" : "Se han quitado %lld superposiciones. Ajustes del sitio web > Ocultar un elemento oculta una para siempre."
                 }
               }
             }
@@ -20599,19 +20599,19 @@
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld surcouches retirées. Ce site > Masquer un élément en masque une pour de bon."
+                  "value" : "%lld surcouches retirées. Réglages du site web > Masquer un élément en masque une pour de bon."
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld surcouche retirée. Ce site > Masquer un élément en masque une pour de bon."
+                  "value" : "%lld surcouche retirée. Réglages du site web > Masquer un élément en masque une pour de bon."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld surcouches retirées. Ce site > Masquer un élément en masque une pour de bon."
+                  "value" : "%lld surcouches retirées. Réglages du site web > Masquer un élément en masque une pour de bon."
                 }
               }
             }
@@ -20623,19 +20623,19 @@
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld sovrapposizioni rimosse. Questo sito > Nascondi un elemento ne nasconde una per sempre."
+                  "value" : "%lld sovrapposizioni rimosse. Impostazioni sito web > Nascondi un elemento ne nasconde una per sempre."
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld sovrapposizione rimossa. Questo sito > Nascondi un elemento ne nasconde una per sempre."
+                  "value" : "%lld sovrapposizione rimossa. Impostazioni sito web > Nascondi un elemento ne nasconde una per sempre."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld sovrapposizioni rimosse. Questo sito > Nascondi un elemento ne nasconde una per sempre."
+                  "value" : "%lld sovrapposizioni rimosse. Impostazioni sito web > Nascondi un elemento ne nasconde una per sempre."
                 }
               }
             }
@@ -20647,7 +20647,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld個のオーバーレイを消去しました。“このサイト”＞“要素を非表示”で、要素を常に非表示にできます。"
+                  "value" : "%lld個のオーバーレイを消去しました。“ウェブサイトの設定”＞“要素を非表示”で、要素を常に非表示にできます。"
                 }
               }
             }
@@ -20659,7 +20659,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "오버레이 %lld개를 지웠습니다. 계속 가리려면 이 사이트 > 요소 가리기를 사용하십시오."
+                  "value" : "오버레이 %lld개를 지웠습니다. 계속 가리려면 웹사이트 설정 > 요소 가리기를 사용하십시오."
                 }
               }
             }
@@ -20671,13 +20671,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld overlay verwijderd. 'Deze website' > 'Verberg een element' verbergt er een voorgoed."
+                  "value" : "%lld overlay verwijderd. 'Website-instellingen' > 'Verberg een element' verbergt er een voorgoed."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld overlays verwijderd. 'Deze website' > 'Verberg een element' verbergt er een voorgoed."
+                  "value" : "%lld overlays verwijderd. 'Website-instellingen' > 'Verberg een element' verbergt er een voorgoed."
                 }
               }
             }
@@ -20689,19 +20689,19 @@
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld sobreposições removidas. Este Site > Ocultar um Elemento oculta uma de vez."
+                  "value" : "%lld sobreposições removidas. Ajustes do Site > Ocultar um Elemento oculta uma de vez."
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld sobreposição removida. Este Site > Ocultar um Elemento oculta uma de vez."
+                  "value" : "%lld sobreposição removida. Ajustes do Site > Ocultar um Elemento oculta uma de vez."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld sobreposições removidas. Este Site > Ocultar um Elemento oculta uma de vez."
+                  "value" : "%lld sobreposições removidas. Ajustes do Site > Ocultar um Elemento oculta uma de vez."
                 }
               }
             }
@@ -20713,25 +20713,25 @@
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Убрано %lld наложения. Чтобы скрыть элемент навсегда: Этот сайт > Скрыть элемент."
+                  "value" : "Убрано %lld наложения. Чтобы скрыть элемент навсегда: Настройки сайта > Скрыть элемент."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Убрано %lld наложений. Чтобы скрыть элемент навсегда: Этот сайт > Скрыть элемент."
+                  "value" : "Убрано %lld наложений. Чтобы скрыть элемент навсегда: Настройки сайта > Скрыть элемент."
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Убрано %lld наложение. Чтобы скрыть элемент навсегда: Этот сайт > Скрыть элемент."
+                  "value" : "Убрано %lld наложение. Чтобы скрыть элемент навсегда: Настройки сайта > Скрыть элемент."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Убрано %lld наложения. Чтобы скрыть элемент навсегда: Этот сайт > Скрыть элемент."
+                  "value" : "Убрано %lld наложения. Чтобы скрыть элемент навсегда: Настройки сайта > Скрыть элемент."
                 }
               }
             }
@@ -20743,13 +20743,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld katman temizlendi. Bu Site > Bir Öğeyi Gizle birini kalıcı olarak gizler."
+                  "value" : "%lld katman temizlendi. Web Sitesi Ayarları > Bir Öğeyi Gizle birini kalıcı olarak gizler."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld katman temizlendi. Bu Site > Bir Öğeyi Gizle birini kalıcı olarak gizler."
+                  "value" : "%lld katman temizlendi. Web Sitesi Ayarları > Bir Öğeyi Gizle birini kalıcı olarak gizler."
                 }
               }
             }
@@ -20761,7 +20761,7 @@
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "已清除%lld个覆盖层。“此网站”>“隐藏元素”可将其永久隐藏。"
+                  "value" : "已清除%lld个覆盖层。“网站设置”>“隐藏元素”可将其永久隐藏。"
                 }
               }
             }
@@ -29167,72 +29167,72 @@
         }
       }
     },
-    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules, scripting, most of tabs, notifications as a message on screen and menus in This Site; an extension's popup and options page open here, as there is no toolbar." : {
+    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules, scripting, most of tabs, notifications as a message on screen and menus in Website Settings; an extension's popup and options page open here." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für Erweiterungen, die vor allem aus Content-Skripten bestehen. Der Browser bietet Speicher, Nachrichten und Ports, Übersetzungen, Netzwerkregeln, Skripting, fast alles zu Tabs, Mitteilungen als Meldung auf dem Bildschirm und Menüs in „Diese Website“; Pop-up und Optionsseite einer Erweiterung öffnen sich hier, da es keine Symbolleiste gibt."
+            "value" : "Für Erweiterungen, die vor allem aus Content-Skripten bestehen. Der Browser bietet Speicher, Nachrichten und Ports, Übersetzungen, Netzwerkregeln, Skripting, fast alles zu Tabs, Mitteilungen als Meldung auf dem Bildschirm und Menüs in „Website-Einstellungen“; Pop-up und Optionsseite einer Erweiterung öffnen sich hier."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para extensiones que son sobre todo scripts de contenido. El navegador ofrece almacenamiento, mensajes y puertos, traducciones, reglas de red, inyección de scripts, casi todo lo relativo a pestañas, notificaciones como un mensaje en pantalla y menús en “Este sitio”; la ventana emergente y la página de opciones de una extensión se abren aquí, ya que no hay barra de herramientas."
+            "value" : "Para extensiones que son sobre todo scripts de contenido. El navegador ofrece almacenamiento, mensajes y puertos, traducciones, reglas de red, inyección de scripts, casi todo lo relativo a pestañas, notificaciones como un mensaje en pantalla y menús en “Ajustes del sitio web”; la ventana emergente y la página de opciones de una extensión se abren aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour les extensions composées surtout de scripts de contenu. Le navigateur fournit le stockage, les messages et les ports, les traductions, les règles réseau, l’injection de scripts, l’essentiel des onglets, les notifications sous forme de message à l’écran et des menus dans « Ce site » ; la fenêtre pop-up et la page d’options d’une extension s’ouvrent ici, faute de barre d’outils."
+            "value" : "Pour les extensions composées surtout de scripts de contenu. Le navigateur fournit le stockage, les messages et les ports, les traductions, les règles réseau, l’injection de scripts, l’essentiel des onglets, les notifications sous forme de message à l’écran et des menus dans « Réglages du site web » ; la fenêtre pop-up et la page d’options d’une extension s’ouvrent ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Per le estensioni composte soprattutto da script di contenuto. Il browser fornisce archiviazione, messaggi e porte, traduzioni, regole di rete, scripting, gran parte delle funzioni dei pannelli, le notifiche come messaggio sullo schermo e i menu in “Questo sito”; il popup e la pagina delle opzioni di un’estensione si aprono qui, dato che non c’è una barra strumenti."
+            "value" : "Per le estensioni composte soprattutto da script di contenuto. Il browser fornisce archiviazione, messaggi e porte, traduzioni, regole di rete, scripting, gran parte delle funzioni dei pannelli, le notifiche come messaggio sullo schermo e i menu in “Impostazioni sito web”; il popup e la pagina delle opzioni di un’estensione si aprono qui."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主にコンテンツスクリプトで構成される機能拡張向けです。ブラウザは、ストレージ、メッセージとポート、翻訳、ネットワークルール、スクリプティング、タブ機能の大部分、画面上のメッセージとして表示する通知、“このサイト”内のメニューを提供します。ツールバーがないため、機能拡張のポップアップとオプションページはここで開きます。"
+            "value" : "主にコンテンツスクリプトで構成される機能拡張向けです。ブラウザは、ストレージ、メッセージとポート、翻訳、ネットワークルール、スクリプティング、タブ機能の大部分、画面上のメッセージとして表示する通知、“ウェブサイトの設定”内のメニューを提供します。機能拡張のポップアップとオプションページはここで開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "대부분 콘텐츠 스크립트로 이루어진 확장 프로그램용입니다. 브라우저는 저장 공간, 메시지 및 포트, 번역, 네트워크 규칙, 스크립팅, 대부분의 탭 기능, 화면 메시지 형태의 알림 및 ‘이 사이트’의 메뉴를 제공합니다. 도구 막대가 없으므로 확장 프로그램의 팝업과 옵션 페이지는 여기에서 열립니다."
+            "value" : "대부분 콘텐츠 스크립트로 이루어진 확장 프로그램용입니다. 브라우저는 저장 공간, 메시지 및 포트, 번역, 네트워크 규칙, 스크립팅, 대부분의 탭 기능, 화면 메시지 형태의 알림 및 ‘웹사이트 설정’의 메뉴를 제공합니다. 확장 프로그램의 팝업과 옵션 페이지는 여기에서 열립니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voor extensies die vooral uit contentscripts bestaan. De browser biedt opslag, berichten en poorten, vertalingen, netwerkregels, scripting, de meeste tabbladfuncties, meldingen als bericht op het scherm en menu's in 'Deze website'; de pop-up en de optiepagina van een extensie openen hier, omdat er geen knoppenbalk is."
+            "value" : "Voor extensies die vooral uit contentscripts bestaan. De browser biedt opslag, berichten en poorten, vertalingen, netwerkregels, scripting, de meeste tabbladfuncties, meldingen als bericht op het scherm en menu's in 'Website-instellingen'; de pop-up en de optiepagina van een extensie openen hier."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para extensões que são, em grande parte, scripts de conteúdo. O navegador oferece armazenamento, mensagens e portas, traduções, regras de rede, injeção de scripts, a maior parte da API de abas, notificações como mensagem na tela e menus em Este Site; o pop-up e a página de opções de uma extensão abrem aqui, já que não há barra de ferramentas."
+            "value" : "Para extensões que são, em grande parte, scripts de conteúdo. O navegador oferece armazenamento, mensagens e portas, traduções, regras de rede, injeção de scripts, a maior parte da API de abas, notificações como mensagem na tela e menus em “Ajustes do Site”; o pop-up e a página de opções de uma extensão abrem aqui."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Для расширений, состоящих в основном из скриптов контента. Браузер предоставляет хранилище, сообщения и порты, переводы, сетевые правила, внедрение скриптов, большую часть API вкладок, уведомления в виде сообщения на экране и меню в разделе «Этот сайт»; всплывающее окно расширения и его страница настроек открываются здесь, так как панели инструментов нет."
+            "value" : "Для расширений, состоящих в основном из скриптов контента. Браузер предоставляет хранилище, сообщения и порты, переводы, сетевые правила, внедрение скриптов, большую часть API вкладок, уведомления в виде сообщения на экране и меню в разделе «Настройки сайта»; всплывающее окно расширения и его страница настроек открываются здесь."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma ve bağlantı noktaları, çeviriler, ağ kuralları, betik ekleme, sekmelerin çoğunu, ekranda bir mesaj olarak bildirimleri ve Bu Site'de menüleri sağlar; araç çubuğu olmadığından eklentinin açılır penceresi ve seçenekler sayfası burada açılır."
+            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma ve bağlantı noktaları, çeviriler, ağ kuralları, betik ekleme, sekmelerin çoğunu, ekranda bir mesaj olarak bildirimleri ve Web Sitesi Ayarları’nda menüleri sağlar; eklentinin açılır penceresi ve seçenekler sayfası burada açılır."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "适用于主要由内容脚本组成的扩展。浏览器提供存储、消息和端口、翻译、网络规则、脚本注入、大部分标签页功能、以屏幕消息形式呈现的通知，以及“此网站”中的菜单；由于没有工具栏，扩展的弹出式窗口和选项页面会在这里打开。"
+            "value" : "适用于主要由内容脚本组成的扩展。浏览器提供存储、消息和端口、翻译、网络规则、脚本注入、大部分标签页功能、以屏幕消息形式呈现的通知，以及“网站设置”中的菜单；扩展的弹出式窗口和选项页面会在这里打开。"
           }
         }
       }
@@ -75455,76 +75455,6 @@
         }
       }
     },
-    "This Site can choose differently for one site." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Diese Website“ kann für eine einzelne Website anders wählen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En “Este sitio” puedes elegir algo distinto para un sitio concreto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« Ce site » permet de faire un autre choix pour un site donné."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Questo sito” può fare una scelta diversa per un singolo sito."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“このサイト”で、サイトごとに別の設定を選択できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "‘이 사이트’에서 사이트별로 다르게 선택할 수 있습니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In 'Deze website' kun je voor één website iets anders kiezen."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Este Site” permite fazer outra escolha para um só site."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В разделе «Этот сайт» можно выбрать иначе для одного сайта."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu Site, tek bir site için farklı seçim yapabilir."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可在“此网站”中为单个网站做出不同选择。"
-          }
-        }
-      }
-    },
     "This Website Isn't Allowed" : {
       "localizations" : {
         "de" : {
@@ -83631,6 +83561,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网站设置"
+          }
+        }
+      }
+    },
+    "Website Settings, in the page menu, can choose differently for one site." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Website-Einstellungen“ im Seitenmenü kannst du für eine einzelne Website etwas anderes wählen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En “Ajustes del sitio web”, en el menú de la página, puedes elegir algo distinto para un sitio concreto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Réglages du site web », dans le menu de la page, permet de faire un autre choix pour un site donné."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Impostazioni sito web”, nel menu della pagina, permette una scelta diversa per un singolo sito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページメニューの“ウェブサイトの設定”で、サイトごとに別の設定を選択できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이지 메뉴의 ‘웹사이트 설정’에서 사이트별로 다르게 선택할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In 'Website-instellingen', in het paginamenu, kun je voor één website iets anders kiezen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Ajustes do Site”, no menu da página, permite fazer outra escolha para um só site."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В разделе «Настройки сайта» в меню страницы можно выбрать иначе для одного сайта."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa menüsündeki Web Sitesi Ayarları’nda tek bir site için farklı seçim yapabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可在页面菜单的“网站设置”中为单个网站做出不同选择。"
           }
         }
       }

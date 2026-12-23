@@ -609,7 +609,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.hideStickyBars")
         } footer: {
             FormNote {
-                Text("This Site can choose differently for one site.")
+                Text("Website Settings, in the page menu, can choose differently for one site.")
             }
         }
         Section {
