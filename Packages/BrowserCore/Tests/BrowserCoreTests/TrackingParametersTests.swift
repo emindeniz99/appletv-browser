@@ -34,10 +34,13 @@ import Testing
 
     @Test("A YouTube link keeps its video and time and loses the share tracker")
     func youtube() throws {
-        let cleaned = try clean("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42&si=AbCdEf&feature=share")
+        let cleaned = try clean(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42&si=AbCdEf&is=AbCdEf&feature=share&list=PL1")
         #expect(cleaned.contains("v=dQw4w9WgXcQ"))
         #expect(cleaned.contains("t=42"))
+        #expect(cleaned.contains("list=PL1"))
         #expect(!cleaned.contains("feature="))
+        #expect(!cleaned.contains("&si=") && !cleaned.contains("&is="))
     }
 
     @Test("Google's /url redirect opens the page it points to, itself cleaned")

@@ -536,6 +536,14 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
     blank window opens nothing. In both, a form's POST arrives as a GET
     with no body. Before 2026-12-17 every window was such a tab, and
     `window.open` returned null.
+  - Until a page of its own commits, a window is named `about:blank`, Not
+    Secure: its first document has the opener's origin, and the opener can
+    write into it. Only the commit gives the tab the address
+    (`ShownAddress`, `TabAddress`), whoever started the load. A window sent
+    from a site to `about:blank` or a `blob:` page loses the site's name.
+    From 2026-12-17 to 2026-12-22, in v0.7.0 and v0.8.0, the tab was named
+    for the address asked for ([bug](bugs/2026-12-22-window-names-uncommitted-address.md);
+    `WindowNameTests`).
   - The phone remote lists a window's tab as any other tab.
 
   `javaScriptCanOpenWindowsAutomatically` is
@@ -1785,7 +1793,7 @@ Design stage 6a (DESIGN.md, The toolbar and When the toolbar shows). One
 glass capsule, 1244 × 90 points, centred, its top on the safe area at 60:
 Sidebar, Back, Forward; the address field (720 points, a darker well) with
 the page menu at its leading end, the address (the lock or the warning,
-"Private", the host), the page's offer (Play Video or Send Enter, asked of
+"Private", the host), the page's offer (Play Video, Send Enter or Undo Skip, asked of
 the page each time the toolbar comes up, as the menu's context slot was) and
 Reload, or Stop while loading; Share, New Tab, All Tabs. Icons only; the
 focused control's name shows under the toolbar on a small capsule of the
@@ -1812,9 +1820,17 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   answered sat under that host's name and lock
   (docs/bugs/2026-12-07-toolbar-names-pending-load.md;
   `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`).
+- **A page with no site** shows `about:blank`, `blob:` or `data:` in the
+  address's place and is never secure (`TabAddress.unnamed`). A page's
+  window is such a page until its own first page commits, even for a typed
+  address or Reload (New windows, above). It has no page menu, Share or This
+  Site, and nothing keeps it: `BrowserTab.url` is nil, and that is what
+  those read. `BrowserTab.address` is set only from what WebKit has on
+  screen or for the browser's own load.
 - **The page's offer** is `MenuContext.pick` in BrowserCore, from what
   `ActiveField.offer` finds: Send Enter for a text field with the page's
-  focus; Play Video for a video; Send Enter for a field the user filled
+  focus; Undo Skip for 30 s after Skip Sponsored Segments skipped a part in
+  the page's player; Play Video for a video; Send Enter for a field the user filled
   through the prompt that has lost the focus, unless a video plays. The
   click script remembers the field with the page's address
   (`ActiveField.remember`), and the record counts only while the field is in
@@ -2504,7 +2520,9 @@ Dark's row).
 
 - **What the page offers** (2026-11-15). Above Zoom, under a divider,
   the menu lists what the page offers right now (`PageOffer`), in this
-  order, each once, and only while it applies: the site's own Skip Intro,
+  order, each once, and only while it applies: Undo Skip for 30 s after
+  Skip Sponsored Segments skipped a part in the page's player
+  ([Video](#video)), the site's own Skip Intro,
   Skip Recap, Skip Ad and Next Episode (C23), a stopped redirect's Open
   and Allow Redirects on This Site
   ([Automatic redirects](#automatic-redirects)), and Allow This Website
@@ -3308,8 +3326,13 @@ the builder and the app (`SafariListConverter` in BrowserBlocking), so a
 group converted on the TV equals the bundled one for the same text. What
 WebKit's rules cannot express (scriptlets, extended CSS, cosmetic CSS with
 styles) comes out as advanced rules, which the app applies itself
-([Advanced rules](#advanced-rules)); what neither can (HTML filtering, raw
-JavaScript), about 3,600 source rules, is dropped.
+([Advanced rules](#advanced-rules)), the `$removeparam` rules for pages
+among them ([The lists' `$removeparam` rules](#the-lists-removeparam-rules));
+what neither can (HTML filtering, raw JavaScript), about 3,600 source rules,
+is dropped. So are the `$redirect=` and `$redirect-rule=` rules: tvOS has no
+way to answer a request with a stand-in, and read as plain blocks they would
+add little and stop some players
+([measured](research/2026-12-22-removeparam-and-redirect.md#redirect-rules)).
 
 Before conversion, `ConverterInput` drops three shapes of line that crash
 the converter or its engine ([audit](audits/2026-11-07-safariconverterlib.md)),
@@ -4046,7 +4069,10 @@ the navigation itself goes through as before.
 **Block, Allow Video.** For a video site: media requests from any host
 go through, and so do stream files by their ending (`.m3u8`, `.mpd`,
 `.m4s`, `.ts`, `.mp4`, `.m4v`, `.m4a`, `.webm`, `.vtt`, `.aac`), so
-the player's segments and subtitles load from a CDN nobody named.
+the player's segments and subtitles load from a CDN nobody named. The
+ending counts in the address's path only, so a tracker that is told the
+film's address in a query stays blocked. A stream behind an address such
+as `/play?file=film.m3u8` then needs its host allowed.
 Choosing the preset over a page also allows the hosts the page's player
 used, by registrable domain (`VideoHostInference` in BrowserCore):
 
@@ -4068,7 +4094,12 @@ stay on the TV.
 `block` rule for `.*` with `load-type: third-party` and the resource
 types above, then an `ignore-previous-rules` rule per allowed host (its
 host pattern, and `.*` with `if-frame-url` for its frames), then for the
-preset the `media` rule and the stream file patterns. A list is named
+preset the `media` rule and the stream file patterns. A host pattern ends
+in the port and the path's slash: WebKit matches the address with its user
+name and password, and `http://allowed.example:x@tracker.example/` once
+passed as the allowed host
+([bug](bugs/2026-12-22-third-party-block-passed-by-address-with-password.md)).
+An extension's network rules end a site the same way. A list is named
 `wb-thirdparty-` and 16 hex digits of a SHA-256 over its JSON, so sites
 with the same choice share one list, and a new choice is a new name. The
 lists compile into a store of their own (`Caches/ThirdPartyRuleLists`),
@@ -4158,10 +4189,22 @@ lock is only as strong as the PINs. The phone asks for the
 same PIN through the profiles' round trip
 ([`remote.md`](remote.md#settings-on-the-phone)).
 
-Not covered: Guest has its own settings and no PIN, and the picker always
-offers it, so anyone who can open the picker can browse outside the list
-in Guest. Closing that gap needs a way to turn Guest off, which the app
-does not have.
+**Not covered.** Guest has its own settings and no PIN, and the picker
+always offers it, so anyone who can open the picker can browse outside the
+list in Guest. Closing that gap needs a way to turn Guest off, which the
+app does not have. Three more ways lead out: Add Profile (the picker,
+Settings, a paired phone) asks for no PIN and makes a profile without the
+fence; another profile without a PIN opens from the picker; and Play
+Stream Address from a paired phone plays any address in the native player
+(`playStreamAddress` opens no page, so `NavigationRules` is not asked).
+Requests of userscripts and extensions are not checked. Whether any of
+these should ask for the owner's PIN is the owner's decision
+([bug](bugs/2026-12-22-allowed-websites-not-synced-as-documented.md)).
+
+**Not synced.** `settings.allowedSitesOnly` and `settings.allowedSites`
+are not in `BackupSettings.rules`, so iCloud, a backup and a copy between
+profiles leave them out: another Apple TV has no fence until it is set
+there.
 
 ### My Filters
 
@@ -5013,7 +5056,11 @@ the same extension installs over it, and it has no Check for Updates.
   to the web view's `URL`, which is already the next address, with the old
   page's title, checked against the next address; the app did the same
   until 2026-12-04 (docs/bugs/2026-12-04-pending-load-reaches-old-page.md). `webNavigation` events go only to an extension with that permission
-  (docs/bugs/2026-11-15-extension-tabs-without-permission.md).
+  (docs/bugs/2026-11-15-extension-tabs-without-permission.md), and its
+  `getFrame` and `getAllFrames` are refused without it
+  (docs/bugs/2026-12-22-extension-reads-tab-addresses-through-webnavigation.md).
+  `ExtensionPermissions.namespaces` says what each namespace of calls needs;
+  one that is not listed there is refused.
 - **Tab and navigation events.** For a tab's main frame:
   `webNavigation.onCommitted` and `tabs.onUpdated` (`loading`, the address)
   when it commits a document, `webNavigation.onDOMContentLoaded`,
@@ -5023,8 +5070,9 @@ the same extension installs over it, and it has no Check for Updates.
   background as Chrome wakes a service worker; a private tab's go only to
   extensions on in private tabs. `onBeforeNavigate`,
   `onHistoryStateUpdated`, `tabs.onActivated` and frames' events never
-  fire. `webNavigation.getFrame` and `getAllFrames` list the top frame and
-  the frames the extension's content scripts reached.
+  fire. `webNavigation.getFrame` and `getAllFrames` list the top frame,
+  with the address of the page on screen, and the frames the extension's
+  content scripts reached.
 - **Background page** (`ExtensionBackground`): a hidden, one-point,
   transparent web view in the window (WebKit throttles one outside a
   window) with a non-persistent data store. It loads `wbext://<id>/` plus
@@ -6596,10 +6644,18 @@ own AVPlayerViewController
     ([`2026-12-05-mixed-content-in-streams.md`](research/2026-12-05-mixed-content-in-streams.md)). Interstitials
     (`EXT-X-DATERANGE` with `X-ASSET-URI` or `X-ASSET-LIST`), content
     steering and any tag that carries an address the rewrite does not know
-    (a lower-case spelling of a known one too) are left out. `EXT-X-DEFINE`
+    (a lower-case spelling of a known one too) are left out. The log names
+    what was left out by the specification's own tags; any other is "other
+    tag", since a page chooses the name. `EXT-X-DEFINE`
     variables are substituted before the check and the tag left out;
     `IMPORT` needs the master's, which a media playlist is fetched
-    without, so an address using one is refused. A playlist with tags of a
+    without, so an address using one is refused. A value goes in once and
+    as it is, as AVFoundation does it, and a playlist has limits
+    (`PlaylistRewrite.maxVariables` and the three beside it: 1,000
+    variables, 64 KB for an address with its variables in, 1 MB a line,
+    32 MB rewritten), far under what AVFoundation takes
+    ([measured](research/2026-12-22-hls-variable-limits.md)); 3 KB of
+    variables that named each other used up the app's memory before. A playlist with tags of a
     master and of a media playlist together, or with neither, is not read,
     since AVFoundation and the rewrite could take its address lines
     differently.
@@ -6619,6 +6675,37 @@ own AVPlayerViewController
     whose first bytes open a playlist, or whose type is a playlist's, is
     refused: the loader never hands AVFoundation a playlist it has not
     rewritten.
+  - **DASH films** (2026-12-22,
+    [research](research/2026-12-18-videos-the-native-player-cannot-take.md),
+    [done entry](roadmap/done/2026-12-22-dash-films.md)). AVFoundation
+    cannot read a DASH manifest, so the loader writes it as HLS
+    (`DashStream` in BrowserCore). It knows one by the `.mpd` ending, the
+    type `application/dash+xml`, or `<MPD` in the first bytes. The master
+    playlist answers the video's own address; each track's playlist comes
+    back as `wbmedia-dash-https://<host>/<number>.m3u8` and is written then,
+    from a `SegmentTemplate` (`$Number$`, `$Time$`, `SegmentTimeline`), a
+    `SegmentList`, or the file's `sidx` index, hierarchical ones too, which
+    the loader reads with range requests. Sound goes into one group per
+    codec and channel count, WebVTT files and CEA-608 channels come along,
+    and what the TV cannot decode (`isPlayableExtendedMIMEType`, `hev1`,
+    VP9, Opus) is left out while something else remains.
+    - The manifest is a stranger's file. A document type or an entity is
+      refused; bytes (8 MB), elements, an element's children and
+      attributes, depth, reading time (8 s), segments (100,000 a track,
+      200,000 in all lists together) and index boxes are bounded; numbers
+      are checked against overflow. What a set declares is copied into each
+      of its representations, so the totals count
+      ([bug](bugs/2026-12-23-dash-manifest-uses-up-memory.md)). A track's playlist holds the manifest's addresses
+      and goes through `PlaylistRewrite` as any playlist does, and an
+      index's address through the same check (`PlaylistRewrite.address`),
+      so `file:`, `data:` and http from https end as they do in HLS.
+    - Refused before the player opens, with the reason in a toast: a live
+      stream, several periods, encryption (`ContentProtection`), no codec
+      the TV has (`DashRefusal`, `VideoReason`). Subtitles in TTML or in
+      MP4 are left out and the film plays; when it has no others, a line
+      says so for 8 s.
+    - A DASH video uses the loader with Check Video Streams off too, when
+      its address ends in `.mpd`, and is never tried without it.
   - Segments are the one thing the loader does not fetch. AVFoundation
     takes a segment from a resource loader only as a redirect
     (`CoreMediaErrorDomain -12881`, "custom url not redirect", for TS and
@@ -6859,8 +6946,8 @@ own AVPlayerViewController
   source is `blob:` or missing, and for Play Video on a page whose video
   sits in another origin's frame, the player takes the newest `<video>`
   source, else the first playlist of the newest burst (within 3 s: the
-  master, not its variants), else the newest whole file; never a DASH
-  manifest. Its Referer and cookies follow `MediaRequest` from the
+  master, not its variants), else the newest whole file, else the newest
+  DASH manifest. Its Referer and cookies follow `MediaRequest` from the
   stream's own address and the frame WebKit says loaded it. On the
   TV, `/stream` played `/hls/master.m3u8` with the page as Referer, and
   `/stream?frame=1` (the same page in a frame on the Mac's `.local`
@@ -6897,8 +6984,7 @@ own AVPlayerViewController
 - **Video Streams** (C20, `StreamChooser` in BrowserCore): the streams
   the page loaded, to pick the film when the browser's own pick (the
   newest stream) is a pre-roll or a trailer. The page menu offers it
-  above Zoom while the page has two streams AVPlayer can open (DASH
-  never), and the native player's transport bar has it while the page
+  above Zoom while the page has two streams, and the native player's transport bar has it while the page
   has one besides the stream playing. Both open one system sheet. Before
   it opens, the browser reads each stream once more through Check Video
   Streams' loader, with the player's Referer, cookies and agent
@@ -6909,7 +6995,8 @@ own AVPlayerViewController
   Video's length for a pre-roll (`NativeOnPlay.shortClip`), unless it
   plays now. Streams from one host whose lengths differ by under a second
   are one film (a master and its variants and audio) and get one row,
-  the one the page loaded first. A row reads "1:30:00 · 720p · host" and
+  the one the page loaded first, HLS before DASH. A DASH film's length
+  and size come from its manifest. A row reads "1:30:00 · 720p · host" and
   never shows the address's path or query. A pick from the page plays
   like Play Video with that stream; a pick in the player closes it
   without handing the time back to the page and opens the next player,
@@ -7008,9 +7095,41 @@ Undo Skip goes back to the segment's start and plays it. AVKit fits about
 not in the title. A segment
 the viewer seeks into plays, a segment's last second is never skipped,
 and back-to-back segments go in one jump. One lookup per video per run,
-8 s at most; a failure is not asked again for 5 minutes. The page's own
-player skips nothing yet
+8 s at most; a failure is not asked again for 5 minutes
 ([done entry](roadmap/done/2026-12-18-sponsorblock.md)).
+
+In the page's own player (2026-12-22) the same rules skip in YouTube's
+site and in YouTube embeds in frames of other sites:
+
+- **The time.** When a video starts in a frame whose origin is YouTube's
+  (youtube.com, youtube-nocookie.com and their subdomains) and the setting
+  is on, the app calls `__wbVideoTime` there, in the video bridge's world.
+  From then on `PageScripts.mediaState` posts each video's time on
+  `timeupdate` (about four a second) with the frame's address, the source's
+  length and whether YouTube marks an ad. `PageSponsorSkips` (one per tab)
+  hands it to that frame's `PageSponsorSkipper`, which runs
+  `SponsorSkipper`, and a skip goes back as the seek Siri's commands use.
+  Other pages post no times. Nothing reaches the page's world.
+- **Which video.** The frame's address names it, read with each sample, so
+  a page that changes its address without a load gets the next video's
+  segments. In an embed the player's title link wins over the address: a
+  playlist keeps its address while its videos change.
+- **Ads, and the last video.** They play in the same element. A sample
+  counts only while YouTube's player has no `ad-showing` or
+  `ad-interrupting` class and the source is as long as the video was when
+  the segment was marked (SponsorBlock's `videoDuration`, 2 s of slack).
+  Any other sample is dropped with its time, so an ad shifts nothing. A
+  segment with no known length relies on the class, and on the element
+  having taken a new source since the address changed.
+- **Undo Skip** is in the toolbar's offer slot for 30 s (before Play
+  Video, after Send Enter for a field being typed in) and at the top of the
+  page menu. A 6 s toast names the kind and says so. It takes no focus and
+  no press.
+- An embed that is only shown asks nothing; the lookup goes when it plays.
+  A video that plays behind another tab (Keep Playing) is skipped too,
+  without a toast.
+
+([done entry](roadmap/done/2026-12-22-sponsorblock-in-page.md))
 
 ### Picture in Picture
 
@@ -7359,12 +7478,17 @@ hides the prehide from the page; DuckDuckGo's own apps keep the element
 
 `TrackingParameterRemoval` takes tracking parameters out of an address
 before it loads, with ClearURLs' rules (`Browser/Resources/ClearURLs`,
-LGPL-3.0; `TrackingParameters` in BrowserCore). It covers what the user
+LGPL-3.0; `TrackingParameters` in BrowserCore) and then with the block
+lists' own ([below](#the-lists-removeparam-rules)). It covers what the user
 opens: a typed address, a deep link, a favourite, a history row, a new
 tab's page, and a link clicked in the main frame (the navigation is
 cancelled and the cleaned address loaded). Redirects and script
 navigations are left alone, so a server that adds a parameter back cannot
-make a loop. Known redirectors (Google's `/url?q=`, and the others in the
+make a loop. A script can also click a link, and WebKit reports that as the
+user's click: a page that wants its parameter back could load for ever. So
+a link that would open an address a cleaned link opened in the last 10
+seconds loads as it is written (`CleanedClicks`, one per tab, in memory).
+Known redirectors (Google's `/url?q=`, and the others in the
 rules) open their target directly.
 
 The cleaning follows ClearURLs' own, provider by provider: raw rules on the
@@ -7380,6 +7504,49 @@ A cleaned click loads as a new navigation, so it carries no Referer.
 On the Apple TV a deep link to `/tracking-links?utm_source=tv&fbclid=x`
 loaded `/tracking-links`, and a click on its first link loaded
 `/find?id=5`.
+
+### The lists' `$removeparam` rules
+
+uBlock Origin's and AdGuard's lists name parameters to remove with
+`$removeparam`: `$removeparam=ysclid` everywhere,
+`||x.com/*/status/$doc,removeparam=a` on some addresses. WebKit's content
+rules cannot change an address, so the converter dropped them. The app now
+applies those that can apply to a page (`RemoveParamRules` in BrowserCore),
+after ClearURLs' rules. The rest name requests a page makes (`$xhr`,
+`$script`), which nothing in WebKit lets an app change. Numbers and the
+choices are in
+[`2026-12-22-removeparam-and-redirect.md`](research/2026-12-22-removeparam-and-redirect.md).
+
+- **Where they come from.** The conversion sets them aside
+  (`SafariListConverter`) and appends them, as written, to the group's
+  advanced rules. So they follow the lists each profile has on, refreshes,
+  lists added by address and My Filters with no file of their own.
+  `AdvancedBlocker` takes them out again before it builds the engine.
+- **When they apply.** Only with Block Ads & Trackers on and blocking not
+  paused for the site being opened, in private tabs by the private choice.
+  Remove Tracking Parameters under This Site turns off both sets for a
+  site.
+- **How a rule is read** (`RemoveParamRule`), as uBlock Origin reads a page
+  load: a plain value is a parameter's exact name; `/…/` is a regular
+  expression tried on `name=value` with the value decoded; no value removes
+  every parameter; `~` removes every other one. `domain=`, `from=` and `to=`
+  all name the page being opened, with what is below it, `~` and `name.*`.
+  A page is its own first party, so a `3p` rule never applies to one.
+- **Exceptions.** `@@…$removeparam` keeps every parameter from the lists'
+  rules on the addresses it names, `@@…$removeparam=x` cancels the rules
+  with that value, and `$badfilter` cancels the same rule. ClearURLs' rules
+  have exceptions of their own and do not read these.
+- **What is refused.** A rule with an option the app cannot honour
+  (`denyallow`, `method`, `important`, a negated type, a regular expression
+  as address or domain, any name it does not know) is not used at all, since
+  a rule applied without its condition would break the pages the condition
+  protects. My Filters names such a line and the option.
+- **A list cannot hang the app.** A short regular expression can keep a
+  backtracking engine busy for years. ICU reports its progress when asked
+  and can be stopped there (`BoundedRegex`): a test ends after 10 ms of
+  processor time, and that expression is then off until the lists are
+  loaded again, with a line in the log. All rules together get 50 ms for one
+  address; past that it loads as it is.
 
 ## Automatic redirects
 

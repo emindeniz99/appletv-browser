@@ -1220,7 +1220,9 @@ final class PhoneRemote {
             whenFree(browser, client) { $0.run(.home) }
         case .tabHistory:
             // Tab History is only for a tab with a page; a new tab has no history.
-            guard browser.currentTab?.url != nil else { return notice("no-page", to: client) }
+            guard let tab = browser.currentTab, tab.address != .startPage else {
+                return notice("no-page", to: client)
+            }
             whenFree(browser, client) { $0.run(.tabHistory) }
         case .select:
             if canTakePointer(browser) {
@@ -1274,7 +1276,7 @@ final class PhoneRemote {
                 }
             case .vision(let fast, let width):
                 // A private tab's text never leaves the TV, not even to a test agent.
-                guard let tab = browser.currentTab, let webView = tab.webView, tab.url != nil else {
+                guard let tab = browser.currentTab, let webView = tab.webView, tab.address != .startPage else {
                     return reply(nil, "no page on screen", false, 0)
                 }
                 if tab.isPrivate { return reply(nil, "a private tab's page is not read", false, 0) }

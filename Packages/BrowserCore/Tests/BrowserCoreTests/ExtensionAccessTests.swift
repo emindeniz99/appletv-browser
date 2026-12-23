@@ -105,6 +105,37 @@ import Testing
     }
 }
 
+/// The calls of a namespace that names every tab's address need its permission, as its events do.
+/// Until 2026-12-22 `webNavigation.getFrame` asked for none
+/// (docs/bugs/2026-12-22-extension-reads-tab-addresses-through-webnavigation.md).
+@Suite struct ExtensionCallPermissionTests {
+    @Test("webNavigation's calls need the permission, required or turned on")
+    func webNavigation() throws {
+        func refused(_ extra: String, granted: Set<String> = []) throws -> Bool {
+            let json = #"{"manifest_version": 3, "name": "T", "version": "1"\#(extra)}"#
+            let manifest = try ExtensionManifest.parse(Data(json.utf8)).get()
+            return ExtensionPermissions.refusal(ofCallTo: "webNavigation", in: manifest, granted: granted) != nil
+        }
+        #expect(try refused(""), "an extension that asked for nothing reads every tab's address")
+        #expect(try refused(#", "permissions": ["tabs"], "host_permissions": ["<all_urls>"]"#), "tabs is another one")
+        #expect(try !refused(#", "permissions": ["webNavigation"]"#))
+        let optional = #", "optional_permissions": ["webNavigation"]"#
+        #expect(try refused(optional), "an optional one nobody turned on")
+        #expect(try !refused(optional, granted: ["webNavigation"]))
+    }
+
+    @Test("Calls that check for themselves go on, and a namespace nobody listed is refused")
+    func others() throws {
+        let manifest = try ExtensionManifest.parse(
+            Data(#"{"manifest_version": 3, "name": "T", "version": "1"}"#.utf8)
+        ).get()
+        for namespace in ["scripting", "tabs", "permissions", "contextMenus", "notifications"] {
+            #expect(ExtensionPermissions.refusal(ofCallTo: namespace, in: manifest, granted: []) == nil)
+        }
+        #expect(ExtensionPermissions.refusal(ofCallTo: "history", in: manifest, granted: []) != nil)
+    }
+}
+
 /// A redirect is checked hop by hop: a background `fetch` to a permitted address that
 /// redirected to any other host used to be followed and read.
 @Suite struct FetchRedirectGuardTests {

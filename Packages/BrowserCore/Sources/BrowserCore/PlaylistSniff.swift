@@ -40,6 +40,22 @@ public enum PlaylistSniff {
         return hlsMIMETypes.contains(type.trimmingCharacters(in: .whitespaces).lowercased())
     }
 
+    /// True when an address or its answer names a DASH manifest: the `.mpd` ending, or its type.
+    public static func isDASH(_ url: URL, mimeType: String? = nil) -> Bool {
+        url.pathExtension.lowercased() == "mpd"
+            || mimeType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased()
+                == "application/dash+xml"
+    }
+
+    /// True when `prefix` opens a DASH manifest: XML whose first element is `MPD`, as far as the
+    /// prefix goes (a long comment before it can push it out; the type or the ending says so then).
+    public static func isDASHManifest(_ prefix: Data) -> Bool {
+        let text = String(decoding: prefix, as: UTF8.self).drop { $0.isWhitespace || $0 == "\u{FEFF}" }
+        guard text.hasPrefix("<"), let root = text.firstRange(of: /<(?:[\w.-]+:)?MPD[\s>]/) else { return false }
+        // Only a declaration and comments before it.
+        return text[..<root.lowerBound].firstRange(of: /<[^?!]/) == nil
+    }
+
     /// True when `prefix` opens an HLS playlist: `#EXTM3U` first, after a byte-order mark or
     /// blank space at most.
     public static func isHLSPlaylist(_ prefix: Data) -> Bool {

@@ -290,6 +290,10 @@ final class NativeVideoPlayer: NSObject {
         title.extendedLanguageTag = "und"
         item.externalMetadata = [title]
         player = AVPlayer(playerItem: item)
+        if TestMode.muteMedia {
+            player.isMuted = true
+            Diagnostics.log(.video, "Mute flag: muted the native player")
+        }
         subtitles = source.subtitles
         if let file = source.subtitleFile {
             subtitles.append(Subtitles(name: file.name, cues: SubtitleTimeline(cues: file.cues), isFromPhone: true))
@@ -350,6 +354,15 @@ final class NativeVideoPlayer: NSObject {
                     elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000
                 let loads = self.loader == nil ? "by AVFoundation" : "through the browser"
                 Diagnostics.log(.video, "Native player: first picture after \(milliseconds) ms, loaded \(loads)")
+                if self.loader?.lacksSubtitles == true {
+                    Diagnostics.log(.video, "Native player: none of the film's subtitles can be shown")
+                    self.showNotice(
+                        String(
+                            localized: "This video's subtitles are in a format Apple TV can't show.",
+                            comment:
+                                "A line shown for a few seconds over a video as it starts: it has subtitles, but none the player can show"
+                        ))
+                }
                 if TestMode.playerPause > 0 { self.pauseForTest(TestMode.playerPause) }
             }
         }
@@ -470,9 +483,13 @@ final class NativeVideoPlayer: NSObject {
         if let status = answer.status {
             Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
         }
-        let failure =
+        let failure: PlaybackRecovery.Failure =
             loader?.isProtected == true
-            ? .drm : PlaybackRecovery.classify(Self.chain(of: nsError), status: answer.status)
+            ? .drm
+            // A fresh address from the page can be a manifest the browser cannot convert.
+            : loader?.refusedDash != nil
+                ? .format
+                : PlaybackRecovery.classify(Self.chain(of: nsError), status: answer.status)
         recover(from: failure, item: item, error: nsError, answer: answer)
     }
 
@@ -498,7 +515,9 @@ final class NativeVideoPlayer: NSObject {
         let otherHost = answer.url.map { loader?.segmentFailed($0, status: answer.status) ?? false } ?? false
         let context = PlaybackRecovery.Context(
             usesLoader: loader != nil, otherHostMayWork: otherHost, canAskPage: freshLink != nil,
-            networkUp: NetworkPath.shared.isSatisfied, canPlayDirectly: loader != nil && loader?.hasRefused != true)
+            networkUp: NetworkPath.shared.isSatisfied,
+            // AVFoundation cannot read a DASH manifest by itself.
+            canPlayDirectly: loader.map { !$0.hasRefused && !$0.isDASH } ?? false)
         if failure == .format { formatFailed = true }
         let step = ladder.next(failure, context, now: CACurrentMediaTime())
         Diagnostics.log(.video, "Native player: failure (\(failure.rawValue)); next step \(step)")
@@ -595,9 +614,10 @@ final class NativeVideoPlayer: NSObject {
         let waited = CACurrentMediaTime() - started
         ladder.waitedForNetwork(waited)
         if isBack {
-            recreateItem(because: "after the network came back in \(Int(waited.rounded())) s")
+            recreateItem(because: "after the network came back in \(Int(saturating: waited.rounded())) s")
         } else {
-            Diagnostics.log(.video, "Native player: the network did not come back in \(Int(waited.rounded())) s")
+            Diagnostics.log(
+                .video, "Native player: the network did not come back in \(Int(saturating: waited.rounded())) s")
             reportFailure(nsError, answer: answer, as: .network)
         }
     }
@@ -683,7 +703,7 @@ final class NativeVideoPlayer: NSObject {
         let kind = formatFailed && kind != .network ? .format : kind
         let reason =
             switch kind {
-            case .format: VideoReason.format.text
+            case .format: (loader?.refusedDash ?? .format).text
             case .network: VideoReason.network.text
             default: nsError.localizedDescription
             }
@@ -753,7 +773,7 @@ final class NativeVideoPlayer: NSObject {
     /// said "later" has had its wait, or the old item stalled. `reason` ends the log line.
     private func recreateItem(because reason: String, from position: Double? = nil) {
         let start = position ?? resumePosition
-        Diagnostics.log(.video, "Native player: playing on from \(Int(start)) s \(reason)")
+        Diagnostics.log(.video, "Native player: playing on from \(Int(saturating: start)) s \(reason)")
         let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
         replaceItem(with: asset, from: start)
     }
@@ -774,7 +794,7 @@ final class NativeVideoPlayer: NSObject {
     /// the old one plays nothing (Apple's forum threads 695621 and 700853).
     private func replacePlayer() {
         let start = resumePosition
-        Diagnostics.log(.video, "Native player: a new player from \(Int(start)) s")
+        Diagnostics.log(.video, "Native player: a new player from \(Int(saturating: start)) s")
         let old = player
         if let timeObserver { old.removeTimeObserver(timeObserver) }
         timeObserver = nil
@@ -782,6 +802,7 @@ final class NativeVideoPlayer: NSObject {
         let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
         let fresh = AVPlayer()
         fresh.defaultRate = old.defaultRate
+        fresh.isMuted = old.isMuted
         player = fresh
         controller.player = fresh
         observeTime()
@@ -836,7 +857,7 @@ final class NativeVideoPlayer: NSObject {
         guard watchdog.observe(sample) else { return }
         Diagnostics.log(
             .video,
-            "Native player: stalled at \(Int(time)) s (\(player.timeControlStatus == .playing ? "the clock ran past the buffer" : "the clock stopped"))"
+            "Native player: stalled at \(Int(saturating: time)) s (\(player.timeControlStatus == .playing ? "the clock ran past the buffer" : "the clock stopped"))"
         )
         // A stall with the video's host silent is the network's: waiting for it beats new items
         // that stall the same way.
@@ -898,11 +919,12 @@ final class NativeVideoPlayer: NSObject {
         else { return }
         Diagnostics.log(
             .video,
-            "Native player: a live stream played again after \(Int(seconds)) s at \(Int(state.time)) s, "
-                + "its window \(Int(start)) to \(Int(edge)) s")
+            "Native player: a live stream played again after \(Int(saturating: seconds)) s at \(Int(saturating: state.time)) s, "
+                + "its window \(Int(saturating: start)) to \(Int(saturating: edge)) s")
         guard let target = MediaSeek.liveResume(state) else { return }
         Diagnostics.log(
-            .video, "Native player: the live window moved on in a \(Int(seconds)) s pause; to the live edge")
+            .video,
+            "Native player: the live window moved on in a \(Int(saturating: seconds)) s pause; to the live edge")
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
 
@@ -1062,7 +1084,7 @@ final class NativeVideoPlayer: NSObject {
         else { return }
         Diagnostics.log(
             .video,
-            "SponsorBlock: skipped \(skip.segment.category.rawValue) from \(Int(time)) s to \(Int(skip.to.rounded())) s"
+            "SponsorBlock: skipped \(skip.segment.category.rawValue) from \(Int(saturating: time)) s to \(Int(saturating: skip.to.rounded())) s"
         )
         player.seek(
             to: CMTime(seconds: skip.to, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
@@ -1082,7 +1104,7 @@ final class NativeVideoPlayer: NSObject {
             self.controller.contextualActions = []
             self.skipBadge.isHidden = true
             let start = self.sponsorSkipper.undo(segment)
-            Diagnostics.log(.video, "SponsorBlock: undone, back to \(Int(start)) s")
+            Diagnostics.log(.video, "SponsorBlock: undone, back to \(Int(saturating: start)) s")
             self.player.seek(
                 to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         }
@@ -1098,6 +1120,18 @@ final class NativeVideoPlayer: NSObject {
             localized: "Skipped: \(segment.category.localizedName)",
             comment: "Native player: what a SponsorBlock skip left out, shown beside Undo Skip")
         skipBadge.isHidden = false
+    }
+
+    /// A line in the skip badge's place for a few seconds.
+    private func showNotice(_ text: String) {
+        skipBadge.text = text
+        skipBadge.isHidden = false
+        sponsorNoticeTask?.cancel()
+        sponsorNoticeTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.undoDuration)
+            guard !Task.isCancelled else { return }
+            self?.skipBadge.isHidden = true
+        }
     }
 
     /// The badge that names what a skip left out, in the speed badge's place and style (top right,
@@ -1499,7 +1533,7 @@ extension NativeVideoPlayer {
         guard let item = player.currentItem, let target = MediaSeek.target(seekState(of: item), by: seconds) else {
             return
         }
-        Diagnostics.log(.video, "Native player: skip \(Int(seconds)) s")
+        Diagnostics.log(.video, "Native player: skip \(Int(saturating: seconds)) s")
         player.seek(
             to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }

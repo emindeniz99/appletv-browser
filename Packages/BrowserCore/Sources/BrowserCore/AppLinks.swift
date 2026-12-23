@@ -22,16 +22,16 @@ public enum InfuseLink {
     public static let probe = URL(string: "infuse://")!
 
     /// The play link for `video`, or nil for an address Infuse cannot fetch (only http and https
-    /// travel; a `blob:` source exists only inside the page). `position` under a second, or not
-    /// finite, is left out, so Infuse starts at the beginning (or its own resume point).
+    /// travel; a `blob:` source exists only inside the page). `position` under a second, or past
+    /// what a video can stand at, is left out, so Infuse starts at the beginning (or its own resume point).
     public static func play(video: URL, position: Double? = nil, filename: String? = nil, subtitle: URL? = nil)
         -> URL?
     {
         guard let scheme = video.scheme?.lowercased(), scheme == "http" || scheme == "https", video.host() != nil
         else { return nil }
         var query = "url=" + encoded(video.absoluteString)
-        if let position, position.isFinite, position >= 1 {
-            query += "&position=\(Int(position.rounded(.down)))"
+        if let position, position >= 1, position <= PageVideo.longestPosition {
+            query += "&position=\(Int(saturating: position))"
         }
         if let filename = filename?.trimmingCharacters(in: .whitespacesAndNewlines), !filename.isEmpty {
             query += "&filename=" + encoded(filename)
@@ -149,12 +149,20 @@ public enum YouTubeLink {
             return parts.queryItems?.first { $0.name == "v" }?.value.flatMap { isVideoID($0) ? $0 : nil }
         }
         if segments.count >= 2, ["shorts", "live", "embed", "v"].contains(segments[0]) {
+            // `/embed/videoseries?list=` and `/embed/live_stream?channel=` have the length of an id
+            // and are none.
+            if segments[0] == "embed", ["videoseries", "live_stream"].contains(segments[1]) { return nil }
             return isVideoID(segments[1]) ? segments[1] : nil
         }
         return nil
     }
 
-    private static func isYouTubeHost(_ host: String) -> Bool {
+    /// A YouTube embed's page (`/embed/…`), which another site shows in a frame.
+    static func isEmbed(_ url: URL) -> Bool {
+        isYouTubeHost(url.host(percentEncoded: false)?.lowercased() ?? "") && url.path().hasPrefix("/embed/")
+    }
+
+    static func isYouTubeHost(_ host: String) -> Bool {
         for base in ["youtube.com", "youtube-nocookie.com"] where host == base || host.hasSuffix("." + base) {
             return true
         }

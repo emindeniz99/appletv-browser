@@ -32,5 +32,7 @@ enum PrivateSession {
         AdvancedBlocker.privateDisabled = DisabledAdvancedRules()
         AdvancedBlocker.privateDeclined = AdvancedRuleGuard.Declines()
         ThirdPartyBlocker.endPrivateSession()
+        UserscriptHost.endPrivateSession()
+        ExtensionHost.endPrivateSession()
     }
 }

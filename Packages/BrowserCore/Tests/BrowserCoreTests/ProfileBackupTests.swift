@@ -417,6 +417,16 @@ private let every = Set(BackupSection.allCases)
         #expect(BackupSettings.rules["settings.modeSwitch"] == nil)
     }
 
+    // docs/privacy.md (Allowed websites) says the fence stays on the Apple TV it was made on and that
+    // a restore or a copy cannot take it down. It said the opposite until 2026-12-22, and a parent who
+    // trusted it left the other TV open. Whoever makes it travel changes the page, and decides whose
+    // PIN an incoming change needs.
+    @Test("Allowed Websites Only and its list are in no backup, copy or iCloud sync")
+    func allowedWebsitesStayHere() {
+        #expect(BackupSettings.rules["settings.allowedSitesOnly"] == nil)
+        #expect(BackupSettings.rules["settings.allowedSites"] == nil)
+    }
+
     @Test("A backup from before Pointer Mode's rename imports; its Touch Surface and \"cursor\" sites are dropped")
     func touchSurfaceIsDropped() throws {
         // Touch Surface became `settings.pointerMode` and a site's "cursor" became "pointer" on

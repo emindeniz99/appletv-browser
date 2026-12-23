@@ -123,6 +123,15 @@ import Testing
         #expect(!exceptions.covers(URL(string: "http://nas.example:5001/"), isPrivate: false))
     }
 
+    @Test("A window with no page of its own is no place an exception covers, whatever address it was opened for")
+    func blankWindowIsNoPlace() throws {
+        // docs/bugs/2026-12-22-window-names-uncommitted-address.md: the toolbar asks for what it shows.
+        var exceptions = CertificateExceptions()
+        exceptions.grant(certificate, at: try #require(CertificateExceptions.Place(nas)), isPrivate: false)
+        #expect(CertificateExceptions.Place(TabAddress.blank.shown) == nil)
+        #expect(!exceptions.covers(TabAddress.blank.shown, isPrivate: false))
+    }
+
     @Test("Places compare host case-insensitively, take 443 by default and drop IPv6 brackets")
     func places() {
         #expect(

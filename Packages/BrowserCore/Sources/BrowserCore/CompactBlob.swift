@@ -149,7 +149,7 @@ public enum StoredTime {
     public static func seconds(_ date: Date) -> Int {
         let interval = date.timeIntervalSinceReferenceDate
         guard interval.isFinite else { return interval < 0 ? Int(Int32.min) : Int(Int32.max) }
-        return Int(interval.rounded(.up))
+        return Int(saturating: interval.rounded(.up))
     }
 
     public static func date(_ seconds: Int) -> Date { Date(timeIntervalSinceReferenceDate: TimeInterval(seconds)) }

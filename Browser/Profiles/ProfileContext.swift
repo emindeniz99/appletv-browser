@@ -47,13 +47,13 @@ final class ProfileContext {
     /// Makes profile `id` the active one. The caller has already closed the old profile's web
     /// views and saved what it keeps (`BrowserViewController.leaveProfile`); everything held in
     /// memory for the old profile goes here: its stores, private session, extension background
-    /// pages and per-site lists.
+    /// pages with what extensions kept in memory, and per-site lists.
     static func activate(_ id: String) {
         // Visit This Website Anyway's exceptions belong to the profile that granted them; first,
         // while its store still answers.
         CertificateSession.end()
         WebsiteData.releaseStores()
-        ExtensionHost.stopAllBackgrounds()
+        ExtensionHost.endProfile()
         ExtensionRules.reset()
         UserscriptHost.endProfile()
         PrivateSession.end()
