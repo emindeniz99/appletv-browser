@@ -1,6 +1,6 @@
 # Words that can be a spoken address cannot be searched
 
-Status: open
+Status: fixed (3c861e16)
 
 Found on 2026-12-23 in the [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md), tvOS 27.2 simulator. Typing "cooking with dot
 art" in the search screen offered "Go to cookingwith.art" and nothing that

@@ -1,6 +1,6 @@
 # Open as App looks like a command and says nothing when pressed
 
-Status: open
+Status: fixed (dae7a6a5, 4c7e2679)
 
 Found on 2026-12-23 in the [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md), tvOS 27.2 simulator. The held menu of a
 favourite's tile had a row "Open as App". Select on it opened nothing, said

@@ -1,6 +1,6 @@
 # A stream sent from the phone plays under the page's title
 
-Status: open
+Status: fixed (0742a49d)
 
 Found on 2026-12-23 in the [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md), tvOS 27.2 simulator. An address sent with the
 phone's Play Stream Address played under the title and host of the page that

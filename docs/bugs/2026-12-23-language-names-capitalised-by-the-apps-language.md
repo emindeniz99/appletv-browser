@@ -1,6 +1,6 @@
 # App Language in Turkish lists "İtaliano"
 
-Status: open
+Status: fixed (f58ac994)
 
 Found on 2026-12-23 in the
 [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md), tvOS 27.2
@@ -14,3 +14,10 @@ With the app in Turkish, Settings > General > App Language lists Italian as
 own name and then calls `localizedCapitalized`, which capitalises by the
 app's language. In Turkish "i" becomes "İ". `ReadAloudVoices` calls it on
 names that are already in the app's language, which is right.
+
+**Fix.** `AppLanguage.ownName` capitalises with the language's own rules, so
+Turkish and Azerbaijani keep their dotted capital and Italian gets none.
+
+`LanguagesTests` has the names;
+`LanguageTests/testLanguagesKeepTheirOwnNamesUnderTurkishMenus` reads the list
+under Turkish menus.

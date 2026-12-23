@@ -1,6 +1,6 @@
 # Deleting the open profile opens another one without a word
 
-Status: open
+Status: fixed (772d7847)
 
 Found on 2026-12-23 in the [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md), tvOS 27.2 simulator. After Delete in
 Settings > Profiles the screen went from the deleted profile's Settings to a

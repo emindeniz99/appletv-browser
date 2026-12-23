@@ -1,6 +1,6 @@
 # A typed DASH address shows a run of file names and no way to play
 
-Status: open
+Status: fixed (c51b9695)
 
 Found on 2026-12-23 in the [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md), tvOS 27.2 simulator. An address that ends in
 `.mpd`, typed in the search screen, opened as a white page with the names of
