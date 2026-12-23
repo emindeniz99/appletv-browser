@@ -49,6 +49,10 @@ enum StreamProbe {
     nonisolated private static func read(_ url: URL, rules: PlaybackRequestRules) async -> StreamDetails? {
         let loader = await PlaybackLoader.prepare(url: url, rules: rules)
         defer { loader.close() }
+        // A DASH manifest says both itself; one the browser cannot convert has no details, and
+        // choosing it says why.
+        if let details = loader.dashDetails { return details }
+        if loader.refusedDash != nil { return nil }
         // The same options the player gives its asset, for what AVFoundation fetches itself.
         var options: [String: Any] = [:]
         if !rules.headers.isEmpty { options["AVURLAssetHTTPHeaderFieldsKey"] = rules.headers }

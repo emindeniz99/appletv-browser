@@ -5,7 +5,8 @@ player can't take". Parts 1 to 3 changed no app code and ran nothing on
 the TV or a simulator; their device facts come from the repository's own
 measurements, which this note links. Part 4, "Measured 2026-12-18",
 answers the two open questions in a tvOS 27.2 simulator and changes the
-recommendation to the VOD phase alone. Every outside source was read on
+recommendation to the VOD phase alone, built on 2026-12-22
+([done entry](../roadmap/done/2026-12-22-dash-films.md)). Every outside source was read on
 2026-12-18; the list is at the end.
 
 ## Answer

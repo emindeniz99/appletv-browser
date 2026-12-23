@@ -49,6 +49,9 @@ HLS_SPLIT = os.path.join(ASSETS, "hls-split")
 # (#EXT-X-MAP with BYTERANGE, #EXT-X-BYTERANGE), the HLS a DASH-to-HLS converter would write
 # (/playlist-schemes?kind=byterange; docs/research/2026-12-18-videos-the-native-player-cannot-take.md).
 HLS_BYTERANGE = os.path.join(ASSETS, "hls-byterange")
+# The test video as a DASH packager stores it (make_dash): v.mp4 and a.mp4, one fragmented MP4 each with
+# a sidx box, from which /dash's manifests name the same segments in every way DASH has.
+DASH = os.path.join(ASSETS, "dash")
 # The film site's source B as a test stream, an hour long, with an I-frame playlist of byte ranges
 # (make_iframe_seek, /iframe-seek; docs/bugs/2026-12-05-film-source-stalls-after-seek.md).
 IFRAME_SEEK = os.path.join(ASSETS, "iframe-seek")
@@ -130,6 +133,7 @@ def index(handler, query):
             ("/video-end", "A 6-second video for the native player's end of playback (the player closes, the page sees ended)"),
             ("/iframe-seek", "An hour-long stream with an AUDIO playlist, two renditions and an I-frame playlist of byte ranges (long seeks in the native player)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4, byterange; player-only for Play Without Checking)"),
+            ("/dash", "The test film as DASH, which the browser plays as HLS (?kind=number, time, list, base, bare, webvtt; refused: live, periods, protected; ttml: plays and says its subtitles cannot show; hostile: file: addresses; ?via=source|fetch|none)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
             ("/frame-rate", "A 25 frames a second video (?fps=30: the usual 30) for Match Frame Rate"),
@@ -7401,6 +7405,33 @@ def playlist_schemes(handler, query):
     )
 
 
+@route("/dash")
+def dash_page(handler, query):
+    # A DASH film as each of the pages the browser can reach names it: ?via=video (the default, a
+    # <video src> with the manifest, as Shaka Player sets it on a browser without Media Source),
+    # source (a <source type="application/dash+xml">, which WebKit skips), fetch (a player whose
+    # script fetches the manifest and has no address for its video), none (no manifest: the page to
+    # stand on for Play Stream Address). ?kind= picks the manifest (send_dash), ?hls=1 also fetches
+    # the same film's HLS master and ?film=1 a second film, for Video Streams.
+    kind = query.get("kind", ["number"])[0]
+    via = query.get("via", ["video"])[0]
+    address = f"/schemes/dash/{quote(kind)}.mpd"
+    fetches = [address] if via == "fetch" else []
+    if query.get("hls"):
+        fetches.append("/schemes/br/master.m3u8")
+    if query.get("film"):
+        fetches.append("/schemes/film.mp4")
+    inside = f'<source src="{address}" type="application/dash+xml">' if via == "source" else ""
+    source = f' src="{address}"' if via == "video" else ""
+    script = "".join(f"fetch('{address}').then(function (r) {{ return r.blob(); }});" for address in fetches)
+    return page(
+        "DASH film",
+        f"<video id=v playsinline controls preload=none width=640{source}>{inside}</video><script>{script}</script>"
+        "<p>Expect: the page cannot play it; Play Video does, in the TV's player, and seeks. live, periods and "
+        "protected stay here with a line that says why.</p>",
+    )
+
+
 @route("/click-catcher")
 def click_catcher(handler, query):
     # An invisible layer over the whole page that catches the first click to open an ad (C27), over
@@ -8754,6 +8785,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_live(name)
         if url.path.startswith("/schemes/named/"):
             return self.send_named(url.path, other)
+        if url.path.startswith("/schemes/dash/"):
+            return self.send_dash(name)
         if url.path.startswith("/schemes/br/"):
             # make_hls_byterange's playlists and its two fMP4 files, answering byte ranges.
             path = os.path.join(HLS_BYTERANGE, name)
@@ -8861,6 +8894,36 @@ class Handler(BaseHTTPRequestHandler):
         if name == "film.mp4":
             return self.send_video(VIDEO_FILM)
         return self.send_hls(name)
+
+    def send_dash(self, name):
+        """/schemes/dash/<kind>.mpd: the film of make_dash described in one of DASH's ways, and its
+        segments: v.mp4 and a.mp4 in byte ranges, or <v|a>-init.mp4 and <v|a>-<number or time>.m4s,
+        cut from them. Requests are in /test-state's "media" (send_schemes)."""
+        if not os.path.isfile(os.path.join(DASH, "a.mp4")):
+            return self.send(404, "No DASH copy; run the server once with ffmpeg on PATH.", "text/plain")
+        if name in ("v.mp4", "a.mp4"):
+            return self.send_video(os.path.join(DASH, name))
+        piece = re.fullmatch(r"([va])-(init\.mp4|(n|t)(\d+)\.m4s)", name)
+        if piece:
+            path = os.path.join(DASH, piece.group(1) + ".mp4")
+            index = sidx(path)
+            wanted = (0, index["start"])
+            if piece.group(3):
+                at = int(piece.group(4))
+                for number, (first, size, begins, _) in enumerate(index["segments"], 1):
+                    if at == (number if piece.group(3) == "n" else begins):
+                        wanted = (first, size)
+                        break
+                else:
+                    return self.send(404, "No such segment.", "text/plain")
+            with open(path, "rb") as f:
+                f.seek(wanted[0])
+                return self.send(200, f.read(wanted[1]), "video/iso.segment")
+        if name == "de.vtt":
+            return self.send(200, VTT, "text/vtt; charset=utf-8")
+        if not name.endswith(".mpd"):
+            return self.send(404, "Not found", "text/plain")
+        return self.send(200, dash_manifest(name[: -len(".mpd")]), "application/dash+xml")
 
     def send_pdf(self, path):
         if path == "/pdf/too-large.pdf":
@@ -9552,6 +9615,120 @@ def make_hls_byterange():
         print(f"No byte-range HLS copy ({error}); /playlist-schemes?kind=byterange will not load.", file=sys.stderr)
 
 
+def make_dash():
+    """The test video as DASH (/dash): ffmpeg's dash muxer, one file per track with its sidx box
+    first, about 700 KB in all."""
+    if os.path.exists(os.path.join(DASH, "a.mp4")) or not os.path.exists(VIDEO):
+        return
+    work = DASH + ".part"
+    os.makedirs(work, exist_ok=True)
+    os.makedirs(DASH, exist_ok=True)
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-loglevel", "error", "-y", "-i", VIDEO, "-c", "copy", "-f", "dash", "-seg_duration", "4",
+                "-single_file", "1", "-global_sidx", "1", "-single_file_name", "$RepresentationID$.mp4",
+                "-adaptation_sets", "id=0,streams=v id=1,streams=a", os.path.join(work, "film.mpd"),
+            ],
+            check=True,
+        )
+        os.replace(os.path.join(work, "0.mp4"), os.path.join(DASH, "v.mp4"))
+        os.replace(os.path.join(work, "1.mp4"), os.path.join(DASH, "a.mp4"))
+        print(f"Rendered {DASH}")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No DASH copy ({error}); /dash will not load.", file=sys.stderr)
+
+
+def sidx(path):
+    """A single-file DASH track's index: where its sidx box starts and ends, its timescale, and each
+    segment's (first byte, size, start time, duration)."""
+    with open(path, "rb") as f:
+        head = f.read(65536)
+    at = 0
+    while head[at + 4 : at + 8] != b"sidx":
+        at += int.from_bytes(head[at : at + 4], "big")
+    end = at + int.from_bytes(head[at : at + 4], "big")
+    table = at + (40 if head[at + 8] else 32)
+    segments, first, begins = [], end, 0
+    for entry in range(table, end, 12):
+        size = int.from_bytes(head[entry : entry + 4], "big")
+        length = int.from_bytes(head[entry + 4 : entry + 8], "big")
+        segments.append((first, size, begins, length))
+        first, begins = first + size, begins + length
+    return {"start": at, "end": end, "scale": int.from_bytes(head[at + 16 : at + 20], "big"), "segments": segments}
+
+
+def dash_manifest(kind):
+    """The manifest of /dash?kind=: number, time (a SegmentTimeline), list (byte ranges), base (a
+    SegmentBase with the index's range), bare (only the files' names: the index must be found), webvtt
+    (number with a WebVTT file), ttml (number with a TTML file), live, periods, protected, hostile
+    (file: and data: addresses in every place), long (says it lasts 95 s, for Video Streams' list, which leaves
+    out a clip of a minute)."""
+    sets = []
+    for track, codec, extra in (("v", "avc1.64001f", 'width="1280" height="720" frameRate="30"'), ("a", "mp4a.40.2", "")):
+        index = sidx(os.path.join(DASH, track + ".mp4"))
+        scale, segments = index["scale"], index["segments"]
+        whole = f"<BaseURL>{track}.mp4</BaseURL>"
+        if kind == "time":
+            entries = "".join(f'<S d="{length}"/>' for _, _, _, length in segments)
+            addressing = (
+                f'<SegmentTemplate timescale="{scale}" initialization="$RepresentationID$-init.mp4" '
+                f'media="$RepresentationID$-t$Time$.m4s"><SegmentTimeline>{entries}</SegmentTimeline></SegmentTemplate>'
+            )
+        elif kind == "list":
+            entries = "".join(f'<S d="{length}"/>' for _, _, _, length in segments)
+            urls = "".join(f'<SegmentURL mediaRange="{first}-{first + size - 1}"/>' for first, size, _, _ in segments)
+            addressing = (
+                f'{whole}<SegmentList timescale="{scale}"><Initialization range="0-{index["start"] - 1}"/>'
+                f"<SegmentTimeline>{entries}</SegmentTimeline>{urls}</SegmentList>"
+            )
+        elif kind == "base":
+            addressing = (
+                f'{whole}<SegmentBase indexRange="{index["start"]}-{index["end"] - 1}">'
+                f'<Initialization range="0-{index["start"] - 1}"/></SegmentBase>'
+            )
+        elif kind == "bare":
+            addressing = whole
+        elif kind == "hostile":
+            addressing = (
+                "<BaseURL>file:///private/etc/</BaseURL>"
+                '<SegmentTemplate duration="4" initialization="data:,x" media="passwd?$Number$"/>'
+            )
+        else:
+            addressing = (
+                f'<SegmentTemplate timescale="{scale}" duration="{segments[0][3]}" '
+                'initialization="$RepresentationID$-init.mp4" media="$RepresentationID$-n$Number$.m4s"/>'
+            )
+        lock = (
+            '<ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection:2011" value="cenc"/>'
+            if kind == "protected"
+            else ""
+        )
+        content = "video" if track == "v" else "audio"
+        sets.append(
+            f'<AdaptationSet contentType="{content}" mimeType="{content}/mp4" lang="en">{lock}'
+            f'<Representation id="{track}" codecs="{codec}" bandwidth="120000" {extra}>{addressing}</Representation>'
+            "</AdaptationSet>"
+        )
+    if kind == "webvtt":
+        sets.append(
+            '<AdaptationSet mimeType="text/vtt" lang="de"><Representation id="t" bandwidth="1">'
+            "<BaseURL>de.vtt</BaseURL></Representation></AdaptationSet>"
+        )
+    if kind == "ttml":
+        sets.append(
+            '<AdaptationSet mimeType="application/ttml+xml" lang="de"><Representation id="t" bandwidth="1">'
+            "<BaseURL>de.ttml</BaseURL></Representation></AdaptationSet>"
+        )
+    period = f'<Period>{"".join(sets)}</Period>'
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" minBufferTime="PT2S" '
+        f'type="{"dynamic" if kind == "live" else "static"}" '
+        f'mediaPresentationDuration="PT{95 if kind == "long" else 30}S">'
+        f'{period * (2 if kind == "periods" else 1)}</MPD>\n'
+    )
+
+
 def iframe_ranges(path):
     """The key frames of an MPEG-TS file: (offset, length, PTS in seconds) for each, the range
     running from the TS packet that starts the key frame's PES packet to the next video PES packet,
@@ -9825,6 +10002,7 @@ def main():
     make_hls_encrypted()
     make_hls_split()
     make_hls_byterange()
+    make_dash()
     make_mkv()
     if args.now_playing_sim:
         watch_now_playing(args.now_playing_sim)

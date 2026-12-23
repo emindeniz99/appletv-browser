@@ -6667,6 +6667,34 @@ own AVPlayerViewController
     whose first bytes open a playlist, or whose type is a playlist's, is
     refused: the loader never hands AVFoundation a playlist it has not
     rewritten.
+  - **DASH films** (2026-12-22,
+    [research](research/2026-12-18-videos-the-native-player-cannot-take.md),
+    [done entry](roadmap/done/2026-12-22-dash-films.md)). AVFoundation
+    cannot read a DASH manifest, so the loader writes it as HLS
+    (`DashStream` in BrowserCore). It knows one by the `.mpd` ending, the
+    type `application/dash+xml`, or `<MPD` in the first bytes. The master
+    playlist answers the video's own address; each track's playlist comes
+    back as `wbmedia-dash-https://<host>/<number>.m3u8` and is written then,
+    from a `SegmentTemplate` (`$Number$`, `$Time$`, `SegmentTimeline`), a
+    `SegmentList`, or the file's `sidx` index, hierarchical ones too, which
+    the loader reads with range requests. Sound goes into one group per
+    codec and channel count, WebVTT files and CEA-608 channels come along,
+    and what the TV cannot decode (`isPlayableExtendedMIMEType`, `hev1`,
+    VP9, Opus) is left out while something else remains.
+    - The manifest is a stranger's file. A document type or an entity is
+      refused; bytes (8 MB), elements, depth, reading time (8 s), segments
+      (100,000 a track) and index boxes are bounded; numbers are checked
+      against overflow. A track's playlist holds the manifest's addresses
+      and goes through `PlaylistRewrite` as any playlist does, and an
+      index's address through the same check (`PlaylistRewrite.address`),
+      so `file:`, `data:` and http from https end as they do in HLS.
+    - Refused before the player opens, with the reason in a toast: a live
+      stream, several periods, encryption (`ContentProtection`), no codec
+      the TV has (`DashRefusal`, `VideoReason`). Subtitles in TTML or in
+      MP4 are left out and the film plays; when it has no others, a line
+      says so for 8 s.
+    - A DASH video uses the loader with Check Video Streams off too, when
+      its address ends in `.mpd`, and is never tried without it.
   - Segments are the one thing the loader does not fetch. AVFoundation
     takes a segment from a resource loader only as a redirect
     (`CoreMediaErrorDomain -12881`, "custom url not redirect", for TS and
@@ -6907,8 +6935,8 @@ own AVPlayerViewController
   source is `blob:` or missing, and for Play Video on a page whose video
   sits in another origin's frame, the player takes the newest `<video>`
   source, else the first playlist of the newest burst (within 3 s: the
-  master, not its variants), else the newest whole file; never a DASH
-  manifest. Its Referer and cookies follow `MediaRequest` from the
+  master, not its variants), else the newest whole file, else the newest
+  DASH manifest. Its Referer and cookies follow `MediaRequest` from the
   stream's own address and the frame WebKit says loaded it. On the
   TV, `/stream` played `/hls/master.m3u8` with the page as Referer, and
   `/stream?frame=1` (the same page in a frame on the Mac's `.local`
@@ -6945,8 +6973,7 @@ own AVPlayerViewController
 - **Video Streams** (C20, `StreamChooser` in BrowserCore): the streams
   the page loaded, to pick the film when the browser's own pick (the
   newest stream) is a pre-roll or a trailer. The page menu offers it
-  above Zoom while the page has two streams AVPlayer can open (DASH
-  never), and the native player's transport bar has it while the page
+  above Zoom while the page has two streams, and the native player's transport bar has it while the page
   has one besides the stream playing. Both open one system sheet. Before
   it opens, the browser reads each stream once more through Check Video
   Streams' loader, with the player's Referer, cookies and agent
@@ -6957,7 +6984,8 @@ own AVPlayerViewController
   Video's length for a pre-roll (`NativeOnPlay.shortClip`), unless it
   plays now. Streams from one host whose lengths differ by under a second
   are one film (a master and its variants and audio) and get one row,
-  the one the page loaded first. A row reads "1:30:00 · 720p · host" and
+  the one the page loaded first, HLS before DASH. A DASH film's length
+  and size come from its manifest. A row reads "1:30:00 · 720p · host" and
   never shows the address's path or query. A pick from the page plays
   like Play Video with that stream; a pick in the player closes it
   without handing the time back to the page and opens the next player,

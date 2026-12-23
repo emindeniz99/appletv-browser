@@ -1858,8 +1858,9 @@ simulator's player and reads the line back off its screen
 ## Play Stream Address
 
 C22 of the comparison. Media > Play Stream Address takes an address
-pasted on the phone, a video file or an HLS playlist, and plays it in the
-TV's native player. Its button stays off until the field holds an http
+pasted on the phone, a video file, an HLS playlist or a DASH manifest
+(`.mpd`, [on demand only](engine.md#video)), and plays it in the TV's
+native player. Its button stays off until the field holds an http
 or https address. The TV checks it again as it checks a shared link
 (`SharedLink.url`: http or https, a host, no spaces, at most 2,048
 characters); anything else never reaches the app, and the phone hears
