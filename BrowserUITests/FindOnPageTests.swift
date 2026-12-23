@@ -23,16 +23,31 @@ nonisolated final class FindOnPageTests: XCTestCase {
     func testABarClosedDuringASearchLeavesThePageAsItWas() {
         let app = launch()
         XCTAssertGreaterThan(brightness("before"), 235, "the page is not white where the test looks")
-        openFind(app)
-        app.typeText("lighthouse")
+        // Find on This Page in the search screen opens the bar and searches at once, with no keyboard
+        // over the bar. From here on only presses and the server: XCUI reads nothing of the app while
+        // its page is busy, and waits.
+        ToolbarPath.raise(app)
+        XCUIRemote.shared.press(.select)
+        let typing = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        XCTAssertTrue(typing.waitForExistence(timeout: 5), "the search screen did not open")
+        typing.typeText("lighthouse")
+        let row = app.descendants(matching: .any)["search.find"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no Find on This Page")
+        for _ in 0..<12 where !row.hasFocus {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        XCTAssertTrue(row.hasFocus, "could not move focus to Find on This Page")
         ask("go?for=9")
         XCTAssertTrue(waitForReport("busy"), "the page did not get busy")
-        let busy = Date()
-        app.typeText("\n")
-        close(app)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        XCUIRemote.shared.press(.menu)
+        Thread.sleep(forTimeInterval: 1)
         // The search is still waiting: else this proves nothing.
-        XCTAssertFalse(reports().contains("free"), "the bar took \(Date().timeIntervalSince(busy)) s to close")
+        XCTAssertFalse(reports().contains("free"), "the page got free before the bar closed")
         XCTAssertTrue(waitForReport("free"), "the page did not get free")
+        XCTAssertTrue(app.textFields.firstMatch.waitForNonExistence(timeout: 3), "Menu did not close the find bar")
         Thread.sleep(forTimeInterval: 2.5)
         XCTAssertGreaterThan(brightness("after the late answer"), 235, "the page is dimmed with no find bar")
 

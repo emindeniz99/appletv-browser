@@ -1,6 +1,6 @@
 # A DASH manifest uses up the app's memory through its initialization address
 
-Status: open
+Status: fixed (7d9a6d3f)
 
 Found by the review of 2026-12-23 (its L1), measured there. In 0.9.0. The
 [first fix](2026-12-23-dash-manifest-uses-up-memory.md) of this kind bounded

@@ -1593,6 +1593,10 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         captions; they show.
      e. `https://media.axprod.net/TestVectors/Dash/protected_dash_1080p_h264_singlekey/manifest.mpd`:
         no player opens, and a line says the video is protected.
+     f. (2026-12-23) Test page `/dash?kind=ttml` over the Mac's address: a
+        line says the subtitles cannot be shown. Seek to near the end: the
+        film ends and the player closes, with no still picture before it
+        ([bug](bugs/2026-12-23-film-stands-still-before-its-end.md)).
 
 122. **Skip Sponsored Segments in the page's player** (2026-12-22, simulator
      only; about ten minutes;
@@ -1687,6 +1691,11 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
      d. Settings > Reading > Format JSON and Text off, then reload
         `data.json`: the raw text. Turn it on again from the phone's
         Settings and reload: the tree.
+     e. The large answer of c again: press Search and at once Menu, until
+        the bar is gone. The page must not turn dark afterwards
+        ([bug](bugs/2026-12-23-find-closed-during-a-search-dims-the-page.md)).
+        Find a word, then close the bar with the phone's Back: the dimming
+        and the ring go with it.
 
 ## Results
 

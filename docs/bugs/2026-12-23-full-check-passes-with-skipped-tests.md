@@ -1,6 +1,6 @@
 # The full check records a pass for tests that did not run
 
-Status: open
+Status: fixed (44573682)
 
 Found by the review of 2026-12-23 (its L8), by reading. Not in the app: the
 record decides whether a release may go out

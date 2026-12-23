@@ -1,6 +1,6 @@
 # A film with only unplayable subtitles stands still before its end
 
-Status: open
+Status: fixed (ab215352)
 
 Found by the review of 2026-12-23 (its M1), by reading and in AVPlayer on
 the Mac. In 0.9.0.

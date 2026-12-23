@@ -1,6 +1,6 @@
 # Find on Page closed during a search leaves the page dimmed
 
-Status: open
+Status: fixed (39f530a7)
 
 Found by the review of 2026-12-23 (its L5), by reading. Older than 0.9.0.
 
