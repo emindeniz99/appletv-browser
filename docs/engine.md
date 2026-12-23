@@ -2179,7 +2179,9 @@ follows WebKit's list, and Back and Forward follow the tree (owner,
     Back in the toolbar, then Leave This Site" (`LeaveSiteHint`), once.
     Firefox for Fire TV had the same need on YouTube and solved it with a
     Back handler for that one site; this works for any site and leaves Back
-    as it is.
+    as it is. The button always keeps its words: when the line gets short
+    the search field gives way, then the summary
+    ([bug](bugs/2026-12-23-leave-this-site-button-has-no-label.md)).
   - The map is one focusable button that takes the move commands
     (`onMoveCommand`), so focus moves as `TabHistoryMap` says rather than
     as the focus engine guesses; its accessibility label and value name the

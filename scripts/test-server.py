@@ -2341,17 +2341,25 @@ def spa(handler, query):
     # them one by one. Opened on `localhost`, the page is the site before it and goes on to the same
     # page on 127.0.0.1, another site; there it pushes `views` views (at most 9), one every 0.4 s,
     # each titled "SPA view n". /spa?views=4 from localhost leaves five entries on 127.0.0.1.
+    # &branch=1 then goes back two views and opens another, "SPA branch": Tab History has a branch.
+    branch = query.get("branch", [""])[0] == "1"
+    then = (
+        "setTimeout(function() { history.go(-2); }, 400); setTimeout(function() {"
+        " history.pushState({view: 'branch'}, '', '/spa?view=branch'); document.title = 'SPA branch'; }, 1200);"
+        if branch
+        else ""
+    )
     views = query.get("views", ["4"])[0]
     count = int(views) if re.fullmatch(r"[1-9]", views) else 4
     script = (
         "<script>window.addEventListener('load', function() {"
         "if (location.hostname === 'localhost') {"
         "setTimeout(function() { location.href = location.protocol + '//127.0.0.1:' + location.port"
-        f" + '/spa?views={count}'; }}, 900); return; }}"
+        f" + '/spa?views={count}{'&branch=1' if branch else ''}'; }}, 900); return; }}"
         "document.title = 'SPA view 0'; var n = 0;"
         "var timer = setInterval(function() { n += 1;"
         f"history.pushState({{view: n}}, '', '/spa?views={count}&view=' + n); document.title = 'SPA view ' + n;"
-        f"if (n >= {count}) clearInterval(timer); }}, 400); }});"
+        f"if (n >= {count}) {{ clearInterval(timer); {then} }} }}, 400); }});"
         "</script>"
     )
     return page("SPA start", f"<p>A single-page site.</p>{script}")
