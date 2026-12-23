@@ -1607,6 +1607,15 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         is skipped, and nothing is skipped where the first video had one.
      f. Open a page of another site with a YouTube embed of a video with a
         sponsor read and play it: a and c hold there too.
+     g. A video whose sponsor read runs to its end, in the native player:
+        a still picture stays with Undo Skip for about 8 s, with no sound,
+        then the last second plays and the player closes. Again, and choose
+        Undo Skip: the read plays and the player closes after it.
+     h. The same video in the page: the picture waits about 6 s with the
+        toast, then the video ends and YouTube's next one starts. Again,
+        and press Play/Pause twice while it waits: the toolbar comes up,
+        the video waits on, and Undo Skip plays the read. Note what one
+        Play/Pause press does while it waits.
 
 124. **The lists' tracking parameters** (2026-12-22, simulator only; about
      five minutes;

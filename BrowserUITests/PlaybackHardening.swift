@@ -1204,6 +1204,80 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertNil(state()?["sponsorblock"], "the switch was off, yet SponsorBlock was asked")
     }
 
+    /// A read that runs to the video's end: the player used to close in the second of the skip, so
+    /// nobody saw Undo Skip (docs/bugs/2026-12-22-sponsor-skip-to-the-end-has-no-undo.md). It waits
+    /// for the notice now, and then closes as at any end. Parts marked in a longer cut play.
+    @MainActor
+    func testSponsorSegmentAtTheEndCanBeUndone() throws {
+        // From 12 s: the transport bar the player opens with has gone by 24 s.
+        let app = launch(page: "/sponsorblock?v=aqz-KE-bpKQ&t=12", arguments: ["-WBTestSponsorBlock", server])
+        let container = clearAppLog()
+        openNativePlayer(app)
+        let skip = "SponsorBlock: skipped sponsor from "
+        var text = waitForAppLog(container, containing: skip, timeout: 35)
+        XCTAssertTrue(text.contains(skip + "24 s to 29 s"), "a part of another cut was skipped, or the read was not")
+        XCTAssertTrue(app.staticTexts["player.skipBadge"].waitForExistence(timeout: 3), "no badge at the end")
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        text = waitForAppLog(container, containing: "SponsorBlock: undone, back to 24 s", timeout: 5)
+        XCTAssertTrue(text.contains("SponsorBlock: undone, back to 24 s"), "Undo Skip did not come in time")
+        XCTAssertFalse(text.contains("playedToEnd"), "the player closed under the notice")
+        // The read plays, and its end closes the player, with no notice to wait for.
+        text = waitForAppLog(container, containing: "playedToEnd", timeout: 15)
+        XCTAssertTrue(text.contains("playedToEnd"), "the player did not close at the end")
+        XCTAssertEqual(text.components(separatedBy: skip).count - 1, 1)
+        // Back on the browser: the toolbar the player was opened from, or the page.
+        FocusLook.wait(app, "the browser after the end", timeout: 10) {
+            $0 == Self.surface || $0.hasPrefix("toolbar.")
+        }
+    }
+
+    /// Without Undo the player closes by itself once the notice has gone.
+    @MainActor
+    func testPlayerClosesAfterTheNoticeOfASkipToTheEnd() throws {
+        let app = launch(page: "/sponsorblock?v=aqz-KE-bpKQ&t=12", arguments: ["-WBTestSponsorBlock", server])
+        let container = clearAppLog()
+        openNativePlayer(app)
+        XCTAssertTrue(app.staticTexts["player.skipBadge"].waitForExistence(timeout: 35), "no badge at the end")
+        let text = waitForAppLog(container, containing: "playedToEnd", timeout: 15)
+        XCTAssertTrue(text.contains("playedToEnd"), "the player stayed open after the notice")
+        // Back on the browser: the toolbar the player was opened from, or the page.
+        FocusLook.wait(app, "the browser after the end", timeout: 10) {
+            $0 == Self.surface || $0.hasPrefix("toolbar.")
+        }
+    }
+
+    /// In the page's player the site plays its next video the moment this one ends, and Undo Skip
+    /// goes with it. The video waits just before its end while the notice shows; Undo Skip plays the
+    /// read, and the next video starts after it.
+    @MainActor
+    func testSponsorSegmentAtTheEndCanBeUndoneInThePagesPlayer() throws {
+        resetState()
+        let app = launch(page: "/sponsorblock-page?v=aqz-KE-bpKQ&t=18", arguments: ["-WBTestSponsorBlock", server])
+        let held = waitForReport("sponsorblock-page", timeout: 30) { ($0["seeks"] ?? "").contains("24>") }
+        XCTAssertEqual(held?["seeks"]?.hasSuffix("24>29"), true, "\(held ?? [:])")
+        let container = clearAppLog()
+        undoSkipInToolbar(app)
+        let text = waitForAppLog(container, containing: "SponsorBlock: undone in the page, back to 24 s", timeout: 5)
+        XCTAssertTrue(text.contains("SponsorBlock: undone in the page, back to 24 s"), "Undo Skip did nothing")
+        let next = waitForReport("sponsorblock-page", timeout: 20) { $0["ended"] == "1" }
+        XCTAssertEqual(next?["seeks"]?.hasSuffix("24>29 29>24 ended"), true, "\(next ?? [:])")
+    }
+
+    /// Without Undo the page's video plays on to its end after the notice, so the site's next video
+    /// starts by itself, as it would have.
+    @MainActor
+    func testThePagesNextVideoStartsAfterASkipToTheEnd() throws {
+        resetState()
+        _ = launch(page: "/sponsorblock-page?v=aqz-KE-bpKQ&t=18", arguments: ["-WBTestSponsorBlock", server])
+        let held = waitForReport("sponsorblock-page", timeout: 30) { ($0["seeks"] ?? "").contains("24>29") }
+        XCTAssertEqual(held?["ended"], "0", "the video ended with the skip")
+        let next = waitForReport("sponsorblock-page", timeout: 20) {
+            $0["ended"] == "1" && (Double($0["t"] ?? "") ?? 0) > 1 && $0["paused"] == "0"
+        }
+        XCTAssertNotNil(next, "the site's next video did not start: \(state()?["sponsorblock-page"] ?? "")")
+    }
+
     /// One lookup reached the stub, by the hash prefix, with no video id in it.
     private func expectOneLookup() {
         let asked = (state()?["sponsorblock"] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }

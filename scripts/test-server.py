@@ -1477,9 +1477,11 @@ def sponsorblock(handler, query):
     # Test page 57: a YouTube-like video page for Skip Sponsored Segments. With
     # -WBTestSponsorBlock <this server> the app takes ?v= as the video's id and asks this server's
     # /api/skipSegments/<prefix> stub, which marks 8 s to 16 s of the video as a sponsor read.
+    # ?v=aqz-KE-bpKQ has its read at the very end, 24 s to 30 s. ?t= starts the video there.
+    start = int(query.get("t", ["0"])[0])
     return page(
         "SponsorBlock",
-        '<video id=v controls playsinline width=960 src="/test.mp4"></video>'
+        f'<video id=v controls playsinline width=960 src="/test.mp4{f"#t={start}" if start else ""}"></video>'
         "<p>Expect: in the native player, the video jumps from 8 s to 16 s and the notice "
         "Undo Skip and \"Skipped: Sponsor\" show; choosing Undo Skip plays from 8 s. The intro at 20 s plays.</p>",
     )
@@ -1492,7 +1494,9 @@ def sponsorblock_page(handler, query):
     # /sponsorblock-page/report (/test-state "sponsorblock-page") where it is (t), each seek it saw
     # (seeks, "from>to"; adSeeks, the ad's, which starts with its own start at 6 s, "0>6"), how many names of the browser's its window has, and whether the page made
     # the SponsorBlock request. ?ad=1: another file plays first, from 6 s to 11 s, marked as
-    # YouTube marks an ad, in the same element. ?framed=1: this page holds that one in a frame from
+    # YouTube marks an ad, in the same element. ?t= starts the video there. When it ends, the page
+    # counts it (ended) and plays another video under another address at once, as YouTube's autoplay
+    # and an embed's playlist do. ?framed=1: this page holds that one in a frame from
     # the server's other name, as a site holds a YouTube embed, and reports to the same place, as
     # "top", what it got: messages, names and requests.
     port = handler.server.server_port
@@ -1514,7 +1518,8 @@ def sponsorblock_page(handler, query):
             " + '&asked=' + asked()); }, 1000);</script>",
         )
     ad = query.get("ad", [""])[0] == "1"
-    source = "/test-film.mp4#t=6" if ad else "/test.mp4"
+    start = int(query.get("t", ["0"])[0])
+    source = "/test-film.mp4#t=6" if ad else "/test.mp4" + (f"#t={start}" if start else "")
     return page(
         "SponsorBlock in the page",
         f'<div id=p class="html5-video-player{" ad-showing" if ad else ""}">'
@@ -1523,11 +1528,15 @@ def sponsorblock_page(handler, query):
         "Skip, which plays from 8 s. The intro at 20 s plays.</p>"
         f"<script>{common} var v = document.getElementById('v'), p = document.getElementById('p'), last = 0, seeks = [];"
         " var adEnd = 0, adSeeks = '';"
-        "v.addEventListener('seeking', function() { seeks.push(last.toFixed(0) + '>' + v.currentTime.toFixed(0)); });"
+        "v.addEventListener('seeking', function() { seeks.push(Math.floor(last) + '>' + v.currentTime.toFixed(0)); });"
         "v.addEventListener('timeupdate', function() { if (!v.seeking) { last = v.currentTime; }"
         " if (p.className.indexOf('ad-showing') >= 0 && v.currentTime > 11) { adEnd = v.currentTime;"
         " p.className = 'html5-video-player'; adSeeks = seeks.join(' '); seeks = []; last = 0; v.src = '/test.mp4'; v.play(); } });"
-        "setInterval(function() { fetch('/sponsorblock-page/report?t=' + v.currentTime.toFixed(1) + '&adEnd='"
+        " var ended = 0;"
+        "v.addEventListener('ended', function() { ended++; seeks.push('ended'); last = 0;"
+        " history.replaceState(null, '', location.pathname + '?v=nextVideo01'); v.src = '/test-film.mp4'; v.play(); });"
+        "setInterval(function() { fetch('/sponsorblock-page/report?t=' + v.currentTime.toFixed(1) + '&ended=' + ended"
+        " + '&paused=' + (v.paused ? 1 : 0) + '&adEnd='"
         " + adEnd.toFixed(1) + '&seeks=' + encodeURIComponent(seeks.join(' ')) + '&names=' + names()"
         " + '&asked=' + asked() + '&adSeeks=' + encodeURIComponent(adSeeks)); }, 500);</script>",
     )
@@ -8137,7 +8146,18 @@ class Handler(BaseHTTPRequestHandler):
                     {"segment": [20, 24], "category": "intro", "actionType": "skip", "UUID": "intro-1",
                      "videoDuration": 30}]},
             ]
-            if url.path != "/api/skipSegments/5f6b":
+            # A video of the same length whose sponsor read runs to its end, 24 s to 30 s, and two
+            # parts marked in a longer cut of it, one by its length and one by where it ends: those
+            # must play.
+            if url.path == "/api/skipSegments/671e":
+                answer = [{"videoID": "aqz-KE-bpKQ", "segments": [
+                    {"segment": [20, 45], "category": "sponsor", "actionType": "skip", "UUID": "cut-1",
+                     "videoDuration": 0},
+                    {"segment": [20, 22], "category": "sponsor", "actionType": "skip", "UUID": "cut-2",
+                     "videoDuration": 45},
+                    {"segment": [24, 30], "category": "sponsor", "actionType": "skip", "UUID": "end-1",
+                     "videoDuration": 30}]}]
+            elif url.path != "/api/skipSegments/5f6b":
                 return self.send(404, "[]", "application/json")
             return self.send(200, json.dumps(answer), "application/json")
         if url.path in ("/choices-en.vtt", "/choices-tr.vtt"):

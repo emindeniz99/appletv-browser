@@ -56,6 +56,8 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, remoteSought time: Double, in state: MediaSeek.State)
     /// Skip Sponsored Segments skipped `segment` in the page's own player (`PageSponsorSkips`).
     func tab(_ tab: BrowserTab, skippedInPage segment: SponsorSegment)
+    /// The toolbar, or a menu that hangs from it, is up over the tab's page.
+    func tabIsUnderToolbar(_ tab: BrowserTab) -> Bool
     /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
     /// install sheet shows instead.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL)
@@ -254,7 +256,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         onSkip: { [weak self] segment in
             guard let self else { return }
             self.delegate?.tab(self, skippedInPage: segment)
-        })
+        },
+        mayPlayOn: { [weak self] in
+            guard let self else { return true }
+            return self.mediaSuspensions.isEmpty && self.delegate?.tabIsUnderToolbar(self) != true
+        },
+        // Autoplay > Block takes a play without a gesture for the page's own.
+        willPlay: { [weak self] in self?.lastMediaGesture = Date() })
     /// The frame each media report came from, by its document token, to send commands back.
     @ObservationIgnored private var mediaFrames: [String: WebKitFrameInfo] = [:]
     /// The frame (`mediaFrames`' key) whose media session last got a Play/Pause command.

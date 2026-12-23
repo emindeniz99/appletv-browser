@@ -19,6 +19,11 @@ final class PageSponsorSkips {
     private let categories: () -> Set<SponsorCategory>
     /// A segment was skipped, for the notice.
     private let onSkip: (SponsorSegment) -> Void
+    /// The page may play on after its video waited for the notice: not while the viewer is in the
+    /// toolbar, on the way to Undo Skip, or the page's media is suspended.
+    private let mayPlayOn: () -> Bool
+    /// The browser is about to play the page's video itself.
+    private let willPlay: () -> Void
 
     private struct Player {
         var frame: WebKitFrameInfo
@@ -29,9 +34,14 @@ final class PageSponsorSkips {
     /// By the frame's document token (`PageMediaReport.frame`).
     private var players: [String: Player] = [:]
 
-    init(categories: @escaping () -> Set<SponsorCategory>, onSkip: @escaping (SponsorSegment) -> Void) {
+    init(
+        categories: @escaping () -> Set<SponsorCategory>, onSkip: @escaping (SponsorSegment) -> Void,
+        mayPlayOn: @escaping () -> Bool, willPlay: @escaping () -> Void
+    ) {
         self.categories = categories
         self.onSkip = onSkip
+        self.mayPlayOn = mayPlayOn
+        self.willPlay = willPlay
     }
 
     /// The main frame has a new document.
@@ -70,13 +80,17 @@ final class PageSponsorSkips {
                 guard let segments = await SponsorBlockLookup.segments(for: videoID) else { return }
                 self?.players[token]?.skipper.set(segments: segments, for: videoID)
             }
-        case .skip(let segment, let element, let target)?:
+        case .skip(let segment, let element, let target, let holds)?:
             Diagnostics.log(
                 .video,
                 "SponsorBlock: skipped \(segment.category.rawValue) in the page from \(Int(saturating: sample.time)) s to "
                     + "\(Int(saturating: target.rounded())) s")
-            move(element, to: target, frame: token)
+            command(holds ? [.seek(target), .pause] : [.seek(target)], for: element, frame: token)
+            if holds { releaseLater(frame: token) }
             onSkip(segment)
+        case .hold(let element)?:
+            command([.pause], for: element, frame: token)
+            releaseLater(frame: token)
         case nil: break
         }
     }
@@ -90,11 +104,29 @@ final class PageSponsorSkips {
             .max { $0.1 < $1.1 }
         guard let token = last?.0, let back = players[token]?.skipper.undo() else { return }
         Diagnostics.log(.video, "SponsorBlock: undone in the page, back to \(Int(saturating: back.to)) s")
-        move(back.element, to: back.to, frame: token)
+        if back.plays { willPlay() }
+        command(back.plays ? [.seek(back.to), .play] : [.seek(back.to)], for: back.element, frame: token)
     }
 
-    private func move(_ element: String, to time: Double, frame token: String) {
-        run(PageMediaCommand.seek(time).script(id: element), frame: token) { [weak self] in
+    /// The video waits just before its end: it plays on when the notice has gone, so it ends and
+    /// the site's next video starts as it would have.
+    private func releaseLater(frame token: String) {
+        Diagnostics.log(.video, "SponsorBlock: the page's video waits at its end for Undo Skip")
+        Task { [weak self] in
+            var wait = PageSponsorSkipper.noticeShown
+            repeat {
+                try? await Task.sleep(for: .seconds(wait))
+                wait = 1
+                guard let self, self.players[token]?.skipper.isHolding == true else { return }
+            } while !(self?.mayPlayOn() ?? true)
+            guard let self, let element = self.players[token]?.skipper.release() else { return }
+            self.willPlay()
+            self.run(PageMediaCommand.play.script(id: element), frame: token)
+        }
+    }
+
+    private func command(_ commands: [PageMediaCommand], for element: String, frame token: String) {
+        run(commands.map { $0.script(id: element) }.joined(separator: "\n"), frame: token) { [weak self] in
             self?.players[token]?.skipper.moved()
         }
     }

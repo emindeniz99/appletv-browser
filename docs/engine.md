@@ -7098,6 +7098,23 @@ and back-to-back segments go in one jump. One lookup per video per run,
 8 s at most; a failure is not asked again for 5 minutes
 ([done entry](roadmap/done/2026-12-18-sponsorblock.md)).
 
+Two rules hold in both players since 2026-12-23
+([bug](bugs/2026-12-22-sponsor-skip-to-the-end-has-no-undo.md)):
+
+- **The end waits for Undo Skip.** Many videos end on their sponsor read.
+  Both players stop 1 s before the end. The native player holds the picture
+  still at 0.01 times the speed while Undo Skip shows
+  (`NativeVideoPlayer.holdEnd`): paused or ended, AVKit shows its transport
+  bar, which hides the action. The page's
+  video is paused there while the toast shows, 6 s, and
+  longer while the toolbar or a menu is up. Then each plays on, ends by
+  itself, and the site's next video or the playlist's next item starts as
+  it would have (`PageSponsorSkipper.release`).
+- **Only parts marked in this cut** (`SponsorBlock.segments(_:markedIn:)`).
+  A segment whose `videoDuration` is more than 2 s from the video's length
+  is left out. So is one with no known length that ends more than 2 s past
+  the video's end.
+
 In the page's own player (2026-12-22) the same rules skip in YouTube's
 site and in YouTube embeds in frames of other sites:
 

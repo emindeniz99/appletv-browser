@@ -20,15 +20,21 @@ import Testing
         var isAd = false
         var lookUps: [String] = []
         var skips: [Double] = []
+        var holds = 0
 
         mutating func sample(_ time: Double, rate: Double = 1) {
             let sample = PageVideoSample(
                 element: "1", load: load, videoID: video, time: time, duration: duration, rate: rate, isAd: isAd)
             switch skipper.observe(sample, wall: wall, categories: [.sponsor]) {
             case .lookUp(let id)?: lookUps.append(id)
-            case .skip(_, let element, let to)?:
+            case .skip(_, let element, let to, let isHeld)?:
                 #expect(element == "1")
                 skips.append(to)
+                if isHeld { holds += 1 }
+                skipper.moved()
+            case .hold(let element)?:
+                #expect(element == "1")
+                holds += 1
                 skipper.moved()
             case nil: break
             }
@@ -154,6 +160,7 @@ import Testing
         let undone = try #require(answer)
         #expect(undone.element == "1")
         #expect(undone.to == 8)
+        #expect(!undone.plays, "a video the viewer paused is not played")
         player.skipper.moved()
         player.play(from: 8, to: 16)
         #expect(player.skips == [16], "the part the viewer took back was skipped again")
@@ -170,7 +177,7 @@ import Testing
         _ = skipper.observe(at(7), wall: 0, categories: [.sponsor])
         skipper.set(segments: [Self.sponsor], for: Self.id)
         let first = skipper.observe(at(8), wall: 1, categories: [.sponsor])
-        #expect(first == .skip(Self.sponsor, element: "1", to: 16))
+        #expect(first == .skip(Self.sponsor, element: "1", to: 16, holds: false))
         let underWay = skipper.observe(at(8.25), wall: 1.2, categories: [.sponsor])
         #expect(underWay == nil)
         skipper.moved()
@@ -178,7 +185,82 @@ import Testing
         // Rewound to before it and played on, it is skipped again, as in the native player.
         _ = skipper.observe(at(7.5), wall: 1.6, categories: [.sponsor])
         let again = skipper.observe(at(8.1), wall: 2.2, categories: [.sponsor])
-        #expect(again == .skip(Self.sponsor, element: "1", to: 16))
+        #expect(again == .skip(Self.sponsor, element: "1", to: 16, holds: false))
+    }
+
+    /// A player whose video, 600 s long, ends on a marked part.
+    private static func playerAtTheEnd(from start: Double, to end: Double = 600) -> Player {
+        var player = Player()
+        player.play(from: start - 4, to: start - 2)
+        player.skipper.set(
+            segments: [SponsorSegment(start: start, end: end, category: .sponsor, id: "e", videoDuration: 600)],
+            for: id)
+        player.play(from: start - 2, to: start + 0.1)
+        return player
+    }
+
+    @Test("A part that runs to the end leaves the video waiting before its end: ended, the site plays the next one")
+    func skipToTheEnd() throws {
+        var player = Self.playerAtTheEnd(from: 580)
+        #expect(player.skips == [599])
+        #expect(player.holds == 1)
+        player.sample(599, rate: 0)
+        #expect(player.skipper.isHolding)
+        // The notice has gone: it plays on, and is not stopped a second time.
+        let element = player.skipper.release()
+        #expect(element == "1")
+        player.play(from: 599, to: 600)
+        player.sample(600, rate: 0)
+        #expect(player.holds == 1)
+        #expect(player.skips == [599])
+    }
+
+    @Test("Undo at the end plays the part: a paused or ended video does not start by itself")
+    func undoAtTheEnd() throws {
+        for ended in [false, true] {
+            var player = Self.playerAtTheEnd(from: 580)
+            player.sample(ended ? 600 : 599, rate: 0)
+            let answer = player.skipper.undo()
+            let undone = try #require(answer)
+            #expect(undone.to == 580)
+            #expect(undone.plays)
+            player.skipper.moved()
+            // The notice's end comes after Undo: nothing is left to play on.
+            let late = player.skipper.release()
+            #expect(late == nil)
+            player.play(from: 580, to: 600)
+            #expect(player.skips == [599], "the part the viewer took back was skipped again")
+            #expect(player.holds == 1)
+        }
+    }
+
+    @Test("A part that ends seconds before the video does: the video plays them, then waits for the notice")
+    func skipToShortlyBeforeTheEnd() {
+        var player = Self.playerAtTheEnd(from: 580, to: 597)
+        #expect(player.skips == [597])
+        #expect(player.holds == 0)
+        player.play(from: 597, to: 599.3)
+        #expect(player.holds == 1)
+        // One that ends well before the notice goes waits for nothing.
+        var early = Self.playerAtTheEnd(from: 560, to: 580)
+        early.play(from: 580, to: 600)
+        #expect(early.holds == 0)
+    }
+
+    @Test("A viewer who moved the waiting video keeps it where it is; a next video is never paused")
+    func waitingEnds() {
+        var moved = Self.playerAtTheEnd(from: 580)
+        moved.sample(599, rate: 0)
+        moved.sample(100, rate: 0)
+        let afterMove = moved.skipper.release()
+        #expect(afterMove == nil)
+        var next = Self.playerAtTheEnd(from: 580)
+        next.sample(599, rate: 0)
+        (next.video, next.load) = ("aqz-KE-bpKQ", 1)
+        next.play(from: 0, to: 1)
+        let afterNext = next.skipper.release()
+        #expect(afterNext == nil)
+        #expect(next.holds == 1)
     }
 
     @Test("A posted sample is read with its frame's video; anything else is not a sample")
