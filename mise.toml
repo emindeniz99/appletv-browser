@@ -329,6 +329,7 @@ run = [
   # load 150 and failed a merge gate on 2026-12-22; a hang still ends, after 60 s.
   "bun test --timeout 60000 scripts/blocklists scripts/pdfjs scripts/text-viewer scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/prune-builds.test.mts scripts/bun-pinned.test.mts scripts/lint/issue-forms.test.mts",
   "python -I -m unittest discover -s scripts/device",
+  "python -I -m unittest discover -s scripts/ui",
   "python -I -m unittest discover -s scripts/touch",
   "python -I -m unittest discover -s scripts/git",
   "python -I -m unittest discover -s scripts/docs",
