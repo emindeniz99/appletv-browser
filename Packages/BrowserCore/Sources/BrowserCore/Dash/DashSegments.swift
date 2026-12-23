@@ -20,52 +20,81 @@ struct DashSegment: Equatable, Sendable {
 }
 
 /// A `SegmentTemplate` address: its text around the identifiers it fills in (ISO/IEC 23009-1,
-/// 5.3.9.4.4), read once. Nil for an identifier the converter does not know.
+/// 5.3.9.4.4), read once. Every address a template makes, a segment's or an initialization
+/// section's, is bounded here, before any of it is written out: a page's manifest can name an id of
+/// 8 KB hundreds of times in one template, for each of 400 representations
+/// (docs/bugs/2026-12-23-dash-initialization-uses-up-memory.md).
 struct DashTemplate: Equatable, Sendable {
+    /// The longest address the converter writes, in bytes.
+    static let maxAddressBytes = 8192
+
     private enum Part: Equatable, Sendable {
         case text(String)
         case number(width: Int)
         case time(width: Int)
     }
 
+    /// No two texts side by side, so there are few parts however the template is cut up.
     private var parts: [Part] = []
 
-    init?(_ template: String, id: String?, bandwidth: Int64?) {
+    /// Throws `unreadable` for an identifier the converter does not know, `tooLarge` when the address
+    /// could pass `maxAddressBytes` with the longest numbers.
+    init(_ template: String, id: String?, bandwidth: Int64?) throws(DashRefusal) {
+        var text = ""
+        var longest = 0
+        func grow(by bytes: Int) throws(DashRefusal) {
+            longest += bytes
+            guard longest <= Self.maxAddressBytes else { throw .tooLarge }
+        }
+        func add(_ more: some StringProtocol) throws(DashRefusal) {
+            try grow(by: more.utf8.count)
+            text += more
+        }
+        func add(_ part: Part, width: Int) throws(DashRefusal) {
+            // An Int64 with its sign has at most 20 digits.
+            try grow(by: max(width, 20))
+            if !text.isEmpty { parts.append(.text(text)) }
+            text = ""
+            parts.append(part)
+        }
         // Between dollar signs: every second piece is an identifier, an empty one is a "$".
         let pieces = template.split(separator: "$", omittingEmptySubsequences: false)
-        guard pieces.count % 2 == 1 else { return nil }
+        guard pieces.count % 2 == 1 else { throw .unreadable }
         for (index, piece) in pieces.enumerated() {
             if index % 2 == 0 {
-                parts.append(.text(String(piece)))
+                try add(piece)
                 continue
             }
             if piece.isEmpty {
-                parts.append(.text("$"))
+                try add("$")
                 continue
             }
             let halves = piece.split(separator: "%", maxSplits: 1, omittingEmptySubsequences: false)
             var width = 1
             if halves.count == 2 {
                 // "%0<width>d", or "%d".
-                guard halves[1].last == "d" else { return nil }
+                guard halves[1].last == "d" else { throw .unreadable }
                 let digits = halves[1].dropLast()
                 if !digits.isEmpty {
-                    guard digits.first == "0", let given = Int(digits), (0...32).contains(given) else { return nil }
+                    guard digits.first == "0", let given = Int(digits), (0...32).contains(given) else {
+                        throw .unreadable
+                    }
                     width = given
                 }
             }
             switch halves[0] {
-            case "Number": parts.append(.number(width: width))
-            case "Time": parts.append(.time(width: width))
+            case "Number": try add(.number(width: width), width: width)
+            case "Time": try add(.time(width: width), width: width)
             case "RepresentationID" where halves.count == 1:
-                guard let id else { return nil }
-                parts.append(.text(id))
+                guard let id else { throw .unreadable }
+                try add(id)
             case "Bandwidth":
-                guard let bandwidth else { return nil }
-                parts.append(.text(Self.padded(bandwidth, width)))
-            default: return nil
+                guard let bandwidth else { throw .unreadable }
+                try add(Self.padded(bandwidth, width))
+            default: throw .unreadable
             }
         }
+        if !text.isEmpty { parts.append(.text(text)) }
     }
 
     /// Whether the address changes with each segment.

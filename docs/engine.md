@@ -2569,6 +2569,11 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   (`PageFind.area`), and puts the ring on it. The
   ring follows the match when the page changes or scrolls
   (`tabPageDidChange`, `PageScripts.findRect`).
+- **Closing the bar** takes the overlay and the ring off, whoever closes it:
+  Done, Menu, or the phone's Back. A search of a large page can still wait
+  for its answer then; each opening of the bar is a `PageFindBar`, and an
+  answer for one that is over is dropped
+  ([bug](bugs/2026-12-23-find-closed-during-a-search-dims-the-page.md)).
 - **The bar** stays at the bottom, and moves to the top while the current
   match is at the very end of the page, where no scroll lifts it above the
   bar (`PageFind.barAtTop`). Until 2026-11-21 the find script gave the
@@ -6710,7 +6715,9 @@ own AVPlayerViewController
       200,000 in all lists together) and index boxes are bounded; numbers
       are checked against overflow. What a set declares is copied into each
       of its representations, so the totals count
-      ([bug](bugs/2026-12-23-dash-manifest-uses-up-memory.md)). A track's playlist holds the manifest's addresses
+      ([bug](bugs/2026-12-23-dash-manifest-uses-up-memory.md)). An address a
+      template fills in is at most 8 KB, checked before it is written
+      (`DashTemplate`, [bug](bugs/2026-12-23-dash-initialization-uses-up-memory.md)). A track's playlist holds the manifest's addresses
       and goes through `PlaylistRewrite` as any playlist does, and an
       index's address through the same check (`PlaylistRewrite.address`),
       so `file:`, `data:` and http from https end as they do in HLS.
@@ -7119,8 +7126,9 @@ Two rules hold in both players since 2026-12-23
 - **The end waits for Undo Skip.** Many videos end on their sponsor read.
   Both players stop 1 s before the end. The native player holds the picture
   still at 0.01 times the speed while Undo Skip shows
-  (`NativeVideoPlayer.holdEnd`): paused or ended, AVKit shows its transport
-  bar, which hides the action. The page's
+  (`PlayerNotices.holdEnd`), at most 10 s: paused or ended, AVKit shows its transport
+  bar, which hides the action. Only Undo Skip holds the end, no other line
+  over the picture ([bug](bugs/2026-12-23-film-stands-still-before-its-end.md)). The page's
   video is paused there while the toast shows, 6 s, and
   longer while the toolbar or a menu is up. Then each plays on, ends by
   itself, and the site's next video or the playlist's next item starts as

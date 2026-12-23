@@ -116,28 +116,9 @@ nonisolated final class TextViewerTests: XCTestCase {
         XCTAssertGreaterThan(ring.frame.minY, 150, "\(words): the match is under the toolbar: \(ring.frame)")
         XCTAssertLessThan(ring.frame.maxY, field.frame.minY, "\(words): the find bar covers it: \(ring.frame)")
         // The rows' triangles are white (255) without the overlay.
-        let brightest = Self.brightest(in: CGRect(x: 100, y: 400, width: 80, height: 200), of: image)
+        let brightest = ScreenLook.brightest(in: CGRect(x: 100, y: 400, width: 80, height: 200), of: image)
         XCTAssertGreaterThan(brightest, 100, "\(words): no rows where the test looks")
         XCTAssertLessThan(brightest, 235, "\(words): the overlay does not dim the page")
-    }
-
-    /// The brightest colour channel in `area`, in points of a 1920-point screen.
-    private static func brightest(in area: CGRect, of image: UIImage) -> UInt8 {
-        guard let whole = image.cgImage else { return 0 }
-        let scale = CGFloat(whole.width) / 1920
-        let pixels = CGRect(
-            x: area.minX * scale, y: area.minY * scale, width: area.width * scale, height: area.height * scale)
-        guard let part = whole.cropping(to: pixels) else { return 0 }
-        var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
-        bytes.withUnsafeMutableBytes { buffer in
-            CGContext(
-                data: buffer.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8,
-                bytesPerRow: part.width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-            )?.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
-        }
-        // The fourth byte of each pixel is no colour.
-        return bytes.enumerated().lazy.filter { $0.offset % 4 != 3 }.map(\.element).max() ?? 0
     }
 
     /// Settings > Reading > Format JSON and Text, off: the answer stays the text WebKit draws.

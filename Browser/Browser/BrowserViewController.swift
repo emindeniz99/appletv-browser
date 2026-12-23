@@ -355,14 +355,11 @@ final class BrowserViewController: UIViewController {
     /// moved to, which element that is (with its tab and page), and a number that changes with
     /// each move, so a late answer about an older ring is dropped.
     private let linkRing = LinkRingView()
-    /// Find on Page's ring on the current match, drawn over the page like smart focus's, the tab
-    /// the open find bar searches (nil while it is closed) and where the bar sits. The page sees
-    /// none of them (docs/bugs/2026-11-16-find-on-page-shows-query.md).
+    /// Find on Page's ring on the current match, drawn over the page like smart focus's, and the
+    /// find bar that is open over a page, nil while none is. The page sees neither
+    /// (docs/bugs/2026-11-16-find-on-page-shows-query.md).
     private let findRing = LinkRingView()
-    private weak var findTab: BrowserTab?
-    private var findPlacement: FindBarPlacement?
-    /// The words the find bar's matches were found with, nil without a match.
-    private var findWords: String?
+    private var openFind: PageFindBar?
     private var linkFocus: (tab: BrowserTab, url: URL?, candidate: BrowserTab.LinkCandidate)?
     private var linkFocusSerial = 0
     /// Text in Pictures (`VisionText`): the last reading of the page's drawn labels, in memory
@@ -4564,6 +4561,8 @@ final class BrowserViewController: UIViewController {
     /// the player suspends the page itself (`.nativePlayer`). Checked on every frame, so every
     /// way a screen closes is covered.
     private func followCoveringScreen() {
+        // The phone's Back and an opened address close the find bar without its own Done.
+        if let find = openFind, find.host?.presentingViewController == nil { endFind(find) }
         let covers = coveringScreen?.presentingViewController != nil
         guard covers != isCoveringScreenShown else { return }
         isCoveringScreenShown = covers
@@ -5160,46 +5159,56 @@ final class BrowserViewController: UIViewController {
                     }))
             return
         }
-        let tab = currentTab
-        let placement = FindBarPlacement()
-        findTab = tab
-        findPlacement = placement
-        presentPanel(
+        guard let tab = currentTab else { return }
+        let find = PageFindBar(tab: tab)
+        openFind = find
+        find.host = presentPanel(
             FindBarView(
-                initialText: words, placement: placement,
-                onFind: { [weak self, weak tab] query in await self?.startFind(query, in: tab) ?? 0 },
-                onStep: { [weak self, weak tab] delta in await self?.stepFind(delta, in: tab) ?? "0/0" },
-                dismiss: { [weak self, weak tab] in
-                    self?.endFind(in: tab)
+                initialText: words, placement: find.placement,
+                onFind: { [weak self] query in await self?.startFind(query, in: find) ?? 0 },
+                onStep: { [weak self] delta in await self?.stepFind(delta, in: find) ?? "0/0" },
+                dismiss: { [weak self] in
+                    self?.endFind(find)
                     self?.dismiss(animated: true)
                 }
             ))
     }
 
+    /// Runs one of Find on Page's scripts in the page `find` is over, and gives its answer, empty when
+    /// the page gave none. Nil once that bar is closed, also when another one is open over the same
+    /// page by then: the answer is of a search nobody waits for, and what it would put on the page
+    /// nobody would take off (docs/bugs/2026-12-23-find-closed-during-a-search-dims-the-page.md).
+    /// Every search and step goes through here.
+    private func ask(_ script: String, for find: PageFindBar) async -> String? {
+        let answer = await find.tab?.evaluateClientWorld(script)
+        return openFind === find ? answer ?? "" : nil
+    }
+
     /// Find on Page's search: the client world keeps the matches (`PageScripts.find`) and WebKit
     /// shows them (`BrowserWebView.markFindMatches`); the ring waits for the first step. Returns
     /// how many there are.
-    private func startFind(_ query: String, in tab: BrowserTab?) async -> Int {
+    private func startFind(_ query: String, in find: PageFindBar) async -> Int {
+        guard openFind === find else { return 0 }
         findRing.hide()
-        guard let tab else { return 0 }
-        let count = Int(await tab.evaluateClientWorld(PageScripts.find(query)) ?? "") ?? 0
-        findWords = count > 0 ? query : nil
-        tab.webView?.markFindMatches(findWords)
+        guard let answer = await ask(PageScripts.find(query), for: find) else { return 0 }
+        let count = Int(answer) ?? 0
+        find.words = count > 0 ? query : nil
+        find.tab?.webView?.markFindMatches(find.words)
         return count
     }
 
     /// Moves to the next (1) or previous (-1) match and returns "current/total": the page's own
     /// scrolling boxes show it, the browser scrolls the page so it sits in the middle band
     /// (`LinkNavigation.safeArea`, clear of the find bar), and the ring goes on it.
-    private func stepFind(_ delta: Int, in tab: BrowserTab?) async -> String {
-        guard let tab, let match = PageFind.Match(json: await tab.evaluateClientWorld(PageScripts.findStep(delta)))
+    private func stepFind(_ delta: Int, in find: PageFindBar) async -> String {
+        guard let match = PageFind.Match(json: await ask(PageScripts.findStep(delta), for: find)), let tab = find.tab
         else { return "0/0" }
-        if match.openedRows, findTab === tab {
+        if match.openedRows {
             await waitForPage(toHold: match, in: tab)
-            guard findTab === tab else { return match.position }
-            tab.webView?.markFindMatches(findWords)
+            guard openFind === find else { return match.position }
+            tab.webView?.markFindMatches(find.words)
         }
-        showFindMatch(match, in: tab, scrolls: true)
+        showFindMatch(match, in: find, scrolls: true)
         return match.position
     }
 
@@ -5219,18 +5228,18 @@ final class BrowserViewController: UIViewController {
 
     /// Puts the ring on `match`. `scrolls`: a step, which also scrolls the page to it and moves the
     /// bar to the top when the match is at the very end of the page (`PageFind.barAtTop`).
-    private func showFindMatch(_ match: PageFind.Match, in tab: BrowserTab, scrolls: Bool) {
-        guard findTab === tab, tab === currentTab, let webView = tab.webView, let rect = match.pageRect else {
+    private func showFindMatch(_ match: PageFind.Match, in find: PageFindBar, scrolls: Bool) {
+        guard let tab = find.tab, tab === currentTab, let webView = tab.webView, let rect = match.pageRect else {
             findRing.hide()
             return
         }
         let screen = screenRect(forPage: rect, in: webView)
         let safe = PageFind.area(
-            in: LinkNavigation.safeArea(in: view.bounds), barTop: findPlacement?.bottomBarTop)
+            in: LinkNavigation.safeArea(in: view.bounds), barTop: find.placement.bottomBarTop)
         let delta = scrolls ? LinkNavigation.revealDelta(rect: screen, safe: safe) : .zero
         let applied = delta == .zero ? .zero : scrollPageView(by: delta, animated: true)
         let ring = screen.offsetBy(dx: -applied.x, dy: -applied.y)
-        if scrolls { findPlacement?.atTop = PageFind.barAtTop(match: ring, safe: safe) }
+        if scrolls { find.placement.atTop = PageFind.barAtTop(match: ring, safe: safe) }
         guard view.bounds.intersects(ring) else {
             findRing.hide()
             return
@@ -5245,26 +5254,24 @@ final class BrowserViewController: UIViewController {
 
     /// The ring follows its match after a scroll or a change of the page, and goes with it.
     private func refreshFindRing() {
-        guard let tab = findTab, tab === currentTab else { return }
+        guard let find = openFind, find.tab === currentTab else { return }
         Task {
-            let match = PageFind.Match(json: await tab.evaluateClientWorld(PageScripts.findRect))
-            guard findTab === tab else { return }
-            guard let match else {
+            guard let answer = await ask(PageScripts.findRect, for: find) else { return }
+            guard let match = PageFind.Match(json: answer) else {
                 findRing.hide()
                 return
             }
-            showFindMatch(match, in: tab, scrolls: false)
+            showFindMatch(match, in: find, scrolls: false)
         }
     }
 
     /// The find bar closed: WebKit's overlay and the ring go, and the client world forgets the
-    /// matches.
-    private func endFind(in tab: BrowserTab?) {
-        findTab = nil
-        findPlacement = nil
-        findWords = nil
+    /// matches. A search that still runs is dropped as it answers (`ask`).
+    private func endFind(_ find: PageFindBar) {
+        guard openFind === find else { return }
+        openFind = nil
         findRing.hide()
-        guard let tab else { return }
+        guard let tab = find.tab else { return }
         tab.webView?.markFindMatches(nil)
         Task { _ = await tab.evaluateClientWorld(PageScripts.findClear) }
     }

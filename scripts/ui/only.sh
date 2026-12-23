@@ -19,6 +19,10 @@
 # xcodebuild run on the installed app, as before. A minute for each test of the class, at least
 # 1800 s, bounds a class's run (scripts/ui/classes.py); WB_UI_TIMEOUT (seconds) sets another bound.
 # A run it ends fails and says so: the tests after that never ran.
+# xcodebuild also ends with 0 when a test skipped itself or none ran. So each run's output is read
+# again (scripts/ui/results.py), and the summary names what was left out: a skipped test with its reason,
+# and a declared or named one that never ran. Both fail the run, but for the skips in
+# scripts/ui/known-skips.txt.
 # --build with no class only builds, for runs in several simulators after it (full-check.sh).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -59,6 +63,14 @@ if [ "$build" = 1 ] || [ ! -d "$derived/Build/Products/$config-appletvsimulator/
 fi
 [ ${#only[@]} -gt 0 ] || exit 0
 
+server=""
+output=$(mktemp "${TMPDIR:-/tmp}/ui-only.XXXXXX")
+cleanup() {
+    if [ -n "$server" ]; then kill "$server" 2>/dev/null || true; fi
+    rm -f "$output"
+}
+trap cleanup EXIT
+
 # This checkout's own test server, on a free port and the one after it (HTTPS), so a run never
 # reuses another worktree's server, which lacks this branch's new pages (2026-11-09). A
 # TEST_RUNNER_WB_SERVER set by the caller is used as it is. The server also reads this simulator's
@@ -85,7 +97,6 @@ for port in range(int(sys.argv[1]), 8400, 2):
         /usr/bin/python3 -I "$root/scripts/test-server.py" --port "$port" --now-playing-sim "$sim" \
             >"$work/ui-only-test-server-$port.log" 2>&1 &
         server=$!
-        trap 'kill "$server" 2>/dev/null || true' EXIT
         # The first start renders the test video, which takes a while.
         for _ in $(seq 120); do
             kill -0 "$server" 2>/dev/null || break
@@ -116,19 +127,26 @@ limit_for() {
     echo $((tests * 60 > 1800 ? tests * 60 : 1800))
 }
 # `<names>`: runs those tests in one xcodebuild run of at most $limit seconds, under the
-# native-tests lock.
+# native-tests lock. Sets status (xcodebuild's), left (a line for each test left out) and
+# complete (0 when one of them had to run).
 run_tests() {
     local args=() name
     for name in "$@"; do args+=("-only-testing:BrowserUITests/$name"); done
+    status=0
     "$root/scripts/lock.sh" run native-tests "ui:only $* ($(basename "$root"))" "$limit" -- \
-        timeout "$limit" xcodebuild "${xcode[@]}" test-without-building "${args[@]}"
+        timeout "$limit" xcodebuild "${xcode[@]}" test-without-building "${args[@]}" 2>&1 | tee "$output" \
+        || status=$?
+    complete=1
+    left=$(/usr/bin/python3 -I "$root/scripts/ui/results.py" ui "$output" "$@") || complete=0
 }
 
 if [ "$fresh" = 0 ]; then
     limit=0
     for class in "${classes[@]}"; do limit=$((limit + $(limit_for "$class"))); done
     run_tests "${only[@]}"
-    exit
+    if [ -n "$left" ]; then printf '%s\n' "$left"; fi
+    if [ "$status" = 0 ] && [ "$complete" = 0 ]; then status=1; fi
+    exit "$status"
 fi
 
 app="$derived/Build/Products/$config-appletvsimulator/Browser.app"
@@ -148,9 +166,11 @@ for class in "${classes[@]}"; do
     xcrun simctl install "$sim" "$app"
     limit=$(limit_for "$class")
     started=$(date +%s)
-    status=0
-    run_tests "${names[@]}" || status=$?
-    if [ "$status" = 0 ]; then
+    run_tests "${names[@]}"
+    if [ "$status" = 0 ] && [ "$complete" = 0 ]; then
+        summary+=("FAILED  $class (tests left out, below; $(($(date +%s) - started)) s)")
+        failed=1
+    elif [ "$status" = 0 ]; then
         summary+=("ok      $class ($(($(date +%s) - started)) s)")
     elif [ "$status" = 124 ]; then
         summary+=("FAILED  $class (ended by its limit of $limit s: the tests after that never ran)")
@@ -159,6 +179,7 @@ for class in "${classes[@]}"; do
         summary+=("FAILED  $class ($(($(date +%s) - started)) s)")
         failed=1
     fi
+    if [ -n "$left" ]; then summary+=("$left"); fi
 done
-if [ ${#classes[@]} -gt 1 ]; then printf '%s\n' "${summary[@]}"; fi
+if [ ${#summary[@]} -gt 1 ]; then printf '%s\n' "${summary[@]}"; fi
 exit $failed

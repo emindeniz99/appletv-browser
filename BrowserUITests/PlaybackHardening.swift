@@ -660,6 +660,27 @@ nonisolated final class PlaybackHardening: XCTestCase {
         pressMenu(app, until: [Self.surface])
     }
 
+    /// That film ends like any other. The end waits for Undo Skip, and the line about the subtitles
+    /// was taken for it: the last second played at 0.01 times the speed, a minute and a half of a
+    /// still picture (docs/bugs/2026-12-23-film-stands-still-before-its-end.md).
+    @MainActor
+    func testAFilmWithSubtitlesThatCannotShowEnds() throws {
+        let app = launch(page: "/dash?kind=ttml&via=fetch")
+        let container = clearAppLog()
+        openNativePlayer(app)
+        let badge = app.staticTexts["player.skipBadge"]
+        XCTAssertTrue(badge.waitForExistence(timeout: 20), "no line over the film")
+        XCTAssertTrue(badge.waitForNonExistence(timeout: 12), "the line stayed")
+        // From about 9 s to well before the 30 s end, which it then plays to.
+        XCUIRemote.shared.press(.right)
+        let log = waitForAppLog(container, containing: "playedToEnd", timeout: 25)
+        XCTAssertTrue(log.contains("playedToEnd"), "the film did not end")
+        XCTAssertFalse(log.contains("the end waits"), "the end waited, with no Undo Skip to wait for")
+        FocusLook.wait(app, "the browser after the film's end", timeout: 10) {
+            $0 == Self.surface || $0.hasPrefix("toolbar.")
+        }
+    }
+
     /// A manifest's `file:` and `data:` addresses reach AVFoundation no more than a playlist's do
     /// (docs/bugs/2026-12-04-playlist-file-addresses.md): the film fails, and the log says why.
     @MainActor

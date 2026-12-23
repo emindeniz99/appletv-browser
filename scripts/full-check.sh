@@ -19,6 +19,11 @@
 # RemotePresses (the Apple TV's presses) and ReadmeScreenshots (mise run screenshots) are not part
 # of it. Logs: $WB_WORK_ROOT/full-check/<checkout folder>/<step>.log, written again by every run; a
 # failed step's log is also kept as failed/<time>-<commit>-<step>.log there (scripts/gate/keep-log.sh).
+# Under the UI and package tests' lines the summary names each test left out: one that skipped itself,
+# with its reason, and one that never ran. Both fail the step, but for the skips listed in
+# scripts/ui/known-skips.txt (scripts/ui/results.py).
+# A pass is recorded for the merge gate only when the checkout held nothing but its commit, before and
+# after (scripts/gate/full-check-passed.sh).
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=${WB_WORK_ROOT:-$root/build}
@@ -31,13 +36,15 @@ cd "$root" || exit 1
 # step fails after lint and the package tests have run (2026-11-15).
 scripts/worktree-inputs.sh "$root" || { echo "full-check: this checkout cannot build (above)" >&2; exit 1; }
 
-# What passed is a commit: recorded for the merge gate only when nothing else was in the files.
 checked=$(git rev-parse HEAD)
-clean=$(git status --porcelain --untracked-files=no)
+unknown=$(scripts/gate/full-check-passed.sh unknown)
+if [ -n "$unknown" ]; then
+    printf 'This check will not be recorded for a release: the checkout has files its commit does not:\n%s\n' "$unknown"
+fi
 summary=()
 failed=0
 step() {
-    local name=$1 log="$logs/$1.log" started kept
+    local name=$1 log="$logs/$1.log" started kept line
     shift
     started=$(date +%s)
     if "$@" >"$log" 2>&1; then
@@ -48,10 +55,17 @@ step() {
         summary+=("FAILED  $name ($(($(date +%s) - started)) s, log: $kept)")
         failed=1
     fi
+    # What the step's tests left out (scripts/ui/results.py).
+    while IFS= read -r line; do summary+=("        $line"); done \
+        < <(grep -E '^(skipped|SKIPPED|NOT RUN|UNKNOWN)  ' "$log")
+}
+package_tests() {
+    mise run test || return 1
+    /usr/bin/python3 -I scripts/ui/results.py package "$logs/package-tests.log"
 }
 
 step lint mise run lint
-step package-tests mise run test
+step package-tests package_tests
 step distribution mise run lint:distribution
 
 parts=${WB_UI_SIMS:-2}
@@ -102,10 +116,10 @@ fi
 
 printf '%s\n' "${summary[@]}"
 if [ "$failed" = 0 ]; then
-    if [ -z "$clean$(git status --porcelain --untracked-files=no)" ] && [ "$(git rev-parse HEAD)" = "$checked" ]; then
-        scripts/gate/full-check-passed.sh record
+    if [ -n "$unknown" ]; then
+        printf 'not recorded for a release: when the check began, the checkout had files its commit does not:\n%s\n' "$unknown"
     else
-        echo "not recorded for a release: the checkout had changes that are not committed, or its commit changed"
+        scripts/gate/full-check-passed.sh record "$checked" 2>&1
     fi
 fi
 exit $failed

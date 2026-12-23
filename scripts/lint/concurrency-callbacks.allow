@@ -167,7 +167,7 @@ Browser/Video/WebKitFullscreenProbe.swift | int-of-double | return (0..<Int(coun
 
 # Text read as a number: nil, not a trap, for anything that is none.
 Browser/Browser/BrowserViewController.swift | int-of-double | Int(await self?.currentTab?.evaluateClientWorld(PageScripts.findCount(words)) ?? "") ?? 0
-Browser/Browser/BrowserViewController.swift | int-of-double | let count = Int(await tab.evaluateClientWorld(PageScripts.find(query)) ?? "") ?? 0
+Browser/Browser/BrowserViewController.swift | int-of-double | let count = Int(answer) ?? 0
 Browser/Profiles/ProfilePicker.swift | int-of-double | let value = Int(hex.dropFirst(), radix: 16) ?? 0
 Browser/Store/CookieVault.swift | int-of-double | guard let account = item[kSecAttrAccount as String] as? String, let index = Int(account),
 Browser/UI/PDFReaderViewController.swift | int-of-double | Int(await ask { PDFViewer.find(id: $0, query: query) } ?? "") ?? 0
