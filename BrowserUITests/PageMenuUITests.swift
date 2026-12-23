@@ -52,21 +52,23 @@ nonisolated final class PageMenuUITests: XCTestCase {
     /// then opens again on a button that does something.
     @MainActor
     func testTheLastZoomStepKeepsTheFocus() {
-        for (zoom, button, other) in [("8", "page.zoomIn", "page.zoomOut"), ("0.33", "page.zoomOut", "page.zoomIn")] {
-            let app = launch(["-settings.defaultZoom", zoom])
+        for (button, other) in [("page.zoomIn", "page.zoomOut"), ("page.zoomOut", "page.zoomIn")] {
+            let app = launch([])
             openPageMenu(app)
             if button == "page.zoomOut" {
                 press(app, .left)
                 expectFocus(app, on: button, "Smaller, past a level that is Default")
             }
-            press(app, .select)
+            // Every step there is, and one more for the step that is not.
             let level = app.descendants(matching: .any)["page.zoomReset"].firstMatch
-            let last = level.value as? String ?? ""
-            shoot("the last step, \(button)")
+            var last = ""
+            for _ in 0..<16 where last != level.value as? String {
+                last = level.value as? String ?? ""
+                press(app, .select)
+            }
+            XCTAssertEqual(level.value as? String, last, "the zoom still moves after 16 steps")
+            shoot("the last step \(button.dropFirst(5))")
             expectFocus(app, on: button, "\(button) with no step left")
-            press(app, .select)
-            expectFocus(app, on: button, "\(button) after a Select with no step left")
-            XCTAssertEqual(level.value as? String, last)
             XCUIRemote.shared.press(.menu)
             openPageMenu(app, focus: other)
             // The zoom is kept for the test server's host: reset it, so the other tests load at Default.

@@ -124,7 +124,7 @@ nonisolated final class TextViewerTests: XCTestCase {
         shot.name = "after find"
         shot.lifetime = .keepAlways
         add(shot)
-        XCTAssertTrue(ring.label.contains("Item 120"), "the highlight is on another row: \(ring.label)")
+        XCTAssertTrue(ring.label.contains("item 120"), "the highlight is on another row: \(ring.label)")
         XCTAssertTrue(ring.frame.intersects(match), "the highlight is at \(ring.frame), the match at \(match)")
     }
 

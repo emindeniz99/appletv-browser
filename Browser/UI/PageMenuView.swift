@@ -152,8 +152,8 @@ struct PageMenuView: View {
 
     /// The rows, in a scroll view that ends at the safe area (focus scrolls it). The twelve rows fit;
     /// with what a page offers above them, with Read Aloud, or grown at the accessibility sizes they
-    /// ran past the screen's foot. The 24 points at an edge with rows past it fade, so a sliver of the
-    /// next row reads as more to come.
+    /// ran past the screen's foot. At an edge with rows past it 24 points fade and a small chevron says
+    /// there is more: with one row too many, what fades is the gap over Website Settings.
     private var menuRows: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { rows }
@@ -189,6 +189,19 @@ struct PageMenuView: View {
             .padding(.top, hidden.above ? 0 : -margin)
             .padding(.bottom, hidden.below ? 0 : -margin)
         }
+        .overlay(alignment: .top) { moreRows("chevron.compact.up", isShown: hidden.above) }
+        .overlay(alignment: .bottom) { moreRows("chevron.compact.down", isShown: hidden.below) }
+    }
+
+    /// Rows lie past this edge. In the platter's own margin, clear of the rows.
+    private func moreRows(_ symbol: String, isShown: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.caption2)
+            .foregroundStyle(Theme.color(.secondary))
+            .frame(height: 2 * SpacingToken.md.value)
+            .offset(y: (symbol.hasSuffix("up") ? -1 : 1) * SpacingToken.md.value / 2)
+            .opacity(isShown ? 1 : 0)
+            .accessibilityHidden(true)
     }
 
     var body: some View {
@@ -284,19 +297,12 @@ struct PageMenuView: View {
         }
     }
 
-    /// Whether a button can hold the focus: it has something to do, or its own press left it with
-    /// nothing (the level back at Default, Larger at the largest zoom, Hide Reader over a page with no
-    /// article). Taken away then, the focus went to the menu's first row, and a second Select opened
-    /// the site's feed (docs/bugs/2026-12-23-zoom-reset-moves-focus-to-the-feed-row.md). It stays
-    /// until the viewer moves it, and Select does nothing meanwhile (`press`).
-    private func takesFocus(_ action: BrowserAction, isAvailable: Bool) -> Bool {
-        isAvailable || focus == .action(action)
-    }
-
-    /// Select on a button; nothing for one that is only still there because it has the focus.
-    private func press(_ action: BrowserAction, isAvailable: Bool) {
-        if isAvailable { onAction(action) }
-    }
+    /// The level is a button while it can be reset, and stays one while it has the focus: Select on it
+    /// left nothing to reset, the button went, and the focus fell to the menu's first row, where a
+    /// second Select opened the site's feed
+    /// (docs/bugs/2026-12-23-zoom-reset-moves-focus-to-the-feed-row.md). A button that is only
+    /// dimmed by its own press, as Larger at the largest zoom, keeps the focus by itself.
+    private var levelIsButton: Bool { isAvailable(.zoomReset) || focus == .action(.zoomReset) }
 
     // MARK: Rows
 
@@ -395,9 +401,9 @@ struct PageMenuView: View {
             // At Default there is nothing to reset: the level is a label then, not a dimmed
             // button, since Default is what the owner sees most and must read clearly. Reset just
             // now, it is still the button, with the focus.
-            if takesFocus(.zoomReset, isAvailable: isAvailable(.zoomReset)) {
+            if levelIsButton {
                 Button {
-                    press(.zoomReset, isAvailable: isAvailable(.zoomReset))
+                    if isAvailable(.zoomReset) { onAction(.zoomReset) }
                 } label: {
                     zoomLevel
                 }
@@ -444,7 +450,7 @@ struct PageMenuView: View {
     private func zoomButton(_ action: BrowserAction, _ systemImage: String, label: LocalizedStringKey) -> some View {
         let isAvailable = isAvailable(action)
         return Button {
-            press(action, isAvailable: isAvailable)
+            onAction(action)
         } label: {
             Image(systemName: systemImage)
                 .font(.title3)
@@ -452,7 +458,7 @@ struct PageMenuView: View {
                 .frame(minHeight: SpacingToken.rowHeight.value)
         }
         .buttonStyle(PageMenuRowStyle(isAvailable: isAvailable))
-        .disabled(!takesFocus(action, isAvailable: isAvailable))
+        .disabled(!isAvailable)
         .focused($focus, equals: .action(action))
         .accessibilityLabel(label)
         .accessibilityIdentifier("page.\(action.identifier)")
@@ -603,13 +609,13 @@ struct PageMenuView: View {
         face: ReaderFont? = nil
     ) -> some View {
         Button {
-            press(action, isAvailable: isEnabled)
+            onAction(action)
         } label: {
             rowLabel(
                 title, systemImage, isOn: isOn, subtitle: subtitle, disclosure: disclosure, swatch: swatch, face: face)
         }
         .buttonStyle(PageMenuRowStyle(isAvailable: isEnabled))
-        .disabled(!takesFocus(action, isAvailable: isEnabled))
+        .disabled(!isEnabled)
         .focused($focus, equals: .action(action))
         .accessibilityValue(
             subtitle.map { Text(verbatim: $0) } ?? isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: "")
@@ -728,8 +734,8 @@ struct PageMenuRowStyle: ButtonStyle {
             configuration.label
                 .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
                 // Behind an open submenu the rows take no focus but keep their look, dimmed or not. The
-                // content alone: a button whose press left it nothing to do keeps the focus, and its
-                // platter must still say where the focus is.
+                // content alone: a button its own press dimmed keeps the focus, and its platter must
+                // still say where the focus is.
                 .opacity(isAvailable && (isEnabled || isBehindSubmenu) ? 1 : FocusToken.disabledOpacity.value)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {

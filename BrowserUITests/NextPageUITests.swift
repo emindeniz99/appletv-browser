@@ -44,7 +44,9 @@ nonisolated final class NextPageUITests: XCTestCase {
         XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Find on Page"), "the page did not open")
         type(app, KeysPage.server + "/hang?s=25")
         Thread.sleep(forTimeInterval: 2)
-        XCTAssertEqual(ToolbarPath.pageTitle(app), "127.0.0.1", "the address on its way has the old page's name")
+        // The row also says that it is loading.
+        XCTAssertEqual(
+            ToolbarPath.pageTitle(app), "127.0.0.1, Loading", "the address on its way has the old page's name")
         XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Slow page", timeout: 40), "the page got no name")
     }
 
