@@ -61,6 +61,20 @@ struct PageFindTests {
         #expect(PageFind.overlayOptions == 33)
     }
 
+    @Test func aMatchFromBelowStopsAboveTheBar() {
+        // The bar's top edge is at 835 of 1080, above the middle band's end at 864: a match the
+        // scroll brought just inside the band was half behind the bar.
+        let safe = CGRect(x: 115, y: 216, width: 1690, height: 648)
+        let area = PageFind.area(in: safe, barTop: 835)
+        #expect(area == CGRect(x: 115, y: 216, width: 1690, height: 595))
+        let below = CGRect(x: 300, y: 1500, width: 140, height: 34)
+        let delta = LinkNavigation.revealDelta(rect: below, safe: area)
+        #expect(below.offsetBy(dx: 0, dy: -delta.y).maxY < 835)
+        // Before the bar was laid out, or one below the band, the band stays as it is.
+        #expect(PageFind.area(in: safe, barTop: nil) == safe)
+        #expect(PageFind.area(in: safe, barTop: 1000) == safe)
+    }
+
     @Test func theBarGoesUpOnlyForAMatchItWouldCover() {
         let safe = CGRect(x: 115, y: 216, width: 1690, height: 648)
         // In the middle band, where a step scrolls a match to: the bar stays at the bottom.

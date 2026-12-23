@@ -5168,8 +5168,9 @@ final class BrowserViewController: UIViewController {
         guard let tab, let match = PageFind.Match(json: await tab.evaluateClientWorld(PageScripts.findStep(delta)))
         else { return "0/0" }
         if match.openedRows, findTab === tab {
-            tab.webView?.markFindMatches(findWords)
             await waitForPage(toHold: match, in: tab)
+            guard findTab === tab else { return match.position }
+            tab.webView?.markFindMatches(findWords)
         }
         showFindMatch(match, in: tab, scrolls: true)
         return match.position
@@ -5197,7 +5198,8 @@ final class BrowserViewController: UIViewController {
             return
         }
         let screen = screenRect(forPage: rect, in: webView)
-        let safe = LinkNavigation.safeArea(in: view.bounds)
+        let safe = PageFind.area(
+            in: LinkNavigation.safeArea(in: view.bounds), barTop: findPlacement?.bottomBarTop)
         let delta = scrolls ? LinkNavigation.revealDelta(rect: screen, safe: safe) : .zero
         let applied = delta == .zero ? .zero : scrollPageView(by: delta, animated: true)
         let ring = screen.offsetBy(dx: -applied.x, dy: -applied.y)

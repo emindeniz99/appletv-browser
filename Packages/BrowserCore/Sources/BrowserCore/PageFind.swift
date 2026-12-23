@@ -71,8 +71,17 @@ public enum PageFind {
         public var position: String { "\(index)/\(total)" }
     }
 
+    /// Where a step puts the current match: smart focus's middle band (`LinkNavigation.safeArea`),
+    /// cut off a little above the find bar's top edge while the bar is at the bottom. The bar is
+    /// taller than the band's lower margin, so a match brought just inside the band from below
+    /// was half behind it.
+    public static func area(in safe: CGRect, barTop: CGFloat?) -> CGRect {
+        guard let barTop, barTop - 24 < safe.maxY, barTop - 24 > safe.minY else { return safe }
+        return CGRect(x: safe.minX, y: safe.minY, width: safe.width, height: barTop - 24 - safe.minY)
+    }
+
     /// Whether the find bar goes to the top of the screen: when the current match, after the page
-    /// scrolled as far as it could toward `safe` (`LinkNavigation.safeArea`), still lies below it,
+    /// scrolled as far as it could toward `safe` (`area(in:barTop:)`), still lies below it,
     /// where the bar would cover it. That is a match at the very end of the page, which no scroll
     /// lifts higher. The bar comes back down for a match that is not.
     public static func barAtTop(match: CGRect?, safe: CGRect) -> Bool {
