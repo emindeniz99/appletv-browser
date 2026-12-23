@@ -71,6 +71,27 @@ nonisolated final class LanguageTests: XCTestCase {
         app.terminate()
     }
 
+    /// App Language under Turkish menus: the list opens on Türkçe, and Italian is Italiano. Its capital
+    /// followed the menus' language, which has a dotted one
+    /// (docs/bugs/2026-12-23-language-names-capitalised-by-the-apps-language.md).
+    @MainActor
+    func testLanguagesKeepTheirOwnNamesUnderTurkishMenus() {
+        let app = launch(["-AppleLanguages", "(tr)", "-settings.appLanguage", "tr"])
+        ToolbarPath.openSettings(app)
+        focus(app, app.buttons["settings.page.general"], file: #filePath, line: #line)
+        XCUIRemote.shared.press(.select)
+        focus(
+            app, app.descendants(matching: .any)["settings.appLanguage"].firstMatch, file: #filePath, line: #line)
+        XCUIRemote.shared.press(.select)
+        let current = NSPredicate(format: "hasFocus == true AND label == 'Türkçe'")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(current).firstMatch.waitForExistence(timeout: 5),
+            "the list did not open on Türkçe")
+        XCTAssertTrue(app.buttons["Italiano"].exists, "Italian is not listed as Italiano")
+        XCTAssertFalse(app.buttons["İtaliano"].exists, "Italian has the Turkish capital")
+        app.terminate()
+    }
+
     // MARK: Helpers
 
     private var server: String {

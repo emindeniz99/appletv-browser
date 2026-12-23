@@ -37,7 +37,9 @@ loader checks against its pin ([`remote.md`](remote.md#the-loader),
 [`2026-12-03-panel-language-tables.md`](design/2026-12-03-panel-language-tables.md)).
 
 App Language in Settings offers every localization the bundle has, so a new
-language needs no code. Website Language lists its 26 languages by their
+language needs no code. Each is listed by its own name, capitalised by its
+own rules (`AppLanguage.ownName`): by the menus' language, Turkish made
+Italian "İtaliano". Website Language lists its 26 languages by their
 names in the menus' language, after Automatic, which names the TV's; none
 comes first (English and Turkish did until 2026-12-03).
 

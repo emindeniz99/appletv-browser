@@ -116,6 +116,15 @@ public enum AppLanguage: Hashable, Sendable {
         [.automatic] + offered(available).map(AppLanguage.language)
     }
 
+    /// A localization named in its own language ("Türkçe"), with its script or region when it has one
+    /// ("Português (Brasil)", "中文（简体）"). The capital follows that language's rules, not the
+    /// menus': under Turkish menus Italian read "İtaliano"
+    /// (docs/bugs/2026-12-23-language-names-capitalised-by-the-apps-language.md).
+    public static func ownName(of code: String) -> String {
+        let locale = Locale(identifier: code)
+        return (locale.localizedString(forIdentifier: code) ?? code).capitalized(with: locale)
+    }
+
     /// The bundle's localizations without Base, which is no language.
     static func offered(_ available: [String]) -> [String] { available.filter { $0 != "Base" } }
 }
