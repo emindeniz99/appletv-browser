@@ -909,11 +909,18 @@ struct SettingsView: View {
             }
         }
         Section {
-            Toggle("HTTPS-Only", isOn: $settings.httpsOnly)
-                .accessibilityIdentifier("settings.httpsOnly")
+            SettingToggle(
+                "HTTPS-Only", isOn: $settings.httpsOnly,
+                about:
+                    "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
+            )
+            .accessibilityIdentifier("settings.httpsOnly")
             if WebKitRuntime.canSendGlobalPrivacyControl {
-                Toggle("Global Privacy Control", isOn: $settings.globalPrivacyControl)
-                    .accessibilityIdentifier("settings.globalPrivacyControl")
+                SettingToggle(
+                    "Global Privacy Control", isOn: $settings.globalPrivacyControl,
+                    about: "Sites are asked not to sell or share your data. Some laws make them honour it."
+                )
+                .accessibilityIdentifier("settings.globalPrivacyControl")
             }
             SettingToggle(
                 "Hide What's Playing from Other Devices",
@@ -930,19 +937,9 @@ struct SettingsView: View {
             .accessibilityIdentifier("settings.blockAllCookies")
         } footer: {
             FormNote {
-                VStack(alignment: .leading, spacing: 8) {
-                    if settings.globalPrivacyControl, WebKitRuntime.canSendGlobalPrivacyControl {
-                        Text("Sites are asked not to sell or share your data. Some laws make them honour it.")
-                    }
-                    if settings.httpsOnly {
-                        Text(
-                            "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
-                        )
-                    }
-                    Text(
-                        "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
-                    )
-                }
+                Text(
+                    "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
+                )
             }
         }
         AllowedSitesSection(settings: settings, step: $allowedSitesStep)

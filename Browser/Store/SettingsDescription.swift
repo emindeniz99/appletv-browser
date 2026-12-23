@@ -423,9 +423,17 @@ enum SettingsDescription {
         case .clearHistoryOnExit:
             return toggle(id, String(localized: "Clear History On Exit"), s, \.clearHistoryOnExit)
         case .httpsOnly:
-            return toggle(id, String(localized: "HTTPS-Only"), s, \.httpsOnly)
+            return toggle(
+                id, String(localized: "HTTPS-Only"), s, \.httpsOnly,
+                about: String(
+                    localized:
+                        "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
+                ))
         case .globalPrivacyControl:
-            var item = toggle(id, String(localized: "Global Privacy Control"), s, \.globalPrivacyControl)
+            var item = toggle(
+                id, String(localized: "Global Privacy Control"), s, \.globalPrivacyControl,
+                about: String(
+                    localized: "Sites are asked not to sell or share your data. Some laws make them honour it."))
             item.hidden = !WebKitRuntime.canSendGlobalPrivacyControl
             return item
         case .hideNowPlaying:
