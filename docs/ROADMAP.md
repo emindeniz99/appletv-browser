@@ -1577,16 +1577,13 @@ Each its own decision, none chosen; sizes measured on our 2026-11-09 lists
 - **uBlock Origin's scriptlets** (GPL-3.0) for the 697 calls AdGuard's
   library has no alias for, as `wbe` and uBlock Origin Lite run them. Each
   needs reading; `ScriptletTrust` covers them already.
-- **`$redirect=` read as a block** (970 rules), uBlock Origin's meaning
-  without the stand-in. A page that expects the stand-in may break: count
-  first how many of the 970 addresses other rules block anyway, then test
-  on real pages.
-- **The lists' `$removeparam` rules** (268, 215 of them in uBlock filters
-  – Privacy) for main-frame loads, in the tracking-parameter step that
-  already strips ClearURLs' parameters before load.
-- **`! Diff-Path:` differential list updates**, as uBlock Origin and wBlock
-  do; AdGuard's lists carry the header. It saves bandwidth only; our
-  refreshes mostly get 304s.
+- **`$redirect=` read as a block, `$removeparam` and `! Diff-Path:`** were
+  measured on 2026-12-22
+  ([`2026-12-22-removeparam-and-redirect.md`](research/2026-12-22-removeparam-and-redirect.md)):
+  `$removeparam` is built for page loads
+  ([done](roadmap/done/2026-12-22-removeparam-rules.md)); the other two are
+  not worth building. Runner-up for `$redirect=`, if the owner wants it: the
+  50 rules for empty scripts and frames that name no site.
 
 ### Moved here by the owner
 

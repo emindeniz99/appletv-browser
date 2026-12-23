@@ -166,7 +166,12 @@ rules, which are bundled) come out of the addresses you open before they
 load, so the site never receives them; a known redirector such as
 Google's `/url?q=` is skipped for the page it leads to, so the redirector
 never sees the click. This happens in private tabs too. This Site in the
-menu keeps a site's parameters, for a page that breaks without them.
+menu keeps a site's parameters, for a page that breaks without them. While
+blocking is on for the site, the block lists' `$removeparam` rules take out
+more of them (`ttclid`, `gbraid`, `ysclid` and others;
+[`engine.md`](engine.md#the-lists-removeparam-rules)). The rules are applied
+on the TV and nothing is sent anywhere; the log may name a rule that ran too
+long, never the address.
 
 HTTPS first: a host typed without a scheme opens over https, and over http
 only when https cannot connect; a toast says so. Links and addresses typed

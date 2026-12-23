@@ -225,6 +225,7 @@ def index(handler, query):
             ("/cookie-prehide", "A OneTrust-style banner that watches for what hides it before it is answered (Answer Cookie Banners)"),
             ("/cookie-notice", "A cookie notice whose only button is its close button, which Reject leaves and Reject or Dismiss presses (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
+            ("/removeparam", "A link with a parameter only a block list's $removeparam rule takes out (?auto=1: the page clicks it by itself, to make a loop)"),
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
             ("/addons", "Add-ons on the phone: a script's box, a box for site CSS and an element to hide, each reported"),
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
@@ -3462,6 +3463,42 @@ def tracking_links(handler, query):
         f'<a {big} href="https://www.google.com/url?q=http://{html.escape(handler.headers.get("Host", ""))}'
         '/find%3Fvia%3Dgoogle%26gclid%3Dx&amp;sa=D">/find?via=google through google.com/url</a>'
         "<p>Expect /find?id=5 and /find?via=google in the log, without the trackers.</p>",
+    )
+
+
+@route("/removeparam")
+def removeparam(handler, query):
+    # For a block list's $removeparam rule (docs/test-pages.md has the launch argument). The link
+    # carries wbtrack, which ClearURLs' rules do not know, and keep, which must stay. Each load is
+    # listed at GET /removeparam/state (?reset=1 empties it): "start" without keep, "kept" with
+    # wbtrack in the address the server got, "cleaned" without it.
+    # ?auto=1: the page clicks the link by itself while its own address has no wbtrack, as a site
+    # that wants its parameter back would. A browser that cleaned every such click would load the
+    # page for ever. Until the first "cleaned" (the rules may still be building) it starts again
+    # every 3 s, at most 80 times. &again=<seconds>: after that it clicks the link once more every
+    # so many seconds, past the browser's guard against the loop, for Pause Blocking and back.
+    seen = "kept" if "wbtrack" in query else "cleaned" if "keep" in query else "start"
+    STATE.setdefault("removeparam", []).append(seen)
+    again = query.get("again", [""])[0]
+    again = again if again.isdigit() else "0"
+    auto = f"&auto=1&again={again}" if query.get("auto", [""])[0] == "1" else ""
+    script = (
+        f"<script>var seen = '{seen}', store = sessionStorage, again = {again};"
+        "if (seen === 'cleaned') { store.wbCleaned = 1; }"
+        "if (seen !== 'kept') { setTimeout(function () { document.getElementById('go').click(); }, 500); }"
+        "else if (!store.wbCleaned && (store.wbTries = +(store.wbTries || 0) + 1) < 80) {"
+        " setTimeout(function () { location.replace('/removeparam?auto=1&again=' + again); }, 3000); }"
+        "else if (store.wbCleaned && again) { setTimeout(function () { document.getElementById('go').click(); }, again * 1000); }"
+        "</script>"
+        if auto
+        else ""
+    )
+    return page(
+        "A list's $removeparam rule",
+        f"<p id=seen style='font-size:44px'>{seen}</p>"
+        f'<a id=go style="display:block;font-size:44px;margin:40px 0" href="/removeparam?wbtrack=1&amp;keep=2{html.escape(auto)}">'
+        "/removeparam?keep=2 with wbtrack</a>"
+        f"<p>Expect with the test rule: cleaned after the click, and kept while blocking is off.</p>{script}",
     )
 
 
@@ -8285,6 +8322,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/rule-guard/report":
             STATE.setdefault("rule-guard", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
+        if url.path == "/removeparam/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("removeparam", None)
+            return self.send(200, json.dumps(STATE.get("removeparam", [])), "application/json")
         if url.path == "/rule-guard/state":
             if "reset" in parse_qs(url.query):
                 STATE.pop("rule-guard", None)

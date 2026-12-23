@@ -3323,8 +3323,13 @@ the builder and the app (`SafariListConverter` in BrowserBlocking), so a
 group converted on the TV equals the bundled one for the same text. What
 WebKit's rules cannot express (scriptlets, extended CSS, cosmetic CSS with
 styles) comes out as advanced rules, which the app applies itself
-([Advanced rules](#advanced-rules)); what neither can (HTML filtering, raw
-JavaScript), about 3,600 source rules, is dropped.
+([Advanced rules](#advanced-rules)), the `$removeparam` rules for pages
+among them ([The lists' `$removeparam` rules](#the-lists-removeparam-rules));
+what neither can (HTML filtering, raw JavaScript), about 3,600 source rules,
+is dropped. So are the `$redirect=` and `$redirect-rule=` rules: tvOS has no
+way to answer a request with a stand-in, and read as plain blocks they would
+add little and stop some players
+([measured](research/2026-12-22-removeparam-and-redirect.md#redirect-rules)).
 
 Before conversion, `ConverterInput` drops three shapes of line that crash
 the converter or its engine ([audit](audits/2026-11-07-safariconverterlib.md)),
@@ -7470,12 +7475,17 @@ hides the prehide from the page; DuckDuckGo's own apps keep the element
 
 `TrackingParameterRemoval` takes tracking parameters out of an address
 before it loads, with ClearURLs' rules (`Browser/Resources/ClearURLs`,
-LGPL-3.0; `TrackingParameters` in BrowserCore). It covers what the user
+LGPL-3.0; `TrackingParameters` in BrowserCore) and then with the block
+lists' own ([below](#the-lists-removeparam-rules)). It covers what the user
 opens: a typed address, a deep link, a favourite, a history row, a new
 tab's page, and a link clicked in the main frame (the navigation is
 cancelled and the cleaned address loaded). Redirects and script
 navigations are left alone, so a server that adds a parameter back cannot
-make a loop. Known redirectors (Google's `/url?q=`, and the others in the
+make a loop. A script can also click a link, and WebKit reports that as the
+user's click: a page that wants its parameter back could load for ever. So
+a link that would open an address a cleaned link opened in the last 10
+seconds loads as it is written (`CleanedClicks`, one per tab, in memory).
+Known redirectors (Google's `/url?q=`, and the others in the
 rules) open their target directly.
 
 The cleaning follows ClearURLs' own, provider by provider: raw rules on the
@@ -7491,6 +7501,49 @@ A cleaned click loads as a new navigation, so it carries no Referer.
 On the Apple TV a deep link to `/tracking-links?utm_source=tv&fbclid=x`
 loaded `/tracking-links`, and a click on its first link loaded
 `/find?id=5`.
+
+### The lists' `$removeparam` rules
+
+uBlock Origin's and AdGuard's lists name parameters to remove with
+`$removeparam`: `$removeparam=ysclid` everywhere,
+`||x.com/*/status/$doc,removeparam=a` on some addresses. WebKit's content
+rules cannot change an address, so the converter dropped them. The app now
+applies those that can apply to a page (`RemoveParamRules` in BrowserCore),
+after ClearURLs' rules. The rest name requests a page makes (`$xhr`,
+`$script`), which nothing in WebKit lets an app change. Numbers and the
+choices are in
+[`2026-12-22-removeparam-and-redirect.md`](research/2026-12-22-removeparam-and-redirect.md).
+
+- **Where they come from.** The conversion sets them aside
+  (`SafariListConverter`) and appends them, as written, to the group's
+  advanced rules. So they follow the lists each profile has on, refreshes,
+  lists added by address and My Filters with no file of their own.
+  `AdvancedBlocker` takes them out again before it builds the engine.
+- **When they apply.** Only with Block Ads & Trackers on and blocking not
+  paused for the site being opened, in private tabs by the private choice.
+  Remove Tracking Parameters under This Site turns off both sets for a
+  site.
+- **How a rule is read** (`RemoveParamRule`), as uBlock Origin reads a page
+  load: a plain value is a parameter's exact name; `/…/` is a regular
+  expression tried on `name=value` with the value decoded; no value removes
+  every parameter; `~` removes every other one. `domain=`, `from=` and `to=`
+  all name the page being opened, with what is below it, `~` and `name.*`.
+  A page is its own first party, so a `3p` rule never applies to one.
+- **Exceptions.** `@@…$removeparam` keeps every parameter from the lists'
+  rules on the addresses it names, `@@…$removeparam=x` cancels the rules
+  with that value, and `$badfilter` cancels the same rule. ClearURLs' rules
+  have exceptions of their own and do not read these.
+- **What is refused.** A rule with an option the app cannot honour
+  (`denyallow`, `method`, `important`, a negated type, a regular expression
+  as address or domain, any name it does not know) is not used at all, since
+  a rule applied without its condition would break the pages the condition
+  protects. My Filters names such a line and the option.
+- **A list cannot hang the app.** A short regular expression can keep a
+  backtracking engine busy for years. ICU reports its progress when asked
+  and can be stopped there (`BoundedRegex`): a test ends after 10 ms of
+  processor time, and that expression is then off until the lists are
+  loaded again, with a line in the log. All rules together get 50 ms for one
+  address; past that it loads as it is.
 
 ## Automatic redirects
 

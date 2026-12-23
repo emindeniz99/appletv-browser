@@ -74,6 +74,16 @@ public enum MyFiltersCheck {
                 problem("JavaScript rules are never run; use a scriptlet")
                 continue
             }
+            switch Result(catching: { () throws(RemoveParamRule.Refusal) in try RemoveParamRule(line) }) {
+            case .success: continue
+            case .failure(.notRemoveParam): break
+            case .failure(.notForPages):
+                problem("$removeparam works only on the address of a page, not on the requests a page makes")
+                continue
+            case .failure(.unsupported(let what)):
+                problem("$removeparam is not supported with \(what)")
+                continue
+            }
             let converted = RuleConverter.convertRule(ruleText: routed).compactMap { $0 }
             guard !converted.isEmpty else {
                 problem("the converter does not support this rule")

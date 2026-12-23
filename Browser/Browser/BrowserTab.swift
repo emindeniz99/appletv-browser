@@ -207,6 +207,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// What the user started, for Block Automatic Redirects (`RedirectGuard`): their clicks and
     /// the browser's own loads, the load in progress and the sites they came through.
     @ObservationIgnored private var redirectGuard = RedirectGuard()
+
+    /// The clicked links opened without their tracking parameters lately, so a page that clicks by
+    /// itself cannot go round in a loop.
+    @ObservationIgnored private var cleanedClicks = CleanedClicks()
     /// The page the main frame last committed. WebKit's own `url` already names a load in
     /// progress, so a redirect is judged from this one.
     @ObservationIgnored private var committedPage: URL?
@@ -2221,10 +2225,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             return false
         }
         // A link the user clicked opens without its tracking parameters. Only clicks: a redirect
-        // or a script that put them back would otherwise go round in a loop.
+        // or a script that put them back would otherwise go round in a loop. A script can click
+        // too, and WebKit calls that a click, so `cleanedClicks` ends that loop.
         if destination == .mainFrame, kind == .linkActivated, request.httpMethod ?? "GET" == "GET" {
             let cleaned = TrackingParameterRemoval.cleaned(target, isPrivate: isPrivate)
-            if cleaned != target {
+            if cleaned != target, cleanedClicks.mayClean(to: cleaned, at: Date()) {
                 DispatchQueue.main.async { [weak self] in self?.load(cleaned, byBrowser: byBrowser) }
                 return false
             }
