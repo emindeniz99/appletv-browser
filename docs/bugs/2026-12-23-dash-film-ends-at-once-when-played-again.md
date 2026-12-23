@@ -1,6 +1,6 @@
 # A DASH film that has ended cannot be played again: the player opens and closes
 
-Status: open
+Status: fixed (19668bbc)
 
 Found on 2026-12-23 in the
 [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md), tvOS 27.2
@@ -24,7 +24,7 @@ plays the film from its start (one of one).
 An ordinary MP4 on page 57 starts over from 0:00 after its end, as it
 should (one of one).
 
-## Cause (read in the code, not proved with a test)
+## Cause
 
 `PageVideo.startTime` starts an ended video over only when the page's own
 video says how long it is (`if let duration, time >= duration - 1`). WebKit
@@ -34,7 +34,27 @@ The log agrees that the element never loads: "the page's video did not come
 back after 3 reloads".
 
 Any other video the page's element cannot open, but the native player can,
-should do the same. That was not tried.
+goes the same way.
 
 A film left in the middle is not affected: left at about 13 s, it started
 there again (one of one).
+
+## Fix
+
+The native player knows how long the film is. The hand-back now tells the
+video bridge (`PageVideo.lengths`), which gives it as the video's length for
+as long as the element has none of its own and has the same source. So the
+rule in `startTime` holds, for every video only the native player can open.
+
+Handing back 0 for a film that ended was the smaller change. It was left
+because a video the page has not loaded yet (`preload="none"`) looks the
+same at that moment: it would show its first picture and never say `ended`,
+which sites use to go on to the next film.
+
+## Tests
+
+- `PageVideoTests.lengthFromThePlayer` (BrowserCore): the length is kept for
+  its source only, and the element's own always wins.
+- `PlaybackHardening.testADashFilmPlaysAgainAfterItsEnd`, with the manifest
+  in the video's `src` and in a `<source>`: played again at once and after
+  the hand-back's last try, and after being left in the middle.
