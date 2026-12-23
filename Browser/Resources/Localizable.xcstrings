@@ -1881,6 +1881,148 @@
         }
       }
     },
+    "%@ now opens as a page again." : {
+      "comment" : "Toast after Always Open as App was turned off; the argument is a favorite's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird wieder als Seite geöffnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vuelve a abrirse como página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s’ouvre de nouveau comme une page."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ si apre di nuovo come pagina."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は今後、通常のページとして開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 다시 일반 페이지로 열립니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ opent weer als pagina."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ volta a abrir como página."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: снова открывается как страница."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ artık yeniden normal bir sayfa olarak açılıyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已恢复为以网页形式打开。"
+          }
+        }
+      }
+    },
+    "%@ now opens full screen, as an app." : {
+      "comment" : "Toast after Always Open as App was turned on; the argument is a favorite's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird jetzt als App im Vollbild geöffnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se abre ahora a pantalla completa, como una app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s’ouvre désormais en plein écran, comme une app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ora si apre a schermo intero, come un’app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は今後、アプリとしてフルスクリーンで開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 이제 앱처럼 전체 화면으로 열립니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ opent nu schermvullend, als app."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ agora abre em tela cheia, como um app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: теперь открывается на весь экран, как приложение."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ artık bir uygulama gibi tam ekran açılıyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”现在会作为App全屏打开。"
+          }
+        }
+      }
+    },
     "%@ of %@" : {
       "comment" : "A unit of a profile in iCloud",
       "localizations" : {
@@ -7481,72 +7623,72 @@
         }
       }
     },
-    "A favorite set to Open as App can open at launch, in front of the last session's tabs." : {
+    "A favorite set to Always Open as App can open at launch, in front of the last session's tabs." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Favorit mit „Als App öffnen“ kann beim Start vor den Tabs der letzten Sitzung geöffnet werden."
+            "value" : "Ein Favorit mit „Immer als App öffnen“ kann beim Start vor den Tabs der letzten Sitzung geöffnet werden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un favorito con «Abrir como app» puede abrirse al abrir la app, delante de las pestañas de la última sesión."
+            "value" : "Un favorito con «Abrir siempre como app» puede abrirse al abrir la app, delante de las pestañas de la última sesión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un favori réglé sur « Ouvrir comme app » peut s’ouvrir au lancement, devant les onglets de la dernière session."
+            "value" : "Un favori réglé sur « Toujours ouvrir comme app » peut s’ouvrir au lancement, devant les onglets de la dernière session."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un preferito impostato su “Apri come app” può aprirsi all’apertura, davanti ai pannelli dell’ultima sessione."
+            "value" : "Un preferito impostato su “Apri sempre come app” può aprirsi all’apertura, davanti ai pannelli dell’ultima sessione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「アプリとして開く」に設定したお気に入りは、起動時に前回のセッションのタブより手前に開けます。"
+            "value" : "「常にアプリとして開く」に設定したお気に入りは、起動時に前回のセッションのタブより手前に開けます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\"앱으로 열기\"로 설정한 즐겨찾기는 실행 시 마지막 세션의 탭 앞에 열 수 있습니다."
+            "value" : "\"항상 앱으로 열기\"로 설정한 즐겨찾기는 실행 시 마지막 세션의 탭 앞에 열 수 있습니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Een favoriet met ‘Open als app’ kan bij openen voor de tabbladen van de vorige sessie openen."
+            "value" : "Een favoriet met ‘Open altijd als app’ kan bij openen voor de tabbladen van de vorige sessie openen."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um preferido definido como “Abrir como App” pode abrir ao abrir, na frente das abas da última sessão."
+            "value" : "Um preferido definido como “Sempre Abrir como App” pode abrir ao abrir, na frente das abas da última sessão."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Избранное с параметром «Открывать как приложение» может открываться при запуске поверх вкладок последнего сеанса."
+            "value" : "Избранное с параметром «Всегда открывать как приложение» может открываться при запуске поверх вкладок последнего сеанса."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uygulama Olarak Aç seçili bir favori, açılışta son oturumun sekmelerinin önünde açılabilir."
+            "value" : "Her Zaman Uygulama Olarak Aç seçili bir favori, açılışta son oturumun sekmelerinin önünde açılabilir."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设为“作为App打开”的个人收藏可在启动时打开，显示在上次会话的标签页前面。"
+            "value" : "设为“始终作为App打开”的个人收藏可在启动时打开，显示在上次会话的标签页前面。"
           }
         }
       }
@@ -12319,6 +12461,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "也包括它运行的网站。其他网站会在脚本首次尝试访问时询问一次。在普通标签页中，请求会带上你在目标网站的Cookie，除非脚本要求不带；在无痕浏览标签页中则从不带。"
+          }
+        }
+      }
+    },
+    "Always Open as App" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer als App öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir siempre como app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours ouvrir comme app"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri sempre come app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常にアプリとして開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "항상 앱으로 열기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open altijd als app"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sempre Abrir como App"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всегда открывать как приложение"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her Zaman Uygulama Olarak Aç"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终作为App打开"
           }
         }
       }
@@ -47704,76 +47916,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要打开来自%@的链接吗？"
-          }
-        }
-      }
-    },
-    "Open as App" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als App öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir como app"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir comme app"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri come app"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリとして開く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "앱으로 열기"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open als app"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir como App"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открывать как приложение"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uygulama Olarak Aç"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "作为App打开"
           }
         }
       }

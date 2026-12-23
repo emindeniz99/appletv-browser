@@ -1282,9 +1282,11 @@ ROADMAP's Later list.
   does nothing special: focus goes to the toolbar and the tile stays
   where it was. The new order is saved when the tile is dropped, so
   iCloud and the phone see it.
-- **Open as App** in a favourite's held menu, checked while on (C32):
-  the favourite opens full screen in a tab of its own, and opened again
-  it shows that tab as it was. The same switch is in the phone's
+- **Always Open as App** in a favourite's held menu, checked while on
+  (C32): the favourite opens full screen in a tab of its own, and opened
+  again it shows that tab as it was. The name says it is a switch, not a
+  command ("Open as App" read as one), and a toast says what a press
+  changed, since the tile looks the same. The same switch is in the phone's
   bookmark editor, and On Launch lists each app favourite by its
   tile's name.
 - **Only the carried tile jiggles**, as on tvOS, where Apple's guide

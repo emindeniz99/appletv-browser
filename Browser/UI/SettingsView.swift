@@ -695,7 +695,7 @@ struct SettingsView: View {
             ChoiceRow(
                 "On Launch", selection: $settings.onLaunch,
                 choices: OnLaunch.choices(apps: LibraryStore.shared.apps.map(\.id)).map { ($0.localizedName, $0) },
-                about: "A favorite set to Open as App can open at launch, in front of the last session's tabs."
+                about: "A favorite set to Always Open as App can open at launch, in front of the last session's tabs."
             )
             .accessibilityIdentifier("settings.onLaunch")
             ChoiceRow(

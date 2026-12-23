@@ -1287,7 +1287,8 @@ final class BrowserViewController: UIViewController {
                 self.tabManager.forgetClosed(closed)
                 self.currentTab?.load(closed.url)
             },
-            pageImage: { [weak self] page in self?.pageSnapshot(for: page) }
+            pageImage: { [weak self] page in self?.pageSnapshot(for: page) },
+            onNotice: { [weak self] text in self?.toast.show(text) }
         )
     }
 

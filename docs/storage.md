@@ -466,8 +466,8 @@ rather than UUIDs; a bookmark made in a run gets its number when the list
 is saved, and the app takes that id at once (`BookmarkRows.storedIDs`), so
 an id kept elsewhere names the same bookmark after a relaunch: On Launch's
 app (`settings.launchApp`) and an app's tab (C32). Before 2026-12-18 the id
-changed once, at the next launch. A favourite marked Open as App has
-`"a": true`; the key is left out otherwise. Past the share a new
+changed once, at the next launch. A favourite marked Always Open as App
+has `"a": true`; the key is left out otherwise. Past the share a new
 favourite is refused with a toast, and nothing the user saved is dropped, not even from a list an older
 build let grow past it. A bookmark file imported from the phone adds its
 new bookmarks after the others while they fit, by the same rule

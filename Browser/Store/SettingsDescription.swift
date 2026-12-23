@@ -224,7 +224,8 @@ enum SettingsDescription {
                 OnLaunch.choices(apps: LibraryStore.shared.apps.map(\.id)).map { ($0.localizedName, $0) },
                 wire: \.rawValue)
             item.about = String(
-                localized: "A favorite set to Open as App can open at launch, in front of the last session's tabs.")
+                localized:
+                    "A favorite set to Always Open as App can open at launch, in front of the last session's tabs.")
             return item
         case .pageMargins:
             var item = choice(
