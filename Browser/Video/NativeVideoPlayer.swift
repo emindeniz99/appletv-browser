@@ -1098,6 +1098,7 @@ final class NativeVideoPlayer: NSObject {
                 .video,
                 "SponsorBlock: \(sponsorSkipper.segments.count) of \(arrived.segments.count) segment(s) to skip")
         }
+        guard !sponsorSkipper.isMoving else { return }
         // The viewer moved the held video back.
         if endHoldRate != nil, let duration = knownDuration, time < duration - SponsorSkipper.lastSecond - 0.5 {
             releaseEnd()
@@ -1111,8 +1112,14 @@ final class NativeVideoPlayer: NSObject {
             .video,
             "SponsorBlock: skipped \(skip.segment.category.rawValue) from \(Int(saturating: time)) s to \(Int(saturating: skip.to.rounded())) s"
         )
+        // The old time comes once more before the seek lands: taken for the viewer moving back, it
+        // let the held end run on, and Undo Skip was lost (docs/bugs/2026-12-23-undo-skip-lost-at-the-end.md).
+        sponsorSkipper.moving()
         player.seek(
-            to: CMTime(seconds: skip.to, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            to: CMTime(seconds: skip.to, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero
+        ) { [weak self] _ in
+            Task { @MainActor in self?.sponsorSkipper.moved() }
+        }
         offerUndo(of: skip.segment)
         holdEnd(at: skip.to)
     }

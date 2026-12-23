@@ -176,6 +176,22 @@ import Testing
         #expect(Self.play(&skipper, from: 3.1, to: 10, wall: &wall).isEmpty)
     }
 
+    @Test("The old time that comes once more before a skip lands is no move by the viewer")
+    func lateOldTime() {
+        var skipper = SponsorSkipper(segments: [Self.segment(24, 29)], categories: [.sponsor])
+        #expect(skipper.observe(time: 23.9, wall: 1, rate: 1) == nil)
+        #expect(skipper.observe(time: 24, wall: 1.1, rate: 1)?.to == 29)
+        skipper.moving()
+        #expect(skipper.isMoving)
+        // As AVPlayer reported it on 2026-12-23. Followed, it was a seek back into the segment.
+        #expect(skipper.observe(time: 24.007, wall: 1.13, rate: 1) == nil)
+        skipper.moved()
+        #expect(skipper.observe(time: 29, wall: 1.5, rate: 1) == nil)
+        // The viewer goes back before it and plays on: skipped again, as nobody chose to watch it.
+        #expect(skipper.observe(time: 23.5, wall: 2, rate: 1) == nil)
+        #expect(skipper.observe(time: 24, wall: 2.5, rate: 1)?.to == 29)
+    }
+
     @Test("Nothing is skipped in a segment's last second: the jump would be shorter than the seek's stutter")
     func lastSecond() {
         var skipper = SponsorSkipper(
