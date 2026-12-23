@@ -158,6 +158,9 @@ nonisolated final class ProfileTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             app.buttons["settings.deletedProfile.restore"].firstMatch.waitForExistence(timeout: 5), "no Restore")
+        XCTAssertEqual(
+            app.buttons["settings.deletedProfile.restore"].firstMatch.label, "Restore",
+            "the section's capitals reached the dialog")
         focusInDialog(app, "settings.deletedProfile.restore")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons[identifier].waitForExistence(timeout: 10), "Restore did not bring it back")

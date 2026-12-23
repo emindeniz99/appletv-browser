@@ -11,14 +11,15 @@ import BrowserCore
 import SwiftUI
 
 struct ProfilesSection: View {
-    /// A deleted profile with a PIN whose pad the page pushes before it is restored. The page
-    /// owns the push: a navigation destination inside a Form's section makes the section one cell.
-    @Binding var askingPIN: DeletedProfile?
+    /// The deleted profile whose row was pressed. The page asks what to do with it
+    /// (`RecentlyDeletedDialogs`) and pushes its PIN pad: a navigation destination inside a Form's
+    /// section makes the section one cell.
+    @Binding var chosenDeleted: DeletedProfile?
     @State private var profiles = Profiles.shared
 
     var body: some View {
         profilesSection
-        if !profiles.recentlyDeleted.isEmpty { RecentlyDeletedSection(askingPIN: $askingPIN) }
+        if !profiles.recentlyDeleted.isEmpty { RecentlyDeletedSection(chosen: $chosenDeleted) }
     }
 
     private var profilesSection: some View {
@@ -88,10 +89,8 @@ extension LockAfter {
 /// is still kept. Pressing one offers Restore, and Delete Now, which deletes its data at once. A
 /// profile with a PIN asks for it before it comes back.
 private struct RecentlyDeletedSection: View {
-    @Binding var askingPIN: DeletedProfile?
+    @Binding var chosen: DeletedProfile?
     @State private var profiles = Profiles.shared
-    @State private var chosen: DeletedProfile?
-    @State private var confirmingDeleteNow: DeletedProfile?
     @State private var status = RestoreStatus.shared
 
     var body: some View {
@@ -131,52 +130,7 @@ private struct RecentlyDeletedSection: View {
                 }
             }
         }
-        .confirmationDialog(
-            Text(verbatim: chosen?.profile.name ?? ""),
-            isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
-            // The dialog names the profile it acts on.
-            titleVisibility: .visible,
-            presenting: chosen
-        ) { entry in
-            Button(String(localized: "profiles.restore", defaultValue: "Restore")) {
-                if entry.profile.hasPIN {
-                    // The next question waits until this one is gone, or SwiftUI shows neither.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { askingPIN = entry }
-                } else {
-                    restore(entry)
-                }
-            }
-            .accessibilityIdentifier("settings.deletedProfile.restore")
-            Button(String(localized: "profiles.deleteNow", defaultValue: "Delete Now"), role: .destructive) {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { confirmingDeleteNow = entry }
-            }
-            .accessibilityIdentifier("settings.deletedProfile.deleteNow.destructive")
-            Button("Cancel", role: .cancel) {}
-        }
-        .alert(
-            Text(
-                String(
-                    localized: "profiles.deleteNow.title",
-                    defaultValue: "Delete \(confirmingDeleteNow?.profile.name ?? "") Now?")),
-            isPresented: Binding(get: { confirmingDeleteNow != nil }, set: { if !$0 { confirmingDeleteNow = nil } }),
-            presenting: confirmingDeleteNow
-        ) { entry in
-            Button(String(localized: "profiles.delete.confirm", defaultValue: "Delete"), role: .destructive) {
-                ProfileActions.deleteForGood(entry.id)
-            }
-            .accessibilityIdentifier("settings.deletedProfile.deleteNowConfirm.destructive")
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text(
-                String(
-                    localized: "profiles.deleteNow.message",
-                    defaultValue:
-                        "Its sign-ins, history, bookmarks, tabs and settings go from this Apple TV. This can't be undone."
-                ))
-        }
     }
-
-    private func restore(_ entry: DeletedProfile) { RestoreStatus.restore(entry) }
 
     private static func daysLeft(_ entry: DeletedProfile) -> String {
         let days = entry.daysLeft(now: Profiles.now)
@@ -188,6 +142,65 @@ private struct RecentlyDeletedSection: View {
         return String(
             localized: "profiles.daysLeft", defaultValue: "\(days) days left",
             comment: "Recently Deleted: how many days a deleted profile's data is still kept")
+    }
+}
+
+/// The questions about the profile chosen in Recently Deleted: Restore or Delete Now, then whether to
+/// delete it. On the page, not on the section: a section hands its header's capitals to what hangs on
+/// it, and the dialog read RESTORE, DELETE NOW, CANCEL
+/// (docs/bugs/2026-12-24-restore-dialog-in-capitals.md).
+struct RecentlyDeletedDialogs: ViewModifier {
+    @Binding var chosen: DeletedProfile?
+    /// Set for a profile with a PIN, which is asked before it comes back.
+    @Binding var askingPIN: DeletedProfile?
+    @State private var confirmingDeleteNow: DeletedProfile?
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                Text(verbatim: chosen?.profile.name ?? ""),
+                isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
+                // The dialog names the profile it acts on.
+                titleVisibility: .visible,
+                presenting: chosen
+            ) { entry in
+                Button(String(localized: "profiles.restore", defaultValue: "Restore")) {
+                    if entry.profile.hasPIN {
+                        // The next question waits until this one is gone, or SwiftUI shows neither.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { askingPIN = entry }
+                    } else {
+                        RestoreStatus.restore(entry)
+                    }
+                }
+                .accessibilityIdentifier("settings.deletedProfile.restore")
+                Button(String(localized: "profiles.deleteNow", defaultValue: "Delete Now"), role: .destructive) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { confirmingDeleteNow = entry }
+                }
+                .accessibilityIdentifier("settings.deletedProfile.deleteNow.destructive")
+                Button("Cancel", role: .cancel) {}
+            }
+            .alert(
+                Text(
+                    String(
+                        localized: "profiles.deleteNow.title",
+                        defaultValue: "Delete \(confirmingDeleteNow?.profile.name ?? "") Now?")),
+                isPresented: Binding(
+                    get: { confirmingDeleteNow != nil }, set: { if !$0 { confirmingDeleteNow = nil } }),
+                presenting: confirmingDeleteNow
+            ) { entry in
+                Button(String(localized: "profiles.delete.confirm", defaultValue: "Delete"), role: .destructive) {
+                    ProfileActions.deleteForGood(entry.id)
+                }
+                .accessibilityIdentifier("settings.deletedProfile.deleteNowConfirm.destructive")
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text(
+                    String(
+                        localized: "profiles.deleteNow.message",
+                        defaultValue:
+                            "Its sign-ins, history, bookmarks, tabs and settings go from this Apple TV. This can't be undone."
+                    ))
+            }
     }
 }
 

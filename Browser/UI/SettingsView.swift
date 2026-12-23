@@ -40,6 +40,8 @@ struct SettingsView: View {
     @State private var choiceStepper = ChoiceStepper()
     /// Settings > Profiles > Recently Deleted: a profile with a PIN waiting for it before Restore.
     @State private var restoringWithPIN: DeletedProfile?
+    /// The profile chosen in Recently Deleted: Restore or Delete Now.
+    @State private var chosenDeleted: DeletedProfile?
     /// Allowed Websites' pad or list page, pushed over Privacy (`AllowedSitesSection`).
     @State private var allowedSitesStep: AllowedSitesStep?
     /// Bytes in the diagnostics log; nil until measured.
@@ -240,6 +242,7 @@ struct SettingsView: View {
             .onExitCommand(perform: dismiss)
             .navigationDestination(for: SettingsPage.self) { page in
                 settingsForm { content(of: page) }.panelPage(page.title, picture: .symbol(page.symbol))
+                    .modifier(RecentlyDeletedDialogs(chosen: $chosenDeleted, askingPIN: $restoringWithPIN))
                     // Restore of a profile with a PIN: its pad, pushed as Edit Profile's is, so
                     // Back cancels it.
                     .navigationDestination(item: $restoringWithPIN) { entry in
@@ -299,7 +302,7 @@ struct SettingsView: View {
         case .reading: readingPage
         case .tabs: tabsPage
         case .siriRemote: siriRemotePage
-        case .profiles: ProfilesSection(askingPIN: $restoringWithPIN)
+        case .profiles: ProfilesSection(chosenDeleted: $chosenDeleted)
         case .phoneRemote: phoneRemotePage
         case .privacy: privacyPage
         case .iCloud: ICloudSection()
