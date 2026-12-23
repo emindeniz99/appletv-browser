@@ -139,9 +139,9 @@ and prompt named 127.0.0.1 in three runs of three.
 `testThePageCannotSeeTheCookieBannerPrehide`, which failed in two of four
 runs with the fix and none of six without it. Its page notes a change only
 when it draws a frame. In both failing runs it drew one frame before the
-banner was answered, so it reported neither `hidden` nor `shown`. One of the
-six runs without the fix drew its second frame 66 ms before the answer, so
-the stall is not this change's; the test needs a wait for the first frames.
+banner was answered, so it reported neither `hidden` nor `shown`. This change
+does not cause it
+([bug](2026-12-23-prehide-test-judged-by-frames.md)).
 
 `e2e:quick` on the fixed app passed in full twice (84 and 98 checks). A run
 before that missed two checks of the secure connection, both while the
