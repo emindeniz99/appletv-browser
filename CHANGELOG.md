@@ -1,5 +1,71 @@
 # Changelog
 
+## [0.9.0](https://github.com/emindeniz99/appletv-browser/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* **blocking:** read the lists' $removeparam rules for pages ([31cc3a4](https://github.com/emindeniz99/appletv-browser/commit/31cc3a480160ae629dd36337984437cb49ecbb73))
+* **engine:** find, fold and switch off the JSON viewer's tree ([04d4cdc](https://github.com/emindeniz99/appletv-browser/commit/04d4cdcd4985791a399e577c756f878f24faee8b))
+* **engine:** open a search from an appletvbrowser://search link ([1e1d3da](https://github.com/emindeniz99/appletv-browser/commit/1e1d3da8e07a65cdf0700fa4a55b1844288d8dc4))
+* **engine:** open JSON as a folded tree and wrap plain text ([b9d2467](https://github.com/emindeniz99/appletv-browser/commit/b9d2467373c15c22d0be8580d6057473588e7fe0))
+* **focus:** leave a single-page site in one press from Tab History ([1d07070](https://github.com/emindeniz99/appletv-browser/commit/1d0707036ff04dba2a9ff4ebc99a130662c88219))
+* **gate:** prune build output of worktrees that are gone ([997b4be](https://github.com/emindeniz99/appletv-browser/commit/997b4becd4b6d6f9e4c66b43ac8d776e941d7310))
+* **input:** add a magnifier lens beside the pointer from the page menu ([16a99fc](https://github.com/emindeniz99/appletv-browser/commit/16a99fc039ffe7fe11a5ef34cf565babb94b5296))
+* **input:** drive pages with a game controller, and give its games one ([2317fa8](https://github.com/emindeniz99/appletv-browser/commit/2317fa8256cdb8e168ce15f598d0ce35b31fa875))
+* **library:** open a favourite as an app, full screen in its own tab ([dc96d3d](https://github.com/emindeniz99/appletv-browser/commit/dc96d3db00e756959a19914f1cee9bd945ec6874))
+* **privacy:** clean page addresses with the lists' parameters ([4a7e93f](https://github.com/emindeniz99/appletv-browser/commit/4a7e93f946f37e5ca311927838c1143cf298ce49))
+* **reader:** add a serif face and the site's feed in Reader ([d051e84](https://github.com/emindeniz99/appletv-browser/commit/d051e840983e2b86c6bb4542e2773e180be165c4))
+* **remote:** draw the Siri Remote and light each press for recordings ([38af849](https://github.com/emindeniz99/appletv-browser/commit/38af849f63426d168b88245442ddc7651914d698))
+* **remote:** follow a computer's mouse on the panel's trackpad ([8f5354f](https://github.com/emindeniz99/appletv-browser/commit/8f5354fe1a192fb6840c2a7bd905d4798d0124e9))
+* **remote:** show the path and round trip in This phone ([b31f08d](https://github.com/emindeniz99/appletv-browser/commit/b31f08d1be85dd775fc1f5baea993331ce00be02))
+* **search:** open the address dictation meant from the address field ([6bceea9](https://github.com/emindeniz99/appletv-browser/commit/6bceea9f83cb57f0db856cded98bfdd709a506a8))
+* **testing:** add -WBMuteMedia for silent launches on the TV ([ca8905d](https://github.com/emindeniz99/appletv-browser/commit/ca8905d3f8425afec7a89861d25c0ff43fa29aab))
+* **userscripts:** let scripts hear the page and the player go full screen ([88e2c2e](https://github.com/emindeniz99/appletv-browser/commit/88e2c2e1e4deb8b440b04e70fd026c2f4fe053b6))
+* **video:** play DASH films through the stream loader ([d2ce61e](https://github.com/emindeniz99/appletv-browser/commit/d2ce61eee45999cd9197471e7f904d6d33b27302))
+* **video:** skip SponsorBlock segments of YouTube videos in the player ([bbf7066](https://github.com/emindeniz99/appletv-browser/commit/bbf7066cd35693422a53fa72fb296d8ffd760b4a))
+* **video:** skip sponsored segments in the page's own player ([f22d812](https://github.com/emindeniz99/appletv-browser/commit/f22d81200b1026ef7860bac70c9fc40787aeed3d))
+* **video:** write an unencrypted DASH film as HLS ([4844a66](https://github.com/emindeniz99/appletv-browser/commit/4844a66d11e98e44001110d268a5437124fbc8a6))
+
+
+### Bug Fixes
+
+* **blocking:** end an allowed host at its port or path ([1e3a5bc](https://github.com/emindeniz99/appletv-browser/commit/1e3a5bc9f2137cd801d270e83ac7af0f99d1ecd1))
+* **engine:** end WebKit's GPU process at a profile switch ([14acf25](https://github.com/emindeniz99/appletv-browser/commit/14acf256da13b408d9c31feadab562a1e49b9e52))
+* **engine:** skip a flat object's rows when Find cannot match them ([3491796](https://github.com/emindeniz99/appletv-browser/commit/3491796b9978ca88a188319a1a47bf0bdfb16881))
+* **engine:** stop scroll anchoring after Find opens rows in the tree ([2942516](https://github.com/emindeniz99/appletv-browser/commit/294251655223bf8bed83bce68b767fe607d3c07f))
+* **engine:** wait for the grown page before Find scrolls to its match ([cc9b3bf](https://github.com/emindeniz99/appletv-browser/commit/cc9b3bf701ad6917cdbe0e91f64ad029737a716a))
+* **extensions:** ask for webNavigation before answering its calls ([5d3d73d](https://github.com/emindeniz99/appletv-browser/commit/5d3d73d77513c560ec5a5e714c5b6784e0fec46f))
+* **extensions:** end what extensions keep in memory with the profile ([547ff49](https://github.com/emindeniz99/appletv-browser/commit/547ff49415eab489f87a43b9487e2abe9c7630ed))
+* **extensions:** offer commands for the page on screen, not the next one ([79c6060](https://github.com/emindeniz99/appletv-browser/commit/79c6060e5e078e65049f1d426558109754cf9623))
+* **find:** keep WebKit's overlay when the bar searches again ([a7aa5bc](https://github.com/emindeniz99/appletv-browser/commit/a7aa5bcf8d3168f8a2a6fd31f736159bd4ba9559))
+* **find:** stop a match from below above the find bar ([ffff470](https://github.com/emindeniz99/appletv-browser/commit/ffff470b9ce107e3cc865ffc7a7a99ebd38099de))
+* **gate:** call the same UI smoke failure twice a verdict on the branch ([6003249](https://github.com/emindeniz99/appletv-browser/commit/600324966480f0d07cc9aa9d8b2f05e58193b3a1))
+* **gate:** give the script tests a minute instead of bun's 5 seconds ([05315f1](https://github.com/emindeniz99/appletv-browser/commit/05315f15f927a774f864bc80ad47b96be884111b))
+* **gate:** keep a conflicted merge out of the next gate's way ([d6105ec](https://github.com/emindeniz99/appletv-browser/commit/d6105ece7622ab154641ac5ebdd06416eb695dd9))
+* **gate:** push only the commit that was tested ([c0d7924](https://github.com/emindeniz99/appletv-browser/commit/c0d7924f6ca28bad06f530cc5aeed25129f1de63))
+* **input:** ready the gamepad bridge only once a controller is used ([74eaa2d](https://github.com/emindeniz99/appletv-browser/commit/74eaa2df073696f79b0d884c1151dd881142388f))
+* **profiles:** keep what comes during a switch out of the old profile ([ac1afd9](https://github.com/emindeniz99/appletv-browser/commit/ac1afd9e4c80fb197bbe4ba0004f85b23d1de475))
+* **profiles:** read the uptime before the continuous clock in a stamp ([d11901c](https://github.com/emindeniz99/appletv-browser/commit/d11901c5cf47535ba882eae6855e8fa4cce646ad))
+* **remote:** pair a browser that lost its storage in its old place ([76d3694](https://github.com/emindeniz99/appletv-browser/commit/76d3694f7007305d4d35baed4fc4e7cbabd51b88))
+* **remote:** send only what a phone editor changed, and show it at once ([870b2ed](https://github.com/emindeniz99/appletv-browser/commit/870b2edf75bad41ccf98927d7660c5c00bbb11ef))
+* **video:** bound numbers from outside before they become an Int ([a154d40](https://github.com/emindeniz99/appletv-browser/commit/a154d40a327aa4b6e00b4f1ebd6e9b8a1b1d38f6))
+* **video:** bound what a DASH manifest's representations inherit ([a81eeef](https://github.com/emindeniz99/appletv-browser/commit/a81eeef3eada14dadf15293212b01626241a062c))
+* **video:** fill playlist variables in once, and bound what they grow to ([a4e3d50](https://github.com/emindeniz99/appletv-browser/commit/a4e3d50171478affd42fb1323785a9b8e64ded36))
+* **video:** fit the SponsorBlock notice by naming the kind in a badge ([07ae280](https://github.com/emindeniz99/appletv-browser/commit/07ae2805df2f32bb637d25ddaff0ddfe3bdb3178))
+* **video:** keep a server's own words out of the diagnostics log ([7b46847](https://github.com/emindeniz99/appletv-browser/commit/7b468476ddd78c3bc3275636badbdf56ecd5137b))
+* **video:** keep the end held for Undo Skip when the old time comes late ([54237a1](https://github.com/emindeniz99/appletv-browser/commit/54237a100eeb84aec33bad9d31cc2469efe6d7ae))
+* **video:** keep Undo Skip when a skip reaches the video's end ([21dcbb3](https://github.com/emindeniz99/appletv-browser/commit/21dcbb37cc8c445b502d3c1bd63f250aac8bb14d))
+* **video:** read no video id from a YouTube playlist or live embed ([4fe02b8](https://github.com/emindeniz99/appletv-browser/commit/4fe02b8e2452255d1b789deb8ff115f94c49e531))
+* **window:** name a page's window only once its own page is there ([19cc2c3](https://github.com/emindeniz99/appletv-browser/commit/19cc2c33931bbe4b8cdb1250dde493137f6544d6))
+* **zoom:** set the view scale before a new web view's first load ([f0d3c8d](https://github.com/emindeniz99/appletv-browser/commit/f0d3c8d7cc8a8dffc9861f465e9a788c883ff3df))
+* **zoom:** set the view scale with the main frame's answer ([1905c2f](https://github.com/emindeniz99/appletv-browser/commit/1905c2f1d3e000a8ef5b4a6c8c18205e5da630c7))
+
+
+### Performance
+
+* **engine:** bound Find on a large JSON answer to about two seconds ([a36fdf9](https://github.com/emindeniz99/appletv-browser/commit/a36fdf95f29dd62b0c66d76d9cd949431ee25f27))
+
 ## [0.8.0](https://github.com/emindeniz99/appletv-browser/compare/v0.7.0...v0.8.0) (2026-12-18)
 
 
