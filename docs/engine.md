@@ -1191,11 +1191,13 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   whatever the scroll had brought there, with no ring drawn (owner's trial,
   2026-11-14). Keeping the ring on its element while it stays on screen
   was already the rule (`refreshLinkRing`); the gap was Select ignoring
-  that the ring had gone. Otherwise Select checks where the element is now and clicks the middle of its
-  first line box through the pointer's click (`performClick`), so a text
-  field opens the keyboard prompt, a `<select>` its sheet, and a frame from
-  another origin gets the click by its path. The hidden pointer sits on
-  the element, so a held Play/Pause plays a ringed video and a held Select
+  that the ring had gone. Otherwise Select checks where the element is now
+  and clicks the middle of its first line box (its own middle also when
+  part of it is off the screen, `LinkNavigation.aim`; a video's play button
+  is there) through the pointer's click (`performClick`), so a text field
+  opens the keyboard prompt, a `<select>` its sheet, and a frame from
+  another origin gets the click by its path. The hidden pointer sits on the
+  element, so a held Play/Pause plays a ringed video and a held Select
   grabs a ringed slider (Drag mode shows the pointer until the drop).
 - **After Select** (`followSelect`), for about two seconds, unless the
   ring moves or the page goes: when the clicked element went away and

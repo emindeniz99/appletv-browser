@@ -1,6 +1,6 @@
 # Resetting the zoom in the page menu leaves the focus on another row
 
-Status: fixed (e4ba4e49)
+Status: fixed (e4ba4e49, ea7b5e52)
 
 Found on 2026-12-23 in the
 [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md), tvOS 27.2
@@ -26,29 +26,32 @@ A page without a feed was not tried.
 
 At Default the level has nothing to reset, so it is drawn as a label and not
 as a button. Select on it made it one while it had the focus, and tvOS then
-gave the focus to the menu's first row. On a page without a feed that is
-Smaller.
+gave the focus to the menu's first row.
 
-Every button of the menu that dims after its own press did the same: Larger
-at the largest zoom, Smaller at the smallest, the same three in Reader, and
-Hide Reader on a page with no article (the feed opened from this menu). A
-menu opened again within five minutes starts on the button used last, and
-could start on one that was dimmed.
+A button that its own press only dims keeps the focus: Larger at the largest
+zoom, Smaller at the smallest and Hide Reader on a page with no article were
+tried on the old app. But they had the same end by another way. A menu opened
+again within five minutes starts on the button used last, and when that was
+dimmed, at the largest or the smallest zoom, the focus went to the first row
+as well.
 
-The second line took the `secondary` colour of the menu's dark glass and
-kept it on the white platter.
+The level's second line took the `secondary` colour of the menu's dark glass
+and kept it on the white platter.
 
 ## Fix
 
-- A button that has the focus stays, dimmed, until the focus is moved off it,
-  and Select on it does nothing (`PageMenuView.takesFocus`, `press`).
+- The level stays a button while it has the focus, and Select on it then does
+  nothing (`PageMenuView.levelIsButton`).
 - The menu opens on a button that has something to do
   (`PageMenu.startFocus`).
 - The second line follows the platter (`onFocusPlatter`), as the rows of
-  History do. It was the only text in the menu that did not.
+  History do. It was the only text in the menu that did not. A focused button
+  that is dimmed keeps its full platter and dims only what is on it, so the
+  focus can be seen.
 
 ## Tests
 
-- `PageMenuUITests`: the reset, in English and Turkish, both ends of the
-  zoom, and Hide Reader over a feed.
+- `PageMenuUITests`: the reset, in English and Turkish, and both ends of the
+  zoom with the menu opened again; both failed on the old app. Hide Reader
+  over a feed passed there too, and holds it.
 - `MenuActionsTests.startFocus` (BrowserCore).

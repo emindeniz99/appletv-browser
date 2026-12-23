@@ -1008,8 +1008,8 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   at Default, Larger at the largest zoom, Hide Reader on a page with no
   article. The button dims (the level reads as it always does at Default),
   Select on it does nothing, and once the focus has moved off, focus skips
-  it. Until 2026-12-24 the focus fell to the first row, and a second Select
-  on the level opened the site's feed.
+  it. Until 2026-12-24 the reset gave the focus to the first row, and a
+  second Select opened the site's feed.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
   in the last five minutes (today's `MenuFocusMemory`, narrowed to this
   menu). On Zoom it is the larger button: Select on the level resets the
@@ -1049,8 +1049,8 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   and Pointer Mode's choices opening beside it as a submenu does.
 - **The menu ends at the safe area, and its rows scroll** when they do not
   fit (2026-12-24). The twelve fit with 10 pt to spare, so one row the page
-  offers, or Read Aloud, is enough to need it. 24 pt at an edge with rows
-  past it fade. The rejected ways: lower rows for that case (66 pt is the
+  offers, or Read Aloud, is enough to need it. An edge with rows past it
+  fades over 24 pt and shows a small chevron in the platter's margin. The rejected ways: lower rows for that case (66 pt is the
   row's height everywhere), and leaving a row out (a row is found where it
   always is).
 - **At the accessibility text sizes** the menu, and Share with it, is the

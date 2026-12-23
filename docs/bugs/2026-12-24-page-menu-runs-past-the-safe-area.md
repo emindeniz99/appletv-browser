@@ -1,6 +1,6 @@
 # The page menu touches the bottom of the screen on a page with a feed
 
-Status: fixed (e4ba4e49)
+Status: fixed (e4ba4e49, ea7b5e52)
 
 Found on 2026-12-23 in the
 [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md) ("With a feed
@@ -18,8 +18,9 @@ accessibility text sizes did the rows scroll.
 
 ## Fix
 
-The rows scroll at every text size, and the menu ends at the safe area. The
-rows at an edge fade while there are more past it.
+The rows scroll at every text size, and the menu ends at the safe area. An
+edge with rows past it fades and shows a small chevron: with one row too many,
+what fades is the gap over Website Settings, which alone told nothing.
 
 ## Tests
 

@@ -684,7 +684,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
     /// and reports its state.
     @MainActor
     func testSelectPausesAndPlaysAVideoThatRunsPastTheScreen() {
-        let app = launch(page: "/sponsorblock-page?v=none")
+        let app = launch(page: "/sponsorblock-page?v=none", arguments: ["-settings.pointerMode", "smartFocus"])
         let page = "sponsorblock-page"
         XCTAssertNotNil(waitForReport(page) { (Double($0["t"] ?? "") ?? 0) > 1 }, "the video did not start")
         let ring = app.descendants(matching: .any)["browser.linkRing"].firstMatch
