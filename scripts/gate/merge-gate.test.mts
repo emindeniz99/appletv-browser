@@ -137,7 +137,7 @@ function repository() {
   };
   const write = (at: string, path: string, text: string) => writeFileSync(join(at, path), text);
   for (const folder of [bin, join(root, 'scripts', 'gate'), join(root, 'docs')]) mkdirSync(folder, { recursive: true });
-  for (const script of ['merge-gate.sh', 'lock.sh', 'prune-builds.sh', 'gate/keep-log.sh']) {
+  for (const script of ['merge-gate.sh', 'lock.sh', 'prune-builds.sh', 'gate/keep-log.sh', 'gate/full-check-passed.sh']) {
     copyFileSync(new URL(`../${script}`, import.meta.url).pathname, join(root, 'scripts', script));
     chmodSync(join(root, 'scripts', script), 0o755);
   }
@@ -171,8 +171,55 @@ function repository() {
     const r = spawnSync(join(root, 'scripts', 'merge-gate.sh'), args, { encoding: 'utf8', env, cwd: root });
     return { status: r.status, out: r.stdout + r.stderr };
   };
-  return { root, origin, tree, held: join(work, 'merge-held'), git, write, branch, lint, gate: gateIt, main, start };
+  const recordFullCheck = () => {
+    const r = spawnSync(join(root, 'scripts/gate/full-check-passed.sh'), ['record'], { encoding: 'utf8', env, cwd: root });
+    if (r.status !== 0) throw new Error(r.stderr);
+  };
+  return { root, origin, tree, held: join(work, 'merge-held'), git, write, branch, lint, gate: gateIt, main, start, recordFullCheck };
 }
+
+// Four releases went out after the last full check (2026-12-05 to 2026-12-18) while two UI tests
+// were failing: the gate runs only a few of them.
+describe('a release needs a full check', () => {
+  const release = 'release-please--branches--main';
+
+  test('without one it stops before it merges, and says what to run', () => {
+    const r = repository();
+    r.branch(release, 'docs/notes.md', 'notes\n');
+    const run = r.gate(release);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('no full check has passed');
+    expect(run.out).toContain('mise run full-check');
+    expect(existsSync(r.tree)).toBe(false);
+    expect(r.main()).toBe(r.start);
+  });
+
+  test('a check that passed on main lets it in, also when only documents changed since', () => {
+    const r = repository();
+    r.recordFullCheck();
+    expect(r.gate('fix/one').status).toBe(0);
+    r.branch(release, 'docs/notes.md', 'notes\n');
+    const run = r.gate(release);
+    expect(run.out).toContain('full check passed on');
+    expect(run.status).toBe(0);
+    expect(r.git(r.origin, 'show', 'main:docs/notes.md')).toBe('notes');
+  });
+
+  test('code merged after the check needs a new one', () => {
+    const r = repository();
+    r.recordFullCheck();
+    r.branch('fix/code', 'app.swift', 'let one = 1\n');
+    r.git(r.root, 'merge', '-q', '--no-ff', '-m', 'merge code', 'fix/code');
+    r.git(r.root, 'push', '-q', 'origin', 'main');
+    r.branch(release, 'docs/notes.md', 'notes\n');
+    const run = r.gate(`origin/${release}`);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain('the last one before it');
+    // The check on that code opens the way again.
+    r.recordFullCheck();
+    expect(r.gate(release).status).toBe(0);
+  });
+});
 
 describe('what merge-gate.sh pushes', () => {
   test('a merge that passes is pushed, and its worktree is gone', () => {

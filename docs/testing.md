@@ -556,6 +556,11 @@ failed. Logs: `$WB_WORK_ROOT/full-check/<checkout folder>/`; a failed step's
 log is also kept in its `failed/` folder under the time and commit, so the
 next run cannot overwrite it.
 
+A run in which every step passed is recorded, and the merge gate merges a
+release PR only when `main`'s code has such a record
+([Releases](../CONTRIBUTING.md#releases),
+`scripts/gate/full-check-passed.sh`).
+
 ```bash
 DEVLOCK_TOKEN=<your-task> mise run full-check
 ```
