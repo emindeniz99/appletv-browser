@@ -162,6 +162,9 @@ nonisolated final class ProfileTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons[identifier].waitForExistence(timeout: 10), "Restore did not bring it back")
         XCTAssertFalse(deleted.exists, "it is still under Recently Deleted")
+        // Left there, it holds one of the five places from the tests after this one.
+        openEditProfile(app, name)
+        deleteOpenedProfile(app, name)
         app.terminate()
     }
 
@@ -283,14 +286,7 @@ nonisolated final class ProfileTests: XCTestCase {
         expectAvatar(app, symbol: 6, color: 5, "the profile after Edit Profile")
 
         // Tidy up: the profile goes to Recently Deleted, which a fresh install clears.
-        XCTAssertTrue(
-            pressDown(
-                app, until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"), presses: 30),
-            "Edit Profile has no Delete")
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
-        focusInDialog(app, "profiles.delete.confirm.destructive")
-        XCUIRemote.shared.press(.select)
+        deleteOpenedProfile(app, name)
         app.terminate()
     }
 
@@ -333,6 +329,33 @@ nonisolated final class ProfileTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             app.buttons["profiles.edit.symbol.0"].firstMatch.waitForExistence(timeout: 5), "Edit Profile did not open")
+    }
+
+    /// Deletes the profile whose Edit Profile is open, and waits until its row is gone. An app ended
+    /// right after the press never ran the delete: on 2026-12-23 the profile stayed, the five places
+    /// were taken, and a later test's own profile could not be made.
+    @MainActor
+    func deleteOpenedProfile(
+        _ app: XCUIApplication, _ name: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertTrue(
+            pressDown(
+                app, until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"), presses: 30),
+            "Edit Profile has no Delete", file: file, line: line)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing", file: file, line: line)
+        focusInDialog(app, "profiles.delete.confirm.destructive")
+        XCUIRemote.shared.press(.select)
+        // Settings' list is back, with the other profiles and without this one.
+        XCTAssertTrue(
+            app.buttons["settings.addProfile"].firstMatch.waitForExistence(timeout: 10),
+            "Edit Profile did not close after the delete", file: file, line: line)
+        let row = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'settings.profile.' AND label CONTAINS %@", name)
+        ).firstMatch
+        XCTAssertTrue(
+            row.waitForNonExistence(timeout: 10), "the deleted profile \(name) is still listed", file: file, line: line)
     }
 
     /// Exactly one picture and one colour are marked chosen, and they are these.
