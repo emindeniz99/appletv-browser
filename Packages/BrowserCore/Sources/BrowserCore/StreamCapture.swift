@@ -18,7 +18,7 @@ public struct CapturedStream: Equatable, Sendable {
         case element
         /// An HLS playlist (`.m3u8`), master or variant.
         case manifest
-        /// A DASH manifest (`.mpd`), which AVPlayer cannot play.
+        /// A DASH manifest (`.mpd`), which the loader turns into HLS (`DashStream`).
         case dash
         /// A whole file (`.mp4`, `.m4v`, `.mov`).
         case progressive
@@ -112,7 +112,8 @@ public struct StreamCapture: Sendable {
 
     /// The stream to play when the page's video has no address of its own: the newest `<video>`
     /// source, else the first manifest of the newest burst (the master playlist, not one of its
-    /// variants), else the newest whole file. DASH never: AVPlayer cannot play it.
+    /// variants), else the newest whole file, else the newest DASH manifest: last, since the browser
+    /// cannot convert every one, and a page that offers both offers the same film.
     public var preferred: CapturedStream? {
         if let element = entries.last(where: { $0.kind == .element }) { return element }
         var burstStart: CapturedStream?
@@ -121,23 +122,24 @@ public struct StreamCapture: Sendable {
             burstStart = entry
         }
         if let burstStart { return burstStart }
-        return entries.last { $0.kind == .progressive }
+        return entries.last { $0.kind == .progressive } ?? entries.last { $0.kind == .dash }
     }
 
     /// What the page loaded after `asked`, when the native player asked it for a fresh address
     /// (its frame reloaded, `PlaybackRecovery.Step.freshLink`), from the frame of `frameHost` when
     /// given: a `<video>` source at once, else the first manifest or file of what came since, once
     /// nothing new has come for `settle` seconds, so a master playlist and its variants are all
-    /// in (AirSurf waits one second the same way). Nil while there is nothing yet. DASH never.
+    /// in (AirSurf waits one second the same way). Nil while there is nothing yet. DASH only when
+    /// nothing else came, as in `preferred`.
     public func fresh(since asked: Date, frameHost: String? = nil, now: Date, settle: TimeInterval = 1)
         -> CapturedStream?
     {
         let new = entries.filter {
-            $0.date >= asked && $0.kind != .dash && (frameHost == nil || $0.frameHost == frameHost)
+            $0.date >= asked && (frameHost == nil || $0.frameHost == frameHost)
         }
         if let element = new.last(where: { $0.kind == .element }) { return element }
         guard let newest = new.last, now.timeIntervalSince(newest.date) >= settle else { return nil }
-        return new.first { $0.kind == .manifest } ?? new.first
+        return new.first { $0.kind == .manifest } ?? new.first { $0.kind != .dash } ?? new.first
     }
 
     /// Where the native player gets its address when the user asks to play `video` (nil when the
@@ -148,7 +150,7 @@ public struct StreamCapture: Sendable {
         if case .native(let url) = video?.playback { return .video(url) }
         // A protected video's captured stream is protected too.
         if video?.isEncrypted == true { return .inPage }
-        if let captured, captured.kind != .dash { return .stream(captured) }
+        if let captured { return .stream(captured) }
         if video?.playback == .inPage { return .inPage }
         return .unavailable
     }

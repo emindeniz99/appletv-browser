@@ -351,7 +351,7 @@ public enum DeclarativeNetRequest {
 
     /// The start of an address on `domain` or a subdomain, up to its port or path.
     static func domainPrefix(_ domain: String) -> String {
-        #"^[^:]+://+([^:/]+\.)?"# + escape(domain) + "[/:]"
+        #"^[^:]+://+([^:/]+\.)?"# + escape(domain) + ThirdPartyRules.hostEnd
     }
 
     /// Lowercased domains, or nil when one is not ASCII (WebKit takes punycode only).
@@ -413,7 +413,8 @@ public enum DeclarativeNetRequest {
                 inDomain = false
             case "^":
                 if inDomain {
-                    out += "[/:]"
+                    // A user name that looks like the domain does not end here (`hostEnd`).
+                    out += ThirdPartyRules.hostEnd
                     inDomain = false
                 } else if index == characters.count - 1, !anchoredEnd {
                     out += "([/:&?=].*)?$"

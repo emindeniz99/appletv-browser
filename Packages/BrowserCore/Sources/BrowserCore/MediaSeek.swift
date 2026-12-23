@@ -204,7 +204,7 @@ public enum MediaSeek {
 
     /// A position as the TV shows one: "0:42", "12:05", "1:02:03".
     public static func clock(_ seconds: Double) -> String {
-        let total = seconds.isFinite ? Int(max(0, seconds).rounded(.down)) : 0
+        let total = seconds.isFinite ? Int(saturating: max(0, seconds)) : 0
         let hours = total / 3600
         let minutes = total / 60 % 60
         let secs = total % 60

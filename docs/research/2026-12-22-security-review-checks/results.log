@@ -1,0 +1,15 @@
+== numbers.swift: Int(_: Double) with a segment end of 1e300
+30.4 s is 30
+1e300 s ends the process with status 133 (133 is a trap)
+== playlist-variables.swift: PlaylistRewrite with variables that name each other
+8 variables, 660 bytes: 0.001099334 seconds, peak memory 5 MB
+12 variables, 1218 bytes: 0.002841417 seconds, peak memory 6 MB
+16 variables, 1986 bytes: 0.11929375 seconds, peak memory 25 MB
+18 variables, 2442 bytes: 1.03998725 seconds, peak memory 97 MB
+20 variables, 2946 bytes: 7.432498417 seconds, peak memory 280 MB
+== page.swift: the third-party list and a video's currentTime, in the Mac's WebKit
+currentTime of an empty video set to 1e300, read in another content world: 1e+300
+requests that reached the third-party host:
+/x/block-password
+/x/video-password
+/x/video-query?q=.mp4

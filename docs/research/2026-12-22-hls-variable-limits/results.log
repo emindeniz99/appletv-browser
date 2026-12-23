@@ -1,0 +1,41 @@
+earlier/0: CoreMediaErrorDomain -12938
+later/0: CoreMediaErrorDomain -12938
+count/100: CoreMediaErrorDomain -12938
+count/1000: CoreMediaErrorDomain -12938
+count/10000: CoreMediaErrorDomain -12938
+count/100000: CoreMediaErrorDomain -12938
+uses/100: CoreMediaErrorDomain -12938
+uses/1000: CoreMediaErrorDomain -12938
+uses/10000: CoreMediaErrorDomain -12938
+length/1000: CoreMediaErrorDomain -12938
+length/4000: CoreMediaErrorDomain -12938
+length/8000: CoreMediaErrorDomain -12938
+length/16000: CoreMediaErrorDomain -12938
+length/64000: CoreMediaErrorDomain -12938
+length/250000: CoreMediaErrorDomain -12938
+length/1000000: CoreMediaErrorDomain -12938
+plain/1000: CoreMediaErrorDomain -12938
+plain/8000: CoreMediaErrorDomain -12938
+plain/64000: CoreMediaErrorDomain -12938
+plain/1000000: CoreMediaErrorDomain -12938
+variants asked for:
+count 100 asked for v-x99.m3u8
+count 1000 asked for v-x999.m3u8
+count 10000 asked for v-x9999.m3u8
+count 100000 asked for v-x99999.m3u8
+earlier 0 asked for v-b{$a}b.m3u8
+later 0 asked for v-b{$a}b.m3u8
+length 1000 asked for 1007 characters
+length 1000000 asked for 1000007 characters
+length 16000 asked for 16007 characters
+length 250000 asked for 250007 characters
+length 4000 asked for 4007 characters
+length 64000 asked for 64007 characters
+length 8000 asked for 8007 characters
+plain 1000 asked for 1007 characters
+plain 1000000 asked for 1000007 characters
+plain 64000 asked for 64007 characters
+plain 8000 asked for 8007 characters
+uses 100 asked for 107 characters
+uses 1000 asked for 1007 characters
+uses 10000 asked for 10007 characters

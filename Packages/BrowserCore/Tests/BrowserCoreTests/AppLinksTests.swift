@@ -22,6 +22,8 @@ import Testing
         #expect(InfuseLink.play(video: video, position: 754.9)?.absoluteString.hasSuffix("&position=754") == true)
         #expect(InfuseLink.play(video: video, position: 0.4)?.absoluteString.contains("position") == false)
         #expect(InfuseLink.play(video: video, position: .nan)?.absoluteString.contains("position") == false)
+        // The page's own number, which a script may set: it stopped the app here.
+        #expect(InfuseLink.play(video: video, position: 1e300)?.absoluteString.contains("position") == false)
         let full = InfuseLink.play(
             video: video, position: 12, filename: "Film 2010.mp4", subtitle: URL(string: "https://cdn.example/en.srt"))
         #expect(

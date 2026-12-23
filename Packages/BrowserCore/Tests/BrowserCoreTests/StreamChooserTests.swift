@@ -106,10 +106,9 @@ import Testing
         #expect(choices.map(\.stream.url) == [live.url, film.url, unread2.url, unread1.url])
     }
 
-    @Test("Candidates: newest first, each address once, never DASH, at most the read limit")
+    @Test("Candidates: newest first, each address once, DASH too, at most the read limit")
     func candidates() throws {
         var capture = StreamCapture()
-        capture.record(try stream("https://e.example/a.mpd", .dash, at: 0))
         capture.record(try stream("https://e.example/film.m3u8", .element, at: 1))
         // The same address fetched by the player's script as well.
         capture.record(try stream("https://e.example/film.m3u8", .manifest, at: 1.1))
@@ -119,21 +118,34 @@ import Testing
         let found = StreamChooser.candidates(capture)
         #expect(found.count == StreamChooser.readLimit)
         #expect(found.first?.url.lastPathComponent == "19.mp4")
-        #expect(!found.contains { $0.kind == .dash })
         #expect(Set(found.map(\.url)).count == found.count)
+        capture.record(try stream("https://e.example/a.mpd", .dash, at: 30))
+        #expect(StreamChooser.candidates(capture).first?.kind == .dash)
     }
 
-    @Test("The chooser is offered for two streams, or one besides the one playing; not for one, nor for DASH")
+    @Test("The chooser is offered for two streams, or one besides the one playing; not for one")
     func offered() throws {
         var capture = StreamCapture()
         let film = try stream("https://e.example/film.m3u8", at: 0)
         capture.record(film)
-        capture.record(try stream("https://e.example/film.mpd", .dash, at: 1))
         #expect(!StreamChooser.offers(capture))
         #expect(!StreamChooser.offers(capture, playing: film.url))
         #expect(StreamChooser.offers(capture, playing: URL(string: "https://e.example/own.mp4")))
         capture.record(try stream("https://e.example/trailer.m3u8", at: 2))
         #expect(StreamChooser.offers(capture))
+    }
+
+    /// A site that offers a film both ways loads both manifests: one row, and the one AVFoundation
+    /// plays by itself.
+    @Test("The same film in HLS and DASH is one row, HLS, unless the DASH one plays now")
+    func sameFilmBothWays() throws {
+        let dash = try stream("https://e.example/film.mpd", .dash, at: 0)
+        let hls = try stream("https://e.example/film.m3u8", at: 1)
+        let details = [dash.url: StreamDetails(duration: 5400), hls.url: StreamDetails(duration: 5400.2)]
+        let idle = StreamChooser.choices([hls, dash], details: details, playing: nil)
+        #expect(idle.map(\.stream.url) == [hls.url])
+        let playing = StreamChooser.choices([hls, dash], details: details, playing: dash.url)
+        #expect(playing.map(\.stream.url) == [dash.url])
     }
 
     @Test("A row shows the host alone: the path and query of a stream's address can carry a token")

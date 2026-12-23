@@ -314,6 +314,36 @@ public enum ExtensionPermissions {
         permissions(in: manifest, granted: granted).contains(name)
     }
 
+    /// What each namespace of the background's and the extension pages' calls needs before any of
+    /// them is answered: an API permission, or nil when the call needs none or checks for itself.
+    /// A namespace not listed is refused, so a new one must be given its line here:
+    /// `webNavigation.getFrame` once gave every tab's address to an extension that had asked for
+    /// nothing (docs/bugs/2026-12-22-extension-reads-tab-addresses-through-webnavigation.md).
+    static let namespaces: [String: String?] = [
+        "webNavigation": "webNavigation",
+        // Checked against the hosts it holds, page by page; MV2's `tabs.executeScript` comes this
+        // way too and needs no `scripting`.
+        "scripting": nil,
+        // Which tab it may reach is `ExtensionTabs`, what it sees there `seesTab`.
+        "tabs": nil,
+        "permissions": nil,
+        // Its own menu items and a toast with its name. Chrome asks for a permission of the same
+        // name; nothing of a page or a tab goes to the extension here.
+        "contextMenus": nil,
+        "notifications": nil,
+    ]
+
+    /// Why a call in `namespace` is refused before it is looked at, or nil when it may go on.
+    public static func refusal(ofCallTo namespace: String, in manifest: ExtensionManifest, granted: Set<String>)
+        -> ExtensionScripting.Failure?
+    {
+        guard let needed = namespaces[namespace] else {
+            return .init("\(namespace) is not supported by this browser")
+        }
+        guard let needed, !has(needed, in: manifest, granted: granted) else { return nil }
+        return .init("\(namespace) needs the \"\(needed)\" permission.")
+    }
+
     /// Whether the hosts it holds cover `url`: where it may inject, fetch, and run registered scripts.
     public static func reaches(_ url: URL, in manifest: ExtensionManifest, granted: Set<String>) -> Bool {
         ScriptMatcher(

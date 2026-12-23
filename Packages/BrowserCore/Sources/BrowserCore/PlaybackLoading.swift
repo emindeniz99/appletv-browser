@@ -42,6 +42,14 @@ public enum PlaybackLoading {
         return (start, Int64(parts[1]))
     }
 
+    /// A `Content-Range` for the log: as it stands when it is one, never a server's own words
+    /// (docs/bugs/2026-12-22-playlist-tag-names-reach-the-log.md).
+    public static func contentRangeForLog(_ header: String?) -> String {
+        guard let header else { return "whole" }
+        let isRange = header.count <= 80 && header.wholeMatch(of: /bytes [0-9]+-[0-9]+\/([0-9]+|\*)/) != nil
+        return isRange ? header : "an unreadable range"
+    }
+
     /// The type AVFoundation gets for a file the loader streams: from the server's Content-Type
     /// when it names audio or video, else from the address's extension, else `fallback`. Nil for a
     /// playlist, by either: the loader reads playlists only as playlists, rewritten.
