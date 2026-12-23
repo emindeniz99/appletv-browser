@@ -106,15 +106,23 @@ These are choices or platform limits, not planned work:
 ## In progress
 
 The latest release is
+[0.9.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.9.0)
+(2026-12-23, `24505b35`), after
 [0.8.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.8.0)
-(2026-12-18, `ae254764`), after
+(2026-12-18) and
 [0.7.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.7.0)
-(2026-12-17) and
-[0.6.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.6.0)
-(2026-12-14); each release's notes list what it brought.
+(2026-12-17); each release's notes list what it brought. From 0.9.0 on, a
+release needs a green `mise run full-check` of the same code
+([Releases](../CONTRIBUTING.md#releases)).
+
+Merged since, for the next one: a page opened in the moment the open profile
+is deleted stays out of it
+([bug](bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md)),
+and Dark Pages styles a light page once
+([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md)).
 
 **The round of 2026-12-22** (owner: "list everything and do it all"),
-merged for 0.9.0, each with its done entry under
+released in 0.9.0, each with its done entry under
 [`roadmap/done/`](roadmap/done/) or its bug file:
 
 - The [review of everything since 2026-12-03](audits/2026-12-22-review-since-1203.md):

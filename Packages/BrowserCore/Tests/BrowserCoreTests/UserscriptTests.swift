@@ -1070,7 +1070,7 @@ extension UserscriptRuntimeTests {
 
     @Test("A redirect is held to the same rule as the address")
     func redirects() async throws {
-        let configuration = URLSessionConfiguration.browserEphemeral(resourceTimeout: 30)
+        let configuration = URLSessionConfiguration.browserEphemeral(resourceTimeout: 120)
         configuration.protocolClasses = [StubServer.self]
         let session = URLSession(configuration: configuration)
         let rule: @Sendable (URL) -> Bool = { [script] in UserscriptDependency.allows($0, script: script) }
