@@ -290,6 +290,10 @@ final class NativeVideoPlayer: NSObject {
         title.extendedLanguageTag = "und"
         item.externalMetadata = [title]
         player = AVPlayer(playerItem: item)
+        if TestMode.muteMedia {
+            player.isMuted = true
+            Diagnostics.log(.video, "Mute flag: muted the native player")
+        }
         subtitles = source.subtitles
         if let file = source.subtitleFile {
             subtitles.append(Subtitles(name: file.name, cues: SubtitleTimeline(cues: file.cues), isFromPhone: true))
@@ -798,6 +802,7 @@ final class NativeVideoPlayer: NSObject {
         let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: assetOptions, loader: loader)
         let fresh = AVPlayer()
         fresh.defaultRate = old.defaultRate
+        fresh.isMuted = old.isMuted
         player = fresh
         controller.player = fresh
         observeTime()

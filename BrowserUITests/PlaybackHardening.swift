@@ -1234,16 +1234,21 @@ nonisolated final class PlaybackHardening: XCTestCase {
 
     // MARK: The app's diagnostics log, as ClosedPagesTests reads it
 
-    /// The app's data container, found from the test runner's own, and its log emptied.
-    private func clearAppLog() -> URL? {
+    /// The app's data container, found from the test runner's own; nil before its first launch.
+    private func appContainer() -> URL? {
         let bundle = (Bundle(for: Self.self).bundleIdentifier ?? "").replacingOccurrences(of: ".uitests", with: "")
         let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
         let folders =
             (try? FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil)) ?? []
-        let container = folders.first { folder in
+        return folders.first { folder in
             let metadata = folder.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
             return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == bundle
         }
+    }
+
+    /// The app's data container, its log emptied.
+    private func clearAppLog() -> URL? {
+        let container = appContainer()
         for file in logFiles(container) { try? FileManager.default.removeItem(at: file) }
         return container
     }
@@ -1260,6 +1265,52 @@ nonisolated final class PlaybackHardening: XCTestCase {
             "WB-LOG-BEGIN\n\(text.split(separator: "\n").filter { $0.contains("Native player") }.joined(separator: "\n"))\nWB-LOG-END"
         )
         return text
+    }
+
+    // MARK: Silent launches
+
+    /// Checks on an Apple TV in someone's home run with `-WBMuteMedia YES` (docs/testing.md, Silent by
+    /// default). The page is muted before its audio starts, WebKit confirms it (state 1), and the
+    /// native player is muted too, while both play on. That a muted page's player makes no sound is
+    /// WebKit's part: its own log shows it (docs/testing.md has the command).
+    @MainActor
+    func testMuteFlagMutesThePageAndTheNativePlayer() throws {
+        let text = try soundLog(["-WBMuteMedia", "YES"])
+        let muted = try XCTUnwrap(text.range(of: "Mute flag: muted a tab (WebKit's state 1)"), text)
+        let playing = try XCTUnwrap(text.range(of: "Page media playing"), text)
+        XCTAssertLessThan(muted.lowerBound, playing.lowerBound, "the page played before it was muted: \(text)")
+        XCTAssertTrue(text.contains("Mute flag: muted the native player"), text)
+    }
+
+    /// Without the flag nothing is muted: a mute left on would silence the browser for its owner.
+    @MainActor
+    func testWithoutTheMuteFlagNothingIsMuted() throws {
+        let text = try soundLog([])
+        XCTAssertTrue(text.contains("Page media playing"), text)
+        XCTAssertFalse(text.contains("Mute flag"), text)
+    }
+
+    /// The log's lines on media after a page's audio played for some seconds, then a page's video in
+    /// the native player.
+    @MainActor
+    private func soundLog(_ arguments: [String]) throws -> String {
+        // The log's lines carry the time in whole seconds; a fresh install has no container to
+        // clear a log in before the first launch.
+        let start = ISO8601DateFormatter().string(from: Date())
+        resetState()
+        let audio = launch(page: "/audio?autoplay=1&report=mute", arguments: arguments)
+        XCTAssertNotNil(
+            waitForReport("audio", timeout: 20) { Double($0["t"] ?? "") ?? 0 > 4 }, "the page's audio does not play")
+        audio.terminate()
+        let video = launch(page: "/video", arguments: arguments)
+        openNativePlayer(video)
+        Thread.sleep(forTimeInterval: 2)
+        pressMenu(video, until: [Self.surface])
+        return logFiles(appContainer()).compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined()
+            .split(separator: "\n").filter {
+                $0.prefix(start.count) >= start && ($0.contains("Mute flag") || $0.contains("Page media"))
+            }
+            .joined(separator: "\n")
     }
 
     // MARK: The hand-off's own requests
