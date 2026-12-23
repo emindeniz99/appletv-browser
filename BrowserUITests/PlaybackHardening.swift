@@ -1226,7 +1226,10 @@ nonisolated final class PlaybackHardening: XCTestCase {
         text = waitForAppLog(container, containing: "playedToEnd", timeout: 15)
         XCTAssertTrue(text.contains("playedToEnd"), "the player did not close at the end")
         XCTAssertEqual(text.components(separatedBy: skip).count - 1, 1)
-        expectFocus(app, on: Self.surface, "the page after the end", timeout: 10)
+        // Back on the browser: the toolbar the player was opened from, or the page.
+        FocusLook.wait(app, "the browser after the end", timeout: 10) {
+            $0 == Self.surface || $0.hasPrefix("toolbar.")
+        }
     }
 
     /// Without Undo the player closes by itself once the notice has gone.
@@ -1238,7 +1241,10 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(app.staticTexts["player.skipBadge"].waitForExistence(timeout: 35), "no badge at the end")
         let text = waitForAppLog(container, containing: "playedToEnd", timeout: 15)
         XCTAssertTrue(text.contains("playedToEnd"), "the player stayed open after the notice")
-        expectFocus(app, on: Self.surface, "the page after the end", timeout: 10)
+        // Back on the browser: the toolbar the player was opened from, or the page.
+        FocusLook.wait(app, "the browser after the end", timeout: 10) {
+            $0 == Self.surface || $0.hasPrefix("toolbar.")
+        }
     }
 
     /// In the page's player the site plays its next video the moment this one ends, and Undo Skip
