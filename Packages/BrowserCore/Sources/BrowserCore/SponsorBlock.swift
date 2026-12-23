@@ -211,6 +211,8 @@ public struct SponsorSkipper: Sendable {
     public private(set) var watched: Set<String> = []
     private var lastTime: Double?
     private var lastWall: Double?
+    /// A skip is on its way (`moving`): times seen before it lands are of the old place.
+    public private(set) var isMoving = false
 
     /// Seconds before a segment's end within which it is left alone.
     public static let lastSecond = 1.0
@@ -231,7 +233,7 @@ public struct SponsorSkipper: Sendable {
     /// What to skip at `time` (seconds of media) seen at `wall` (seconds of a monotonic clock) at
     /// `rate`: the segment and where playback goes, or nil.
     public mutating func observe(time: Double, wall: Double, rate: Double) -> (segment: SponsorSegment, to: Double)? {
-        guard time.isFinite else { return nil }
+        guard time.isFinite, !isMoving else { return nil }
         let continuous = lastTime.map { isContinuous(from: $0, to: time, wall: wall, rate: rate) }
         lastTime = time
         lastWall = wall
@@ -255,6 +257,13 @@ public struct SponsorSkipper: Sendable {
         lastTime = target
         return (segment, target)
     }
+
+    /// The player starts to move to where a skip goes. AVPlayer can report its old time once more
+    /// before it gets there, which is no move by the viewer.
+    public mutating func moving() { isMoving = true }
+
+    /// It got there, or another move took its place.
+    public mutating func moved() { isMoving = false }
 
     /// The viewer undid the skip of `segment`: it plays from its start and stays.
     public mutating func undo(_ segment: SponsorSegment) -> Double {

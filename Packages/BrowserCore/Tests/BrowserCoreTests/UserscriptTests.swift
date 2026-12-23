@@ -1092,7 +1092,9 @@ extension UserscriptRuntimeTests {
                 onlyTo: rule)
         }
         // To another https host: followed.
-        StubServer.serve("/dep-moved", .init(chunks: 1, chunkSize: 10, redirectTo: "https://mirror.example/dep-new"))
+        StubServer.serve(
+            "/dep-moved",
+            .init(chunks: 1, chunkSize: 10, redirectTo: "https://mirror.example/dep-new", isFollowed: true))
         StubServer.serve("/dep-new", .init(chunks: 1, chunkSize: 10))
         let (data, _) = try await CappedFetch.data(
             for: URLRequest(url: URL(string: "https://cdn.example/dep-moved")!), session: session, maxBytes: 1024,
