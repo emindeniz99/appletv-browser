@@ -29,6 +29,12 @@ enum ProfileSwitch {
     /// (docs/bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md).
     private static weak var leaving: BrowserViewController?
 
+    /// Whether `browser` is being left or was: what waited for a screen to close, or for a page, must
+    /// not run in it any more (docs/bugs/2026-12-23-waiting-phone-command-runs-in-the-left-browser.md).
+    static func isLeaving(_ browser: BrowserViewController) -> Bool {
+        browser === leaving || browser.isLeavingProfile
+    }
+
     private static func claim(_ window: UIWindow) -> Bool {
         guard !isSwitching else { return false }
         isSwitching = true
@@ -62,15 +68,29 @@ enum ProfileSwitch {
         return Task { await run(id, in: window, locked: locked) }
     }
 
-    /// Whether `browser` is being left; the page from outside then waits for the next profile, as
-    /// one that comes while the picker is up does.
+    /// Whether `browser` is being left, or was; the page from outside then opens in the next profile, as
+    /// one that comes while the picker is up does: once it is open, or at once when it is already.
     static func keepsForNext(_ url: URL, resume: Bool, asApp: Bool, from browser: BrowserViewController) -> Bool {
-        guard browser === leaving else { return false }
+        guard isLeaving(browser) else { return false }
         pendingTarget = url
         pendingResume = resume
         pendingAsApp = asApp
         Diagnostics.log(.storage, "A page from outside waits for the next profile")
+        if !isSwitching, !ProfileLockState.isLocked,
+            let next = SceneDelegate.window?.rootViewController as? BrowserViewController
+        {
+            openPending(in: next)
+        }
         return true
+    }
+
+    /// The page that waited for a profile opens in `browser`, once.
+    static func openPending(in browser: BrowserViewController) {
+        guard let target = pendingTarget else { return }
+        pendingTarget = nil
+        browser.open(target, resume: pendingResume, asApp: pendingAsApp)
+        pendingResume = false
+        pendingAsApp = false
     }
 
     private static func run(_ id: String, in window: UIWindow, locked: Bool) async {
@@ -128,12 +148,7 @@ enum ProfileSwitch {
             // Behind the locked picker these wait for the PIN (`ProfileActions.unlock`): opening a
             // page closes what is in front.
             SiriRouter.profileDidOpen(browser)
-            if let target = pendingTarget {
-                pendingTarget = nil
-                browser.open(target, resume: pendingResume, asApp: pendingAsApp)
-                pendingResume = false
-                pendingAsApp = false
-            }
+            openPending(in: browser)
         }
         // The probe's identifier store goes once WebKit's stores are up (a profile's store is
         // made as its first tab loads).

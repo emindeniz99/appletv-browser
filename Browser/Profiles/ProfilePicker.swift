@@ -340,12 +340,7 @@ enum ProfileActions {
         browser.profileDidUnlock()
         browser.dismiss(animated: true) {
             browser.removePrivacyCover()
-            if let target = ProfileSwitch.pendingTarget {
-                ProfileSwitch.pendingTarget = nil
-                browser.open(target, resume: ProfileSwitch.pendingResume, asApp: ProfileSwitch.pendingAsApp)
-                ProfileSwitch.pendingResume = false
-                ProfileSwitch.pendingAsApp = false
-            }
+            ProfileSwitch.openPending(in: browser)
             SiriRouter.profileDidOpen(browser)
             // What waited behind the picker: restored add-ons, a list's trusted rules.
             TVQuestions.shared.ask(in: browser)

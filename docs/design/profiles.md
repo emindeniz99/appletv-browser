@@ -590,6 +590,9 @@ What a switch does, in order:
    Then WebKit's web content processes are told to end, and its GPU
    process after them, so its shader cache can be removed
    (`WebKitProcesses`, the leave's last step): every profile shares that
+   A browser that was left opens and saves nothing any more, also when a
+   command that waited for a screen to close comes after the switch
+   ([bug](../bugs/2026-12-23-waiting-phone-command-runs-in-the-left-browser.md)).
    cache, and a page could time what the previous person's pages compiled.
    The switch goes on at once; the new profile's first web view waits for
    the GPU process, at most 5 s, beside its cookie restore (step 7)

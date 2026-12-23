@@ -232,7 +232,7 @@ final class BrowserViewController: UIViewController {
     /// The newest Now Playing update, so an older answer from WebKit is dropped.
     private var mediaUpdate = 0
     /// Set as the profile is being left (`silenceForLeave`): page full screen is no longer followed.
-    private var isLeavingProfile = false
+    private(set) var isLeavingProfile = false
     /// True while an element of the page is full screen in WebKit's own window and the browser's
     /// window sits over it, clear, so the pointer, the remote and the toolbar keep working.
     private var isOverPageFullscreen = false
@@ -4653,7 +4653,7 @@ final class BrowserViewController: UIViewController {
         }
         let load = { [weak self] in
             guard let self else { return }
-            // A switch may have begun while the screen in front closed.
+            // A switch may have begun, or ended, while the screen in front closed.
             if ProfileSwitch.keepsForNext(url, resume: resume, asApp: asApp, from: self) { return }
             // A Top Shelf tile of a favourite marked Open as App (C32), while the profile still has
             // it so; otherwise the page opens as any other.
@@ -4673,6 +4673,8 @@ final class BrowserViewController: UIViewController {
                 tab = self.tabManager.newTab(
                     url: url, isPrivate: self.tabManager.opensPrivate(.outside, from: self.currentTab))
             }
+            // A switch began while the screen in front closed: the command is for the next profile.
+            if let self, ProfileSwitch.isLeaving(self) { return SiriRouter.run(command) }
             if resume {
                 self.resumeTab = tab
                 self.resumeTabStartedLoading = false
@@ -6678,6 +6680,11 @@ extension BrowserViewController: BrowserTabDelegate {
             !(lastInstallRequest?.url == url
                 && Date().timeIntervalSince(lastInstallRequest?.closed ?? .distantPast) < 10)
         else { return }
+            // A switch began while the screen in front closed: nothing is installed for the next profile.
+            guard self.map({ !ProfileSwitch.isLeaving($0) }) == true else {
+                closed?(nil)
+                return
+            }
         presentInstallSheet(.address(url, extension: ExtensionAddress.opensInstallSheet(url)), closed: nil)
     }
 
