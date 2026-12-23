@@ -319,20 +319,31 @@ enum ExtensionHost {
         default:
             return ["error": "storage.\(action) is not supported"]
         }
-        if !changes.isEmpty { broadcastStorage(id, area: area, changes: changes) }
+        if !changes.isEmpty { broadcastStorage(id, area: area, changes: changes, fromPrivate: isPrivate) }
         return [:]
     }
 
-    /// `storage.onChanged` in the background and in every frame that said hello.
-    private static func broadcastStorage(_ id: String, area: String, changes: [String: [String: Any]]) {
+    /// `storage.onChanged` in the background and in every frame that said hello, each with the changes
+    /// it may hear of (`ExtensionMemory.heard`): a private tab's stay with private tabs.
+    private static func broadcastStorage(
+        _ id: String, area: String, changes: [String: [String: Any]], fromPrivate: Bool
+    ) {
         let library = ExtensionLibrary.shared
-        let payload: [String: Any] = ["area": area, "changes": changes]
-        backgrounds[id]?.evaluate(
-            ExtensionRuntime.deliver(library.replyName(id), kind: "storage", id: 0, payload: payload))
-        let script = ExtensionRuntime.deliver(library.replyName(id), kind: "storage", id: 0, payload: payload)
+        func script(isPrivate: Bool) -> String? {
+            let heard = memory.heard(
+                id, area: area, keys: changes.keys, fromPrivate: fromPrivate, isPrivate: isPrivate)
+            guard !heard.isEmpty else { return nil }
+            return ExtensionRuntime.deliver(
+                library.replyName(id), kind: "storage", id: 0,
+                payload: ["area": area, "changes": changes.filter { heard.contains($0.key) }])
+        }
+        let normal = script(isPrivate: false)
+        let inPrivate = script(isPrivate: true)
+        if let normal { backgrounds[id]?.evaluate(normal) }
         guard let record = library.record(id) else { return }
         for (tab, tabFrames) in frames[id] ?? [:] {
-            guard let view = ExtensionTabs.view(tab, for: record) else { continue }
+            guard let view = ExtensionTabs.view(tab, for: record), let script = view.isPrivate ? inPrivate : normal
+            else { continue }
             for frame in tabFrames.values {
                 Task { _ = await view.evaluate(script, in: frame.info, worldNamed: ExtensionLibrary.worldName(id)) }
             }

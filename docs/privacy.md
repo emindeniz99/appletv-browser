@@ -328,7 +328,10 @@ a backup from the phone, a copy between profiles, and iCloud
 
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory
-  until the last private tab closes, `storage.session` included. An
+  until the last private tab closes, `storage.session` included, and only
+  its scripts in private tabs hear of it (`storage.onChanged`, a userscript's
+  value listeners;
+  [bug](bugs/2026-12-23-extension-hears-what-a-private-tab-stored.md)). An
   extension's background page is one for all its tabs: what it keeps of a
   message from a private tab is its own, as in Chrome.
 - What an extension keeps in memory (`storage.session`) ends with the app,

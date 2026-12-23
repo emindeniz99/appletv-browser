@@ -72,4 +72,27 @@ import Testing
         }
         #expect(memory.values("a", area: "session", stored: [:], isPrivate: true).isEmpty)
     }
+
+    /// The background page and normal tabs live on after the last private tab
+    /// (docs/bugs/2026-12-23-extension-hears-what-a-private-tab-stored.md).
+    @Test("What a private tab stored is told to private tabs alone")
+    func heardFromPrivate() {
+        let memory = filled()
+        for area in ["local", "sync", "session"] {
+            #expect(memory.heard("a", area: area, keys: ["k"], fromPrivate: true, isPrivate: false).isEmpty)
+            #expect(memory.heard("a", area: area, keys: ["k"], fromPrivate: true, isPrivate: true) == ["k"])
+        }
+    }
+
+    @Test("A normal change is told to every tab that reads the new value, so not over a private tab's own")
+    func heardFromNormal() {
+        var memory = filled()
+        _ = memory.write("a", area: "local", key: "gone", value: nil, isPrivate: true)
+        let keys = ["seen", "gone", "other"]
+        #expect(memory.heard("a", area: "local", keys: keys, fromPrivate: false, isPrivate: false) == Set(keys))
+        #expect(memory.heard("a", area: "local", keys: keys, fromPrivate: false, isPrivate: true) == ["other"])
+        // Another area's key of the same name, and another extension's, change nothing.
+        #expect(memory.heard("a", area: "sync", keys: ["seen"], fromPrivate: false, isPrivate: true) == ["seen"])
+        #expect(memory.heard("b", area: "local", keys: ["seen"], fromPrivate: false, isPrivate: true) == ["seen"])
+    }
 }

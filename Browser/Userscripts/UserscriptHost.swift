@@ -297,33 +297,24 @@ enum UserscriptHost {
 
     // MARK: Values in other tabs
 
-    private struct PendingChanges {
-        let source: ObjectIdentifier
-        let isPrivate: Bool
-        var values: [String: String?] = [:]
-    }
-
-    /// Changes waiting to go to other tabs, by script, sent together on the next turn.
-    private static var pendingChanges: [String: PendingChanges] = [:]
+    /// Changes waiting to go to other tabs, sent together on the next turn.
+    private static var pendingChanges = ScriptValueChanges<ObjectIdentifier>()
 
     /// Tells the same script in other tabs (`remote` in its listeners). A change from a private
     /// tab reaches only private tabs, since nothing of it was stored, and a normal tab's only
-    /// normal tabs.
+    /// normal tabs (`ScriptValueChanges`).
     private static func broadcast(_ id: String, key: String, value: String?, from source: BrowserWebView) {
         let scheduled = !pendingChanges.isEmpty
-        var pending =
-            pendingChanges[id] ?? PendingChanges(source: ObjectIdentifier(source), isPrivate: source.isPrivate)
-        pending.values[key] = .some(value)
-        pendingChanges[id] = pending
+        pendingChanges.add(id, key: key, value: value, from: ObjectIdentifier(source), isPrivate: source.isPrivate)
         guard !scheduled else { return }
         DispatchQueue.main.async { flushChanges() }
     }
 
     private static func flushChanges() {
-        let changes = pendingChanges
-        pendingChanges = [:]
+        let changes = pendingChanges.take()
         views.removeAll { $0.view == nil }
-        for (id, change) in changes {
+        for change in changes {
+            let id = change.script
             guard let (record, script) = UserscriptLibrary.shared.script(id: id) else { continue }
             let channel = UserscriptLibrary.shared.channel(for: id)
             let code = change.values.map { key, value in
@@ -332,8 +323,7 @@ enum UserscriptHost {
             }.joined()
             let world = world(of: record, script)
             for entry in views {
-                guard let view = entry.view, ObjectIdentifier(view) != change.source,
-                    view.isPrivate == change.isPrivate
+                guard let view = entry.view, change.reaches(ObjectIdentifier(view), isPrivate: view.isPrivate)
                 else { continue }
                 Task { _ = await view.evaluate(code, in: nil, worldNamed: world) }
             }
