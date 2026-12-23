@@ -196,7 +196,7 @@ struct PageMenuView: View {
     /// Rows lie past this edge. In the platter's own margin, clear of the rows.
     private func moreRows(_ symbol: String, isShown: Bool) -> some View {
         Image(systemName: symbol)
-            .font(.caption2)
+            .font(.body.weight(.semibold))
             .foregroundStyle(Theme.color(.secondary))
             .frame(height: 2 * SpacingToken.md.value)
             .offset(y: (symbol.hasSuffix("up") ? -1 : 1) * SpacingToken.md.value / 2)
