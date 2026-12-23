@@ -8,7 +8,7 @@ import Testing
 /// (docs/bugs/2026-12-17-https-rule-first-address-only.md). Includes go through the same fetch.
 @Suite(.serialized) struct BlocklistRefreshFetchTests {
     private func session() -> URLSession {
-        let configuration = URLSessionConfiguration.browserEphemeral(resourceTimeout: 30)
+        let configuration = URLSessionConfiguration.browserEphemeral(resourceTimeout: 120)
         configuration.protocolClasses = [StubServer.self]
         return URLSession(configuration: configuration)
     }

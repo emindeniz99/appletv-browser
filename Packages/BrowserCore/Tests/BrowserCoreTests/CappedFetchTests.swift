@@ -11,7 +11,9 @@ import Testing
 @Suite(.serialized) struct CappedFetchTests {
     private let chunk = 16 * 1024
 
-    private func session(resourceTimeout: TimeInterval = 30) -> URLSession {
+    /// Two minutes, for a machine with no time to spare: on a busy CI runner a stubbed answer took
+    /// longer than 30 s (2026-12-23). Only `resourceTimeout()` tests a timeout, with one of its own.
+    private func session(resourceTimeout: TimeInterval = 120) -> URLSession {
         let configuration = URLSessionConfiguration.browserEphemeral(resourceTimeout: resourceTimeout)
         configuration.protocolClasses = [StubServer.self]
         return URLSession(configuration: configuration)
