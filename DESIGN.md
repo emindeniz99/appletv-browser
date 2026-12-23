@@ -1876,6 +1876,10 @@ An AVKit menu of the streams would need every length read before the
 player opens, for each video, and AVKit shows no line under an item.
 Turkish: Video Akışları.
 
+**What the player calls a video:** the video's own title or the page's,
+with the site under it. A stream address sent from a phone has no page:
+it goes by its file's name and its own host.
+
 **A page's video in full screen** (its own, or enlarged in the page) skips
 10 s with Left and Right, as a click on the clickpad's edge does in the TV
 app, and held, again every half second; a toast says where it is ("0:52 /

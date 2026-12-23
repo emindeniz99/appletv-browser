@@ -13,6 +13,7 @@
 //  (TEST_RUNNER_WB_SERVER overrides the address). Simulator only, like PlayerAndSignIn.
 //
 
+import BrowserRemote
 import XCTest
 
 nonisolated final class PlaybackHardening: XCTestCase {
@@ -635,6 +636,31 @@ nonisolated final class PlaybackHardening: XCTestCase {
         openNativePlayer(app)
         let log = waitForAppLog(container, containing: "first picture after", timeout: 30)
         XCTAssertTrue(log.contains("first picture after"), "no picture: \(log)")
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// A stream a phone sends has nothing to do with the page on screen, so it plays under its own
+    /// name, not the page's (docs/bugs/2026-12-24-sent-stream-named-after-the-page.md).
+    @MainActor
+    func testAStreamFromThePhoneGoesByItsOwnName() async throws {
+        let pairing = RemotePairing.generate()
+        let app = launch(
+            page: "/dash?via=none",
+            arguments: ["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)] + PhoneClient.portArguments)
+        var connected: PhoneClient?
+        for _ in 0..<20 where connected == nil {
+            connected = await PhoneClient.connect(pairing)
+            if connected == nil { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        let phone = try XCTUnwrap(connected, "no phone could connect")
+        await phone.send(["t": "media", "op": "play", "url": server + "/schemes/dash/number.mpd"])
+        var media: [String: Any]?
+        for _ in 0..<40 where media?["native"] as? Bool != true {
+            media = await phone.next("state", timeout: 15)?["media"] as? [String: Any]
+        }
+        XCTAssertEqual(media?["native"] as? Bool, true, "the stream did not open")
+        XCTAssertEqual(media?["title"] as? String, "number.mpd", "the stream took the page's title")
+        phone.close()
         pressMenu(app, until: [Self.surface])
     }
 

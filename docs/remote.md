@@ -1873,7 +1873,10 @@ The player asks for the address as the page on screen would ask for a
 alone for another site), its cookies only for its own site, and Check
 Video Streams' loader when that is on (`playStreamAddress`, then
 `startNativePlayback`). So a stream that needs the page's Referer plays,
-and the phone cannot make the TV send one site's cookies to another. It
+and the phone cannot make the TV send one site's cookies to another. The
+player shows the address's own file name and host, not the page's title
+and site, and Continue Watching does not list it, since no page holds it
+([bug](bugs/2026-12-24-sent-stream-named-after-the-page.md)). It
 opens only with nothing covering the browser and no player open; the
 phone hears `busy` otherwise.
 
