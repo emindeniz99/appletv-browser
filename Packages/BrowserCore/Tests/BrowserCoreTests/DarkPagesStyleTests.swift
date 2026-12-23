@@ -14,9 +14,9 @@ import Testing
 @testable import BrowserCore
 
 struct DarkPagesStyleTests {
-    /// The selectors of each rule in `css` (the text before each `{`).
+    /// The selectors of each rule in `css` (the text before each `{`), a layer around them left out.
     private func selectors(_ css: String) -> [String] {
-        css.components(separatedBy: "}").compactMap { rule in
+        css.replacingOccurrences(of: "@layer {", with: "").components(separatedBy: "}").compactMap { rule in
             let parts = rule.components(separatedBy: "{")
             guard parts.count == 2 else { return nil }
             let selector = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -51,6 +51,10 @@ struct DarkPagesStyleTests {
         for selector in selectors(DarkPagesStyle.defaultColorsCSS) {
             #expect(selector.hasPrefix(":where("), "has specificity: \(selector)")
         }
+        // Outside a layer they would beat a page that keeps its colours in one (`@layer base`),
+        // whatever the specificity; `/dark-syntax?case=layer-dark` checks the order in WebKit.
+        #expect(DarkPagesStyle.defaultColorsCSS.hasPrefix("@layer {"))
+        #expect(selectors(DarkPagesStyle.defaultColorsCSS).count == 2)
         let sheets = DarkPagesStyle.styleSheets
         #expect(sheets.first { $0.source == DarkPagesStyle.defaultColorsCSS }?.level == .author)
     }
@@ -93,33 +97,52 @@ struct DarkPagesStyleTests {
 
     // MARK: Which pages are dark already
 
-    /// A stand-in page for `decide()`: `getComputedStyle` gives each element's `bg` as WebKit
-    /// serialises it, and the 1×1 canvas converts a colour the way WebKit's does, through `srgb`, a
-    /// table of what the real canvas reads back. `elementsFromPoint` answers `stack`, topmost first.
-    private func decision(body: String, root: String = "rgba(0, 0, 0, 0)", stack: [String] = []) throws -> String? {
+    /// A stand-in page for the script: `getComputedStyle` gives each element's `bg` as WebKit
+    /// serialises it, the root's with the browser's default under the mark, and the 1×1 canvas
+    /// converts a colour the way WebKit's does, through `srgb`, a table of what the real canvas
+    /// reads back. `elementsFromPoint` answers `stack`, topmost first. `writes` counts the changes
+    /// of the mark, and `passes` how often the page is styled: once by the first read or frame, and
+    /// once more by the first read or frame after the filter went on or off, as WebKit does (the
+    /// filter is inherited).
+    private func page(
+        body: String, root: String = "rgba(0, 0, 0, 0)", stack: [String] = [], loading: Bool = false,
+        fallback: Bool = false, rootClass: String = "", scheme: String? = nil, prefersDark: Bool = true
+    ) throws -> JSContext {
         let context = try #require(JSContext())
         context.evaluateScript(
             """
             var srgb = {
               'rgb(255, 255, 255)': [255, 255, 255, 255], 'rgb(17, 17, 17)': [17, 17, 17, 255],
+              'rgb(255, 255, 254)': [255, 255, 254, 255],
               'oklch(0.985 0.002 247.8)': [250, 250, 251, 255], 'lab(98 0 0)': [248, 248, 248, 255],
               'color(display-p3 1 1 1)': [255, 255, 255, 255], 'oklch(0.2 0.01 250)': [22, 25, 30, 255],
               'rgba(0, 0, 0, 0)': [0, 0, 0, 0], 'rgba(255, 255, 255, 0.5)': [255, 255, 255, 128]
             };
+            var attrs = {}, writes = 0, passes = 0, styled = null, listeners = {}, fallback = \(fallback);
+            function filtered() { return attrs['\(DarkPagesStyle.attribute)'] === 'on'; }
+            function style() { if (styled !== filtered()) { styled = filtered(); passes++; } }
             function element(bg, w, h) {
               return {bg: bg, getBoundingClientRect: function() { return {width: w, height: h}; }};
             }
-            var attrs = {};
             var root = element(\(DarkPagesStyle.jsString(root)), 1920, 1080);
             root.getAttribute = function(n) { return n in attrs ? attrs[n] : null; };
-            root.setAttribute = function(n, v) { attrs[n] = v; };
-            root.removeAttribute = function(n) { delete attrs[n]; };
+            root.setAttribute = function(n, v) { attrs[n] = v; writes++; };
+            root.removeAttribute = function(n) { delete attrs[n]; writes++; };
+            root.appendChild = function() {};
+            root.attributes = [{value: \(DarkPagesStyle.jsString(rootClass))}];
+            var scheme = \(scheme.map { "{content: \(DarkPagesStyle.jsString($0))}" } ?? "null");
+            function matchMedia() { return {matches: \(prefersDark)}; }
             var body = element(\(DarkPagesStyle.jsString(body)), 1920, 1080);
+            body.attributes = [];
             var stack = \(try String(data: JSONSerialization.data(withJSONObject: stack), encoding: .utf8)!)
               .map(function(s) { var p = s.split('|'); return element(p[0], +p[1], +p[2]); }).concat([body, root]);
             var innerWidth = 1920, innerHeight = 1080, NodeFilter = {SHOW_ELEMENT: 1};
+            var window = {addEventListener: function() {}};
             var document = {
-              documentElement: root, body: body, readyState: 'complete',
+              documentElement: root, body: body, readyState: '\(loading ? "loading" : "complete")',
+              addEventListener: function(name, run) { listeners[name] = run; },
+              getElementById: function() { return null; },
+              querySelector: function() { return scheme; },
               elementsFromPoint: function() { return stack; },
               createTreeWalker: function() { return {nextNode: function() { return null; }}; },
               createElement: function(tag) {
@@ -131,10 +154,124 @@ struct DarkPagesStyleTests {
                 return {getContext: function() { return ctx; }};
               }
             };
-            function getComputedStyle(e) { return {backgroundColor: e.bg}; }
+            function getComputedStyle(e) {
+              style();
+              if (e === root && filtered()) {
+                // The fallback's white is `!important`; the filter's default loses to the page's own.
+                if (fallback) { return {backgroundColor: 'rgb(255, 255, 255)'}; }
+                if (e.bg === 'rgba(0, 0, 0, 0)') {
+                  return {backgroundColor: '\(DarkPagesStyle.defaultBackgroundComputed)'};
+                }
+              }
+              return {backgroundColor: e.bg};
+            }
             """)
-        return context.evaluateScript(DarkPagesStyle.script(on: true, fallback: false, atDocumentStart: false))?
-            .toString()
+        return context
+    }
+
+    /// What the script decides for a page that was not marked yet (Dark Pages turned on for it).
+    private func decision(
+        body: String, root: String = "rgba(0, 0, 0, 0)", stack: [String] = [], fallback: Bool = false
+    ) throws -> String? {
+        try page(body: body, root: root, stack: stack, fallback: fallback)
+            .evaluateScript(DarkPagesStyle.script(on: true, fallback: fallback, atDocumentStart: false))?.toString()
+    }
+
+    /// A whole load as the app runs it: the script at document start, `DOMContentLoaded`, the first
+    /// frame, the script again when the load finishes (`BrowserTab.applyDarkPages`), and a frame.
+    /// `writes` counts the changes of the mark after document start.
+    private func load(
+        body: String, root: String = "rgba(0, 0, 0, 0)", stack: [String] = [], fallback: Bool = false,
+        rootClass: String = "", scheme: String? = nil, prefersDark: Bool = true
+    ) throws -> (mark: String?, writes: Int32, passes: Int32) {
+        let context = try page(
+            body: body, root: root, stack: stack, loading: true, fallback: fallback, rootClass: rootClass,
+            scheme: scheme, prefersDark: prefersDark)
+        context.evaluateScript(DarkPagesStyle.script(on: true, fallback: fallback, atDocumentStart: true))
+        #expect(context.evaluateScript("root.getAttribute('data-wb-dark')")?.toString() == "on")
+        context.evaluateScript("writes = 0; listeners.DOMContentLoaded(); document.readyState = 'complete'; style()")
+        context.evaluateScript(DarkPagesStyle.script(on: true, fallback: fallback, atDocumentStart: false))
+        context.evaluateScript("style()")
+        #expect(context.exception == nil)
+        return (
+            context.evaluateScript("root.getAttribute('data-wb-dark')")?.toString(),
+            try #require(context.evaluateScript("writes")).toInt32(),
+            try #require(context.evaluateScript("passes")).toInt32()
+        )
+    }
+
+    /// docs/bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md: the test took the mark off to
+    /// read the page's colours and put it back, once when the page was parsed and once more when it
+    /// had loaded. The filter is inherited, so each change styled every element again, and a page of
+    /// 5,000 rows was styled four times.
+    @Test(
+        "A light page is styled once: judging it never takes the filter off",
+        arguments: [
+            ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)"), ("rgba(0, 0, 0, 0)", "rgb(255, 255, 255)"),
+            ("rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"),
+        ])
+    func lightPageIsStyledOnce(body: String, root: String) throws {
+        let light = try load(body: body, root: root)
+        #expect(light.mark == "on")
+        #expect(light.writes == 0)
+        #expect(light.passes == 1)
+    }
+
+    /// The filter goes off once and stays off, wherever the page paints its dark background: the look
+    /// after the load must not turn a dark page light for a moment.
+    @Test(
+        "A page dark by itself is unmarked once and never marked again",
+        arguments: [
+            ("rgb(17, 17, 17)", "rgba(0, 0, 0, 0)", []), ("rgba(0, 0, 0, 0)", "rgb(17, 17, 17)", []),
+            ("rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", ["rgb(17, 17, 17)|1920|1080"]),
+        ])
+    func darkPageIsUnmarkedOnce(body: String, root: String, stack: [String]) throws {
+        let dark = try load(body: body, root: root, stack: stack)
+        #expect(dark.mark == "own")
+        #expect(dark.writes == 1)
+    }
+
+    /// A dark page whose document is parsed before anything styled it was styled once by the old test,
+    /// which read it without the filter. One that calls itself dark still is.
+    @Test func aPageThatCallsItselfDarkIsStyledOnce() throws {
+        let dark = "rgb(17, 17, 17)"
+        for page in [
+            try load(body: dark, rootClass: "no-js theme-dark"), try load(body: dark, scheme: "dark"),
+            try load(body: dark, scheme: "light dark"),
+        ] {
+            #expect(page.mark == "own")
+            #expect(page.passes == 1)
+        }
+    }
+
+    /// What a page says of itself only picks the order of reading; its background decides.
+    @Test func aLightPageThatCallsItselfDarkIsStillDarkened() throws {
+        #expect(try load(body: "rgb(255, 255, 255)", rootClass: "dark").mark == "on")
+        // The markup of a page that follows the appearance says nothing while the app is Light, and a
+        // word that only holds "dark" is not it.
+        #expect(try load(body: "rgb(255, 255, 255)", scheme: "light dark", prefersDark: false).writes == 0)
+        #expect(try load(body: "rgb(255, 255, 255)", rootClass: "darkroom").writes == 0)
+    }
+
+    /// The browser's default white is told from the page's colours by its value, so the style sheet
+    /// and the script must agree on it.
+    @Test func theDefaultBackgroundIsTheOneTheScriptKnows() throws {
+        #expect(DarkPagesStyle.defaultColorsCSS.contains("background-color: \(DarkPagesStyle.defaultBackground);"))
+        let hex = try #require(Int(DarkPagesStyle.defaultBackground.dropFirst(), radix: 16))
+        #expect(
+            DarkPagesStyle.defaultBackgroundComputed == "rgb(\(hex >> 16), \(hex >> 8 & 255), \(hex & 255))")
+        // A body that inherits the default from the root paints nothing of its own either.
+        #expect(
+            try load(body: DarkPagesStyle.defaultBackgroundComputed, stack: ["rgb(17, 17, 17)|1920|1080"]).mark
+                == "own")
+    }
+
+    /// The inversion's white is `!important`, so the root's own colour shows only without the mark;
+    /// a page that paints its body needs no such look.
+    @Test func theFallbackStillSeesTheRootsOwnColour() throws {
+        #expect(try load(body: "rgba(0, 0, 0, 0)", root: "rgb(17, 17, 17)", fallback: true).mark == "own")
+        #expect(try load(body: "rgba(0, 0, 0, 0)", fallback: true).mark == "on")
+        #expect(try load(body: "rgb(255, 255, 255)", fallback: true).writes == 0)
     }
 
     /// docs/bugs/2026-12-07-dark-pages-misreads-modern-colours.md: WebKit gives `oklch()`, `lab()` and
