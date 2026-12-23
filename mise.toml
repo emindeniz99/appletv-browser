@@ -64,7 +64,7 @@ description = "swift-format, failing on any finding"
 run = "xcrun swift-format lint --strict --recursive Browser BrowserUITests TopShelf Packages scripts"
 
 [tasks."lint:pending-page"]
-description = "A site's choice read for the tab's address, which names a load the page may have started while it stays on screen, only where pending-page.allow says why (scripts/lint/pending-page.py)"
+description = "A site's choice read for the tab's address, which names a load the page may have started while it stays on screen, and any web view's url outside the tab and the engine, only where pending-page.allow says why (scripts/lint/pending-page.py)"
 run = "python -I scripts/lint/pending-page.py"
 
 [tasks."lint:player-assets"]

@@ -146,7 +146,10 @@ extension ExtensionHost {
                 return reply(nil)
             }
             var list: [[String: Any]] = [
-                ["frameId": 0, "parentFrameId": -1, "url": view.url?.absoluteString ?? "", "errorOccurred": false]
+                [
+                    "frameId": 0, "parentFrameId": -1, "url": view.committedURL?.absoluteString ?? "",
+                    "errorOccurred": false,
+                ]
             ]
             for frame in (frames[id]?[tab] ?? [:]).values where frame.frameId != 0 {
                 list.append([
@@ -437,7 +440,7 @@ extension ExtensionHost {
         var list: [Command] = []
         for record in library.extensions where record.runs(isPrivateTab: view.isPrivate) {
             guard let loaded = library.load(record.id) else { continue }
-            for entry in library.menuItems(record.id).entries(for: view.url) {
+            for entry in library.menuItems(record.id).entries(for: view.committedURL) {
                 list.append(
                     Command(
                         extensionID: record.id, extensionName: record.name, itemID: entry.id, title: entry.title,
@@ -466,7 +469,7 @@ extension ExtensionHost {
         let name: String
         if let itemID = command.itemID {
             var menus = library.menuItems(command.extensionID)
-            guard let clicked = menus.click(itemID, page: view.url) else { return }
+            guard let clicked = menus.click(itemID, page: view.committedURL) else { return }
             library.setMenuItems(command.extensionID, menus)
             details = ["info": clicked, "tab": info]
             name = "menuClicked"

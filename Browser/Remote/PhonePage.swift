@@ -16,7 +16,7 @@ import UIKit
 enum PhonePage {
     /// What the Page tab shows; nil without a page on screen.
     static func state(_ browser: BrowserViewController) -> RemoteState.Site? {
-        guard let tab = browser.currentTab, !browser.isPageCovered, tab.url != nil else { return nil }
+        guard let tab = browser.currentTab, !browser.isPageCovered, tab.address != .startPage else { return nil }
         guard let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else {
             return RemoteState.Site(name: nil, isPrivate: tab.isPrivate, zoom: tab.zoom, settings: [], actions: [:])
         }
