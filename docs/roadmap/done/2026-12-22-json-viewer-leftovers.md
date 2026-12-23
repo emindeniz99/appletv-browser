@@ -42,28 +42,37 @@ one Show More button that names the missing places, so a match at row
 90,000 does not draw 90,000 rows.
 
 **Speed.** The TV's web content has no JIT, so the search was timed in
-JavaScriptCore with the JIT off (`BUN_JSC_useJIT=0`, a Mac that other work
-kept busy, so these are upper figures for the Mac and say little about the
-TV):
+JavaScriptCore with the JIT off, on a Mac that other work kept busy
+([`measure.mjs`](../../research/2026-12-22-json-find-speed/measure.mjs)).
+The figures rank the cases; the TV's own are for the device checklist.
 
 | Answer, just under the 10-million-character cap | Search for | Time |
 | --- | --- | ---: |
-| 91,873 objects of six keys | a word that is not there | 88 ms |
-| the same | the last object's name | 366 ms |
-| the same | text with a quotation mark, not there | 9.0 s |
-| five million one-digit numbers | a word that is not there | 69 ms |
-| the same | a number only at the end | 15.5 s |
+| 91,873 objects of six keys | a word that is not there | 0.2 s |
+| the same | the last object's name | 0.3 s |
+| the same | text with a quotation mark, not there | 0.3 s |
+| the same | a count, `{77}`, not there | 1.1 s |
+| five million one-digit numbers | a word that is not there | 0.04 s |
+| the same | a number only at the end | 0.03 s |
+| one object of 700,000 keys | the last key | 0.05 s |
 
-The first version walked every row: 0.7 to 4.2 s for the first line and
-2.5 to 22 s for the fourth. The search now asks `JSON.stringify` and
-`indexOf`, both native, whether an object can hold the words before it
-walks its rows. A quotation mark or a backslash, or words that end with a
-colon, still walk every row, because a key shows them unescaped. The search
-runs in the page's process, so the app answers meanwhile.
+The first search on an answer also checks how deep it nests, once: about
+half a second on the first two answers.
 
-`JSON.stringify` took 67 s over brackets nested 100,000 deep, so an answer
-deeper than 200 levels is walked instead, and only its first 200 levels
-are.
+The first version looked at every row and took up to 22 s for the numbers;
+a second one still took 9 s for a quotation mark and 15.5 s for the number
+at the end. Now Find asks the JSON text of each run of 1,000 siblings,
+with `JSON.stringify` and `indexOf`, which are native, and looks at the
+rows of a run only when that text can hold the words. A time budget that
+says "searching stopped" was the alternative. It needs a new state in the
+find bar, and it gives a wrong count where this gives the right one.
+
+Two limits are left. A count in brackets that no row has walks every row
+that could have it, the 1.1 s above. And `JSON.stringify` took 67 s over
+brackets nested 100,000 deep, so an answer deeper than 200 levels is
+looked at row by row, in its first 200 levels only: such an answer near
+the cap can take as long as the first version did. The search runs in the
+page's process, so the app answers meanwhile.
 
 **One switch, not one per site.** Raw is one press away on any page, so a
 choice per site would add a row to This Site for little.
