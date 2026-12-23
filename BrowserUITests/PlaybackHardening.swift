@@ -809,13 +809,15 @@ nonisolated final class PlaybackHardening: XCTestCase {
     /// moment, with Retry-After, the player waits that long and plays on from where it stopped. The
     /// host refuses seg002 for two seconds from the native player's first request for it, so the
     /// first request fails and the one after the wait is served; both a start at 0 and a seek into
-    /// the refused segment play on.
+    /// the refused segment play on. The picture waits on the refused segment, from 16.7 s; run dry
+    /// there, AVFoundation can go back to the start of the segment before it by itself and play
+    /// those 8.3 s again (its log, 2026-12-23), so the time handed back may be that much less.
     @MainActor
     func testOneHostThatSaysLaterPlaysOnAfterItsWait() throws {
         for mode in ["429-once", "503-once"] {
             for start in [nil, 17.0] {
                 let page = "/mirrors?bad=\(mode)" + (start.map { "&start=\(Int($0))" } ?? "")
-                try expectMirrorsPlay(page, past: 26, waitForPage: start.map { $0 - 0.5 })
+                try expectMirrorsPlay(page, past: 26, replaying: 8.4, waitForPage: start.map { $0 - 0.5 })
                 let media = state()?["media"] as? [[String: Any]] ?? []
                 let asked = media.filter { ($0["path"] as? String ?? "").hasPrefix("/mirrors/seg/seg002.ts") }
                 XCTAssertGreaterThanOrEqual(
@@ -1602,8 +1604,11 @@ nonisolated final class PlaybackHardening: XCTestCase {
 
     /// Plays `page` in the native player for long enough to pass `seconds`, then checks the time
     /// handed back, that no alert came, and that the refused host's segments came from this one.
+    /// `replayed` seconds may have played twice.
     @MainActor
-    private func expectMirrorsPlay(_ page: String, past seconds: Double, waitForPage start: Double? = nil) throws {
+    private func expectMirrorsPlay(
+        _ page: String, past seconds: Double, replaying replayed: Double = 0, waitForPage start: Double? = nil
+    ) throws {
         let app = launch(page: page)
         if let start {
             XCTAssertNotNil(
@@ -1625,8 +1630,9 @@ nonisolated final class PlaybackHardening: XCTestCase {
         Thread.sleep(forTimeInterval: max(14, playing - Date().timeIntervalSince(opened)))
         XCTAssertFalse(app.buttons["OK"].exists, "Can't Play This Video for \(page): \(moved)")
         pressMenu(app, until: [Self.surface])
-        let back = waitForReport("mirrors") { (Double($0["t"] ?? "") ?? 0) >= seconds }
-        XCTAssertNotNil(back, "\(page) did not play past \(seconds) s: \(state()?["mirrors"] ?? "nothing"), \(moved)")
+        let least = seconds - replayed
+        let back = waitForReport("mirrors") { (Double($0["t"] ?? "") ?? 0) >= least }
+        XCTAssertNotNil(back, "\(page) did not play past \(least) s: \(state()?["mirrors"] ?? "nothing"), \(moved)")
     }
 
     // MARK: Playing without the loader
