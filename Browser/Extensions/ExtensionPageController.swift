@@ -296,7 +296,10 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
         }
         if scheme == "http" || scheme == "https" {
             let browser = view.window?.rootViewController as? BrowserViewController
-            dismiss(animated: true) { browser?.open(url) }
+            dismiss(animated: true) {
+                // The extension is the old profile's: its link does not follow a switch into the next one.
+                if let browser, !ProfileSwitch.isLeaving(browser) { browser.open(url) }
+            }
         }
         return false
     }

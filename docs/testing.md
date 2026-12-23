@@ -290,7 +290,9 @@ mise run sim -- release "$udid"
   Every class runs after one failed; the exit status says whether any did.
   `--keep-install` runs them all in one xcodebuild run on the app as it is
   installed, the old behaviour. A minute for each test of the class, at
-  least 1800 s, bounds a class's run, or `WB_UI_TIMEOUT` (seconds). It starts this checkout's test
+  least 1800 s, bounds a class's run, or `WB_UI_TIMEOUT` (seconds). A test
+  that skipped itself or never ran (a renamed one) fails the run and is
+  named, as in [the milestone check](#the-milestone-check). It starts this checkout's test
   server for the run on a free port from 8300 (HTTPS on the next one) and
   passes it as `TEST_RUNNER_WB_SERVER`. It used to reuse whatever answered
   on 8200, often another worktree's server, which lacked the branch's new
@@ -558,10 +560,20 @@ failed. Logs: `$WB_WORK_ROOT/full-check/<checkout folder>/`; a failed step's
 log is also kept in its `failed/` folder under the time and commit, so the
 next run cannot overwrite it.
 
+A test that skipped itself or never ran does not pass. xcodebuild ends with
+0 for both, so the log of each run is read again (`scripts/ui/results.py`):
+every declared test must have run, and a skipped one must be on the short
+list in `scripts/ui/known-skips.txt`, with the reason it gave. The summary
+names each test left out and why, the allowed ones too
+([bug](bugs/2026-12-23-full-check-passes-with-skipped-tests.md)). A line in
+that list needs a limit of the simulator that no code can change.
+
 A run in which every step passed is recorded, and the merge gate merges a
 release PR only when `main`'s code has such a record
 ([Releases](../CONTRIBUTING.md#releases),
-`scripts/gate/full-check-passed.sh`).
+`scripts/gate/full-check-passed.sh`). The record is for a commit, so a
+checkout with anything else in it is not recorded, a new file nobody added to
+git included; the check says so as it starts and at its end.
 
 ```bash
 DEVLOCK_TOKEN=<your-task> mise run full-check
@@ -1469,10 +1481,11 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBTestTabs <n>` | at launch, new tabs (start pages) until the side the launch opened on has n, the last one current; private ones with `-WBTestPrivate` (`AllTabsTests`) |
 | `-WBTestTabPages icons`, `pictures` | with `-WBTestTabs`: the added tabs hold a page each (`site<n>.example`, not loaded until chosen), as restored tabs do, the current one still the start page; `icons` shows the site's colour and icon on their cards, `pictures` gives each a 640 × 360 page picture, as a tab shown since launch has (measuring All Tabs, [`engine.md`](engine.md#all-tabs)) |
 | `-WBThirdPartyProbe YES` | at the first web view, compiles Third-Party Requests' list both ways (one small list per choice; one list for every site with `if-domain`) at a few sizes, logs each compile time and deletes the probe's store (C26, [`engine.md`](engine.md#third-party-requests)) |
-| `-WBTestSlowSwitch <seconds>` | a profile switch waits that long before it saves the old profile's tabs (below 3, that step's limit), so a UI test can send a command or a link while a profile is left (`SwitchCommandTests`) |
+| `-WBTestSlowSwitch <seconds>` | a profile switch waits that long before it saves the old profile's tabs (below 3, that step's limit), so a UI test can send a command or a link while a profile is left (`SwitchCommandTests`, `ProfileCoverTests.swift`) |
 | `-WBTestSwitchLink <address>` | with `-WBTestSlowSwitch`: opens the address during that wait, as a Top Shelf tile does |
 | `-WBTestDeleteLink <address>` | when a profile's deletion is asked for, opens the address one turn of the main queue later, as a Top Shelf tile does: where what a phone sent right behind its Delete runs too (`SwitchCommandTests`) |
-| `-WBTestICloudDelete YES` | each return to the front acts as if iCloud said that another Apple TV deleted the open profile (`SwitchCommandTests`). It deletes that profile for good, so never in a real one |
+| `-WBTestICloudDelete YES`, `<profile id>` | each return to the front acts as if iCloud said that another Apple TV deleted the open profile, or that one (`SwitchCommandTests`). It deletes that profile for good, so never in a real one |
+| `-WBTestSlowDeletion <seconds>` | deleting a profile for good waits that long before WebKit removes its website data, so a UI test can choose the profile meanwhile (`SwitchCommandTests`) |
 | `-WBTestDownAsSwipe YES` | the Down press over the raised toolbar goes to the focus engine, as a touch-surface swipe down does, so a UI test reaches the strip under the toolbar (`ToolbarDownCatcher`; `testSwipeDownLeavesTheToolbar`) |
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
 | `-WBLogPresses YES` | logs every remote press the window sees (button, began, ended or cancelled, and how long it was down), the Siri Remote's Play/Pause and Select as GameController reports them, and what the browser did with Play/Pause (tap, hold, menu opened), as `input` lines; buttons and times only ([`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md)) |

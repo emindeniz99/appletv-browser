@@ -21,6 +21,13 @@ public struct ProfileOpening: Equatable, Sendable {
         self.locked = locked
     }
 
+    /// Whether somebody may open `id` now: Guest, or a profile still on the list. A card, or a PIN pad
+    /// that was up already, can name one that was deleted meanwhile
+    /// (docs/bugs/2026-12-23-profile-opens-while-it-is-deleted.md).
+    public static func mayOpen(_ id: String, in list: ProfileList) -> Bool {
+        id == Profile.guestID || list.profile(id) != nil
+    }
+
     /// Profile `id`, opened by the app: locked when it has a PIN, unless `pinTyped` (its PIN was
     /// just right on the picker or a pad, or it was open and unlocked a moment ago). Guest has no
     /// PIN.

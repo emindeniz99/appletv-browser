@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:wall-time", "lint:test-continuations", "lint:observer-tokens", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:editable", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:wall-time", "lint:test-continuations", "lint:observer-tokens", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:private-log", "lint:player-assets", "lint:editable", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -66,6 +66,10 @@ run = "xcrun swift-format lint --strict --recursive Browser BrowserUITests TopSh
 [tasks."lint:pending-page"]
 description = "A site's choice read for the tab's address, which names a load the page may have started while it stays on screen, and any web view's url outside the tab and the engine, only where pending-page.allow says why (scripts/lint/pending-page.py)"
 run = "python -I scripts/lint/pending-page.py"
+
+[tasks."lint:private-log"]
+description = "A diagnostics line that can name a site (SponsorBlock, YouTube, a host, a system error's text, an add-on's name) asks whether the tab is private, or private-log.allow says why no private tab gets there (scripts/lint/private-log.py, docs/bugs/2026-12-23-log-names-a-private-tabs-video.md)"
+run = "python -I scripts/lint/private-log.py"
 
 [tasks."lint:player-assets"]
 description = "An AVFoundation asset made from an address only in PlaybackLoader.makeAsset, so the native player's loader is never skipped without a decision (scripts/lint/player-assets.py, docs/bugs/2026-12-04-playlist-file-addresses.md)"

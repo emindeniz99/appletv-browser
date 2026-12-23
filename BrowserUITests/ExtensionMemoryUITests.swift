@@ -3,7 +3,8 @@
 //  BrowserUITests
 //
 //  What an extension keeps in memory ends with the profile
-//  (docs/bugs/2026-12-22-extension-memory-values-survive-profile-switch.md). The rules are
+//  (docs/bugs/2026-12-22-extension-memory-values-survive-profile-switch.md), and what it stored in a
+//  private tab reaches private tabs only. The rules are
 //  `ExtensionMemoryTests` in BrowserCore; this one checks that a real switch applies them. In an
 //  extension of `ProfileTests`, for its helpers. The WB Quiet Extension reports to the test server
 //  what `storage.session` held each time its background starts, then fills it.
@@ -44,6 +45,54 @@ extension ProfileTests {
             list.first { $0.hasPrefix("quiet-session-") }, "quiet-session-empty",
             "the other profile's session values came along: \(list)")
         app.terminate()
+    }
+
+    /// What an extension stores in a private tab stays with private tabs: `storage.onChanged` brought it
+    /// to the background page, which lives on and may keep it
+    /// (docs/bugs/2026-12-23-extension-hears-what-a-private-tab-stored.md). The WB Store Extension
+    /// stores its page's value and reports each change it hears. A normal tab's change still reaches the
+    /// background, the control that shows the event works.
+    @MainActor
+    func testWhatAnExtensionStoresInAPrivateTabStaysThere() {
+        _ = extensionReports(reset: true)
+        var app = launch(profile: Self.alpha, arguments: ["-WBOpenURL", server + "/extension/store.crx"])
+        XCTAssertTrue(app.buttons["tvOnly.installSheet.install"].waitForExistence(timeout: 15), "no install sheet")
+        Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.5)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        // On in private tabs, in Settings > General > Extensions > WB Store Extension.
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "General")
+        for row in ["Extensions", "WB Store Extension", "In Private Tabs"] {
+            let focused = NSPredicate(format: "hasFocus == true AND label BEGINSWITH %@", row)
+            XCTAssertTrue(pressDown(app, until: focused, presses: 60), "Settings has no \(row)")
+            XCUIRemote.shared.press(.select)
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        app.terminate()
+
+        app = launch(profile: Self.alpha, arguments: ["-WBOpenURL", server + "/ext-store?value=normal"])
+        waitForExtensionReport("store-done-normal", count: 1)
+        app.terminate()
+        app = launch(
+            profile: Self.alpha,
+            arguments: ["-WBTestPrivate", "YES", "-WBOpenURL", server + "/ext-store?value=secret"])
+        waitForExtensionReport("store-done-secret", count: 1)
+        app.terminate()
+
+        let list = extensionReports()
+        for heard in ["local-normal-l", "session-normal-s"] {
+            XCTAssertTrue(
+                list.contains("store-background-heard-" + heard), "a normal tab's change did not arrive: \(list)")
+        }
+        for heard in ["local-secret-l", "session-secret-s"] {
+            XCTAssertTrue(list.contains("store-tab-heard-" + heard), "the private tab missed its own change: \(list)")
+        }
+        XCTAssertFalse(
+            list.contains { $0.hasPrefix("store-background-heard-") && $0.contains("secret") },
+            "the background page heard what a private tab stored: \(list)")
     }
 
     /// Waits up to 40 s until the extension has reported `what` `count` times.

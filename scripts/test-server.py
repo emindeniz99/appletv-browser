@@ -185,6 +185,7 @@ def index(handler, query):
             ("/advanced-css/a", "A page that looks for the block lists' CSS rules (test rules from -WBTestAdvancedRules) in every style sheet it can reach and tries to undo them (?undo=1), leaves (?go=) and comes back"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
+            ("/find-busy", "Find on Page over a page that cannot answer for a while (/find-busy/go?for=8)"),
             ("/cert-visit", "Visit This Website Anyway: over the self-signed HTTPS port, reports its host, scheme and a same-origin fetch to /test-state (?next=<https address>: then moves there; ?again=1: opens itself again every 2 s, counting in n)"),
             ("/article", "An article long enough for Reader"),
             ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
@@ -231,6 +232,7 @@ def index(handler, query):
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
             ("/ext-extras", "Extension extras: ports, network rules, a popup and an options page"),
             ("/ext-perms/page?kind=x", "Extension permissions: a page whose loads /test-state counts, for /extension/perms.crx"),
+            ("/ext-store?value=x", "Extension storage: a page whose ?value= the WB Store Extension (/extension/store.crx) stores"),
             ("/ext-styles", "Extension styles: a page that looks for the WB Styles Extension's CSS and tries to drop it (?undo=1, ?next=1)"),
             ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
             ("/theme-color?c=%230a5c36", "A theme-color for the menu's header (?c=, ?late=1 sets it after 2 s, ?bg= the page colour)"),
@@ -2992,6 +2994,28 @@ def find_watch(handler, query):
         " if (armed) { report('resize', 'visual ' + visualViewport.width + 'x' + visualViewport.height); } }); }"
         "addEventListener('scroll', function () { if (armed) { report('scroll', 'moved'); } });"
         "setTimeout(function () { armed = true; report('armed', innerWidth + 'x' + innerHeight); }, 1000);"
+        "</script>",
+    )
+
+
+@route("/find-busy")
+def find_busy(handler, query):
+    # A page that cannot answer a search for a while, as a very large one on the Apple TV: GET
+    # /find-busy/go?for=<seconds> keeps its main thread busy that long, from the page's next ask (it
+    # asks every 200 ms), so a test can close the find bar while the search still waits.
+    # /find-busy/state lists its reports, "busy" as it starts and "free" as it ends (?reset=1 empties
+    # the list). The word "lighthouse" is on it twice.
+    return page(
+        "Find busy",
+        "<style>html, body { background: #fff; color: #000 }</style>"
+        "<p>One lighthouse here.</p><p>And a second lighthouse.</p>"
+        "<script>"
+        "function report(state) { return fetch('/find-busy/report?state=' + state); }"
+        "setInterval(function () { fetch('/find-busy/ask').then(function (r) { return r.json(); }).then(function (go) {"
+        " if (!go.seconds) { return; }"
+        " report('busy').then(function () { var end = performance.now() + go.seconds * 1000;"
+        " while (performance.now() < end) {} report('free'); }); }); }, 200);"
+        "report('ready');"
         "</script>",
     )
 
@@ -6521,6 +6545,47 @@ chrome.storage.session.get('kept').then(function (held) {{
     }
 
 
+def store_extension(port):
+    """The WB Store Extension (ExtensionMemoryUITests): its content script, on /ext-store pages only,
+    wakes the background with a message, stores the page's ?value= and reports what it hears back;
+    the background reports every storage.onChanged it gets."""
+    base = f"http://127.0.0.1:{port}"
+    report = (
+        "var report = function (what) { return fetch('" + base + "/ext-perms/report?what=' + encodeURIComponent(what))"
+        ".catch(function () {}); };\n"
+    )
+    heard = """
+chrome.storage.onChanged.addListener(function (changes, area) {
+  Object.keys(changes).forEach(function (key) {
+    report('store-' + WHERE + '-heard-' + area + '-' + changes[key].newValue);
+  });
+});
+"""
+    return {
+        "manifest.json": json.dumps({
+            "manifest_version": 3,
+            "name": "WB Store Extension",
+            "version": "1.0",
+            "description": "Stores a page's value and reports who hears of it",
+            "background": {"service_worker": "background.js"},
+            "permissions": ["storage"],
+            "host_permissions": ["http://127.0.0.1/*"],
+            "content_scripts": [{"matches": ["http://127.0.0.1/ext-store*"], "js": ["content.js"]}],
+        }),
+        "background.js": "var WHERE = 'background';\n" + report + heard + """
+chrome.runtime.onMessage.addListener(function (message, sender, answer) { answer('awake'); });
+""",
+        "content.js": "var WHERE = 'tab';\n" + report + heard + """
+var value = new URLSearchParams(location.search).get('value') || 'none';
+chrome.runtime.sendMessage('wake').then(function () {
+  return chrome.storage.local.set({ local: value + '-l' });
+}).then(function () {
+  return chrome.storage.session.set({ session: value + '-s' });
+}).then(function () { setTimeout(function () { report('store-done-' + value); }, 1500); });
+""",
+    }
+
+
 def zipped_extension(files):
     import io
     import struct
@@ -8453,6 +8518,18 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("find-watch", None)
             return self.send(200, json.dumps(STATE.get("find-watch", [])), "application/json")
+        if url.path == "/find-busy/go":
+            STATE["find-busy-for"] = float(parse_qs(url.query).get("for", ["8"])[0])
+            return self.send(204, "")
+        if url.path == "/find-busy/ask":
+            return self.send(200, json.dumps({"seconds": STATE.pop("find-busy-for", 0)}), "application/json")
+        if url.path == "/find-busy/report":
+            STATE.setdefault("find-busy", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/find-busy/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("find-busy", None)
+            return self.send(200, json.dumps(STATE.get("find-busy", [])), "application/json")
         if url.path == "/agent/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | agent_headers(self)
             STATE.setdefault("agent", []).append(entry)
@@ -8655,6 +8732,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/extension/quiet.crx":
             port = self.server.server_address[1]
             return self.send(200, zipped_extension(quiet_extension(port)), "application/x-chrome-extension")
+        if url.path == "/extension/store.crx":
+            port = self.server.server_address[1]
+            return self.send(200, zipped_extension(store_extension(port)), "application/x-chrome-extension")
+        if url.path == "/ext-store":
+            return self.send(200, page("Extension store", "<p>The WB Store Extension stores this page's ?value=.</p>"))
         if url.path == "/ext-perms/report":
             # What the WB Permissions Extension tried, in order, for /test-state's "ext-perms".
             what = parse_qs(url.query).get("what", [""])[0]

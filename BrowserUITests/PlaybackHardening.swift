@@ -660,6 +660,27 @@ nonisolated final class PlaybackHardening: XCTestCase {
         pressMenu(app, until: [Self.surface])
     }
 
+    /// That film ends like any other. The end waits for Undo Skip, and the line about the subtitles
+    /// was taken for it: the last second played at 0.01 times the speed, a minute and a half of a
+    /// still picture (docs/bugs/2026-12-23-film-stands-still-before-its-end.md).
+    @MainActor
+    func testAFilmWithSubtitlesThatCannotShowEnds() throws {
+        let app = launch(page: "/dash?kind=ttml&via=fetch")
+        let container = clearAppLog()
+        openNativePlayer(app)
+        let badge = app.staticTexts["player.skipBadge"]
+        XCTAssertTrue(badge.waitForExistence(timeout: 20), "no line over the film")
+        XCTAssertTrue(badge.waitForNonExistence(timeout: 12), "the line stayed")
+        // From about 9 s to well before the 30 s end, which it then plays to.
+        XCUIRemote.shared.press(.right)
+        let log = waitForAppLog(container, containing: "playedToEnd", timeout: 25)
+        XCTAssertTrue(log.contains("playedToEnd"), "the film did not end")
+        XCTAssertFalse(log.contains("the end waits"), "the end waited, with no Undo Skip to wait for")
+        FocusLook.wait(app, "the browser after the film's end", timeout: 10) {
+            $0 == Self.surface || $0.hasPrefix("toolbar.")
+        }
+    }
+
     /// A manifest's `file:` and `data:` addresses reach AVFoundation no more than a playlist's do
     /// (docs/bugs/2026-12-04-playlist-file-addresses.md): the film fails, and the log says why.
     @MainActor
@@ -1165,6 +1186,39 @@ nonisolated final class PlaybackHardening: XCTestCase {
         let seeks = (played?["seeks"] ?? "").split(separator: " ")
         XCTAssertEqual(seeks.count, 2, "\(seeks)")
         XCTAssertTrue(seeks.last?.hasSuffix(">8") == true, "\(seeks)")
+    }
+
+    /// The same in a private tab: the read is skipped and Undo Skip works, and the log keeps no word of
+    /// it. Only YouTube has segments, and their times name the video
+    /// (docs/bugs/2026-12-23-log-names-a-private-tabs-video.md).
+    @MainActor
+    func testASponsorSkipInAPrivateTabIsNotInTheLog() throws {
+        resetState()
+        let app = launch(
+            page: "/sponsorblock-page?v=dQw4w9WgXcQ",
+            arguments: ["-WBTestSponsorBlock", server, "-WBTestPrivate", "YES"])
+        let report = waitForReport("sponsorblock-page", timeout: 40) { !($0["seeks"] ?? "").isEmpty }
+        XCTAssertEqual(report?["seeks"], "8>16", "the read was not skipped once, from its start")
+        undoSkipInToolbar(app)
+        let back = waitForReport("sponsorblock-page", timeout: 10) { ($0["seeks"] ?? "").hasSuffix(">8") }
+        XCTAssertNotNil(back, "Undo Skip did nothing in a private tab")
+        Thread.sleep(forTimeInterval: 1)
+        let page = appLog(appContainer())
+        XCTAssertTrue(page.contains("Launch "), "the app's log was not found")
+        XCTAssertFalse(page.contains("SponsorBlock"), "the log tells what the private tab played")
+        app.terminate()
+
+        // The native player, over a private tab's YouTube page.
+        let player = launch(
+            page: "/sponsorblock?v=dQw4w9WgXcQ",
+            arguments: ["-WBTestSponsorBlock", server, "-WBTestPrivate", "YES"])
+        openNativePlayer(player)
+        XCTAssertTrue(player.staticTexts["player.skipBadge"].waitForExistence(timeout: 20), "nothing was skipped")
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(appLog(appContainer()).contains("SponsorBlock"), "the log tells what the private tab played")
+        pressMenu(player, until: [Self.surface])
     }
 
     /// A YouTube embed in another site's page, a frame from another origin: the read is skipped and

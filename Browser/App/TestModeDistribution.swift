@@ -24,7 +24,8 @@ enum TestMode {
     static let slowSwitch: Double? = nil
     static let switchLink: URL? = nil
     static let deleteLink: URL? = nil
-    static let iCloudDelete = false
+    static let iCloudDelete: String? = nil
+    static let slowDeletion: Double? = nil
     static let downAsSwipe = false
     static let thirdPartyProbe = false
     static let tabs = 0

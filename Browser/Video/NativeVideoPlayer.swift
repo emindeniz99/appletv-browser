@@ -85,6 +85,9 @@ final class NativeVideoPlayer: NSObject {
         var freshLink: FreshLink?
     }
 
+    /// The video is a private tab's: the log gets no line that names it.
+    private let isPrivate: Bool
+
     /// How the session ended, reported once when the player closes for good.
     struct Ending {
         /// Where the player stopped, in seconds; NaN when it never learned a time.
@@ -210,14 +213,14 @@ final class NativeVideoPlayer: NSObject {
     /// from the start, so segments that arrive late (`skipSponsorSegments`) are judged by how
     /// playback reached them.
     private var sponsorSkipper = SponsorSkipper()
-    /// Takes the skip notice down after `undoDuration`.
-    private var sponsorNoticeTask: Task<Void, Never>?
+    /// The skip notice and the lines over the picture, and the end that waits for Undo Skip alone.
+    private var notices = PlayerNotices()
+    /// Follows `notices` as each one's time ends (`refreshNotices`).
+    private var noticeTask: Task<Void, Never>?
+    /// Undo Skip while it is offered.
+    private var undoAction: UIAction?
     /// SponsorBlock's answer until the video's length, which tells its cut, is known.
     private var arrivedSegments: (segments: [SponsorSegment], categories: Set<SponsorCategory>)?
-    /// The speed to go back to while the video is held before its end for Undo Skip (`holdEnd`).
-    private var endHoldRate: Float?
-    /// The last skip's notice has held the end already; it does so once.
-    private var hasHeldEnd = false
     /// What the last skip left out ("Skipped: Sponsor"), shown with the notice: AVKit's contextual
     /// action fits about 210 points of title and cuts the rest, so the action says only Undo Skip.
     private let skipBadge = PaddedLabel()
@@ -270,7 +273,8 @@ final class NativeVideoPlayer: NSObject {
     /// docs/bugs/2026-11-08-kvc-now-playing-crash.md), so
     /// the item carries only a neutral title, the app's name, and no site or picture
     /// (docs/privacy.md, Now Playing, says what still shows).
-    init(source: Source, session: NativePlayerSession, hidesNowPlaying: Bool = false) {
+    init(source: Source, session: NativePlayerSession, isPrivate: Bool, hidesNowPlaying: Bool = false) {
+        self.isPrivate = isPrivate
         var options: [String: Any] = [:]
         if !source.headers.isEmpty {
             // Not a documented key, but AVFoundation has honoured it since iOS 7; without it
@@ -362,7 +366,7 @@ final class NativeVideoPlayer: NSObject {
                 Diagnostics.log(.video, "Native player: first picture after \(milliseconds) ms, loaded \(loads)")
                 if self.loader?.lacksSubtitles == true {
                     Diagnostics.log(.video, "Native player: none of the film's subtitles can be shown")
-                    self.showNotice(
+                    self.showLine(
                         String(
                             localized: "This video's subtitles are in a format Apple TV can't show.",
                             comment:
@@ -483,8 +487,7 @@ final class NativeVideoPlayer: NSObject {
         // the end both report it).
         guard item === player.currentItem, item !== recoveringItem else { return }
         let nsError = error as NSError
-        Diagnostics.log(
-            .video, "Native player failed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)")
+        Diagnostics.log(.video, "Native player failed: \(DiagnosticsLog.failure(nsError, isPrivate: isPrivate))")
         let answer = Self.serverAnswer(to: nsError, in: item, loaderStatus: loader?.lastStatus)
         if let status = answer.status {
             Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
@@ -838,6 +841,8 @@ final class NativeVideoPlayer: NSObject {
     }
 
     private func watchdogTick() {
+        // The bound on a held end, if nothing else let it go (`PlayerNotices.longestHold`).
+        releaseEnd()
         guard let item = player.currentItem, item !== recoveringItem else { return }
         let now = CACurrentMediaTime()
         let time = player.currentTime().seconds
@@ -845,7 +850,7 @@ final class NativeVideoPlayer: NSObject {
         // An item still opening counts too, so one that never gets ready is found.
         // Held before its end for Undo Skip it does not: the clock nearly stands still on purpose.
         let wantsToPlay =
-            endHoldRate == nil
+            !notices.isHoldingEnd
             && (player.rate != 0 || player.timeControlStatus == .waitingToPlayAtSpecifiedRate
                 || (item.status == .unknown && autoplays))
         if player.timeControlStatus == .playing { ladder.playing(at: now) }
@@ -1078,9 +1083,6 @@ final class NativeVideoPlayer: NSObject {
 
     // MARK: Skip Sponsored Segments
 
-    /// How long the skip notice, with its Undo, stays on screen.
-    private static let undoDuration: Duration = .seconds(8)
-
     /// SponsorBlock's segments for this video arrived: those of `categories` are skipped from
     /// now on (`SponsorSkipper`).
     func skipSponsorSegments(_ segments: [SponsorSegment], categories: Set<SponsorCategory>) {
@@ -1095,13 +1097,13 @@ final class NativeVideoPlayer: NSObject {
                 segments: SponsorBlock.segments(arrived.segments, markedIn: duration) ?? [],
                 categories: arrived.categories)
             Diagnostics.log(
-                .video,
+                .video, isPrivate: isPrivate,
                 "SponsorBlock: \(sponsorSkipper.segments.count) of \(arrived.segments.count) segment(s) to skip")
         }
         guard !sponsorSkipper.isMoving else { return }
         // The viewer moved the held video back.
-        if endHoldRate != nil, let duration = knownDuration, time < duration - SponsorSkipper.lastSecond - 0.5 {
-            releaseEnd()
+        if let duration = knownDuration, time < duration - SponsorSkipper.lastSecond - 0.5 {
+            releaseEnd(movedBack: true)
         }
         guard let skip = sponsorSkipper.observe(time: time, wall: CACurrentMediaTime(), rate: Double(player.rate))
         else {
@@ -1109,7 +1111,7 @@ final class NativeVideoPlayer: NSObject {
             return
         }
         Diagnostics.log(
-            .video,
+            .video, isPrivate: isPrivate,
             "SponsorBlock: skipped \(skip.segment.category.rawValue) from \(Int(saturating: time)) s to \(Int(saturating: skip.to.rounded())) s"
         )
         // The old time comes once more before the seek lands: taken for the viewer moving back, it
@@ -1124,30 +1126,23 @@ final class NativeVideoPlayer: NSObject {
         holdEnd(at: skip.to)
     }
 
-    /// The speed that holds the picture still. Paused or ended, AVKit brings up its transport bar,
-    /// which hides the contextual action, and Select plays the video on or again (tvOS 27.2).
-    /// AVFoundation plays no sound this slowly.
-    private static let holdRate: Float = 0.01
-
-    /// A video that is about to end (`time`) while Undo Skip shows waits for it: the end closes the
-    /// player, and many videos end on their sponsor read
-    /// (docs/bugs/2026-12-22-sponsor-skip-to-the-end-has-no-undo.md). The small window shows no
-    /// Undo Skip, so nothing waits there.
+    /// A video that is about to end (`time`) while Undo Skip shows waits for it, nearly still
+    /// (`PlayerNotices.holdEnd`). The small window shows no Undo Skip, so nothing waits there.
     private func holdEnd(at time: Double) {
-        guard sponsorNoticeTask != nil, !hasHeldEnd, player.rate > 0, !session.isInPictureInPicture,
-            let duration = knownDuration, time >= duration - SponsorSkipper.lastSecond, time < duration
+        guard !session.isInPictureInPicture, let duration = knownDuration,
+            notices.holdEnd(time: time, duration: duration, rate: player.rate, at: CACurrentMediaTime())
         else { return }
-        hasHeldEnd = true
-        endHoldRate = player.rate
-        player.rate = Self.holdRate
-        Diagnostics.log(.video, "SponsorBlock: the end waits for Undo Skip")
+        player.rate = PlayerNotices.holdRate
+        Diagnostics.log(.video, isPrivate: isPrivate, "SponsorBlock: the end waits for Undo Skip")
     }
 
-    /// The held video plays on at its speed, to its end; one the viewer paused stays paused.
-    private func releaseEnd() {
-        guard let rate = endHoldRate else { return }
-        endHoldRate = nil
-        if player.rate == Self.holdRate { player.rate = rate }
+    /// The held video plays on at its speed, to its end, once nothing holds it; one the viewer paused
+    /// stays paused. The watchdog asks every second too, so the hold's speed never outlives the hold,
+    /// also when the player went back to it after a pause.
+    private func releaseEnd(movedBack: Bool = false) {
+        let rate = notices.releaseEnd(movedBack: movedBack, at: CACurrentMediaTime())
+        guard !notices.isHoldingEnd, player.rate == PlayerNotices.holdRate else { return }
+        player.rate = rate ?? player.defaultRate
     }
 
     /// The notice of a skip, as the system's contextual action (the "Skip Intro" control): it
@@ -1160,42 +1155,49 @@ final class NativeVideoPlayer: NSObject {
             image: UIImage(systemName: "arrow.uturn.backward")
         ) { [weak self] _ in
             guard let self else { return }
-            self.controller.contextualActions = []
-            self.skipBadge.isHidden = true
+            self.notices.undone()
             let start = self.sponsorSkipper.undo(segment)
-            Diagnostics.log(.video, "SponsorBlock: undone, back to \(Int(saturating: start)) s")
-            self.sponsorNoticeTask?.cancel()
-            self.sponsorNoticeTask = nil
+            Diagnostics.log(.video, isPrivate: isPrivate, "SponsorBlock: undone, back to \(Int(saturating: start)) s")
             self.player.seek(
                 to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-            self.releaseEnd()
+            self.refreshNotices()
         }
         controller.contextualActions = [undo]
-        hasHeldEnd = false
-        sponsorNoticeTask?.cancel()
-        sponsorNoticeTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.undoDuration)
-            guard !Task.isCancelled, let self else { return }
-            self.sponsorNoticeTask = nil
-            if self.controller.contextualActions.first === undo { self.controller.contextualActions = [] }
-            self.skipBadge.isHidden = true
-            self.releaseEnd()
-        }
-        skipBadge.text = String(
-            localized: "Skipped: \(segment.category.localizedName)",
-            comment: "Native player: what a SponsorBlock skip left out, shown beside Undo Skip")
-        skipBadge.isHidden = false
+        undoAction = undo
+        notices.offerUndo(
+            String(
+                localized: "Skipped: \(segment.category.localizedName)",
+                comment: "Native player: what a SponsorBlock skip left out, shown beside Undo Skip"),
+            at: CACurrentMediaTime())
+        refreshNotices()
     }
 
     /// A line in the skip badge's place for a few seconds.
-    private func showNotice(_ text: String) {
-        skipBadge.text = text
-        skipBadge.isHidden = false
-        sponsorNoticeTask?.cancel()
-        sponsorNoticeTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.undoDuration)
-            guard !Task.isCancelled else { return }
-            self?.skipBadge.isHidden = true
+    private func showLine(_ text: String) {
+        notices.show(line: text, at: CACurrentMediaTime())
+        refreshNotices()
+    }
+
+    /// Shows what `notices` has for now, takes down what is over, and does so again when the next one
+    /// ends. The one place that ends a notice, whichever it is.
+    private func refreshNotices() {
+        let now = CACurrentMediaTime()
+        let badge = notices.badge(at: now)
+        if let badge { skipBadge.text = badge }
+        // A speed hold has the place.
+        skipBadge.isHidden = badge == nil || !speedBadge.isHidden
+        if !notices.offersUndo(at: now) {
+            if let undoAction, controller.contextualActions.first === undoAction { controller.contextualActions = [] }
+            undoAction = nil
+        }
+        releaseEnd()
+        noticeTask?.cancel()
+        noticeTask = notices.nextChange(after: now).map { change in
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(change - now))
+                guard !Task.isCancelled else { return }
+                self?.refreshNotices()
+            }
         }
     }
 
@@ -1282,6 +1284,7 @@ final class NativeVideoPlayer: NSObject {
         statusObservation = nil
         readyObservation = nil
         watchdogTask?.cancel()
+        noticeTask?.cancel()
         if let mediaServicesObserver { NotificationCenter.default.removeObserver(mediaServicesObserver) }
         mediaServicesObserver = nil
         loader?.close()
@@ -1449,7 +1452,7 @@ extension NativeVideoPlayer {
         switch hold.state {
         case .began:
             let canPlayFast = player.currentItem?.canPlayFastForward ?? false
-            guard endHoldRate == nil, let rate = heldSpeed.began(rate: player.rate, canPlayFast: canPlayFast) else {
+            guard !notices.isHoldingEnd, let rate = heldSpeed.began(rate: player.rate, canPlayFast: canPlayFast) else {
                 return
             }
             player.rate = rate

@@ -196,9 +196,9 @@ final class ICloudService {
         passSoon(after: .seconds(3))
     }
 
-    /// `-WBTestICloudDelete YES`: as a pass that finds the open profile deleted on another Apple TV.
-    func testDeleteOpenProfile() {
-        ICloudHost(device: device).deleteProfile(ProfileContext.current.id)
+    /// `-WBTestICloudDelete`: as a pass that finds profile `id`, or the open one, deleted on another Apple TV.
+    func testDelete(_ id: String?) {
+        ICloudHost(device: device).deleteProfile(id ?? ProfileContext.current.id)
     }
 
     /// Apply Now: the open profile is left and opened again, as a restore does, so its waiting

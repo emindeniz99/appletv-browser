@@ -47,6 +47,27 @@ public enum DiagnosticsLog {
 }
 
 extension DiagnosticsLog {
+    /// A userscript or an extension in a line about a tab it ran in: a script made for one site
+    /// names that site, so a private tab's line has no name.
+    public static func addOn(_ kind: AddOnKind, _ name: String, isPrivate: Bool) -> String {
+        switch (kind, isPrivate) {
+        case (.userscript, false): "Userscript \(name)"
+        case (.userscript, true): "A userscript in a private tab"
+        case (.addOnExtension, false): "Extension \(name)"
+        case (.addOnExtension, true): "An extension in a private tab"
+        }
+    }
+
+    public enum AddOnKind: Sendable { case userscript, addOnExtension }
+
+    /// A system error: its domain and code, and for a normal tab its text too. The text can hold the
+    /// host ("…a server that is pretending to be “shop.example”…", a certificate's error).
+    public static func failure(_ error: NSError, isPrivate: Bool) -> String {
+        "\(error.domain) \(error.code)" + (isPrivate ? "" : " \(error.localizedDescription)")
+    }
+}
+
+extension DiagnosticsLog {
     /// A path segment longer than this (its extension apart) is written as "…": a stream's path
     /// carries signed tokens and film titles as often as `master.m3u8`.
     public static let maxStreamSegment = 16

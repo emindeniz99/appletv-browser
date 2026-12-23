@@ -25,6 +25,20 @@ import Testing
         #expect(DiagnosticsLog.page(nil, isPrivate: false) == "-")
     }
 
+    @Test("A private tab's line names no script, and no text of a system error, which can hold the host")
+    func privateTabsLeaveNoNames() {
+        #expect(DiagnosticsLog.addOn(.userscript, "Shop Helper", isPrivate: false) == "Userscript Shop Helper")
+        #expect(DiagnosticsLog.addOn(.addOnExtension, "Shop Helper", isPrivate: false) == "Extension Shop Helper")
+        for kind in [DiagnosticsLog.AddOnKind.userscript, .addOnExtension] {
+            #expect(!DiagnosticsLog.addOn(kind, "Shop Helper", isPrivate: true).contains("Shop"))
+        }
+        let error = NSError(
+            domain: NSURLErrorDomain, code: NSURLErrorServerCertificateUntrusted,
+            userInfo: [NSLocalizedDescriptionKey: "a server that is pretending to be “secret.example”"])
+        #expect(DiagnosticsLog.failure(error, isPrivate: true) == "NSURLErrorDomain -1202")
+        #expect(DiagnosticsLog.failure(error, isPrivate: false).contains("secret.example"))
+    }
+
     @Test("Every event is one line, so the file reads and greps line by line")
     func oneLinePerEvent() {
         let line = DiagnosticsLog.line(.navigation, "first\nsecond\r\nthird", at: date)

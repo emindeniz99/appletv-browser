@@ -15,6 +15,8 @@ import QuartzCore
 
 @MainActor
 final class PageSponsorSkips {
+    /// The tab is private: nothing of what it skips goes to the log.
+    private let isPrivate: Bool
     /// The kinds to skip now: none while Skip Sponsored Segments is off.
     private let categories: () -> Set<SponsorCategory>
     /// A segment was skipped, for the notice.
@@ -35,9 +37,10 @@ final class PageSponsorSkips {
     private var players: [String: Player] = [:]
 
     init(
-        categories: @escaping () -> Set<SponsorCategory>, onSkip: @escaping (SponsorSegment) -> Void,
+        isPrivate: Bool, categories: @escaping () -> Set<SponsorCategory>, onSkip: @escaping (SponsorSegment) -> Void,
         mayPlayOn: @escaping () -> Bool, willPlay: @escaping () -> Void
     ) {
+        self.isPrivate = isPrivate
         self.categories = categories
         self.onSkip = onSkip
         self.mayPlayOn = mayPlayOn
@@ -76,13 +79,15 @@ final class PageSponsorSkips {
         }
         switch players[token]?.skipper.observe(sample, wall: CACurrentMediaTime(), categories: categories) {
         case .lookUp(let videoID)?:
-            Task { [weak self] in
-                guard let segments = await SponsorBlockLookup.segments(for: videoID) else { return }
+            Task { [weak self, isPrivate] in
+                guard let segments = await SponsorBlockLookup.segments(for: videoID, isPrivate: isPrivate) else {
+                    return
+                }
                 self?.players[token]?.skipper.set(segments: segments, for: videoID)
             }
         case .skip(let segment, let element, let target, let holds)?:
             Diagnostics.log(
-                .video,
+                .video, isPrivate: isPrivate,
                 "SponsorBlock: skipped \(segment.category.rawValue) in the page from \(Int(saturating: sample.time)) s to "
                     + "\(Int(saturating: target.rounded())) s")
             command(holds ? [.seek(target), .pause] : [.seek(target)], for: element, frame: token)
@@ -103,7 +108,8 @@ final class PageSponsorSkips {
         let last = players.compactMap { token, player in player.skipper.undoableSince.map { (token, $0) } }
             .max { $0.1 < $1.1 }
         guard let token = last?.0, let back = players[token]?.skipper.undo() else { return }
-        Diagnostics.log(.video, "SponsorBlock: undone in the page, back to \(Int(saturating: back.to)) s")
+        Diagnostics.log(
+            .video, isPrivate: isPrivate, "SponsorBlock: undone in the page, back to \(Int(saturating: back.to)) s")
         if back.plays { willPlay() }
         command(back.plays ? [.seek(back.to), .play] : [.seek(back.to)], for: back.element, frame: token)
     }
@@ -111,7 +117,8 @@ final class PageSponsorSkips {
     /// The video waits just before its end: it plays on when the notice has gone, so it ends and
     /// the site's next video starts as it would have.
     private func releaseLater(frame token: String) {
-        Diagnostics.log(.video, "SponsorBlock: the page's video waits at its end for Undo Skip")
+        Diagnostics.log(
+            .video, isPrivate: isPrivate, "SponsorBlock: the page's video waits at its end for Undo Skip")
         Task { [weak self] in
             var wait = PageSponsorSkipper.noticeShown
             repeat {

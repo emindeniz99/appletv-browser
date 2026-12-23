@@ -32,6 +32,13 @@ nonisolated enum Diagnostics {
         queue.async { append(Data(line.utf8)) }
     }
 
+    /// A line that tells the site without an address in it, nothing at all for a private tab: only
+    /// YouTube has SponsorBlock's segments, and their times name the video
+    /// (docs/bugs/2026-12-23-log-names-a-private-tabs-video.md). Every Guest tab is private.
+    static func log(_ category: DiagnosticsLog.Category, isPrivate: Bool, _ message: @autoclosure () -> String) {
+        if !isPrivate { log(category, message()) }
+    }
+
     /// The active profile's place (`Profiles.number(of:)`), which a line naming an address
     /// carries; nil until a profile opens. Set by `Profiles` on the main thread, read by any.
     private static let profilePlace = Mutex<Int?>(nil)

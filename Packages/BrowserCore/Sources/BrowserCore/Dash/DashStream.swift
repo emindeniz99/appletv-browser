@@ -132,9 +132,9 @@ struct DashMediaPlaylist {
     /// `text` against the representation's base; empty is the base itself, its one file.
     private func address(_ text: String) throws(DashRefusal) -> String {
         guard !text.isEmpty else { return base.absoluteString }
-        guard text.utf8.count <= 8192, let url = URL(string: text, relativeTo: base)?.absoluteURL else {
-            throw .unreadable
-        }
+        guard text.utf8.count <= DashTemplate.maxAddressBytes,
+            let url = URL(string: text, relativeTo: base)?.absoluteURL
+        else { throw .unreadable }
         return url.absoluteString
     }
 

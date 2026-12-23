@@ -75,7 +75,11 @@ video from the answer. What SponsorBlock still learns is the TV's IP
 address, that this TV played a YouTube video at that time, and the
 bucket. The request carries no cookie, page, tab or profile,
 and private tabs send the same request, so the server cannot tell them
-apart. The answer is kept in memory for the run and nothing is written. A
+apart. The answer is kept in memory for the run. The diagnostics log gets a
+line for each lookup, skip and undo of a normal tab's video, with the times
+and never the video; a private tab and Guest write none, since the times
+name the video
+([bug](bugs/2026-12-23-log-names-a-private-tabs-video.md)). A
 page without a YouTube video, and an embed that nobody plays, send
 nothing. Turning the switch off stops the request; the data comes from
 SponsorBlock's community under CC BY-NC-SA 4.0 (Settings credits it under
@@ -328,7 +332,10 @@ a backup from the phone, a copy between profiles, and iCloud
 
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory
-  until the last private tab closes, `storage.session` included. An
+  until the last private tab closes, `storage.session` included, and only
+  its scripts in private tabs hear of it (`storage.onChanged`, a userscript's
+  value listeners;
+  [bug](bugs/2026-12-23-extension-hears-what-a-private-tab-stored.md)). An
   extension's background page is one for all its tabs: what it keeps of a
   message from a private tab is its own, as in Chrome.
 - What an extension keeps in memory (`storage.session`) ends with the app,
