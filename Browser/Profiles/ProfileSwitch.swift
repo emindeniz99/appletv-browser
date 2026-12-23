@@ -39,20 +39,27 @@ enum ProfileSwitch {
     private static func finish() {
         isSwitching = false
         leaving = nil
+        let ready = waiting
+        waiting = []
+        for continuation in ready { continuation.resume() }
     }
 
-    /// `open` from a caller that does not wait. The switch counts as running before this returns:
-    /// a phone's next command can already be queued behind the one that asked for the switch.
-    static func start(_ id: String, in window: UIWindow, locked: Bool) {
-        guard claim(window) else { return }
-        Task { await run(id, in: window, locked: locked) }
+    private static var waiting: [CheckedContinuation<Void, Never>] = []
+
+    /// Returns once no switch runs.
+    static func settled() async {
+        while isSwitching { await withCheckedContinuation { waiting.append($0) } }
     }
 
     /// Opens profile `id` in `window`, leaving the one open before (if any). `locked`: behind the
-    /// locked picker, for a profile with a PIN nobody typed (`ProfileOpening`).
-    static func open(_ id: String, in window: UIWindow, locked: Bool) async {
-        guard claim(window) else { return }
-        await run(id, in: window, locked: locked)
+    /// locked picker, for a profile with a PIN nobody typed (`ProfileOpening`). Not `async` on
+    /// purpose: the switch counts as running before this returns, not when a task first runs, since a
+    /// phone's next command can already be queued behind the one that asked for it. The task ends
+    /// with the switch; nil when another one runs.
+    @discardableResult
+    static func start(_ id: String, in window: UIWindow, locked: Bool) -> Task<Void, Never>? {
+        guard claim(window) else { return nil }
+        return Task { await run(id, in: window, locked: locked) }
     }
 
     /// Whether `browser` is being left; the page from outside then waits for the next profile, as

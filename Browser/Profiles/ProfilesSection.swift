@@ -162,7 +162,7 @@ private struct RecentlyDeletedSection: View {
             presenting: confirmingDeleteNow
         ) { entry in
             Button(String(localized: "profiles.delete.confirm", defaultValue: "Delete"), role: .destructive) {
-                Task { await ProfileActions.deleteForGood(entry.id) }
+                ProfileActions.deleteForGood(entry.id)
             }
             .accessibilityIdentifier("settings.deletedProfile.deleteNowConfirm.destructive")
             Button("Cancel", role: .cancel) {}

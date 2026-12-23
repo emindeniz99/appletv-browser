@@ -106,9 +106,11 @@ final class PhoneProfiles {
             notice(ProfileNotice.saved, to: client)
         case .delete(let id):
             let place = ProfileManagement.logName(id, in: profiles.list)
+            // The active profile is left for the first other one, the default, as on the TV; from here
+            // on, not when the task runs.
+            let deletion = ProfileActions.delete(id)
             Task { @MainActor [weak self] in
-                // The active profile is left for the first other one, the default, as on the TV.
-                await ProfileActions.delete(id)
+                await deletion.value
                 self?.grants.forget(profile: id)
                 Diagnostics.log(.remote, "A phone deleted \(place)")
                 self?.notice(ProfileNotice.deleted, to: client)

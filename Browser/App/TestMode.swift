@@ -62,6 +62,15 @@ enum TestMode {
     /// as a Top Shelf tile does: XCUITest on tvOS cannot open a link in the app.
     static let switchLink = LaunchArguments.current.string("WBTestSwitchLink").flatMap(URL.init(string:))
 
+    /// `-WBTestDeleteLink <address>`: when a profile's deletion is asked for, opens the address one turn
+    /// of the main queue later, as a Top Shelf tile does, where what a phone sent right behind its
+    /// Delete runs too. Two messages cannot be timed that closely from a test.
+    static let deleteLink = LaunchArguments.current.string("WBTestDeleteLink").flatMap(URL.init(string:))
+
+    /// `-WBTestICloudDelete YES`: each return to the front acts as if iCloud said that another Apple TV
+    /// deleted the open profile; a simulator has no second TV.
+    static let iCloudDelete = LaunchArguments.current.bool("WBTestICloudDelete")
+
     /// `-WBTestDownAsSwipe YES`: the Down press over the raised toolbar goes to the focus engine, as
     /// a touch-surface swipe down does, so a UI test reaches the strip under the toolbar
     /// (`ToolbarDownCatcher`): XCUIRemote cannot swipe.

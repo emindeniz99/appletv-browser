@@ -355,19 +355,17 @@ enum ProfileActions {
     /// Deletes profile `id` (Settings > Profiles, the picker's Edit, or the phone): it goes to
     /// Recently Deleted with its data, and from every Apple TV that syncs. The active profile is
     /// left for the default one first, so its store is closed; a default profile with a PIN opens
-    /// behind the locked picker (`ProfileOpening.afterDeleting`).
-    static func delete(_ id: String) async {
-        await leave(id)
-        Profiles.shared.delete(id)
-        BlocklistLibrary.shared.profilesChanged()
+    /// behind the locked picker (`ProfileOpening.afterDeleting`). The task ends with the deletion.
+    @discardableResult
+    static func delete(_ id: String) -> Task<Void, Never> {
+        remove(id) { Profiles.shared.delete(id) }
     }
 
     /// Deletes profile `id` for good, keeping nothing: another Apple TV deleted it, or Delete Now
     /// in Recently Deleted.
-    static func deleteForGood(_ id: String) async {
-        await leave(id)
-        _ = await Profiles.shared.deleteForGood(id)
-        BlocklistLibrary.shared.profilesChanged()
+    @discardableResult
+    static func deleteForGood(_ id: String) -> Task<Void, Never> {
+        remove(id) { _ = await Profiles.shared.deleteForGood(id) }
     }
 
     /// Restores profile `id` from Recently Deleted (its PIN, if it has one, was typed first).
@@ -377,9 +375,34 @@ enum ProfileActions {
         return result
     }
 
-    private static func leave(_ id: String) async {
-        guard id == ProfileContext.current.id, let window else { return }
+    /// Leaves profile `id` if it is open, then deletes it with `delete`. The leave starts before this
+    /// returns: a page that came in the task's place, one turn of the main queue later, went into the
+    /// profile being deleted (docs/bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md).
+    private static func remove(_ id: String, _ delete: @escaping () async -> Void) -> Task<Void, Never> {
+        if let link = TestMode.deleteLink {
+            DispatchQueue.main.async { (window?.rootViewController as? BrowserViewController)?.open(link) }
+        }
+        let leaving = leave(id)
+        return Task {
+            await leaving?.value
+            // It may be open all the same: a switch that ran already was on its way to it, or the
+            // launch was opening it while iCloud's pass asked for this.
+            while true {
+                await ProfileSwitch.settled()
+                guard let again = leave(id) else { break }
+                await again.value
+            }
+            await delete()
+            BlocklistLibrary.shared.profilesChanged()
+        }
+    }
+
+    /// Starts leaving profile `id`; nil when it is not open, or another switch runs.
+    private static func leave(_ id: String) -> Task<Void, Never>? {
+        guard id == ProfileContext.current.id, let window else { return nil }
         let next = ProfileOpening.afterDeleting(id, in: Profiles.shared.list)
-        await ProfileSwitch.open(next.id, in: window, locked: next.locked)
+        // Only the default profile alone has no other to open, and it is never deleted.
+        guard next.id != id else { return nil }
+        return ProfileSwitch.start(next.id, in: window, locked: next.locked)
     }
 }

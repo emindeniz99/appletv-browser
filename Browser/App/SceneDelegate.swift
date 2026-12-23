@@ -133,8 +133,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidBecomeActive(_ scene: UIScene) {
         // A profile that locked again has the picker over its pages by now (`lockIfAwayLong`).
         browser?.removePrivacyCover()
-        if let command = TestMode.siriOnReturn, wasAway {
-            wasAway = false
+        guard wasAway else { return }
+        wasAway = false
+        if TestMode.iCloudDelete { ICloudService.shared.testDeleteOpenProfile() }
+        if let command = TestMode.siriOnReturn {
             Task {
                 try? await Task.sleep(for: .seconds(1))
                 SiriRouter.run(command)
@@ -203,7 +205,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
-    /// The app went to the background since it last became active (`-WBTestSiriOnReturn`).
+    /// The app went to the background since it last became active (`-WBTestSiriOnReturn`,
+    /// `-WBTestICloudDelete`).
     private var wasAway = false
 
     func sceneDidEnterBackground(_ scene: UIScene) {
