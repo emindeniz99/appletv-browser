@@ -1,0 +1,9 @@
+macOS 27.2, 2026-12-23, main 3bf48350
+
+end-hold.swift (a 5 s clip)
+notice left: false; ended: true after 5.26 s; at 5.0 s; since the hold: none
+notice left: true; ended: true after 96.23 s; at 5.0 s; since the hold: 92.14 s
+
+DashInitializationProbe.swift (debug build of the package; both in one process)
+25 representations, 209345 bytes: 18 MB before, 117 MB after
+100 representations, 812495 bytes: 118 MB before, 383 MB after
