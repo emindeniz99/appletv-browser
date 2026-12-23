@@ -15,7 +15,8 @@ the alternatives in
 - **`BoundedRegex`**: a list's regular expression, stopped by ICU's own
   progress reports after 10 ms of processor time.
 - **`CleanedClicks`**: a page that clicks itself back to the parameter gets
-  it the second time. The loop was possible with ClearURLs' rules too.
+  it the second time. The loop was possible with ClearURLs' rules too
+  ([`the bug`](../../bugs/2026-12-22-self-clicked-link-loops-without-its-parameter.md)).
 - **The converter** sets the rules aside into each group's advanced rules
   (its output format is now `…-params`, so a TV converts its own groups
   again at their next new text). **My Filters** takes them, and says why a
@@ -33,7 +34,8 @@ the alternatives in
 ## Tests
 
 `RemoveParamRulesTests`, two in `SafariListConverterTests`, one in
-`MyFiltersTests`, and the UI test `RemoveParamTests` on test page 61.
+`MyFiltersTests`, and two UI tests in `RemoveParamTests` on test page 61: the
+loop, which fails without the guard, and Pause Blocking.
 
 ## What is left
 

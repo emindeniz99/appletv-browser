@@ -165,6 +165,21 @@ second fetch, 14 minutes later, had 4 new rules in `ads` from a list's own
 update.) uBlock Unbreak's two rules for pages sit in every group, as that list
 does; the app keeps one copy.
 
-Not measured yet: the compile time and the advanced-rule engine's time in
-the simulator (the Mac was short of memory and disk that evening). With the
-same rules in every group, the compile has the same work to do.
+In a pool simulator on 2026-12-23 (tvOS 27.2, Debug), one build of this
+branch with each set of lists, a fresh install each time, two rounds in
+turn. "Before" is the lists as main converts them; main's own build was not
+timed.
+
+| | Before | After |
+|---|---|---|
+| Six groups compiled, added up | 17.8 s, 17.4 s | 18.0 s, 17.9 s |
+| of that, `ads` | 5.8 s, 5.6 s | 5.9 s, 5.6 s |
+| of that, `privacy-2` | 4.3 s, 4.3 s | 4.6 s, 4.6 s |
+| Advanced-rule engine built | 3.51 s, 3.44 s | 3.82 s, 3.38 s |
+| Next launch: engine loaded | 0.03 s, 0.02 s | 0.17 s, 0.02 s |
+| `$removeparam` rules in use | 0 | 223 |
+
+The compile has the same rules to read, so the difference of up to 0.5 s is
+the Mac's (other builds ran beside it), not the change's. Once Unbreak's
+copies are counted once, 223 rules and 8 exceptions are in use. The Apple TV
+itself has not been measured (device checklist 124).
