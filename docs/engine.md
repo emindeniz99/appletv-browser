@@ -7119,8 +7119,9 @@ Two rules hold in both players since 2026-12-23
 - **The end waits for Undo Skip.** Many videos end on their sponsor read.
   Both players stop 1 s before the end. The native player holds the picture
   still at 0.01 times the speed while Undo Skip shows
-  (`NativeVideoPlayer.holdEnd`): paused or ended, AVKit shows its transport
-  bar, which hides the action. The page's
+  (`PlayerNotices.holdEnd`), at most 10 s: paused or ended, AVKit shows its transport
+  bar, which hides the action. Only Undo Skip holds the end, no other line
+  over the picture ([bug](bugs/2026-12-23-film-stands-still-before-its-end.md)). The page's
   video is paused there while the toast shows, 6 s, and
   longer while the toolbar or a menu is up. Then each plays on, ends by
   itself, and the site's next video or the playlist's next item starts as
