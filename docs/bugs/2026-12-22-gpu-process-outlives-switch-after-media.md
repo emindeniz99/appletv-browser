@@ -1,6 +1,8 @@
 # After a page played media, WebKit's GPU process outlives the profile switch
 
-Status: open
+Status: fixed (14acf256)
+
+Fixed in the simulator; the TV check at the end is still to run.
 
 Found on the Apple TV (4K 2nd generation, tvOS 27.2.1) with device checklist
 item 80 on 2026-12-22, main `70ccaf23` plus the mute flag (`-WBMuteMedia
