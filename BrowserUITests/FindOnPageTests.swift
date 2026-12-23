@@ -28,7 +28,8 @@ nonisolated final class FindOnPageTests: XCTestCase {
         // its page is busy, and waits.
         ToolbarPath.raise(app)
         XCUIRemote.shared.press(.select)
-        let typing = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        let typing = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         XCTAssertTrue(typing.waitForExistence(timeout: 5), "the search screen did not open")
         typing.typeText("lighthouse")
         let row = app.descendants(matching: .any)["search.find"].firstMatch
@@ -53,9 +54,7 @@ nonisolated final class FindOnPageTests: XCTestCase {
 
         // The same search with the bar open does dim the page, and Menu takes that off.
         openFind(app)
-        app.typeText("lighthouse\n")
-        XCTAssertTrue(app.staticTexts["1 of 2"].waitForExistence(timeout: 10), "the words were not found")
-        Thread.sleep(forTimeInterval: 1.5)
+        search(app)
         XCTAssertLessThan(brightness("found"), 235, "the overlay does not dim the page, so no overlay was tested")
         close(app)
         Thread.sleep(forTimeInterval: 1.5)
@@ -68,12 +67,7 @@ nonisolated final class FindOnPageTests: XCTestCase {
         let pairing = RemotePairing.generate()
         let app = launch(["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)])
         openFind(app)
-        app.typeText("lighthouse\n")
-        XCTAssertTrue(app.staticTexts["1 of 2"].waitForExistence(timeout: 10), "the words were not found")
-        if app.keyboards.firstMatch.exists {
-            XCUIRemote.shared.press(.menu)
-            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
-        }
+        search(app)
         XCTAssertLessThan(brightness("found"), 235, "the overlay does not dim the page")
         var connected: PhoneClient?
         for _ in 0..<20 where connected == nil {
@@ -123,6 +117,19 @@ nonisolated final class FindOnPageTests: XCTestCase {
             XCUIRemote.shared.press(.select)
             _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
         }
+    }
+
+    /// Finds the page's two words, with nothing left over the page but the bar.
+    @MainActor
+    private func search(_ app: XCUIApplication) {
+        app.typeText("lighthouse\n")
+        XCTAssertTrue(app.staticTexts["1 of 2"].waitForExistence(timeout: 10), "the words were not found")
+        // The keyboard covers the whole screen, and can stay after the search: Menu closes it.
+        if app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.menu)
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        Thread.sleep(forTimeInterval: 1.5)
     }
 
     /// Menu until the bar is gone: the first press may only close the keyboard.
