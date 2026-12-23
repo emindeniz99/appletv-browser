@@ -134,13 +134,8 @@ leave a sought segment), not from its source.
 
 ## What is left
 
-- **YouTube's own player in the page.** YouTube's mobile site plays
-  inline (engine.md, Video), and nothing is skipped there yet. It needs the
-  page video's time read from the page world, a skip by setting
-  `currentTime`, and a notice with Undo over the page (a toast cannot take
-  focus today). The rules in `SponsorSkipper` apply as they are.
-- **YouTube embeds** on other sites (`/embed/` in a frame): the page's
-  address is not YouTube's, so nothing is asked.
+- YouTube's own player in the page and YouTube embeds on other sites:
+  done on 2026-12-22 ([done entry](2026-12-22-sponsorblock-in-page.md)).
 - The Apple TV and real YouTube videos: device checklist item 120.
 
 Commits:

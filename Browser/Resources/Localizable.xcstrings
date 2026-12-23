@@ -66115,72 +66115,72 @@
         }
       }
     },
-    "Skips parts of YouTube videos that SponsorBlock's community marked, in the Native Player. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0." : {
+    "Skips parts of YouTube videos that SponsorBlock's community marked. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Überspringt im integrierten Player Teile von YouTube-Videos, die die SponsorBlock-Community markiert hat. Fragt sponsor.ajay.app nur mit einem Teil eines Hashs der Video-ID. Verwendet SponsorBlock-Daten von https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Überspringt Teile von YouTube-Videos, die die SponsorBlock-Community markiert hat. Fragt sponsor.ajay.app nur mit einem Teil eines Hashs der Video-ID. Verwendet SponsorBlock-Daten von https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Omite en el reproductor integrado las partes de los vídeos de YouTube que la comunidad de SponsorBlock ha marcado. Consulta a sponsor.ajay.app solo con parte de un hash del ID del vídeo. Usa datos de SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Omite las partes de los vídeos de YouTube que la comunidad de SponsorBlock ha marcado. Consulta a sponsor.ajay.app solo con parte de un hash del ID del vídeo. Usa datos de SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ignore dans le lecteur intégré les parties des vidéos YouTube que la communauté SponsorBlock a marquées. Interroge sponsor.ajay.app avec seulement une partie d’un hachage de l’identifiant de la vidéo. Utilise les données SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Ignore les parties des vidéos YouTube que la communauté SponsorBlock a marquées. Interroge sponsor.ajay.app avec seulement une partie d’un hachage de l’identifiant de la vidéo. Utilise les données SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salta nel player integrato le parti dei video di YouTube segnalate dalla community di SponsorBlock. Interroga sponsor.ajay.app solo con una parte di un hash dell’ID del video. Usa i dati di SponsorBlock da https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Salta le parti dei video di YouTube segnalate dalla community di SponsorBlock. Interroga sponsor.ajay.app solo con una parte di un hash dell’ID del video. Usa i dati di SponsorBlock da https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SponsorBlockのコミュニティがマークしたYouTubeビデオの区間を内蔵プレーヤーでスキップします。sponsor.ajay.appへの問い合わせには、ビデオIDのハッシュの一部だけを使います。https://sponsor.ajay.app のSponsorBlockデータを使用しています（CC BY-NC-SA 4.0）。"
+            "value" : "SponsorBlockのコミュニティがマークしたYouTubeビデオの区間をスキップします。sponsor.ajay.appへの問い合わせには、ビデオIDのハッシュの一部だけを使います。https://sponsor.ajay.app のSponsorBlockデータを使用しています（CC BY-NC-SA 4.0）。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SponsorBlock 커뮤니티가 표시한 YouTube 비디오 구간을 내장 플레이어에서 건너뜁니다. sponsor.ajay.app에는 비디오 ID 해시의 일부만 보내 조회합니다. https://sponsor.ajay.app의 SponsorBlock 데이터를 사용합니다(CC BY-NC-SA 4.0)."
+            "value" : "SponsorBlock 커뮤니티가 표시한 YouTube 비디오 구간을 건너뜁니다. sponsor.ajay.app에는 비디오 ID 해시의 일부만 보내 조회합니다. https://sponsor.ajay.app의 SponsorBlock 데이터를 사용합니다(CC BY-NC-SA 4.0)."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slaat in de ingebouwde speler delen van YouTube-video’s over die de SponsorBlock-community heeft gemarkeerd. Vraagt sponsor.ajay.app alleen met een deel van een hash van de video-ID. Gebruikt SponsorBlock-gegevens van https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Slaat delen van YouTube-video’s over die de SponsorBlock-community heeft gemarkeerd. Vraagt sponsor.ajay.app alleen met een deel van een hash van de video-ID. Gebruikt SponsorBlock-gegevens van https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pula no Reprodutor Integrado as partes de vídeos do YouTube que a comunidade do SponsorBlock marcou. Consulta sponsor.ajay.app apenas com parte de um hash do ID do vídeo. Usa dados do SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Pula as partes de vídeos do YouTube que a comunidade do SponsorBlock marcou. Consulta sponsor.ajay.app apenas com parte de um hash do ID do vídeo. Usa dados do SponsorBlock de https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пропускает во встроенном плеере части видео YouTube, отмеченные сообществом SponsorBlock. Обращается к sponsor.ajay.app только с частью хеша идентификатора видео. Использует данные SponsorBlock с https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+            "value" : "Пропускает части видео YouTube, отмеченные сообществом SponsorBlock. Обращается к sponsor.ajay.app только с частью хеша идентификатора видео. Использует данные SponsorBlock с https://sponsor.ajay.app, CC BY-NC-SA 4.0."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "YouTube videolarında SponsorBlock topluluğunun işaretlediği bölümleri Yerleşik Oynatıcı'da atlar. sponsor.ajay.app'e yalnızca video kimliğinin karmasının bir parçasıyla sorar. https://sponsor.ajay.app adresinden SponsorBlock verilerini kullanır, CC BY-NC-SA 4.0."
+            "value" : "YouTube videolarında SponsorBlock topluluğunun işaretlediği bölümleri atlar. sponsor.ajay.app'e yalnızca video kimliğinin karmasının bir parçasıyla sorar. https://sponsor.ajay.app adresinden SponsorBlock verilerini kullanır, CC BY-NC-SA 4.0."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在内置播放器中跳过 SponsorBlock 社区标记的 YouTube 视频片段。向 sponsor.ajay.app 查询时只发送视频 ID 哈希值的一部分。使用来自 https://sponsor.ajay.app 的 SponsorBlock 数据，CC BY-NC-SA 4.0。"
+            "value" : "跳过 SponsorBlock 社区标记的 YouTube 视频片段。向 sponsor.ajay.app 查询时只发送视频 ID 哈希值的一部分。使用来自 https://sponsor.ajay.app 的 SponsorBlock 数据，CC BY-NC-SA 4.0。"
           }
         }
       }
@@ -80817,6 +80817,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "撤销跳过"
+          }
+        }
+      }
+    },
+    "Undo Skip is in the toolbar" : {
+      "comment" : "The second line of the toast after a SponsorBlock skip in a web page's own video player",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Rückgängig“ ist in der Symbolleiste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Deshacer salto” está en la barra de herramientas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Annuler le saut » est dans la barre d’outils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Annulla salto” è nella barra strumenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“スキップ取消”はツールバーにあります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도구 막대에 ‘건너뛰기 취소’가 있습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'Herstel' staat in de knoppenbalk"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Desfazer pulo” está na barra de ferramentas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кнопка «Отменить» — на панели инструментов"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Geri Al” araç çubuğunda"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“撤销跳过”在工具栏中"
           }
         }
       }

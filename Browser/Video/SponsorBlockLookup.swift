@@ -4,7 +4,7 @@
 //
 //  Skip Sponsored Segments (SponsorBlock, docs/roadmap/done/2026-12-18-sponsorblock.md): the
 //  names of the kinds of segment, and the one request, for a YouTube video the native player
-//  opens. The rules (hash prefix, filtering, what to skip) are BrowserCore's `SponsorBlock`.
+//  opens or the page plays (`PageSponsorSkips`). The rules (hash prefix, filtering, what to skip) are BrowserCore's `SponsorBlock`.
 //
 
 import BrowserCore
@@ -40,7 +40,7 @@ extension SponsorCategory {
     static var settingAbout: String {
         String(
             localized:
-                "Skips parts of YouTube videos that SponsorBlock's community marked, in the Native Player. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0."
+                "Skips parts of YouTube videos that SponsorBlock's community marked. Asks sponsor.ajay.app with only part of a hash of the video's ID. Uses SponsorBlock data from https://sponsor.ajay.app, CC BY-NC-SA 4.0."
         )
     }
 }
@@ -53,14 +53,15 @@ enum SponsorBlockLookup {
     private static let session = URLSession(
         configuration: .browserEphemeral(resourceTimeout: SponsorBlock.timeout))
 
-    /// The server asked: the test server's address in a Debug run that names one.
-    static var server: URL {
-        TestMode.sponsorBlockServer.flatMap(URL.init(string:)) ?? SponsorBlock.server
-    }
+    /// The test server's address in a Debug run that names one.
+    static var testServer: URL? { TestMode.sponsorBlockServer.flatMap(URL.init(string:)) }
+
+    /// The server asked.
+    static var server: URL { testServer ?? SponsorBlock.server }
 
     /// The video `pageURL` shows, when Skip Sponsored Segments has a video to ask about there.
     static func videoID(onPage pageURL: URL?) -> String? {
-        SponsorBlock.videoID(onPage: pageURL, testServer: TestMode.sponsorBlockServer.flatMap(URL.init(string:)))
+        SponsorBlock.videoID(onPage: pageURL, testServer: testServer)
     }
 
     /// `videoID`'s segments, or nil when the server could not be asked.

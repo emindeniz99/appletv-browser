@@ -51,6 +51,9 @@ import Testing
         for page in [
             "https://www.youtube.com/", "https://www.youtube.com/watch?v=short", "https://www.youtube.com/@channel",
             "https://notyoutube.com/watch?v=\(id)", "https://films.example/embed/\(id)",
+            // Embeds of a playlist and of a channel's live stream: words as long as an id.
+            "https://www.youtube.com/embed/videoseries?list=PL1",
+            "https://www.youtube.com/embed/live_stream?channel=UC1",
         ] {
             #expect(YouTubeLink.videoID(onPage: URL(string: page)) == nil, "\(page)")
         }

@@ -133,15 +133,19 @@ swift-psl 1.1.219, SafariConverterLib 4.3.4 (merged by hand, with a third
 local change), uv 0.13.14, `@types/node` 26.6.12, `@adguard/scriptlets`
 3.0.0 with `cxense` left out and a test that fails on the next scriptlet
 that fetches by itself, and `@google/design.md` 0.5.0, which takes zod
-past its advisory. Still waiting, with the time each passes (UTC): idna
-3.22 (2026-12-17 23:00), lucide-react 1.90.0 (2026-12-18 06:13), acorn
-8.19.2 (2026-12-18 09:56), `@adguard/scriptlets` 3.0.1 (2026-12-18
-11:39), autoconsent 18.23.0 (2026-12-18 13:41), swift-psl 1.1.220, uv
-0.13.15, mise 2026.12.7 in CI, ClearURLs `dd46755` and tinytag 2.3.3
-(2026-12-19), release-please-action 5.0.3, Xcode 27.3 and `@types/react`
-19.3.4 (2026-12-21), Python 3.14.11 (2026-12-22, when its standalone
-build is seven days old), multidict 7.3.0 and urllib3 2.8.1 (2026-12-22)
-and jdx/mise-action 5.6.2 (2026-12-23); the rest in the note. Released as
+past its advisory. The late round of that day took lucide-react 1.90.0,
+acorn 8.19.2, `@adguard/scriptlets` 3.0.1, autoconsent 18.23.0 and idna
+3.22. On 2026-12-22
+([note](research/2026-12-08-dependencies.md#2026-12-22-updates-taken)):
+jdx/mise-action 5.6.1, release-please-action 5.0.3 and mise 2026.12.9 in
+CI, uv 0.13.15, urllib3 2.8.1, multidict 7.3.0, tinytag 2.3.3,
+`@types/react` 19.3.4, lucide-react 1.92.0, ClearURLs `dd46755`, swift-psl
+1.1.222 and autoconsent 19.1.0. Still waiting, with the time each passes
+(UTC): Python 3.14.11 (2026-12-22 21:46, when its standalone build is
+seven days old), jdx/mise-action 5.6.2 (2026-12-23), Bun 1.5.0
+(2026-12-25) and AdGuard Extra 1.1.44, which needs a read (2026-12-29).
+Xcode 27.3 has passed and waits for the owner; the note says what it
+takes and lists the rest. Released as
 [0.5.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.0)
 on 2026-12-06 (`8522640a`), everything below up to the 2026-12-03 round.
 
@@ -1209,11 +1213,13 @@ Postponed by the owner (2026-11-07), to come back to after the steps above:
   that scales text rather than the whole page. Dark pages are settled:
   WebKit's colour filter, not Dark Reader (owner, 2026-11-16;
   [done entry](roadmap/done/2026-11-16-dark-pages-colour-filter.md)).
-- **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
-  player, asking the SponsorBlock API by a hash prefix of the video id.
-  Done in the native player (2026-12-18,
-  [done entry](roadmap/done/2026-12-18-sponsorblock.md)); left: YouTube's
-  own player in the page.
+- **SponsorBlock.** Skip sponsor segments of YouTube videos, asking the
+  SponsorBlock API by a hash prefix of the video id. Done in the native
+  player (2026-12-18,
+  [done entry](roadmap/done/2026-12-18-sponsorblock.md)) and in YouTube's
+  own player, in its page and in embeds (2026-12-22,
+  [done entry](roadmap/done/2026-12-22-sponsorblock-in-page.md)); left: the
+  Apple TV checks, device checklist items 120 and 122.
 
 Proven JavaScript in the page instead of our own code (owner, 2026-11-15:
 "use what the web view can run"; later, in this order):
