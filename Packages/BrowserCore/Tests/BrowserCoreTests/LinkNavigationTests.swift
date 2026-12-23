@@ -272,6 +272,19 @@ import Testing
         #expect(step(origin, .down, [farBelow]) == .scroll)
     }
 
+    /// A player keeps its play button in its own middle. A video that ran past the screen's foot was
+    /// pressed in the middle of what showed of it, beside the button, and stayed paused.
+    @Test("Select aims at an element's own middle, and at the part on screen only without it")
+    func aim() {
+        let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let video = CGRect(x: 145, y: 270, width: 1600, height: 900)
+        #expect(LinkNavigation.aim(at: video, screen: screen) == CGPoint(x: 945, y: 720))
+        // Its middle is under the foot too: the part that shows.
+        let low = CGRect(x: 145, y: 880, width: 1600, height: 900)
+        #expect(LinkNavigation.aim(at: low, screen: screen) == CGPoint(x: 945, y: 980))
+        #expect(LinkNavigation.aim(at: video.offsetBy(dx: 0, dy: 900), screen: screen) == nil)
+    }
+
     @Test("The start is the visible candidate nearest the pointer; ones off screen or under a bar are skipped")
     func nearest() {
         let rects = [

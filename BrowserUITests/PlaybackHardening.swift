@@ -677,6 +677,29 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    /// Select on a video with the system's controls plays and pauses it, also when the video runs past
+    /// the screen's foot. The play button is in the video's middle, and Select went to the middle of the
+    /// part on screen: it only hid the controls, and a paused video stayed paused
+    /// (docs/bugs/2026-12-24-select-misses-a-videos-play-button.md). Page 59's video starts by itself
+    /// and reports its state.
+    @MainActor
+    func testSelectPausesAndPlaysAVideoThatRunsPastTheScreen() {
+        let app = launch(page: "/sponsorblock-page?v=none")
+        let page = "sponsorblock-page"
+        XCTAssertNotNil(waitForReport(page) { (Double($0["t"] ?? "") ?? 0) > 1 }, "the video did not start")
+        let ring = app.descendants(matching: .any)["browser.linkRing"].firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "the highlight is not on the video")
+        XCTAssertGreaterThan(ring.frame.maxY, 1080, "the whole video is on screen, so this proves nothing")
+        // The first press on a playing video may only bring its controls up.
+        for _ in 0..<3 where report(page)?["paused"] != "1" {
+            XCUIRemote.shared.press(.select)
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        XCTAssertEqual(report(page)?["paused"], "1", "Select never paused the video")
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(waitForReport(page, timeout: 4) { $0["paused"] == "0" }, "Select did not play it again")
+    }
+
     /// What the browser cannot convert stays with the site, with the reason on screen and no player
     /// that opens to fail.
     @MainActor

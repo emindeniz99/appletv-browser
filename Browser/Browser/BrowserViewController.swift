@@ -2968,12 +2968,11 @@ final class BrowserViewController: UIViewController {
         visionReading = nil
     }
 
-    /// The hidden pointer goes to the middle of the ring's element (its part on screen), so
+    /// The hidden pointer goes to the middle of the ring's element (`LinkNavigation.aim`), so
     /// Select, Play/Pause held over a video and a held Select's grab all aim at it.
     private func placeLinkPointer(on rect: CGRect) {
-        let visible = rect.intersection(view.bounds.insetBy(dx: 4, dy: 4))
-        guard !visible.isNull, !visible.isEmpty else { return }
-        cursor.hotspot = CGPoint(x: visible.midX, y: visible.midY)
+        guard let point = LinkNavigation.aim(at: rect, screen: view.bounds.insetBy(dx: 4, dy: 4)) else { return }
+        cursor.hotspot = point
     }
 
     /// Page rectangle `rect` (CSS pixels from the page's top left) on screen.
