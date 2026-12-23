@@ -173,7 +173,7 @@ def index(handler, query):
             ("/shader-cache?mark=abc123", "A WebGL program named after the mark, compiled, drawn and timed (the GPU process's shared shader cache)"),
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start; ?window=1: window.open instead of a link)"),
             ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large, too many pages"),
-            ("/text-view", "JSON and plain text answers for the viewer: JSON, JSON behind a strict CSP, .json as text/plain, broken JSON, 20 MB, prose, a log, an HTML page of JSON"),
+            ("/text-view", "JSON and plain text answers for the viewer: JSON, small JSON, JSON behind a strict CSP, .json as text/plain, broken JSON, 20 MB, prose, a log, an HTML page of JSON"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/allowed-sites", "A link to a page on the other name, for Allowed Websites Only (C36)"),
@@ -7815,6 +7815,7 @@ PDF_UNREADABLE = {
 def text_view_index(handler, query):
     links = [
         ("/text-view/data.json", "JSON (application/json): an object with 250 items and an integer past 2^53"),
+        ("/text-view/small.json", "Small JSON (application/json): 8 rows on three levels, opened fully"),
         ("/text-view/csp.json", "The same behind Content-Security-Policy: default-src 'none'"),
         ("/text-view/problem.json", "The same as application/problem+json"),
         ("/text-view/plain.json", "The same as text/plain under a .json name"),
@@ -7950,6 +7951,9 @@ class Handler(BaseHTTPRequestHandler):
         json_type = "application/json; charset=utf-8"
         if name == "data.json":
             return self.send(200, data, json_type)
+        if name == "small.json":
+            small = {"service": "test server", "limits": {"perMinute": 60, "burst": {"size": 10}}, "regions": ["eu", "us"]}
+            return self.send(200, json.dumps(small), json_type)
         if name == "csp.json":
             # As an API answers: no style or script may load, only the probe's report.
             return self.send(200, data, json_type, [("Content-Security-Policy", "default-src 'none'; connect-src 'self'")])

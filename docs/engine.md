@@ -2553,7 +2553,9 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   them with document markers and draws WebKit's find overlay, a layer over
   the page that dims it and leaves each match clear, in the page's own
   colours, with a white edge. It follows scrolling and fixed elements.
-  `_hideFindUI` takes it off when the bar closes or the words change
+  `_hideFindUI` takes it off when the bar closes or nothing is found; a new
+  search marks again without it
+  ([why](bugs/2026-12-23-find-again-loses-the-overlay.md))
   (`BrowserWebView.markFindMatches`, `WebKitWebViewFind`). It shows the
   matches WebKit's own search finds, which can include one split across
   elements (`wb<b>find</b>`) that the bar does not count. A WebKit without
@@ -2563,7 +2565,8 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   (`PageScripts.findStep`) scrolls the page's own scrolling boxes around
   the match (`PageFunctions.revealInside`) and answers its box
   (`PageFind.Match`); the browser scrolls the page so the match sits in
-  the middle band (`LinkNavigation.safeArea`) and puts the ring on it. The
+  the middle band (`LinkNavigation.safeArea`), which ends above the bar
+  (`PageFind.area`), and puts the ring on it. The
   ring follows the match when the page changes or scrolls
   (`tabPageDidChange`, `PageScripts.findRect`).
 - **The bar** stays at the bottom, and moves to the top while the current
@@ -8957,6 +8960,10 @@ there) reads the main frame's answer in
 - Anything else, a subframe, and an HTML page whatever its text: nothing.
   Only the declared type counts, never the bytes.
 
+Settings > Reading > Format JSON and Text (`settings.textViewer`, on by
+default, also in the phone's Settings) turns it off: every answer then
+stays as WebKit draws it. It is read as each page loads.
+
 **What it does.** When the page has loaded, `BrowserTab.showTextViewer`
 gives the document `text-viewer.css` as a user style sheet for that
 document only (a page's `Content-Security-Policy` cannot refuse one), then
@@ -8967,15 +8974,17 @@ so a page that is not WebKit's text document is left alone. A WebKit
 without the client world shows the raw text, since the script would
 otherwise run in the page's world.
 
-- **JSON:** Tree, Pretty and Raw buttons over a tree. The top level is
-  open, every object and array below it is a folded `<details>` row
+- **JSON:** Tree, Pretty, Raw and Collapse All buttons over a tree. An
+  answer of at most 100 rows opens fully, seven levels deep; in a larger
+  one the top level is open, every object and array below it is a folded `<details>` row
   showing `{count}` or `[count]`, and every value is a row with
   `tabindex=0`, so smart focus walks the rows and Select opens one. Once
   the tree is drawn the tab asks for a fresh first highlight
   (`tabDidRedrawPage`), which lands on Tree: the one placed at load time
   had only WebKit's `<pre>` to choose from. A
   row's children are drawn the first time it opens, 100 at a time, with a
-  Show More button after each hundred. Pretty writes the value with two
+  Show More button after each hundred. Collapse All closes every open row
+  and shows only in Tree, when there is something to fold. Pretty writes the value with two
   spaces a level; Raw is WebKit's own `<pre>`, as the server sent it. An
   integer past 2^53 keeps its digits where the engine's `JSON.parse`
   gives a reviver the source text.
@@ -8992,13 +9001,43 @@ otherwise run in the page's world.
 
 **What stays the same.** The answer is WebKit's page: Back, Forward,
 Reload, the address bar, history, Send to Phone and Find on Page work as
-on any page. Find on Page searches what is drawn, so in Tree it misses the
-rows of folded objects; Raw holds all of it. The log line `Text viewer on
+on any page. The log line `Text viewer on
 <page>: <mode>` says what the script did (`tree`, `text`, `too-large`,
 `not-json`, `left`).
 
-**Checked** in the tvOS 27.2 simulator by `TextViewerTests` (test page
-56). Not checked: the Apple TV (device checklist 119).
+**Find on Page in Tree** searches the parsed answer, not the drawn rows.
+The viewer leaves a function in the client world
+(`window.__wbTextViewerFind`); `PageScripts.find` and `findCount` ask it
+first, and it answers only while Tree shows. A match is a path of places
+from the top level. A step (`PageScripts.findStep`) opens the rows on that
+path and draws the hundred rows around each place on it; the rows between
+them and the ones above stay one Show More button, which says which places
+are missing. The step then hands Find the match's range, so the scroll and
+the ring work as on any page. WebKit's overlay marks only what was drawn
+when it was asked, so a step that drew or opened anything
+(`PageFind.Match.openedRows`) asks again.
+
+- It finds what a row says: a key with its colon, a value as JSON writes
+  it, a folded row's count, and an array's places.
+- The TV's web content has no JIT
+  ([`research/2026-11-17-tv-jit.md`](research/2026-11-17-tv-jit.md)), so
+  a look at every row of a 10 MB answer takes many seconds. Find asks the
+  JSON text of each run of 1,000 siblings first (`JSON.stringify` and
+  `indexOf`, both native) and looks only at the runs that can hold the
+  words. The slowest search measured on the Mac takes about a second
+  ([done entry](roadmap/done/2026-12-22-json-viewer-leftovers.md)).
+- It looks 200 levels deep. WebKit lays out nested boxes recursively, so
+  opening the way under thousands of brackets could end the page's
+  process. Raw holds all of it.
+
+- The page gets taller in its own process, so a step that opened rows waits,
+  at most 2 s, until the scroll view holds the match, and then scrolls. The
+  viewer turns WebKit's scroll anchoring off (`overflow-anchor: none`): rows
+  opened above the screen moved the page once more after that scroll.
+
+**Checked** in the tvOS 27.2 simulator by `TextViewerTests` (test page 56)
+on 2026-12-23, Find in Tree, Collapse All and the switch included. Not
+checked: the Apple TV (device checklist 119 and 123).
 
 ## The scroll edge effect under the toolbar
 

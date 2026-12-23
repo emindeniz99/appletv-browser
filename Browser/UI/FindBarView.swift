@@ -13,6 +13,8 @@ import SwiftUI
 @Observable
 final class FindBarPlacement {
     var atTop = false
+    /// The bar's top edge on screen while it is at the bottom (`PageFind.area`).
+    @ObservationIgnored var bottomBarTop: CGFloat?
 }
 
 struct FindBarView: View {
@@ -85,6 +87,11 @@ struct FindBarView: View {
             .glassEffect(
                 .regular.tint(Theme.color(.chromeTint)), in: RadiusToken.xl.shape
             )
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).minY
+            } action: { top in
+                if placement?.atTop == false { placement?.bottomBarTop = top }
+            }
             .padding(.horizontal, 80)
             // At the top it sits below the toolbar, which stays raised after the page menu opened Find.
             .padding(atTop ? .top : .bottom, atTop ? 110 : 50)

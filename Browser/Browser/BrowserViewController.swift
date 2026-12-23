@@ -361,6 +361,8 @@ final class BrowserViewController: UIViewController {
     private let findRing = LinkRingView()
     private weak var findTab: BrowserTab?
     private var findPlacement: FindBarPlacement?
+    /// The words the find bar's matches were found with, nil without a match.
+    private var findWords: String?
     private var linkFocus: (tab: BrowserTab, url: URL?, candidate: BrowserTab.LinkCandidate)?
     private var linkFocusSerial = 0
     /// Text in Pictures (`VisionText`): the last reading of the page's drawn labels, in memory
@@ -5174,7 +5176,8 @@ final class BrowserViewController: UIViewController {
         findRing.hide()
         guard let tab else { return 0 }
         let count = Int(await tab.evaluateClientWorld(PageScripts.find(query)) ?? "") ?? 0
-        tab.webView?.markFindMatches(count > 0 ? query : nil)
+        findWords = count > 0 ? query : nil
+        tab.webView?.markFindMatches(findWords)
         return count
     }
 
@@ -5184,8 +5187,27 @@ final class BrowserViewController: UIViewController {
     private func stepFind(_ delta: Int, in tab: BrowserTab?) async -> String {
         guard let tab, let match = PageFind.Match(json: await tab.evaluateClientWorld(PageScripts.findStep(delta)))
         else { return "0/0" }
+        if match.openedRows, findTab === tab {
+            await waitForPage(toHold: match, in: tab)
+            guard findTab === tab else { return match.position }
+            tab.webView?.markFindMatches(findWords)
+        }
         showFindMatch(match, in: tab, scrolls: true)
         return match.position
+    }
+
+    /// Waits, at most 2 s, until the scroll view is as tall as the page has become. The rows a step
+    /// opens are drawn in the page's process, and the scroll view learns of the new height with
+    /// WebKit's next frame; before that a scroll to the match stops at the old end of the page.
+    private func waitForPage(toHold match: PageFind.Match, in tab: BrowserTab) async {
+        guard let rect = match.pageRect else { return }
+        for _ in 0..<40 {
+            guard let webView = tab.webView else { return }
+            let scrollView = webView.scrollView
+            let bottom = scrollView.convert(screenRect(forPage: rect, in: webView), from: view).maxY
+            if bottom <= scrollView.contentSize.height + 1 { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// Puts the ring on `match`. `scrolls`: a step, which also scrolls the page to it and moves the
@@ -5196,7 +5218,8 @@ final class BrowserViewController: UIViewController {
             return
         }
         let screen = screenRect(forPage: rect, in: webView)
-        let safe = LinkNavigation.safeArea(in: view.bounds)
+        let safe = PageFind.area(
+            in: LinkNavigation.safeArea(in: view.bounds), barTop: findPlacement?.bottomBarTop)
         let delta = scrolls ? LinkNavigation.revealDelta(rect: screen, safe: safe) : .zero
         let applied = delta == .zero ? .zero : scrollPageView(by: delta, animated: true)
         let ring = screen.offsetBy(dx: -applied.x, dy: -applied.y)
@@ -5232,6 +5255,7 @@ final class BrowserViewController: UIViewController {
     private func endFind(in tab: BrowserTab?) {
         findTab = nil
         findPlacement = nil
+        findWords = nil
         findRing.hide()
         guard let tab else { return }
         tab.webView?.markFindMatches(nil)

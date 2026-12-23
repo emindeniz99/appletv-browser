@@ -22,7 +22,7 @@ nonisolated final class TextViewerTests: XCTestCase {
 
     /// The JSON opens folded: its four top-level rows, none open, the Tree button pressed, and the
     /// ID past 2^53 with its own digits. Down from the buttons reaches the first folded row and
-    /// Select opens it (its three rows appear); Up, Right twice and Select show the raw answer.
+    /// Select opens it (its three rows appear); Up, then Raw and Select, show the raw answer.
     @MainActor
     func testJSONOpensFoldedAndTheRemoteOpensARow() {
         let app = launch("/text-view/data.json")
@@ -38,13 +38,117 @@ nonisolated final class TextViewerTests: XCTestCase {
         let opened = waitForReport("/text-view/data.json") { $0["open"] == "1" }
         XCTAssertEqual(opened?["rows"], "7", "Select did not open the first row: \(opened ?? [:])")
 
+        // Up lands on the button nearest the row, so to the last button, Collapse All, and one back.
         XCUIRemote.shared.press(.up)
-        XCUIRemote.shared.press(.right)
-        XCUIRemote.shared.press(.right)
+        for _ in 0..<3 { XCUIRemote.shared.press(.right) }
+        XCUIRemote.shared.press(.left)
         XCUIRemote.shared.press(.select)
         XCTAssertNotNil(
             waitForReport("/text-view/data.json") { $0["mode"] == "raw" }, "the Raw button did not show the answer")
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 1))
+    }
+
+    /// A small answer opens with every row on screen, and Collapse All, the last button, folds it.
+    @MainActor
+    func testASmallAnswerOpensFullyAndCollapseAllFoldsIt() {
+        _ = launch("/text-view/small.json")
+        let opened = waitForReport("/text-view/small.json") { $0["mode"] == "tree" }
+        XCTAssertEqual(opened?["rows"], "8", "not every row was drawn: \(opened ?? [:])")
+        XCTAssertEqual(opened?["open"], "3", "not every row is open: \(opened ?? [:])")
+
+        Thread.sleep(forTimeInterval: 1)
+        for _ in 0..<3 { XCUIRemote.shared.press(.right) }
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(
+            waitForReport("/text-view/small.json") { $0["open"] == "0" }, "Collapse All did not fold the rows")
+    }
+
+    /// Find on Page in Tree finds a value in a folded list, past the 100 rows a list draws at first,
+    /// and opens the way to it, with the ring on it. Before, it said No matches. A second search
+    /// does the same and keeps the overlay (docs/bugs/2026-12-23-find-again-loses-the-overlay.md).
+    @MainActor
+    func testFindOpensTheFoldedRowItLandsOn() {
+        let app = launch("/text-view/data.json")
+        XCTAssertEqual(waitForReport("/text-view/data.json") { $0["mode"] == "tree" }?["open"], "0")
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.pageMenu")
+        choose(app, "page.find")
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Find on Page has no field")
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: field, timeout: 5), "the find bar did not focus its field")
+        for _ in 0..<3 where !app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.select)
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
+        }
+        app.typeText("Item 183\n")
+        XCTAssertTrue(app.staticTexts["1 of 1"].waitForExistence(timeout: 10), "the folded match was not found")
+        // `items` and its row 183.
+        XCTAssertNotNil(
+            waitForReport("/text-view/data.json") { $0["open"] == "2" }, "the way to the match did not open")
+        assertMatchIsShown(app, clearOf: field, "Item 183")
+
+        // Again, for a row further up: the way opens above what is on screen.
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard did not open again")
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "Item 120\n")
+        XCTAssertNotNil(waitForReport("/text-view/data.json") { $0["open"] == "3" }, "row 120 did not open")
+        assertMatchIsShown(app, clearOf: field, "Item 120")
+    }
+
+    /// The ring is on the match, in the part of the screen the toolbar and the find bar leave free,
+    /// and WebKit's overlay dims the rest of the page.
+    @MainActor
+    private func assertMatchIsShown(_ app: XCUIApplication, clearOf field: XCUIElement, _ words: String) {
+        if app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.menu)
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        let ring = app.descendants(matching: .any)["find.match"].firstMatch
+        // The page is as tall as its rows only once WebKit has drawn them; a scroll before that
+        // stopped at its old end, with the match and its ring off the screen.
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "\(words): no ring on the match")
+        Thread.sleep(forTimeInterval: 1.5)
+        let image = XCUIScreen.main.screenshot().image
+        let shot = XCTAttachment(image: image)
+        shot.name = "find \(words)"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertGreaterThan(ring.frame.minY, 150, "\(words): the match is under the toolbar: \(ring.frame)")
+        XCTAssertLessThan(ring.frame.maxY, field.frame.minY, "\(words): the find bar covers it: \(ring.frame)")
+        // The rows' triangles are white (255) without the overlay.
+        let brightest = Self.brightest(in: CGRect(x: 100, y: 400, width: 80, height: 200), of: image)
+        XCTAssertGreaterThan(brightest, 100, "\(words): no rows where the test looks")
+        XCTAssertLessThan(brightest, 235, "\(words): the overlay does not dim the page")
+    }
+
+    /// The brightest colour channel in `area`, in points of a 1920-point screen.
+    private static func brightest(in area: CGRect, of image: UIImage) -> UInt8 {
+        guard let whole = image.cgImage else { return 0 }
+        let scale = CGFloat(whole.width) / 1920
+        let pixels = CGRect(
+            x: area.minX * scale, y: area.minY * scale, width: area.width * scale, height: area.height * scale)
+        guard let part = whole.cropping(to: pixels) else { return 0 }
+        var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
+        bytes.withUnsafeMutableBytes { buffer in
+            CGContext(
+                data: buffer.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8,
+                bytesPerRow: part.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )?.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        }
+        // The fourth byte of each pixel is no colour.
+        return bytes.enumerated().lazy.filter { $0.offset % 4 != 3 }.map(\.element).max() ?? 0
+    }
+
+    /// Settings > Reading > Format JSON and Text, off: the answer stays the text WebKit draws.
+    @MainActor
+    func testTheSettingOffLeavesTheAnswerAsSent() {
+        for page in ["/text-view/small.json", "/text-view/notes.txt"] {
+            _ = launch(page, extra: ["-settings.textViewer", "NO"])
+            XCTAssertNotNil(waitForReport(page) { _ in true })
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertEqual(waitForReport(page) { _ in true }?["on"], "false", "\(page): the viewer still ran")
+        }
     }
 
     /// An API's `Content-Security-Policy: default-src 'none'` refuses page styles; the viewer's
@@ -120,20 +224,39 @@ nonisolated final class TextViewerTests: XCTestCase {
         """
 
     @MainActor
-    private func launch(_ page: String) -> XCUIApplication {
+    private func launch(_ page: String, extra: [String] = []) -> XCUIApplication {
+        // The last test's page would otherwise report once more after the reset.
+        let app = XCUIApplication()
+        app.terminate()
         XCTAssertNotNil(
             KeysPage.state(reset: true),
             "No test server answers at \(KeysPage.server); start scripts/test-server.py (docs/testing.md)")
-        let app = XCUIApplication()
         app.launchArguments =
             TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-AppleLanguages", "(en)",
                 "-WBOpenURL", KeysPage.server + page, "-WBPageProbe", Self.probe,
             ]
-            + PhoneClient.portArguments
+            + PhoneClient.portArguments + extra
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         return app
+    }
+
+    /// Moves focus to the element named `identifier` and presses Select on it.
+    @MainActor
+    private func choose(_ app: XCUIApplication, _ identifier: String) {
+        let target = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "\(identifier) is not on screen")
+        for _ in 0..<24 where !target.hasFocus {
+            guard let from = FocusLook.focused(app)?.frame else { break }
+            let to = target.frame
+            let button: XCUIRemote.Button =
+                to.minY >= from.maxY - 4 ? .down : to.maxY <= from.minY + 4 ? .up : to.midX > from.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(identifier)")
+        XCUIRemote.shared.press(.select)
     }
 
     /// The page's latest report once `page` sent one that `matches`, nil after `timeout` seconds.

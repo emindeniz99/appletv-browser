@@ -1651,6 +1651,23 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         works, and starts there without what it had kept from the tab
         before.
 
+123. **Find, Collapse All and the switch in the JSON viewer** (2026-12-23,
+     simulator only; about ten minutes;
+     [engine.md](engine.md#json-and-text)). Test page 56 over the Mac's
+     address, in a private tab.
+     a. `small.json` opens with all eight rows on screen. Right to
+        Collapse All and Select: three rows are left.
+     b. `data.json`, Tree: Find on Page for `item 183` says 1 of 1, opens
+        `items` and its row 183, and the ring is on the value, clear of
+        the find bar. The rest of the page is dimmed and the match is not.
+     c. A JSON answer of 5 to 10 MB from the Mac: note how long Find takes
+        to answer for a word that is not in it, and for one near its end.
+        The web content on the TV has no JIT, so the Mac's times do not
+        carry over.
+     d. Settings > Reading > Format JSON and Text off, then reload
+        `data.json`: the raw text. Turn it on again from the phone's
+        Settings and reload: the tree.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2

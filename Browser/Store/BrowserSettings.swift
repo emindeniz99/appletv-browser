@@ -150,6 +150,9 @@ final class BrowserSettings {
     var boldText: Bool { didSet { defaults.set(boldText, forKey: Keys.boldText) } }
     /// Reading: bars fixed to the top scroll away with the page, those at the bottom go.
     var hideStickyBars: Bool { didSet { defaults.set(hideStickyBars, forKey: Keys.hideStickyBars) } }
+    /// Format JSON and Text (`TextViewer`): JSON answers open as a tree and plain text wraps. On by
+    /// default; off shows the raw text WebKit draws. Read as each page loads.
+    var textViewer: Bool { didSet { defaults.set(textViewer, forKey: Keys.textViewer) } }
     /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
     var phoneRemote: Bool { didSet { device.set(phoneRemote, forKey: Keys.phoneRemote) } }
     /// This Network: where the pairing code sends the phone (the TV's own page, or the public one).
@@ -384,6 +387,7 @@ final class BrowserSettings {
         static let textSize = "settings.textSize"
         static let boldText = "settings.boldText"
         static let hideStickyBars = "settings.hideStickyBars"
+        static let textViewer = "settings.textViewer"
         static let phoneRemote = "settings.phoneRemote"
         static let phoneRemoteNetwork = "settings.phoneRemoteNetwork"
         static let designToolbar = "settings.designToolbar"
@@ -474,6 +478,7 @@ final class BrowserSettings {
             Keys.textSize: ReadingOptions.standard.textSize,
             Keys.boldText: ReadingOptions.standard.boldText,
             Keys.hideStickyBars: ReadingOptions.standard.hideStickyBars,
+            Keys.textViewer: true,
             Keys.cookieBanners: CookieBannerMode.default.rawValue,
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
             Keys.tabSwitchMedia: TabSwitchMedia.pause.rawValue,
@@ -548,6 +553,7 @@ final class BrowserSettings {
         textSize = ReadingScale.nearest(defaults.integer(forKey: Keys.textSize), in: ReadingScale.textSizes)
         boldText = defaults.bool(forKey: Keys.boldText)
         hideStickyBars = defaults.bool(forKey: Keys.hideStickyBars)
+        textViewer = defaults.bool(forKey: Keys.textViewer)
         phoneRemote = device.bool(forKey: Keys.phoneRemote)
         phoneRemoteNetwork =
             PhoneRemoteNetwork(rawValue: device.string(forKey: Keys.phoneRemoteNetwork) ?? "") ?? .home
@@ -665,6 +671,7 @@ final class BrowserSettings {
         take(\.textSize)
         take(\.boldText)
         take(\.hideStickyBars)
+        take(\.textViewer)
         take(\.phoneRemote)
         take(\.phoneRemoteNetwork)
         take(\.askBeforeSharedLinks)
