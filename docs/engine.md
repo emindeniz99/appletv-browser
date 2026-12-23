@@ -6682,9 +6682,12 @@ own AVPlayerViewController
     and what the TV cannot decode (`isPlayableExtendedMIMEType`, `hev1`,
     VP9, Opus) is left out while something else remains.
     - The manifest is a stranger's file. A document type or an entity is
-      refused; bytes (8 MB), elements, depth, reading time (8 s), segments
-      (100,000 a track) and index boxes are bounded; numbers are checked
-      against overflow. A track's playlist holds the manifest's addresses
+      refused; bytes (8 MB), elements, an element's children and
+      attributes, depth, reading time (8 s), segments (100,000 a track,
+      200,000 in all lists together) and index boxes are bounded; numbers
+      are checked against overflow. What a set declares is copied into each
+      of its representations, so the totals count
+      ([bug](bugs/2026-12-23-dash-manifest-uses-up-memory.md)). A track's playlist holds the manifest's addresses
       and goes through `PlaylistRewrite` as any playlist does, and an
       index's address through the same check (`PlaylistRewrite.address`),
       so `file:`, `data:` and http from https end as they do in HLS.

@@ -88,8 +88,12 @@ enum DashXML {
         var timelineEntries = 200_000
         /// Every other element, known or not.
         var elements = 100_000
+        /// The children of one element, a `SegmentList`'s segments aside: a set's roles and
+        /// properties are read again for each of its representations.
+        var children = 2000
         var depth = 32
-        /// The text of one element (an address, a label).
+        /// The text of one element, or one attribute (an address, a label). A template names its
+        /// representation's id as often as it likes.
         var text = 8192
         var time: Duration = .seconds(8)
     }
@@ -167,6 +171,9 @@ enum DashXML {
                 skipped += 1
                 return
             }
+            guard attributes.values.allSatisfy({ $0.utf8.count <= limits.text }) else {
+                return stop(parser, .tooLarge)
+            }
             let element = DashElement(name: name, attributes: attributes)
             if name == "S" {
                 do {
@@ -181,6 +188,9 @@ enum DashXML {
                     return stop(parser, error)
                 }
             } else if let parent = open.last {
+                guard parent.name == "SegmentList" || parent.children.count < limits.children else {
+                    return stop(parser, .tooLarge)
+                }
                 parent.children.append(element)
             } else {
                 root = element

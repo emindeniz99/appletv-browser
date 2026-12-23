@@ -56,6 +56,9 @@ struct DashManifest: Sendable {
 
     /// More representations than any ladder has.
     static let maxRepresentations = 400
+    /// The segments of all lists together. One `SegmentList` can serve every representation, and
+    /// each holds its own copy with its own addresses.
+    static let maxListed = 200_000
 
     /// Reads the manifest `data` fetched from `base` (its address after redirects). `isPlayable`
     /// answers for a type with its codecs (`AVURLAsset.isPlayableExtendedMIMEType` in the app).
@@ -75,6 +78,7 @@ struct DashManifest: Sendable {
         let periodBase = Self.resolve(period, against: Self.resolve(root, against: base))
         var refused: [Kind: Set<DashRefusal>] = [:]
         var count = 0
+        var listed = 0
         for set in period.all("AdaptationSet") where set.attributes["xlink:href"] == nil {
             guard !Self.isSpecial(set) else { continue }
             let setBase = Self.resolve(set, against: periodBase)
@@ -84,13 +88,18 @@ struct DashManifest: Sendable {
             for representation in representations where !Self.isSpecial(representation) {
                 guard let kind = Self.kind(set, representation) else { continue }
                 do throws(DashRefusal) {
+                    guard listed <= Self.maxListed else { throw .tooLarge }
                     if [period, set, representation].contains(where: { $0.first("ContentProtection") != nil }) {
                         throw .protected
                     }
-                    tracks.append(
-                        try Self.track(
-                            kind, levels: [period, set, representation],
-                            base: Self.resolve(representation, against: setBase), isPlayable: isPlayable))
+                    let track = try Self.track(
+                        kind, levels: [period, set, representation],
+                        base: Self.resolve(representation, against: setBase), isPlayable: isPlayable)
+                    if case .list(let segments, _, _) = track.addressing {
+                        listed += segments.count
+                        guard listed <= Self.maxListed else { throw .tooLarge }
+                    }
+                    tracks.append(track)
                 } catch {
                     // A malformed representation refuses only itself.
                     refused[kind, default: []].insert(error)
@@ -152,7 +161,9 @@ struct DashManifest: Sendable {
         }
         let scope = [representation, set]
         let accessibility = scope.flatMap { $0.all("Accessibility") }
-        let roles = scope.flatMap { $0.all("Role") }.compactMap { $0.string("value")?.lowercased() }
+        // A part has one or two; the tracks are compared by them, each with every other.
+        let roles = scope.flatMap { $0.all("Role") }.prefix(16).compactMap { $0.string("value")?.lowercased() }
+            .filter { $0.utf8.count <= 64 }
         return Track(
             kind: kind, base: base, addressing: addressing, bandwidth: min(max(bandwidth ?? 0, 1), 10_000_000_000),
             codecs: codecs, width: pixels(inherited("width")), height: pixels(inherited("height")),

@@ -201,8 +201,52 @@ import Testing
         limits.bytes = 100
         #expect(refusal(Self.good, limits) == .tooLarge)
         limits = DashXML.Limits()
+        limits.children = 3
+        #expect(refusal("<MPD>" + String(repeating: "<Period/>", count: 4) + "</MPD>", limits) == .tooLarge)
+        let list = "<MPD><SegmentList>" + String(repeating: "<SegmentURL/>", count: 4) + "</SegmentList></MPD>"
+        #expect(refusal(list, limits) == nil, "a film of many short segments lists each")
+        limits = DashXML.Limits()
         limits.time = .zero
         #expect(refusal(many, limits) == .tooLarge, "the clock ends a slow read")
+    }
+
+    // What a set says holds for each of its representations, so a manifest of a few MB could write
+    // it out 400 times: 60,000 listed segments took 968 MB, and an id named over and over in a
+    // template as much (docs/bugs/2026-12-23-dash-manifest-uses-up-memory.md). Smaller here, so that a
+    // failure is an expectation and not a dead test host.
+    @Test("What representations inherit is not multiplied past a bound")
+    func inherited() throws {
+        let base = try #require(URL(string: DashStreamTests.base))
+        func read(_ set: String, representations: Int = 1) throws(DashRefusal) -> DashManifest {
+            let each = (0..<representations).map { #"<Representation id="r\#($0)" bandwidth="1000"/>"# }.joined()
+            let text = DashStreamTests.manifest(
+                #"<AdaptationSet mimeType="video/mp4" codecs="avc1.64001f">\#(set)\#(each)</AdaptationSet>"#)
+            return try DashManifest(Data(text.utf8), base: base) { _ in true }
+        }
+        func list(_ count: Int) -> String {
+            #"<SegmentList duration="1"><Initialization range="0-9"/>"#
+                + String(repeating: #"<SegmentURL media="a"/>"#, count: count) + "</SegmentList>"
+        }
+        func listed(_ manifest: DashManifest) -> Int {
+            manifest.tracks.reduce(0) { sum, track in
+                guard case .list(let segments, _, _) = track.addressing else { return sum }
+                return sum + segments.count
+            }
+        }
+        #expect(try listed(read(list(1500), representations: 10)) == 15_000, "a ladder that shares one list plays")
+        #expect(try listed(read(list(1500), representations: 300)) <= DashManifest.maxListed)
+
+        // A thousand parts by name on one set are not a film's.
+        let roles = (0..<3000).map { #"<Role value="\#($0)"/>"# }.joined()
+        #expect(throws: DashRefusal.tooLarge) { try read(roles + list(2)) }
+
+        // An id of 60 KB, named again and again in the template.
+        let id = String(repeating: "i", count: 60_000)
+        let names = String(repeating: "$RepresentationID$", count: 50)
+        let template = #"<SegmentTemplate duration="1" initialization="i" media="\#(names)$Number$"/>"#
+        #expect(throws: DashRefusal.tooLarge) {
+            try read(template + #"<Representation id="\#(id)" bandwidth="1"/>"#, representations: 0)
+        }
     }
 
     /// Random damage to a manifest that works, the same every run: bytes changed, pieces cut out,
