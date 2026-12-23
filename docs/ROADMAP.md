@@ -110,7 +110,46 @@ The latest release is
 [0.7.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.7.0)
 (2026-12-17) and
 [0.6.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.6.0)
-(2026-12-14); each release's notes list what it brought. Earlier:
+(2026-12-14); each release's notes list what it brought.
+
+**The round of 2026-12-22** (owner: "list everything and do it all"),
+merged for 0.9.0, each with its done entry under
+[`roadmap/done/`](roadmap/done/) or its bug file:
+
+- The [review of everything since 2026-12-03](audits/2026-12-22-review-since-1203.md):
+  one high finding, a pop-up named for a site it never loaded
+  ([bug](bugs/2026-12-22-window-names-uncommitted-address.md), in 0.7.0 and
+  0.8.0), and eight low ones, all fixed.
+- [On-demand DASH films](roadmap/done/2026-12-22-dash-films.md) in the native
+  player. Live streams, several periods and TTML subtitles are phases 2 to 4
+  of the
+  [plan](research/2026-12-18-videos-the-native-player-cannot-take.md) and are
+  not built.
+- Sponsored segments in
+  [YouTube's own player and in embeds](roadmap/done/2026-12-22-sponsorblock-in-page.md),
+  with an Undo Skip at the end of a video.
+- [`$removeparam` rules](roadmap/done/2026-12-22-removeparam-rules.md), the
+  [JSON viewer's leftovers](roadmap/done/2026-12-22-json-viewer-leftovers.md)
+  with two fixes to Find on Page, and the
+  [dependency round](research/2026-12-08-dependencies.md).
+- An Apple TV round, recorded in [`device-checklist.md`](device-checklist.md).
+
+Left from it:
+
+- **On the Apple TV:** device checklist 80 (now with media before the
+  switch), 121 to 126, and the owner's part of the 2026-12-22 round, which
+  the checklist lists.
+- **For the owner to decide:** whether iCloud carries Allowed Websites Only,
+  whether Add Profile and Play Stream Address respect it, and which of
+  Translating pages, the start page items, C54, C56, C57 and Arabic and
+  Hebrew come next.
+- **Dark Pages** adds a second to a heavy page's longest frame on the TV
+  ([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md), which
+  names the measurement and the first fix to try).
+- **Xcode 27.3** (released 2026-12-14) and **AdGuard Extra 1.1.44** (seven
+  days old on 2026-12-29) wait for a look.
+
+Earlier:
 
 Released as [0.5.1](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.5.1)
 on 2026-12-08 (`4e4f2dd4`): the Webby fixes below, with the dependency
@@ -656,23 +695,9 @@ Apple TV and pushed before the next starts. Open bugs
 (`mise run bugs -- --open`, [`BUGS.md`](BUGS.md)) come before new features.
 
 1. **Open bugs.** Fix what `mise run bugs -- --open` lists. That command
-   is the list to trust; the ten open on 2026-12-01 (owner: keep them on
-   the roadmap too) were:
-   - privacy, partly fixed on 2026-12-02 (In progress, above):
-     [`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md),
-     [`profile-switch-old-audio`](bugs/2026-12-01-profile-switch-old-audio.md);
-   - on the TV:
-     [`select-lost-after-held-menu`](bugs/2026-11-14-select-lost-after-held-menu.md),
-     [`held-play-pause-missed`](bugs/2026-11-08-held-play-pause-missed.md),
-     [`control-center-no-audio`](bugs/2026-11-08-control-center-no-audio.md),
-     [`source-a-stuck-at-zero`](bugs/2026-11-08-source-a-stuck-at-zero.md),
-     [`page-process-keeps-ending`](bugs/2026-11-07-page-process-keeps-ending.md);
-   - possible, not seen yet:
-     [`safari-drops-pairing`](bugs/2026-11-08-safari-drops-pairing.md);
-   - in the tests:
-     [`player-watchdog-page-stops-reporting`](bugs/2026-11-22-player-watchdog-page-stops-reporting.md),
-     [`e2e-refusal-checks-pass-under-load`](bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md),
-     [`e2e-quick-agent-access-no-answer`](bugs/2026-11-16-e2e-quick-agent-access-no-answer.md).
+   is the list to trust. Of the ones open on 2026-12-23, all but the
+   AdGuard Popup Blocker's Options menu, which waits for a newer WebKit,
+   need the Apple TV or a site only the owner uses.
 2. **Small items.** Done (2026-11-07); see
    [`roadmap/done/2026-11-07-small-items.md`](roadmap/done/2026-11-07-small-items.md). The stray-touch
    bug stays open in [`2026-11-07-stray-thumb-moves-pointer.md`](bugs/2026-11-07-stray-thumb-moves-pointer.md) until the owner's thumb has
@@ -1459,27 +1484,10 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
 
 ### After the 2026-12-05 batch (owner)
 
-- **A first-time user's walkthrough.** An agent installs the app fresh on
-  a slim simulator with no profile and uses it as a new user would: the
-  first launch and the start page, a search with the Siri Remote and with
-  dictation, a video on YouTube and on a site that plays through the
-  native player, pairing a phone and typing from it, Settings, a second
-  profile with a PIN, a private tab. Every place where it had to guess,
-  read a document, or press more than it expected is written down with a
-  screenshot and the steps, in `docs/research/`, and filed as a candidate
-  or a bug. The owner picks what to change. About one to two hours for
-  one agent; run it after this batch merges, so it sees the new defaults
-  (owner, 2026-12-05: later).
-
-### Follow-ups from the 2026-12-17 batch
-
-- **Block Malware & Phishing Sites on the Apple TV** (device checklist 91):
-  the `badware` group now holds 72,566 rules and converts and compiles
-  again up to twice a day, when the phishing list's 12-hour `Expires`
-  passes. If the TV's compile is much over the 2.9 to 4.0 s estimate, use
-  the phishing list's domain-only build (`phishing-filter-agh.txt`, 15,718
-  rules), the comparison's runner-up
-  ([note](research/2026-12-17-malware-phishing-lists.md)).
+- **A first-time user's walkthrough:** done twice, on 2026-12-16
+  ([note](research/2026-12-16-first-time-walkthrough.md)) and 2026-12-17
+  ([note](research/2026-12-17-new-user-walkthrough.md)); its findings became
+  C58 to C62, all built since.
 
 ### Parked by the owner (2026-11-22)
 
