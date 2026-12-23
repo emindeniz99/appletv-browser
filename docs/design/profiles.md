@@ -582,6 +582,10 @@ What a switch does, in order:
    Until 2026-12-01 a page played on after the switch, for a moment after
    the picker and for seconds after a switch from the phone
    ([bug](../bugs/2026-12-01-profile-switch-old-audio.md)).
+   From the moment the switch is asked for until the next browser is up, a
+   phone's commands answer `busy`, and a link from outside or a Siri command
+   waits for the next profile
+   ([bug](../bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md)).
 5. Userscript and extension background pages of the old profile stop.
    Then WebKit's web content processes are told to end, and its GPU
    process after them, so its shader cache can be removed

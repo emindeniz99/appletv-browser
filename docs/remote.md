@@ -1032,7 +1032,9 @@ answers anything, so the phone learns of a PIN only from the pad itself;
 the refusals come before the profile is looked at (`busy` while a switch
 runs or a pad is already up) or do not depend on it (`profile-gone` for
 an id the TV does not have). The active profile asks for nothing unless
-it is locked.
+it is locked. While a switch runs, every other command that would act
+answers `busy` too: it would act in the profile being left
+([bug](bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md)).
 
 `{"t":"pin","digit":7}`, `{"t":"pin","dir":"U"}` (a pattern's step: `U`,
 `D`, `L` or `R`), `{"t":"pin","delete":true}` and

@@ -1014,6 +1014,10 @@ final class BrowserViewController: UIViewController {
                 }
             }
         case .readSessionStorage:
+            if let hold = TestMode.slowSwitch {
+                if let link = TestMode.switchLink { open(link) }
+                try? await Task.sleep(for: .seconds(hold))
+            }
             // All at once, so a page that never answers costs only its own tab's newest copy.
             let reads = tabManager.tabs.filter { $0.webView != nil && !$0.isPrivate }.map { tab in
                 Task { await tab.refreshSessionStorage() }
@@ -4640,6 +4644,7 @@ final class BrowserViewController: UIViewController {
     /// With `resume` (a Top Shelf video's Play) its video plays once the page has loaded, from
     /// where it stopped, as from the start page's Continue Watching.
     func open(_ url: URL, resume: Bool = false, asApp: Bool = false) {
+        if ProfileSwitch.keepsForNext(url, resume: resume, asApp: asApp, from: self) { return }
         // A userscript or an extension from outside (the phone, a deep link) goes straight to the
         // install sheet, without a tab that would be left empty.
         if UserscriptAddress.isInstallable(url) || ExtensionAddress.opensInstallSheet(url) {
@@ -4648,6 +4653,8 @@ final class BrowserViewController: UIViewController {
         }
         let load = { [weak self] in
             guard let self else { return }
+            // A switch may have begun while the screen in front closed.
+            if ProfileSwitch.keepsForNext(url, resume: resume, asApp: asApp, from: self) { return }
             // A Top Shelf tile of a favourite marked Open as App (C32), while the profile still has
             // it so; otherwise the page opens as any other.
             if asApp, let app = self.library.app(at: url) {

@@ -21,6 +21,8 @@ enum TestMode {
     static let playerPause: Double = 0
     static let appearance: AppearanceChoice? = nil
     static let siriOnReturn: SiriCommand? = nil
+    static let slowSwitch: Double? = nil
+    static let switchLink: URL? = nil
     static let downAsSwipe = false
     static let thirdPartyProbe = false
     static let tabs = 0
