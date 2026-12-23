@@ -4402,7 +4402,7 @@ final class BrowserViewController: UIViewController {
 
     /// Opens another app at `url`; with the test opener the address shows in a toast instead.
     func openApp(_ url: URL, failure: String) {
-        AppOpener.open(url) { [weak self] opened in
+        AppOpener.open(url, isPrivate: currentTab?.isPrivate == true) { [weak self] opened in
             guard let self else { return }
             if !opened {
                 self.toast.show(failure)
@@ -5739,7 +5739,8 @@ final class BrowserViewController: UIViewController {
             "Native player audio session: \(session.category.rawValue), \(session.mode.rawValue), options \(session.categoryOptions.rawValue)\(session.isOtherAudioPlaying ? ", other audio playing" : "")"
         )
         let hidesNowPlaying = settings.hidesNowPlaying
-        let player = NativeVideoPlayer(source: source, session: playerSession, hidesNowPlaying: hidesNowPlaying)
+        let player = NativeVideoPlayer(
+            source: source, session: playerSession, isPrivate: tab.isPrivate, hidesNowPlaying: hidesNowPlaying)
         // Full Screen from the small window. A menu or panel over the page gives way, as the
         // viewer asked for the video; a locked profile gets nothing back (the lock ended it).
         player.restoreUserInterface = { [weak self, weak tab] controller, completion in
@@ -5793,7 +5794,8 @@ final class BrowserViewController: UIViewController {
         {
             let categories = profileSettings.sponsorBlockCategories
             Task { [weak player] in
-                guard let segments = await SponsorBlockLookup.segments(for: videoID), let player else { return }
+                guard let segments = await SponsorBlockLookup.segments(for: videoID, isPrivate: isPrivate), let player
+                else { return }
                 player.skipSponsorSegments(segments, categories: categories)
             }
         }

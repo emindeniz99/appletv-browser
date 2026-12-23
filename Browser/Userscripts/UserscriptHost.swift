@@ -213,12 +213,12 @@ enum UserscriptHost {
             // must leave no trace of the site (AGENTS.md, Privacy rules).
             Diagnostics.log(
                 .engine,
-                webView.isPrivate
-                    ? "Userscript \(record.name) stopped with an error in a private tab"
-                    : "Userscript \(record.name) stopped with an error: \(text)")
+                DiagnosticsLog.addOn(.userscript, record.name, isPrivate: webView.isPrivate)
+                    + " stopped with an error" + (webView.isPrivate ? "" : ": \(text)"))
         case .unsupported(let name):
-            if reportedUnsupported.insert(record.id + name).inserted {
-                Diagnostics.log(.engine, "Userscript \(record.name) called \(name), which this browser does not have")
+            let who = DiagnosticsLog.addOn(.userscript, record.name, isPrivate: webView.isPrivate)
+            if reportedUnsupported.insert((webView.isPrivate ? "private " : "") + record.id + name).inserted {
+                Diagnostics.log(.engine, "\(who) called \(name), which this browser does not have")
             }
         case .abort(let id):
             tasks.removeValue(forKey: "\(handler)#\(id)")?.cancel()
@@ -352,9 +352,9 @@ enum UserscriptHost {
                 else {
                     Diagnostics.log(
                         .engine,
-                        isPrivate
-                            ? "Userscript \(record.name): a request from a private tab was refused"
-                            : "Userscript \(record.name): a request to \(request.url.host() ?? "") was refused")
+                        DiagnosticsLog.addOn(.userscript, record.name, isPrivate: isPrivate)
+                            + (isPrivate
+                                ? ": a request was refused" : ": a request to \(request.url.host() ?? "") was refused"))
                     tasks[key] = nil
                     _ = await webView.evaluate(
                         UserscriptRuntime.reply(
@@ -436,9 +436,9 @@ enum UserscriptHost {
                 }
                 Diagnostics.log(
                     .engine,
-                    isPrivate
-                        ? "Userscript \(record.name): \(allowed ? "allowed" : "refused") a host in a private tab"
-                        : "Userscript \(record.name): \(allowed ? "allowed" : "refused") requests to \(host)")
+                    DiagnosticsLog.addOn(.userscript, record.name, isPrivate: isPrivate)
+                        + ": \(allowed ? "allowed" : "refused") "
+                        + (isPrivate ? "a host" : "requests to \(host)"))
                 return allowed
             }
         asking[key] = question

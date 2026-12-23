@@ -252,6 +252,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private(set) var media = PageMediaSession()
     /// Skip Sponsored Segments in YouTube's player in the page and in its embeds.
     @ObservationIgnored private(set) lazy var sponsorSkips = PageSponsorSkips(
+        isPrivate: isPrivate,
         categories: { [settings] in settings.sponsorBlock ? settings.sponsorBlockCategories : [] },
         onSkip: { [weak self] segment in
             guard let self else { return }
@@ -2174,7 +2175,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                     self.delegate?.tab(self, opensApp: app)
                 }
             } else {
-                Diagnostics.log(.navigation, "A page asked for the YouTube app without a click; nothing opened")
+                Diagnostics.log(
+                    .navigation,
+                    "A page asked for \(isPrivate ? "another" : "the YouTube") app without a click; nothing opened")
             }
             return false
         }
@@ -2565,10 +2568,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         documentDownload?.cancel()
         documentDownload = nil
         Diagnostics.log(
+        // Not for a private tab: a file's exact length finds it again.
+        let size =
+            isPrivate
+            ? "length not kept"
+            : response.expectedContentLength < 0 ? "no length" : "\(response.expectedContentLength) bytes"
             .navigation,
             "PDF from \(DiagnosticsLog.page(response.url, isPrivate: isPrivate)) (\(response.mimeType ?? "no type"), "
-                + "\(response.expectedContentLength < 0 ? "no length" : "\(response.expectedContentLength) bytes")): "
-                + "downloading for the reader")
+                + "\(size)): downloading for the reader")
         return true
     }
 

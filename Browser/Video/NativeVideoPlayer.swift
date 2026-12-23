@@ -85,6 +85,9 @@ final class NativeVideoPlayer: NSObject {
         var freshLink: FreshLink?
     }
 
+    /// The video is a private tab's: the log gets no line that names it.
+    private let isPrivate: Bool
+
     /// How the session ended, reported once when the player closes for good.
     struct Ending {
         /// Where the player stopped, in seconds; NaN when it never learned a time.
@@ -270,7 +273,8 @@ final class NativeVideoPlayer: NSObject {
     /// docs/bugs/2026-11-08-kvc-now-playing-crash.md), so
     /// the item carries only a neutral title, the app's name, and no site or picture
     /// (docs/privacy.md, Now Playing, says what still shows).
-    init(source: Source, session: NativePlayerSession, hidesNowPlaying: Bool = false) {
+    init(source: Source, session: NativePlayerSession, isPrivate: Bool, hidesNowPlaying: Bool = false) {
+        self.isPrivate = isPrivate
         var options: [String: Any] = [:]
         if !source.headers.isEmpty {
             // Not a documented key, but AVFoundation has honoured it since iOS 7; without it
@@ -483,8 +487,7 @@ final class NativeVideoPlayer: NSObject {
         // the end both report it).
         guard item === player.currentItem, item !== recoveringItem else { return }
         let nsError = error as NSError
-        Diagnostics.log(
-            .video, "Native player failed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)")
+        Diagnostics.log(.video, "Native player failed: \(DiagnosticsLog.failure(nsError, isPrivate: isPrivate))")
         let answer = Self.serverAnswer(to: nsError, in: item, loaderStatus: loader?.lastStatus)
         if let status = answer.status {
             Diagnostics.log(.video, "Native player: the server answered \(status) for a \(answer.kind)")
@@ -1095,7 +1098,7 @@ final class NativeVideoPlayer: NSObject {
                 segments: SponsorBlock.segments(arrived.segments, markedIn: duration) ?? [],
                 categories: arrived.categories)
             Diagnostics.log(
-                .video,
+                .video, isPrivate: isPrivate,
                 "SponsorBlock: \(sponsorSkipper.segments.count) of \(arrived.segments.count) segment(s) to skip")
         }
         guard !sponsorSkipper.isMoving else { return }
@@ -1109,7 +1112,7 @@ final class NativeVideoPlayer: NSObject {
             return
         }
         Diagnostics.log(
-            .video,
+            .video, isPrivate: isPrivate,
             "SponsorBlock: skipped \(skip.segment.category.rawValue) from \(Int(saturating: time)) s to \(Int(saturating: skip.to.rounded())) s"
         )
         // The old time comes once more before the seek lands: taken for the viewer moving back, it
@@ -1140,7 +1143,7 @@ final class NativeVideoPlayer: NSObject {
         hasHeldEnd = true
         endHoldRate = player.rate
         player.rate = Self.holdRate
-        Diagnostics.log(.video, "SponsorBlock: the end waits for Undo Skip")
+        Diagnostics.log(.video, isPrivate: isPrivate, "SponsorBlock: the end waits for Undo Skip")
     }
 
     /// The held video plays on at its speed, to its end; one the viewer paused stays paused.
@@ -1163,7 +1166,7 @@ final class NativeVideoPlayer: NSObject {
             self.controller.contextualActions = []
             self.skipBadge.isHidden = true
             let start = self.sponsorSkipper.undo(segment)
-            Diagnostics.log(.video, "SponsorBlock: undone, back to \(Int(saturating: start)) s")
+            Diagnostics.log(.video, isPrivate: isPrivate, "SponsorBlock: undone, back to \(Int(saturating: start)) s")
             self.sponsorNoticeTask?.cancel()
             self.sponsorNoticeTask = nil
             self.player.seek(

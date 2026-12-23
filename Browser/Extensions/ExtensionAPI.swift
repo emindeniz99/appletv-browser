@@ -404,8 +404,11 @@ extension ExtensionHost {
                     envelope = (try? JSONSerialization.jsonObject(with: Data(settled.utf8))) as? [String: Any]
                 }
                 if let error = envelope?["e"] as? String {
+                    // The error can name the page.
                     Diagnostics.log(
-                        .engine, "Extension \(loaded.record.name): an injected function threw: \(error.prefix(200))")
+                        .engine,
+                        DiagnosticsLog.addOn(.addOnExtension, loaded.record.name, isPrivate: view.isPrivate)
+                            + ": an injected function threw" + (view.isPrivate ? "" : ": \(error.prefix(200))"))
                 }
                 result = json(envelope?["v"])
             case .css, .cssFiles:

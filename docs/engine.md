@@ -4671,7 +4671,8 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   code as written at the top level of the page's world, with no GM API,
   after a check that throws in a frame the patterns do not match. A thrown
   error, at run time or in a callback, is logged to the diagnostics log
-  through the handler (`Userscript <name> stopped with an error`).
+  through the handler (`Userscript <name> stopped with an error`; without the
+  name or the error in a private tab).
 - **GM API** (`UserscriptRuntime`; the promise forms under `GM.*`).
   `GM_info`; `GM_getValue`, `GM_setValue`, `GM_deleteValue`,
   `GM_listValues`, `GM_getValues`, `GM_setValues`, `GM_deleteValues`;
