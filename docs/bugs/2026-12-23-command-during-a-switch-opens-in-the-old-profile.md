@@ -1,6 +1,6 @@
 # A command or link during a profile switch opens in the old profile
 
-Status: open
+Status: fixed (ac1afd9e)
 
 Found on 2026-12-23 while reading why a UI test lost its page: a phone's
 `open` that reached the TV while one profile was being left for another went
