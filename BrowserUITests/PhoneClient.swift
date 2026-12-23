@@ -117,6 +117,18 @@ final class PhoneClient {
         return nil
     }
 
+    /// Every message up to and including the first of one of `types`, which the caller just asked
+    /// for; what came before it when `timeout` seconds pass (the socket is closed then).
+    func messages(through types: Set<String>, timeout: Double) async -> [[String: Any]] {
+        var all: [[String: Any]] = []
+        let deadline = Date().addingTimeInterval(timeout)
+        while let message = await Self.receive(task, key: key, timeout: max(0.1, deadline.timeIntervalSinceNow)) {
+            all.append(message)
+            if types.contains(message["t"] as? String ?? "") { break }
+        }
+        return all
+    }
+
     /// The next sealed message, or nil after `timeout` seconds or when the socket closed.
     private static func receive(_ task: URLSessionWebSocketTask, key: [UInt8], timeout: Double) async
         -> [String: Any]?

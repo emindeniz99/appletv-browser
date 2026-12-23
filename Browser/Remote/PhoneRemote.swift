@@ -696,6 +696,15 @@ final class PhoneRemote {
     /// The question on screen and the request it asks about.
     @ObservationIgnored private var sharePrompt: (id: Int, controller: UIViewController)?
 
+    /// The PIN pad whose right PIN opens another profile, while it closes: the switch starts once it
+    /// is gone.
+    @ObservationIgnored private weak var closingPad: UIViewController?
+
+    /// A profile is being left for another (`ProfileSwitch`).
+    private var isChangingProfile: Bool {
+        ProfileSwitch.isSwitching || closingPad?.presentingViewController != nil
+    }
+
     /// The TV asks a question only the Siri Remote answers: these, and `TVQuestions`' (its own
     /// questions and the install sheets). Meanwhile the phones' commands answer `busy` and their
     /// screen list has no control (`PhoneScreen.isTVOnlyQuestionUp`); every view with `tvOnly.`
@@ -810,6 +819,12 @@ final class PhoneRemote {
     private func openShared(_ link: SharedLink, for clients: [Int], from name: String?) {
         guard let browser else { return }
         let open: (BrowserViewController) -> Void = { [weak self] browser in
+            // The TV's answer to the question, or the screen that closed first, can come while the
+            // profile is being left.
+            if self?.isChangingProfile == true {
+                for client in clients { self?.notice("busy", to: client) }
+                return
+            }
             let current = browser.currentTab
             if link.newTab || current == nil {
                 _ = browser.tabManager.newTab(
@@ -869,6 +884,22 @@ final class PhoneRemote {
         guard let browser else { return }
         // A locked session's PIN keys go to its own pad, whatever the TV shows (`SessionLocks`).
         if case .sessionPIN(let key) = command { return typeSessionPIN(key, from: client) }
+        // The profile is being left for another: what a phone asks for now would land in the old one,
+        // and an address in its saved tabs and history. Reading stays, as while the TV asks.
+        if isChangingProfile {
+            switch command {
+            case .keepAlive, .addOns(.list), .filters(.read):
+                break
+            #if !DISTRIBUTION
+                case .agent(let request):
+                    return answer(request, in: browser, client: client)
+            #endif
+            default:
+                // Pointer strokes come by the dozen (below).
+                if command.isCoalescable || command == .click || command == .doubleClick { return }
+                return notice("busy", to: client)
+            }
+        }
         // A shared link waits for its turn while the TV asks a question.
         if case .share(let link) = command { return share(link, from: client) }
         // While the TV asks "Allow a new phone?", "Open a link from…?", "Allow Trusted Rules?" or
@@ -1173,6 +1204,7 @@ final class PhoneRemote {
             }
             self?.switchRequest = nil
             guard let shown = host else { return }
+            if unlocked { self?.closingPad = shown }
             shown.dismiss(animated: true) { if unlocked { ProfileActions.open(profile.id) } }
         }
         padModel = model
@@ -1259,8 +1291,11 @@ final class PhoneRemote {
                     self.server?.send(message, to: client)
                 }
             }
-            if isAsking, request != .ui(all: true), request != .ui(all: false) {
-                return reply(nil, "the TV asks a question that only the Siri Remote answers", false, 0)
+            if request != .ui(all: true), request != .ui(all: false) {
+                if isChangingProfile { return reply(nil, "the TV is changing profiles, try again", false, 0) }
+                if isAsking {
+                    return reply(nil, "the TV asks a question that only the Siri Remote answers", false, 0)
+                }
             }
             switch request {
             case .ui(let all):
@@ -1305,7 +1340,12 @@ final class PhoneRemote {
     ) {
         guard let presented = browser.presentedViewController else { return action(browser) }
         if presented === browser.nativePlayer?.controller { return notice("busy", to: client) }
-        browser.dismiss(animated: true) { [weak browser] in if let browser { action(browser) } }
+        browser.dismiss(animated: true) { [weak self, weak browser] in
+            guard let self, let browser else { return }
+            // A switch may have begun while the screen closed.
+            if isChangingProfile { return notice("busy", to: client) }
+            action(browser)
+        }
     }
 
     /// A tab the phone may know about: never a private one.

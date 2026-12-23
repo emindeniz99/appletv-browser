@@ -324,9 +324,10 @@ enum ProfileActions {
             unlock()
             return
         }
+        guard !ProfileSwitch.isSwitching else { return }
         ProfileLockState.isLocked = false
         // Chosen on the picker (after its PIN) or from the phone (after the TV's pad).
-        Task { await ProfileSwitch.open(id, in: window, locked: false) }
+        ProfileSwitch.start(id, in: window, locked: false)
     }
 
     /// The right PIN over a locked profile: the picker goes and its pages are there again.

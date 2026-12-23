@@ -14,22 +14,60 @@ import UIKit
 @MainActor
 enum ProfileSwitch {
     /// A page asked for (Top Shelf, a Siri shortcut, `appletvbrowser://open`) while no profile
-    /// was open yet: it opens in the profile chosen next, after its PIN.
+    /// was open yet, or while one was being left: it opens in the profile chosen next, after its PIN.
     static var pendingTarget: URL?
     /// The waiting link asks for the page's video to play (a Top Shelf video's Play).
     static var pendingResume = false
     /// The waiting link is a Top Shelf tile of a favourite marked Open as App (C32).
     static var pendingAsApp = false
 
-    /// True while a switch runs, so a second choice cannot start another.
+    /// True from the moment a switch is asked for until the next browser is up, so a second choice
+    /// cannot start another, and what a phone sends meanwhile is refused (`PhoneRemote.perform`).
     private(set) static var isSwitching = false
+    /// The browser a switch is leaving, while it runs: a page asked for from outside must not open
+    /// in it, or its address goes into the old profile's saved tabs and history
+    /// (docs/bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md).
+    private static weak var leaving: BrowserViewController?
+
+    private static func claim(_ window: UIWindow) -> Bool {
+        guard !isSwitching else { return false }
+        isSwitching = true
+        leaving = window.rootViewController as? BrowserViewController
+        return true
+    }
+
+    private static func finish() {
+        isSwitching = false
+        leaving = nil
+    }
+
+    /// `open` from a caller that does not wait. The switch counts as running before this returns:
+    /// a phone's next command can already be queued behind the one that asked for the switch.
+    static func start(_ id: String, in window: UIWindow, locked: Bool) {
+        guard claim(window) else { return }
+        Task { await run(id, in: window, locked: locked) }
+    }
 
     /// Opens profile `id` in `window`, leaving the one open before (if any). `locked`: behind the
     /// locked picker, for a profile with a PIN nobody typed (`ProfileOpening`).
     static func open(_ id: String, in window: UIWindow, locked: Bool) async {
-        guard !isSwitching else { return }
-        isSwitching = true
-        defer { isSwitching = false }
+        guard claim(window) else { return }
+        await run(id, in: window, locked: locked)
+    }
+
+    /// Whether `browser` is being left; the page from outside then waits for the next profile, as
+    /// one that comes while the picker is up does.
+    static func keepsForNext(_ url: URL, resume: Bool, asApp: Bool, from browser: BrowserViewController) -> Bool {
+        guard browser === leaving else { return false }
+        pendingTarget = url
+        pendingResume = resume
+        pendingAsApp = asApp
+        Diagnostics.log(.storage, "A page from outside waits for the next profile")
+        return true
+    }
+
+    private static func run(_ id: String, in window: UIWindow, locked: Bool) async {
+        defer { finish() }
         let old = window.rootViewController as? BrowserViewController
         let left = ProfileContext.current.id
         if let old { await old.leaveProfile() }
@@ -47,9 +85,8 @@ enum ProfileSwitch {
     /// holding the old values in memory writes them over the new ones. The saved tabs come back
     /// whatever On Launch says. Nil when a switch is already running.
     static func reopen<Result>(in window: UIWindow, _ write: () -> Result) async -> Result? {
-        guard !isSwitching, let old = window.rootViewController as? BrowserViewController else { return nil }
-        isSwitching = true
-        defer { isSwitching = false }
+        guard let old = window.rootViewController as? BrowserViewController, claim(window) else { return nil }
+        defer { finish() }
         await old.leaveProfile()
         let result = write()
         TabManager.restoresNextSession = true

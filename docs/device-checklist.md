@@ -929,6 +929,11 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     "still ran" instead means the TV's WebKit kept its GPU process, and what
     it compiled in its memory; a line "was made before WebKit's GPU process"
     is a bug.
+    Then a link that comes during a switch: launch in a test profile with
+    `-WBTestSlowSwitch 2 -WBTestSwitchLink <test page>` and switch. The page
+    opens in the next profile, and after a switch back it is not among the
+    first one's tabs
+    (docs/bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md).
 83. **The native player through the browser's loader** (Check Video
     Streams, [engine](engine.md#video),
     docs/bugs/2026-12-04-playlist-file-addresses.md; about half an hour,

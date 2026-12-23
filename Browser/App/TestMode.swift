@@ -54,6 +54,14 @@ enum TestMode {
         }
     }()
 
+    /// `-WBTestSlowSwitch <seconds>`: a profile switch waits that long before it saves the old
+    /// profile's tabs (below 3, that step's limit), so a UI test can act while a profile is left.
+    static let slowSwitch: Double? = LaunchArguments.current.string("WBTestSlowSwitch").flatMap(Double.init)
+
+    /// `-WBTestSwitchLink <address>`: with `-WBTestSlowSwitch`, opens the address during that wait,
+    /// as a Top Shelf tile does: XCUITest on tvOS cannot open a link in the app.
+    static let switchLink = LaunchArguments.current.string("WBTestSwitchLink").flatMap(URL.init(string:))
+
     /// `-WBTestDownAsSwipe YES`: the Down press over the raised toolbar goes to the focus engine, as
     /// a touch-surface swipe down does, so a UI test reaches the strip under the toolbar
     /// (`ToolbarDownCatcher`): XCUIRemote cannot swipe.
