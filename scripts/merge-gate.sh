@@ -19,6 +19,8 @@
 #   Release simulator build; no second build) in a pool simulator: for a branch that touches
 #   page-world scripts, windows or the video shim (scripts/gate/ui-smoke-step.sh; it needs
 #   devlock, as the pool does).
+#   A release-please branch is merged only when a full check passed on main's code
+#   (scripts/gate/full-check-passed.sh).
 # Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--e2e] [--ui-smoke] [--continue]
 #   --continue  the merge stopped on conflicts and you finished it by hand in merge-held/<branch>
 #               (commit included), or a step failed after it; start again at the lint. It stops when
@@ -98,6 +100,10 @@ kept() { "$root/scripts/gate/keep-log.sh" "$logs/$1.log" "$branch"; }
 
 if [ "$resume" = 0 ]; then
     git -C "$root" fetch -q origin
+    # A release needs the whole milestone check, not only what this gate runs.
+    case "${branch#origin/}" in
+    release-please--*) "$root/scripts/gate/full-check-passed.sh" check origin/main || exit 1 ;;
+    esac
     if [ -d "$tree" ]; then git -C "$root" worktree remove --force "$tree"; fi
     git -C "$root" worktree add -q --detach "$tree" origin/main
     # Whose merge this is, in the worktree's own git folder, which moves with it (--continue).

@@ -29,6 +29,9 @@ cd "$root" || exit 1
 # step fails after lint and the package tests have run (2026-11-15).
 scripts/worktree-inputs.sh "$root" || { echo "full-check: this checkout cannot build (above)" >&2; exit 1; }
 
+# What passed is a commit: recorded for the merge gate only when nothing else was in the files.
+checked=$(git rev-parse HEAD)
+clean=$(git status --porcelain --untracked-files=no)
 summary=()
 failed=0
 step() {
@@ -76,4 +79,11 @@ else
 fi
 
 printf '%s\n' "${summary[@]}"
+if [ "$failed" = 0 ]; then
+    if [ -z "$clean$(git status --porcelain --untracked-files=no)" ] && [ "$(git rev-parse HEAD)" = "$checked" ]; then
+        scripts/gate/full-check-passed.sh record
+    else
+        echo "not recorded for a release: the checkout had changes that are not committed, or its commit changed"
+    fi
+fi
 exit $failed

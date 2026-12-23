@@ -125,6 +125,10 @@ Nothing is compiled.
   fetches first), a real merge commit, never GitHub's merge button. Once
   the merge is pushed, GitHub marks the PR merged, and release-please's run
   on that push tags it and creates the release.
+- **A full check first.** The gate refuses the release PR until
+  `mise run full-check` has passed on `main`'s code; files under `docs/` and
+  root Markdown files may have changed since. The record is
+  `$WB_WORK_ROOT/full-check/passed` on the machine that ran it.
 - **One release PR at a time.** Merge it, and wait for the workflow's run
   on `main` before merging anything else, or the next PR can start from a
   stale version.
