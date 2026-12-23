@@ -76717,76 +76717,6 @@
         }
       }
     },
-    "This build has no public page, so phones use the Apple TV's own page." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Build hat keine öffentliche Seite, daher nutzen Telefone die eigene Seite des Apple TV."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta compilación no tiene página pública, así que los teléfonos usan la página del propio Apple TV."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette version n’a pas de page publique : les téléphones utilisent donc la page de l’Apple TV."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questa build non ha una pagina pubblica, quindi i telefoni usano la pagina di Apple TV."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このビルドには公開ページがないため、スマートフォンはApple TV自体のページを使用します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 빌드에는 공개 페이지가 없으므로 휴대폰은 Apple TV 자체 페이지를 사용합니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deze build heeft geen openbare pagina, dus telefoons gebruiken de eigen pagina van de Apple TV."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta versão não tem uma página pública, então os celulares usam a página da própria Apple TV."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В этой сборке нет публичной страницы, поэтому телефоны используют собственную страницу Apple TV."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sürümde herkese açık sayfa yok, bu yüzden telefonlar Apple TV’nin kendi sayfasını kullanır."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此构建版本没有公共页面，因此手机会使用Apple TV自身的页面。"
-          }
-        }
-      }
-    },
     "This extension came from a file, and the TV has no room to keep a safe copy of it. Delete a script or an extension first, or install it from an address." : {
       "localizations" : {
         "de" : {
@@ -78046,6 +77976,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此用户脚本没有名称。"
+          }
+        }
+      }
+    },
+    "This version of %@ offers only Home (private network)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von %@ bietet nur „Zuhause (privates Netzwerk)“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión de %@ solo ofrece “Casa (red privada)”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de %@ ne propose que « Domicile (réseau privé) »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa versione di %@ offre solo “Casa (rete privata)”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンの%@で使用できるのは“自宅（プライベートネットワーク）”だけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 버전의 %@에서는 ‘홈(사설 네트워크)’만 사용할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze versie van %@ biedt alleen 'Thuis (privénetwerk)'."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versão do %@ oferece apenas “Casa (rede privada)”."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В этой версии %@ доступна только «Домашняя (частная сеть)»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ uygulamasının bu sürümü yalnızca Ev (özel ağ) seçeneğini sunar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的%@仅提供“家庭（私人网络）”。"
           }
         }
       }

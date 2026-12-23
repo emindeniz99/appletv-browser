@@ -139,6 +139,8 @@ struct PhoneRemoteView: View {
                                 .foregroundStyle(Theme.color(.secondary))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        // A button centres the lines of its label.
+                        .multilineTextAlignment(.leading)
                     }
                 }
                 .disabled(choice == .shared && !PhoneRemote.offersSharedNetwork)
@@ -153,6 +155,12 @@ struct PhoneRemoteView: View {
                     .foregroundStyle(Theme.color(.secondary))
             }
         }
+    }
+
+    /// `address` for a line that wraps: a break after the hyphen of "Living-Room.local" reads as if the
+    /// hyphen were the line's, so it is drawn as the hyphen that does not break.
+    private static func unbroken(_ address: String) -> String {
+        address.replacingOccurrences(of: "-", with: "\u{2011}")
     }
 
     @ViewBuilder private var code: some View {
@@ -176,11 +184,14 @@ struct PhoneRemoteView: View {
                 // Where: nothing on the screen said so, and the new-user walkthrough had to guess
                 // (docs/roadmap/candidates/c59-typed-pairing-code-for-new-users.md).
                 if let typingAddress = remote.typingAddress {
-                    Text("No camera? Open \(typingAddress) in your phone's browser and type the code.")
+                    Text("No camera? Open \(Self.unbroken(typingAddress)) in your phone's browser and type the code.")
                         .font(.caption)
                         .foregroundStyle(Theme.color(.secondary))
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 500)
+                        .accessibilityLabel(
+                            Text("No camera? Open \(typingAddress) in your phone's browser and type the code.")
+                        )
                         .accessibilityIdentifier("phoneRemote.typeWhere")
                 }
             }
@@ -210,5 +221,5 @@ extension PhoneRemoteNetwork {
 
     /// Why Shared is dimmed in a build without a public loader.
     static let noPublicPage: LocalizedStringKey =
-        "This build has no public page, so phones use the Apple TV's own page."
+        "This version of \(AppInfo.displayName) offers only Home (private network)."
 }
