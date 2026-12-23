@@ -209,13 +209,12 @@ struct DashManifest: Sendable {
 
         switch kind {
         case "SegmentTemplate":
-            guard let media = string("media"), let template = DashTemplate(media, id: id, bandwidth: bandwidth),
-                template.isPerSegment
-            else { throw .unreadable }
+            guard let media = string("media") else { throw .unreadable }
+            let template = try DashTemplate(media, id: id, bandwidth: bandwidth)
+            guard template.isPerSegment else { throw .unreadable }
             if let text = string("initialization") {
-                guard let named = DashTemplate(text, id: id, bandwidth: bandwidth), !named.isPerSegment else {
-                    throw .unreadable
-                }
+                let named = try DashTemplate(text, id: id, bandwidth: bandwidth)
+                guard !named.isPerSegment else { throw .unreadable }
                 initialization = .init(address: named.address(number: 0, time: 0))
             }
             return .template(template, timing, initialization)

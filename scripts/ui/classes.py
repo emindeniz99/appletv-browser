@@ -22,12 +22,13 @@ from pathlib import Path
 LEFT_OUT = {"Monkey", "RemotePresses", "ReadmeScreenshots"}
 
 DECLARATION = re.compile(r"^(?:\w+ )*(class|extension) (\w+)\b([^{]*)", re.MULTILINE)
-TEST = re.compile(r"^\s+(?:@\w+ )*(?:nonisolated )?func test\w*\(\)", re.MULTILINE)
+# XCTest runs what takes nothing and returns nothing: `func testState() -> [String: Any]` is a helper.
+TEST = re.compile(r"^\s+(?:@\w+ )*(?:nonisolated )?func (test\w*)\(\)(?![^{\n]*->)", re.MULTILINE)
 
 
-def counts(texts: list[str]) -> dict[str, int]:
+def declared(texts: list[str]) -> dict[str, list[str]]:
     """Tests of each XCTestCase class. A test belongs to the class or extension declared before it."""
-    found: dict[str, int] = {}
+    found: dict[str, list[str]] = {}
     classes = set()
     for text in texts:
         marks = list(DECLARATION.finditer(text))
@@ -36,8 +37,17 @@ def counts(texts: list[str]) -> dict[str, int]:
             if kind == "class" and "XCTestCase" in rest:
                 classes.add(name)
             body = text[mark.end() : after.start() if after else len(text)]
-            found[name] = found.get(name, 0) + len(TEST.findall(body))
+            found[name] = found.get(name, []) + TEST.findall(body)
     return {name: found[name] for name in classes}
+
+
+def counts(texts: list[str]) -> dict[str, int]:
+    return {name: len(tests) for name, tests in declared(texts).items()}
+
+
+def repository() -> list[str]:
+    folder = Path(__file__).resolve().parents[2] / "BrowserUITests"
+    return [path.read_text() for path in sorted(folder.glob("*.swift"))]
 
 
 def shares(tests: dict[str, int], parts: int) -> list[list[str]]:
@@ -51,11 +61,10 @@ def shares(tests: dict[str, int], parts: int) -> list[list[str]]:
 
 
 def main(arguments: list[str]) -> int:
-    folder = Path(__file__).resolve().parents[2] / "BrowserUITests"
-    tests = counts([path.read_text() for path in sorted(folder.glob("*.swift"))])
+    tests = counts(repository())
     if len(arguments) == 2 and arguments[0] == "count":
         if arguments[1] not in tests:
-            print(f"no UI test class {arguments[1]} in {folder.name}/", file=sys.stderr)
+            print(f"no UI test class {arguments[1]} in BrowserUITests/", file=sys.stderr)
             return 1
         print(tests[arguments[1]])
     elif len(arguments) == 3 and arguments[0] == "share" and 0 <= int(arguments[2]) < int(arguments[1]):

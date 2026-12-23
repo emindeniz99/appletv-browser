@@ -16,6 +16,9 @@ ONE = """nonisolated final class One: XCTestCase {
     func testB() async throws {}
     func helper() {}
     func testing(_ what: String) {}
+    func testState() -> [String: Any] {
+        [:]
+    }
 }
 """
 MORE = """extension One {
@@ -31,6 +34,9 @@ class Counts(unittest.TestCase):
     def test_an_extension_in_another_file_counts_and_a_helper_class_does_not(self):
         self.assertEqual(classes.counts([ONE, MORE]), {"One": 3})
         self.assertEqual(classes.counts([MORE, ONE]), {"One": 3})
+
+    def test_a_helper_that_returns_something_is_no_test(self):
+        self.assertEqual(classes.declared([ONE])["One"], ["testA", "testB"])
 
     def test_the_repository_s_own_tests_are_all_counted(self):
         texts = [path.read_text() for path in (here.parents[1] / "BrowserUITests").glob("*.swift")]

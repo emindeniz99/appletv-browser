@@ -185,6 +185,7 @@ def index(handler, query):
             ("/advanced-css/a", "A page that looks for the block lists' CSS rules (test rules from -WBTestAdvancedRules) in every style sheet it can reach and tries to undo them (?undo=1), leaves (?go=) and comes back"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
+            ("/find-busy", "Find on Page over a page that cannot answer for a while (/find-busy/go?for=8)"),
             ("/cert-visit", "Visit This Website Anyway: over the self-signed HTTPS port, reports its host, scheme and a same-origin fetch to /test-state (?next=<https address>: then moves there; ?again=1: opens itself again every 2 s, counting in n)"),
             ("/article", "An article long enough for Reader"),
             ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
@@ -2993,6 +2994,28 @@ def find_watch(handler, query):
         " if (armed) { report('resize', 'visual ' + visualViewport.width + 'x' + visualViewport.height); } }); }"
         "addEventListener('scroll', function () { if (armed) { report('scroll', 'moved'); } });"
         "setTimeout(function () { armed = true; report('armed', innerWidth + 'x' + innerHeight); }, 1000);"
+        "</script>",
+    )
+
+
+@route("/find-busy")
+def find_busy(handler, query):
+    # A page that cannot answer a search for a while, as a very large one on the Apple TV: GET
+    # /find-busy/go?for=<seconds> keeps its main thread busy that long, from the page's next ask (it
+    # asks every 200 ms), so a test can close the find bar while the search still waits.
+    # /find-busy/state lists its reports, "busy" as it starts and "free" as it ends (?reset=1 empties
+    # the list). The word "lighthouse" is on it twice.
+    return page(
+        "Find busy",
+        "<style>html, body { background: #fff; color: #000 }</style>"
+        "<p>One lighthouse here.</p><p>And a second lighthouse.</p>"
+        "<script>"
+        "function report(state) { return fetch('/find-busy/report?state=' + state); }"
+        "setInterval(function () { fetch('/find-busy/ask').then(function (r) { return r.json(); }).then(function (go) {"
+        " if (!go.seconds) { return; }"
+        " report('busy').then(function () { var end = performance.now() + go.seconds * 1000;"
+        " while (performance.now() < end) {} report('free'); }); }); }, 200);"
+        "report('ready');"
         "</script>",
     )
 
@@ -8495,6 +8518,18 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("find-watch", None)
             return self.send(200, json.dumps(STATE.get("find-watch", [])), "application/json")
+        if url.path == "/find-busy/go":
+            STATE["find-busy-for"] = float(parse_qs(url.query).get("for", ["8"])[0])
+            return self.send(204, "")
+        if url.path == "/find-busy/ask":
+            return self.send(200, json.dumps({"seconds": STATE.pop("find-busy-for", 0)}), "application/json")
+        if url.path == "/find-busy/report":
+            STATE.setdefault("find-busy", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/find-busy/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("find-busy", None)
+            return self.send(200, json.dumps(STATE.get("find-busy", [])), "application/json")
         if url.path == "/agent/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | agent_headers(self)
             STATE.setdefault("agent", []).append(entry)

@@ -249,6 +249,69 @@ import Testing
         }
     }
 
+    // Each attribute is at most 8 KB, but a template can name an id of 8 KB hundreds of times. The media
+    // address was put together one at a time and refused then; the initialization section's was
+    // written out for each representation as the manifest was read, 1 GB for one of 3 MB
+    // (docs/bugs/2026-12-23-dash-initialization-uses-up-memory.md).
+    @Test(
+        "No template makes an address past the bound, whatever it names and however often",
+        arguments: ["media", "initialization"])
+    func templates(attribute: String) throws {
+        let base = try #require(URL(string: DashStreamTests.base))
+        func read(_ template: String, id: String) throws -> DashManifest {
+            let number = attribute == "media" ? "$Number$" : ""
+            let other = attribute == "media" ? #"initialization="i.mp4""# : #"media="$Number$.m4s""#
+            let text = DashStreamTests.manifest(
+                #"<AdaptationSet mimeType="video/mp4" codecs="avc1.64001f">"#
+                    + #"<SegmentTemplate duration="1" \#(attribute)="\#(template)\#(number)" \#(other)/>"#
+                    + #"<Representation id="\#(id)" bandwidth="1000"/><Representation id="b" bandwidth="1000"/>"#
+                    + "</AdaptationSet>")
+            return try DashManifest(Data(text.utf8), base: base) { _ in true }
+        }
+        /// The longest address the tracks name, with the longest number there is.
+        func longest(_ manifest: DashManifest) -> Int {
+            manifest.tracks.map { track in
+                guard case .template(let media, _, let initialization) = track.addressing else { return 0 }
+                return max(
+                    media.address(number: .min, time: .min).utf8.count, initialization?.address?.utf8.count ?? 0)
+            }.max() ?? 0
+        }
+        let id = String(repeating: "i", count: 8000)
+        let once = try read("$RepresentationID$", id: id)
+        #expect(once.tracks.count == 2, "a long id alone is no attack")
+        #expect(longest(once) >= 8000)
+
+        // Twice is past the bound: that representation is left out, and the one beside it plays.
+        let twice = try read("$RepresentationID$$RepresentationID$", id: id)
+        #expect(twice.tracks.count == 1)
+        #expect(twice.droppedRepresentations == 1)
+        #expect(longest(twice) <= DashTemplate.maxAddressBytes)
+        let names = String(repeating: "$RepresentationID$", count: 450)
+        let often = try read(names, id: id)
+        #expect(longest(often) <= DashTemplate.maxAddressBytes)
+
+        // Every representation too long: the film is refused, not played without its picture.
+        #expect(throws: DashRefusal.tooLarge) {
+            try read(String(repeating: "$Bandwidth%032d$", count: 300), id: id)
+        }
+    }
+
+    @Test("Numbers count at their longest, and an escaped dollar sign as one byte")
+    func templateBounds() throws {
+        let most = DashTemplate.maxAddressBytes
+        func fits(_ template: String) -> Bool { (try? DashTemplate(template, id: "a", bandwidth: 1)) != nil }
+        #expect(fits(String(repeating: "x", count: most)))
+        #expect(!fits(String(repeating: "x", count: most + 1)))
+        #expect(fits(String(repeating: "$$", count: most)))
+        #expect(!fits(String(repeating: "$$", count: most + 1)))
+        // An Int64 has up to 20 characters, whatever its width says.
+        #expect(fits(String(repeating: "$Time$", count: most / 20)))
+        #expect(!fits(String(repeating: "$Time$", count: most / 20 + 1)))
+        #expect(!fits(String(repeating: "$Number%032d$", count: most / 32 + 1)))
+        let dollars = try DashTemplate("a$$b$Number%03d$c$$", id: nil, bandwidth: nil)
+        #expect(dollars.address(number: 7, time: 0) == "a$b007c$")
+    }
+
     /// Random damage to a manifest that works, the same every run: bytes changed, pieces cut out,
     /// doubled or swapped, numbers replaced by odd ones. Whatever still converts must be safe.
     @Test("A damaged manifest is refused or converts to a safe one", .timeLimit(.minutes(5)))
