@@ -14,4 +14,7 @@ from there.
 chosen. Taking the text case off the buttons' labels changed nothing: UIKit
 draws them, from the text SwiftUI had already changed.
 
-`ProfileTests/testAddAndDeleteProfileInSettings` reads the button's label.
+Seen on screen in English, Turkish and German. No test catches the old fault:
+`ProfileTests/testAddAndDeleteProfileInSettings` reads the button's label,
+which said "Restore" while the screen showed RESTORE. It did catch the first
+try, whose label had the capitals too.
