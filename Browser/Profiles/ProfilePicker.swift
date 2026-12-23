@@ -303,7 +303,9 @@ final class ProfilePickerHost: UIHostingController<AnyView> {
             ProfilePickerView(
                 mode: .launch(focus: focus),
                 onChoose: { [weak host] id in
-                    guard let window = host?.view.window else { return }
+                    // Deleted while its PIN pad was up: the picker stays, without its card.
+                    guard let window = host?.view.window, ProfileOpening.mayOpen(id, in: Profiles.shared.list)
+                    else { return }
                     // The picker asked for the PIN of a profile with one.
                     ProfileSwitch.show(id, in: window, locked: false)
                 },
@@ -317,17 +319,18 @@ final class ProfilePickerHost: UIHostingController<AnyView> {
 enum ProfileActions {
     static var window: UIWindow? { SceneDelegate.window }
 
-    /// Opens profile `id` from the picker over a page or from a locked picker.
-    static func open(_ id: String) {
-        guard let window else { return }
+    /// Opens profile `id` from the picker over a page or from a locked picker. False when it does not
+    /// open: another switch runs, or the profile was deleted meanwhile. The locked picker then stays, and
+    /// so does the lock, which ends only as the next profile opens (`ProfileSwitch.show`).
+    @discardableResult
+    static func open(_ id: String) -> Bool {
+        guard let window, !ProfileSwitch.isSwitching else { return false }
         if ProfileLockState.isLocked, id == ProfileContext.current.id {
             unlock()
-            return
+            return true
         }
-        guard !ProfileSwitch.isSwitching else { return }
-        ProfileLockState.isLocked = false
         // Chosen on the picker (after its PIN) or from the phone (after the TV's pad).
-        ProfileSwitch.start(id, in: window, locked: false)
+        return ProfileSwitch.start(id, in: window, locked: false) != nil
     }
 
     /// The right PIN over a locked profile: the picker goes and its pages are there again.

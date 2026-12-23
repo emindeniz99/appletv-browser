@@ -1214,10 +1214,17 @@ final class PhoneRemote {
             {
                 self?.unlockAfterSwitch = client
             }
+            let asker = self?.switchRequest
             self?.switchRequest = nil
             guard let shown = host else { return }
             if unlocked { self?.closingPad = shown }
-            shown.dismiss(animated: true) { if unlocked { ProfileActions.open(profile.id) } }
+            shown.dismiss(animated: true) {
+                guard unlocked, !ProfileActions.open(profile.id), let asker else { return }
+                // Deleted while the pad was up, or another switch came first.
+                let isGone = !ProfileOpening.mayOpen(profile.id, in: Profiles.shared.list)
+                self?.unlockAfterSwitch = nil
+                self?.notice(isGone ? "profile-gone" : "busy", to: asker)
+            }
         }
         padModel = model
         let controller = UIHostingController(rootView: PinPadView(model: model))
@@ -1410,6 +1417,8 @@ final class PhoneRemote {
                     json = state
                 }
             }
+            // Its profile may have been left meanwhile: the next one's phones hear nothing of it.
+            guard !tab.isClosed else { return }
             self.pageMedia = PhoneRemoteScripts.decode(json, title: tab.displayTitle)
             self.schedulePublish()
         }
@@ -1417,8 +1426,6 @@ final class PhoneRemote {
 
     private func seek(_ player: AVPlayer, to seconds: Double) {
         var target = max(0, seconds)
-            // Its profile may have been left meanwhile: the next one's phones hear nothing of it.
-            guard !tab.isClosed else { return }
         if let duration = player.currentItem?.duration.seconds, duration.isFinite { target = min(target, duration) }
         // No tolerance, as the player's resume seeks: the default lets AVFoundation stop at the key
         // frame before, seconds short on a video with sparse key frames

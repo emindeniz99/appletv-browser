@@ -638,7 +638,12 @@ From the picker's long press or Settings > Profiles, with a confirmation:
 can't be undone." The default profile cannot be deleted; Reset Everything
 covers it.
 
-1. If it is the active one, switch to the default first.
+1. If it is the active one, switch to the default first. Then it leaves
+   `profiles.list` and Recently Deleted, and its id goes on
+   `profiles.pendingDelete`, before anything waits: the next step takes a
+   second or more, and a card still there could open the profile meanwhile
+   ([bug](../bugs/2026-12-23-profile-opens-while-it-is-deleted.md)). A
+   switch opens only a profile that is on the list.
 2. Make its store (not loaded otherwise), remove every data type with
    `removeDataOfTypes:modifiedSince:distantPast`, and drop it.
 3. Delete `Caches/WebKit/Profiles/<id>`, its cookie file, `Caches/Store/<id>.store`

@@ -42,4 +42,15 @@ import Testing
         #expect(!ProfileOpening.unchosen("0a1b2c3d", in: list, pinTyped: false).locked, "no PIN")
         #expect(!ProfileOpening.unchosen(Profile.guestID, in: list, pinTyped: false).locked)
     }
+
+    /// A card or a PIN pad outlives its profile (docs/bugs/2026-12-23-profile-opens-while-it-is-deleted.md).
+    @Test("A profile that left the list does not open, whoever still holds its id; Guest always does")
+    func deletedProfileDoesNotOpen() {
+        var list = Self.list(defaultPIN: false)
+        #expect(ProfileOpening.mayOpen("0a1b2c3d", in: list))
+        list.remove("0a1b2c3d")
+        #expect(!ProfileOpening.mayOpen("0a1b2c3d", in: list))
+        #expect(ProfileOpening.mayOpen(Profile.defaultID, in: list))
+        #expect(ProfileOpening.mayOpen(Profile.guestID, in: list))
+    }
 }

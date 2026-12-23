@@ -11,6 +11,11 @@
 //  main queue after the deletion was asked for, where a phone's next message runs as well
 //  (ProfileTests does the same for the Delete in Settings).
 //
+//  Three neighbours: a phone's command that waited for a screen to close while a quick switch ran and
+//  ended (docs/bugs/2026-12-23-waiting-phone-command-runs-in-the-left-browser.md), and a profile
+//  chosen while it is deleted for good, or after it went to Recently Deleted under its PIN pad
+//  (docs/bugs/2026-12-23-profile-opens-while-it-is-deleted.md).
+//
 //  Needs the test server (`mise run ui:only` starts one). Simulator only.
 //
 
@@ -92,7 +97,124 @@ nonisolated final class SwitchCommandTests: XCTestCase {
         app.terminate()
     }
 
+    /// Tab History is open, so New Tab's page waits for it to close, and the switch behind it ends
+    /// first. The page then opened in the browser that was left, whose list was empty by then, and
+    /// the old profile's saved tabs became that one page. No flag holds the switch here: a quick
+    /// one is the point.
+    @MainActor
+    func testAPageThatWaitedForAScreenReachesNoProfileAfterAQuickSwitch() async throws {
+        let mark = "waited\(Int.random(in: 100_000...999_999))"
+        let (app, phone) = try await launch([])
+        await phone.send(["t": "btn", "b": "history"])
+        XCTAssertTrue(
+            app.descendants(matching: .any)["tabHistory.summary"].firstMatch.waitForExistence(timeout: 8),
+            "Tab History did not open")
+        try await Task.sleep(for: .seconds(1))
+        await phone.send(["t": "open", "text": server + "/find?mark=\(mark)", "newTab": true])
+        await phone.send(["t": "profile", "id": "default"])
+        let answers = await notices(phone, for: 5)
+        XCTAssertTrue(
+            answers.codes.contains("busy"), "the phone was not told that its page did not open: \(answers.codes)")
+        let next = await settled(phone, in: "default", mark: mark, from: answers.state)
+        XCTAssertEqual(next?.tabs.filter { $0.contains(mark) }, [], "the refused page opened in the next profile")
+        phone.close()
+        app.terminate()
+        try await expectNoTrace(of: mark)
+    }
+
+    /// Another Apple TV deleted a profile that is not open, and somebody chooses it while its data
+    /// goes (`-WBTestSlowDeletion` holds that open): it must not open, or what is done in it is
+    /// written into files nothing ever removes.
+    @MainActor
+    func testAProfileBeingDeletedForGoodDoesNotOpen() async throws {
+        let (first, firstPhone) = try await launch([])
+        firstPhone.close()
+        first.terminate()
+
+        let pairing = RemotePairing.generate()
+        let (app, phone) = try await launch(
+            ["-WBTestICloudDelete", Self.old, "-WBTestSlowDeletion", "12"], page: nil, pairing: pairing,
+            profile: "default")
+        // The app stops listening in the background; the deletion comes with its return.
+        phone.close()
+        XCUIRemote.shared.press(.home)
+        try await Task.sleep(for: .seconds(2))
+        app.activate()
+        let again = try await connect(pairing)
+        await again.send(["t": "profile", "id": Self.old])
+        let answers = await notices(again, for: 3)
+        XCTAssertTrue(
+            answers.codes.contains("profile-gone"), "the phone was not told that the profile is gone: \(answers.codes)")
+        // Past the end of the deletion: still the default profile, and nothing left of the other.
+        try await Task.sleep(for: .seconds(12))
+        let open = await settled(again, in: "default", mark: "none", from: answers.state)
+        XCTAssertNotNil(open, "the profile being deleted opened")
+        let container = try XCTUnwrap(Self.appContainer(), "the app's data container was not found")
+        let folder = container.appending(path: "Library/Caches/Profiles/\(Self.old)")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path), "the deleted profile's folder is there")
+        again.close()
+        app.terminate()
+    }
+
+    /// The TV's PIN pad for a profile is up while a phone deletes that profile: it goes to Recently
+    /// Deleted with its PIN, so the right PIN is still right, but the profile is not there to open.
+    @MainActor
+    func testARightPINOpensNoProfileDeletedUnderItsPad() async throws {
+        let (first, firstPhone) = try await launch(["-WBProfilePIN", "1234", "-WBPhoneRemoteSessionUnlocked", "YES"])
+        firstPhone.close()
+        first.terminate()
+
+        let (app, phone) = try await launch([], page: nil, profile: "default")
+        await phone.send(["t": "prof", "op": "unlock", "id": Self.old, "pin": "1234"])
+        await phone.send(["t": "profile", "id": Self.old])
+        XCTAssertTrue(
+            app.descendants(matching: .any)["pin.pad"].waitForExistence(timeout: 8), "the TV shows no PIN pad")
+        await phone.send(["t": "prof", "op": "delete", "id": Self.old])
+        let deleted = await notices(phone, for: 2)
+        XCTAssertTrue(deleted.codes.contains("profile-deleted"), "the profile was not deleted: \(deleted.codes)")
+        for digit in 1...4 { await phone.send(["t": "pin", "digit": digit]) }
+        let answers = await notices(phone, for: 3)
+        XCTAssertTrue(
+            answers.codes.contains("profile-gone"), "the phone was not told that the profile is gone: \(answers.codes)")
+        let open = await settled(phone, in: "default", mark: "none", from: answers.state ?? deleted.state)
+        XCTAssertNotNil(open, "a profile in Recently Deleted opened")
+        phone.close()
+        app.terminate()
+    }
+
     // MARK: Helpers
+
+    /// The codes of the notices the phone gets in the next `seconds`, and the TV's last state among what
+    /// came, for `settled`: the TV sends a state only when it changes. It reads My Filters meanwhile,
+    /// which the TV answers while it changes profiles too: each answer ends a wait, and a wait that
+    /// ran out would close the connection.
+    @MainActor
+    private func notices(_ phone: PhoneClient, for seconds: Double) async -> (codes: [String], state: [String: Any]?) {
+        var codes: [String] = []
+        var state: [String: Any]?
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end {
+            await phone.send(["t": "filters", "op": "get"])
+            for message in await phone.messages(through: ["filters"], timeout: 8) {
+                if message["t"] as? String == "state" { state = message }
+                if message["t"] as? String == "notice", let code = message["code"] as? String { codes.append(code) }
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        return (codes, state)
+    }
+
+    /// The app's data container in the simulator.
+    private static func appContainer() -> URL? {
+        let bundle = (Bundle(for: Self.self).bundleIdentifier ?? "").replacingOccurrences(of: ".uitests", with: "")
+        let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let folders =
+            (try? FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil)) ?? []
+        return folders.first { folder in
+            let metadata = folder.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
+            return NSDictionary(contentsOf: metadata)?["MCMMetadataIdentifier"] as? String == bundle
+        }
+    }
 
     /// The old profile, open again with its saved tabs: neither they nor its history hold `mark`.
     @MainActor
@@ -100,7 +222,7 @@ nonisolated final class SwitchCommandTests: XCTestCase {
         let (app, phone) = try await launch([], page: nil)
         let old = await settled(phone, in: Self.old, mark: mark)
         XCTAssertEqual(
-            old?.tabs.contains { $0.contains("/find") }, true,
+            old?.tabs.contains { $0.hasSuffix("/find") }, true,
             "the old profile's own tab did not come back, so its tabs prove nothing: \(old?.tabs ?? [])", line: line)
         XCTAssertEqual(old?.tabs.filter { $0.contains(mark) }, [], "the old profile saved the address", line: line)
         XCTAssertEqual(old?.visits, 0, "the old profile's history holds the address", line: line)
@@ -108,15 +230,16 @@ nonisolated final class SwitchCommandTests: XCTestCase {
         app.terminate()
     }
 
-    /// The old profile open, on `page` when given, and a phone connected to it.
+    /// `profile` (the old one) open, on `page` when given, and a phone connected to it.
     @MainActor
     private func launch(
-        _ arguments: [String], page: String? = "/find", pairing: RemotePairing = .generate()
+        _ arguments: [String], page: String? = "/find", pairing: RemotePairing = .generate(),
+        profile: String = SwitchCommandTests.old
     ) async throws -> (XCUIApplication, PhoneClient) {
         let app = XCUIApplication()
         app.launchArguments =
             TestLaunch.arguments + [
-                "-settings.showHints", "NO", "-settings.restoreTabs", "YES", "-WBProfile", Self.old,
+                "-settings.showHints", "NO", "-settings.restoreTabs", "YES", "-WBProfile", profile,
                 "-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret),
             ] + PhoneClient.portArguments + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
@@ -143,26 +266,29 @@ nonisolated final class SwitchCommandTests: XCTestCase {
 
     /// The addresses of profile `id`'s tabs, and how many pages of its history hold `mark`, 3 s
     /// after the phone's state first names that profile, so a page that opens late is seen; nil when
-    /// 20 s pass first.
+    /// 20 s pass first. `state` is one the test has read already.
     @MainActor
     private func settled(
-        _ phone: PhoneClient, in id: String, mark: String
+        _ phone: PhoneClient, in id: String, mark: String, from state: [String: Any]? = nil
     ) async -> (tabs: [String], visits: Int)? {
         var tabs: [String] = []
         var profile: String?
         var visits = 0
         var end = Date().addingTimeInterval(20)
+        func take(_ state: [String: Any]) {
+            let named = (state["profile"] as? [String: Any])?["id"] as? String
+            if named == id, profile != id { end = Date().addingTimeInterval(3) }
+            profile = named
+            tabs = (state["tabs"] as? [[String: Any]] ?? []).compactMap { $0["url"] as? String }
+        }
+        if let state { take(state) }
         while Date() < end {
             // The state comes only when it changes; the read's answer ends each wait. While the TV
             // changes profiles it answers with a notice.
             await phone.send(["t": "lib", "op": "history", "q": mark])
             for message in await phone.messages(through: ["lib", "notice"], timeout: 8) {
                 if message["t"] as? String == "lib" { visits = (message["items"] as? [Any])?.count ?? 0 }
-                guard message["t"] as? String == "state" else { continue }
-                let named = (message["profile"] as? [String: Any])?["id"] as? String
-                if named == id, profile != id { end = Date().addingTimeInterval(3) }
-                profile = named
-                tabs = (message["tabs"] as? [[String: Any]] ?? []).compactMap { $0["url"] as? String }
+                if message["t"] as? String == "state" { take(message) }
             }
             try? await Task.sleep(for: .milliseconds(300))
         }

@@ -61,9 +61,13 @@ enum ProfileSwitch {
     /// locked picker, for a profile with a PIN nobody typed (`ProfileOpening`). Not `async` on
     /// purpose: the switch counts as running before this returns, not when a task first runs, since a
     /// phone's next command can already be queued behind the one that asked for it. The task ends
-    /// with the switch; nil when another one runs.
+    /// with the switch; nil when another one runs, or when the profile is not there any more.
     @discardableResult
     static func start(_ id: String, in window: UIWindow, locked: Bool) -> Task<Void, Never>? {
+        guard ProfileOpening.mayOpen(id, in: Profiles.shared.list) else {
+            Diagnostics.log(.storage, "A profile did not open: it was deleted meanwhile")
+            return nil
+        }
         guard claim(window) else { return nil }
         return Task { await run(id, in: window, locked: locked) }
     }
