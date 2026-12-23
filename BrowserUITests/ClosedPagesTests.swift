@@ -227,6 +227,84 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         app.terminate()
     }
 
+    /// The same probe after Guest's page played audio, as on the TV on 2026-12-22: there WebKit's
+    /// GPU process still ran 5 s after the switch, and the next profile compiled Guest's program in
+    /// 4 ms against 108 ms (docs/bugs/2026-12-22-gpu-process-outlives-switch-after-media.md).
+    @MainActor
+    func testGuestMediaLeavesNoShaderCache() async throws {
+        try await expectColdCompileAfterMedia(stopGPUProcess: false)
+    }
+
+    /// WebKit's GPU process ends by itself after the web content processes only when it has seen
+    /// them go before WebKit tells it to prepare for suspension; one late connection, and it stays.
+    /// The simulator is always in time, so this test stops the process (SIGSTOP) before the switch:
+    /// it cannot end by itself, and the leave must end it.
+    @MainActor
+    func testGPUProcessThatStaysIsEndedAtASwitch() async throws {
+        try await expectColdCompileAfterMedia(stopGPUProcess: true)
+    }
+
+    @MainActor
+    private func expectColdCompileAfterMedia(stopGPUProcess: Bool) async throws {
+        launch(profile: "guest").terminate()
+        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
+        let mark = "media\(Int.random(in: 100_000...999_999))"
+        let pairing = RemotePairing.generate()
+        let app = launch(
+            profile: "guest", page: "/shader-cache?mark=\(mark)",
+            arguments: ["-WBMuteMedia", "YES", "-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)])
+        guard let cold = expectShader(mark, count: 1, "Guest's first compile"),
+            let phone = await connect(pairing)
+        else { return }
+        await phone.send(["t": "open", "text": server + "/audio?autoplay=1&session=1&report=\(mark)"])
+        guard expectAudio(mark, "playing", "Guest's page before the switch") != nil else { return }
+        try await Task.sleep(for: .seconds(4))
+
+        let stopped = stopGPUProcess ? Self.gpuProcesses() : []
+        if stopGPUProcess { XCTAssertEqual(stopped.count, 1, "not one GPU process in this simulator: \(stopped)") }
+        for pid in stopped { XCTAssertEqual(kill(pid, SIGSTOP), 0, "the GPU process could not be stopped") }
+        let logBefore = logText(in: container).count
+        await phone.send(["t": "profile", "id": "default"])
+        // The leave waits at most 5 s for the process.
+        let ended = waitFor(seconds: 15) {
+            self.logText(in: container).dropFirst(logBefore).contains("WebKit's GPU process ended")
+        }
+        for pid in stopped { kill(pid, SIGCONT) }
+        XCTAssertTrue(
+            ended, "the GPU process outlived the switch:\n\(logText(in: container).dropFirst(logBefore))")
+        await phone.send(["t": "open", "text": server + "/shader-cache?mark=\(mark)"])
+        if let next = expectShader(mark, count: 2, "the default profile's compile") {
+            XCTAssertGreaterThan(
+                next, cold / 5, "the default profile compiled Guest's program in \(next) ms, against \(cold) ms")
+        }
+        phone.close()
+        app.terminate()
+    }
+
+    /// The GPU processes of this simulator (its `launchd_sim` is this process's parent too), so no
+    /// other simulator's is touched. The app has WebKit's only one.
+    nonisolated private static func gpuProcesses() -> [Int32] {
+        var name = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]
+        var size = 0
+        guard sysctl(&name, 3, nil, &size, nil, 0) == 0 else { return [] }
+        var all = [kinfo_proc](repeating: kinfo_proc(), count: size / MemoryLayout<kinfo_proc>.stride + 50)
+        size = all.count * MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&name, 3, &all, &size, nil, 0) == 0 else { return [] }
+        return all.prefix(size / MemoryLayout<kinfo_proc>.stride).filter { process in
+            process.kp_eproc.e_ppid == getppid() && path(of: process.kp_proc.p_pid).contains("WebKit.GPU")
+        }.map(\.kp_proc.p_pid)
+    }
+
+    /// The path of process `pid`'s executable: `KERN_PROCARGS2` gives the argument count, then it.
+    nonisolated private static func path(of pid: Int32) -> String {
+        var name = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&name, 3, nil, &size, nil, 0) == 0, size > 4 else { return "" }
+        var bytes = [UInt8](repeating: 0, count: size)
+        guard sysctl(&name, 3, &bytes, &size, nil, 0) == 0, size > 4 else { return "" }
+        return String(decoding: bytes[4..<size].prefix { $0 != 0 }, as: UTF8.self)
+    }
+
     /// While a page plays with Media Session metadata, Now Playing shows it to the TV's Control
     /// Center and every iPhone remote in the house. Guest's is published without a title or artist
     /// (WebKit's check for a non-persistent store), and once the phone switches profiles nothing of

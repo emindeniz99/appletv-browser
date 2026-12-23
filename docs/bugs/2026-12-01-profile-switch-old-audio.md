@@ -748,7 +748,7 @@ timed-out wait outside the stand-ins.
 
 ## What is left
 
-- The Apple TV, run on 2026-12-22: silent under the picker and after the switch by the page's position; after media the GPU process outlives the switch ([bug](2026-12-22-gpu-process-outlives-switch-after-media.md)). By ear and on Control Center still open:
+- The Apple TV, run on 2026-12-22: silent under the picker and after the switch by the page's position; after media the GPU process outlived the switch; since 2026-12-23 the leave ends it itself ([bug](2026-12-22-gpu-process-outlives-switch-after-media.md)). By ear and on Control Center still open:
   [`device-checklist.md`](../device-checklist.md) item 80,
   now with the Now Playing tile, the shader timing and how long the
   switch waits for the GPU process.

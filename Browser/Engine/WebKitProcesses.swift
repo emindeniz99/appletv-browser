@@ -7,12 +7,14 @@
 //  that times its WebGL compiles can tell what the previous person's pages compiled: in the tvOS
 //  27.2 simulator a program Guest compiled took 28 ms in the default profile after a switch,
 //  against 1614 ms the first time, and its source was in the folder's files
-//  (docs/bugs/2026-12-01-profile-switch-old-audio.md). WebKit has no setting for that folder and no
-//  call that ends its GPU process; the process ends by itself once no web content process needs it,
-//  and a web content process can outlive its page in WebKit's process cache.
+//  (docs/bugs/2026-12-01-profile-switch-old-audio.md). WebKit has no setting for that folder. Its
+//  GPU process tries to end by itself only when WebKit tells it to prepare for suspension, once,
+//  and stays if a web content process's connection is still open then. On the TV it stayed after
+//  media (docs/bugs/2026-12-22-gpu-process-outlives-switch-after-media.md).
 //
-//  So the leave's last step ends every web content process and goes on; the GPU process is waited
-//  for in the background, at most `gpuExitLimit`, and then the folder goes. Until then no web view
+//  So the leave's last step ends every web content process and then the GPU process
+//  (`WebKitRuntime.endGPUProcess`), and goes on; the GPU process's end is waited for in the
+//  background, at most `gpuExitLimit`, and then the folder goes. Until then no web view
 //  is made: the new browser's first page, the extensions' background pages and the PDF reader wait
 //  for `ended()`, an extension's page does not open (`isEnding`), and every web view is made by
 //  `WebKitRuntime.makeWebView`, which logs one made too early. A launch removes the folder before
@@ -25,8 +27,8 @@ import Foundation
 
 @MainActor
 enum WebKitProcesses {
-    /// How long the GPU process is waited for. In the simulator it ended 1 to 3 s after the last
-    /// web content process.
+    /// How long the GPU process is waited for. Ended by the leave, it is gone in well under a
+    /// second; the limit is for a WebKit without that call, where it ends by itself or not at all.
     static let gpuExitLimit: Duration = .seconds(5)
 
     /// The GPU process's own caches folder, which WebKit makes in the app's Caches.
@@ -60,8 +62,8 @@ enum WebKitProcesses {
 
     /// The leave's last step (`ProfileLeave.Step.endProcesses`): the old profile's tabs have
     /// closed. Its extensions' background pages stop too, since a page that still runs keeps the
-    /// GPU process. Ends every web content process, cached and prewarmed ones included, and
-    /// returns; the wait goes on in the background (`ended()`).
+    /// GPU process. Ends every web content process, cached and prewarmed ones included, then the
+    /// GPU process, and returns; the wait goes on in the background (`ended()`).
     static func beginEnding() {
         ExtensionHost.stopAllBackgrounds()
         let live = pools.compactMap(\.pool)
@@ -73,6 +75,8 @@ enum WebKitProcesses {
         // (the bridge's check logs that at launch): nothing of the old profile is known to run.
         if gpu == .noPages { return }
         for pool in live { pool.terminateAllWebContentProcesses() }
+        // After the pages' processes: one that still ran would have WebKit start a new GPU process.
+        WebKitRuntime.endGPUProcess()
         let leftAt = ContinuousClock.now
         isEnding = true
         leaves += 1
@@ -152,5 +156,22 @@ enum WebKitProcesses {
     private static func isRunning(_ pid: Int32) -> Bool {
         guard pid > 0 else { return false }
         return kill(pid, 0) == 0 || errno == EPERM
+    }
+}
+
+extension WebKitRuntime {
+    /// Ends WebKit's GPU process, the app's only one, on WebKit's own idle-exit path (no crash is
+    /// counted; the next page starts a new one). `WKContextTerminateGPUProcess` is C SPI that
+    /// ignores its argument; WebKit's source uses it for tests. Without it the process may stay
+    /// after the leave, and the log says so.
+    static func endGPUProcess() {
+        typealias Terminate = @convention(c) (UnsafeRawPointer?) -> Void
+        // RTLD_DEFAULT: a web view ran, so WebKit is loaded.
+        guard let end = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "WKContextTerminateGPUProcess") else {
+            Diagnostics.log(
+                .engine, "WKContextTerminateGPUProcess is missing: WebKit's GPU process ends by itself or not at all")
+            return
+        }
+        unsafeBitCast(end, to: Terminate.self)(nil)
     }
 }

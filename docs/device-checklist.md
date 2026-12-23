@@ -921,7 +921,9 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     shows (the first compile); switch, open the same address in the other
     profile, and the time must be about as long again, not a tenth of it.
     The other profile shows at once; its first page may come a second or
-    two later. The log reads "WebKit's GPU process ended within N ms of the old
+    two later. Do this once more with `/audio?autoplay=1` opened after the
+    shader page and before the switch: media kept the process alive until
+    2026-12-23. The log reads "WebKit's GPU process ended within N ms of the old
     profile's pages; its shader cache was removed" around "Switched to
     profile"; write down N, which is how long the first page waited. A line
     "still ran" instead means the TV's WebKit kept its GPU process, and what
