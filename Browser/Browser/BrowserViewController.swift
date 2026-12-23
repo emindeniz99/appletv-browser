@@ -3884,8 +3884,9 @@ final class BrowserViewController: UIViewController {
                 showUpdateNoticeIfDue()
             }
         }
-        // A site is the tab and its host: another tab shown is a change too.
-        if let url = tab.url, !tab.isStartPage {
+        // A site is the tab and its host: another tab shown is a change too, and so is a page with no
+        // site in place of one.
+        if let url = tab.address.shown, !tab.isStartPage {
             let site = "\(tab.id)|\(url.host ?? url.absoluteString)"
             if site != pillSite {
                 pillSite = site

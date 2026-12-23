@@ -1189,7 +1189,10 @@ docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
 `mise run lint:pending-page` fails on a new read of a site's choice for
 that address, of the engine's page being loaded, or of an extension's
 view checked against it, unless `scripts/lint/pending-page.allow` says
-why it is right there.
+why it is right there. Since 2026-12-22 it fails on every read of a web
+view's address outside the tab and the engine: a page's window was named
+for the address asked for, over what its opener wrote there
+(docs/bugs/2026-12-22-window-names-uncommitted-address.md).
 
 ## What a page sees of Find on Page
 

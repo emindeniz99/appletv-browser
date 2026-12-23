@@ -18,6 +18,10 @@ against the web view's address (`seesTab(…, url: view.url`) or answered with i
 which `webNavigation.getFrame` gave until 2026-12-22); and any read of the engine's
 `blockingPage`, the page being loaded, which chose the block lists, JavaScript and per-load choices
 of the old page's frames before 2026-12-04 (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
+Outside the tab and the engine, any read of a web view's `url` at all: it is the address asked for,
+not the page on screen, and in a window its opener wrote into it may name a page that never came
+(docs/bugs/2026-12-22-window-names-uncommitted-address.md). `BrowserTab.address` (`TabAddress`) is
+what the tab may be named by, `committedURL` the page on screen.
 Each such line is listed in pending-page.allow with why the address is right there: the user's own
 action in a menu that names the site, the commit itself, a log line. A new one fails until it is
 listed, and an entry that matches nothing any more is a finding too.
@@ -35,6 +39,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALLOW = pathlib.Path(__file__).with_name("pending-page.allow")
 SOURCES = ("Browser",)
 BUG = "docs/bugs/2026-12-03-rule-guard-names-pending-site.md"
+WINDOW_BUG = "docs/bugs/2026-12-22-window-names-uncommitted-address.md"
 
 # A call whose first argument names the site a choice is read for.
 CHOICE = (
@@ -60,6 +65,9 @@ FALLBACK = re.compile(
     r"(?:[\w?]+\.)*webView\??\.url\s*\?\?\s*(?:[\w?]+\.)*url\b"
     r"|(?:[\w?]+\.)*\burl\s*\?\?\s*(?:[\w?]+\.)*webView\??\.url\b"
 )
+
+# A web view's address, read outside the two files that turn it into the tab's own.
+VIEW_ADDRESS = re.compile(r"\b\w*(?:[wW]ebView|[vV]iew)\??\.url\b(?!\s*=[^=])")
 
 
 def swift_files(root: pathlib.Path) -> list[pathlib.Path]:
@@ -91,9 +99,10 @@ def findings(root: pathlib.Path, allow: pathlib.Path) -> list[str]:
         pattern = FIRST_ARGUMENT_IN_TAB if path.name == TAB else FIRST_ARGUMENT
         for number, line in enumerate(path.read_text().splitlines(), 1):
             text = line.strip()
+            view = path.name not in (TAB, ENGINE) and VIEW_ADDRESS.search(line)
             engine = path.name == ENGINE and BLOCKING_PAGE.search(line) and not text.startswith(("private var", "///"))
             if text.startswith("//") or not (
-                pattern.search(line) or FALLBACK.search(line) or EXTENSION_VIEW.search(line) or engine
+                pattern.search(line) or FALLBACK.search(line) or EXTENSION_VIEW.search(line) or view or engine
             ):
                 continue
             match = next(
@@ -101,6 +110,13 @@ def findings(root: pathlib.Path, allow: pathlib.Path) -> list[str]:
             )
             if match is not None:
                 used[match] = True
+                continue
+            if view and not (pattern.search(line) or FALLBACK.search(line) or EXTENSION_VIEW.search(line)):
+                found.append(
+                    f"{name}:{number}: a web view's `url` is the address asked for, not the page on screen"
+                    f" ({WINDOW_BUG}). Take `committedURL`, or the tab's `address`; otherwise list the line in"
+                    f" {allow.name} with why the address is right there"
+                )
                 continue
             found.append(
                 f"{name}:{number}: a site's choice read for the tab's address, which names a load the page"

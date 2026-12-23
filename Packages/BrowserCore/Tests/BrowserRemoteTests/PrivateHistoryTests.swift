@@ -21,7 +21,7 @@ import Testing
         tree.sync(
             list: [.init(url: search, title: "secret - Search"), .init(url: result, title: "The answer")],
             current: 1, at: start + 10)
-        let hidden = PrivateTabs.revealingTexts(title: "The answer", url: result, history: tree)
+        let hidden = PrivateTabs.revealingTexts(title: "The answer", address: .web(result), history: tree)
 
         // Tab History as `TabHistoryView` makes it: each row is title, address and time.
         let panel = AgentSnapshot(
@@ -43,7 +43,13 @@ import Testing
 
     @Test("A private tab on the start page hides nothing, so the start page's own labels stay listed")
     func startPageHidesNothing() {
-        #expect(PrivateTabs.revealingTexts(title: "Start Page", url: nil, history: NavigationTree()).isEmpty)
+        #expect(PrivateTabs.revealingTexts(title: "Start Page", address: .startPage, history: NavigationTree()).isEmpty)
+    }
+
+    @Test("A private window its opener wrote into hides its title, though it has no address")
+    func windowWithoutAnAddressHidesItsTitle() {
+        let hidden = PrivateTabs.revealingTexts(title: "Secret sign-in", address: .blank, history: NavigationTree())
+        #expect(hidden == ["Secret sign-in"])
     }
 
     private func frame(_ y: Double) -> AgentSnapshot.Frame { .init(x: 10, y: y * 10, width: 100, height: 50) }

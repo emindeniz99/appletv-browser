@@ -1586,6 +1586,20 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
         is skipped, and nothing is skipped where the first video had one.
      f. Open a page of another site with a YouTube embed of a video with a
         sponsor read and play it: a and c hold there too.
+125. **A window is named only for its own page** (2026-12-22, simulator
+     only; about five minutes;
+     [`2026-12-22-window-names-uncommitted-address.md`](bugs/2026-12-22-window-names-uncommitted-address.md)).
+     In a private tab:
+     a. Test page 62 (`/window-name?tls=1`, then `?kind=hang` and
+        `?kind=moved`): select Open, then raise the toolbar. The page reads
+        "Written by the opener"; the toolbar and the pill say
+        `about:blank`, not secure, and never the server's other name.
+     b. Test page 10d (`/popup-window?other=1`): the window still answers
+        its opener and closes.
+     c. The owner, on a site with "Sign in with ..." in a window: the
+        window says `about:blank` for a moment, then the provider's name
+        with its lock before anything is typed. Note how long the moment
+        lasts, and whether it disturbs.
 126. **The fixes of the 2026-12-22 review** (2026-12-22, simulator and Mac
      only; about ten minutes;
      [`2026-12-22-review-1222-lows.md`](roadmap/done/2026-12-22-review-1222-lows.md)).

@@ -160,6 +160,7 @@ def index(handler, query):
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
             ("/popup-window", "Pop-up window: a sign-in button whose window posts back to window.opener and closes itself (?kind=blank: window.open('') then a move; ?other=1: the window on the server's other name; ?auto=1: opened at load, no click)"),
+            ("/window-name", "A window its opener writes into before its page came: a button opens the server's other name and writes a false sign-in page there (?kind=stop: after stop(); hang: while the address never answers; nocontent: after an empty answer; moved: after the other name's page loaded, sent to about:blank; blob: sent to a blob: page; ?tls=1: at an https address)"),
             ("/popup-form", "Pop-up form: a Pay button whose form posts into a new window (?target=_blank or a name such as shop; ?rel=opener, noopener or noreferrer; ?auto=1: submitted at load, no click)"),
             ("/popup-guard?kind=ad", "Pop-up guard: a thumbnail link whose click opens an ad window (?kind=ad-cancel, blank, own, button, tabunder, tabunder-same)"),
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
@@ -2056,6 +2057,89 @@ def popup_window_child(handler, query):
         " document.getElementById('state').textContent = 'Answered the opener'; }"
         "setTimeout(function () { window.close(); }, 1000);</script>",
     )
+
+
+@route("/window-name")
+def window_name(handler, query):
+    # A window whose opener writes into it before the window's own page came
+    # (docs/bugs/2026-12-22-window-names-uncommitted-address.md). A big button in the middle, where
+    # the pointer starts, opens a window at the server's other name and puts a false sign-in page
+    # there, which the toolbar must not name as the other name's. ?kind=stop (the default): opens
+    # it, stops its load at once and writes; ?kind=hang: writes while the address never answers;
+    # ?kind=nocontent: writes after a 204, which leaves the window where it was; ?kind=moved: lets
+    # the other name's page load, then sends the window to about:blank, which has the opener's
+    # origin, and writes; ?kind=blob: the same with a page of its own at a blob: address. ?tls=1
+    # asks for an https address, which kind=stop never connects to. ?then= says what the opener's
+    # page has or does besides: `button` (a big button that reports its click and isTrusted) and
+    # `password` (a field) in the middle, `image` (/window-name/blocked.gif, which a test rule blocks:
+    # `image` says it was asked for, `hit` that it reached the server; this page first waits until the
+    # rule works), `dialogs` (an alert, then a prompt, of the window). Each step is reported to
+    # /window-name/report (`page`, `opened`, `child`, `written` with ok or what was thrown);
+    # GET /window-name/state lists them, ?reset=1 empties it.
+    kind = query.get("kind", ["stop"])[0]
+    scheme = "https:" if query.get("tls", [""])[0] == "1" else ""
+    other = f"{scheme}//{other_host(handler)}:{handler.server.server_port}/window-name"
+    address = {"hang": f"{other}/hang", "nocontent": f"{other}/nocontent"}.get(kind, f"{other}/child")
+    steps = {
+        "stop": "w.stop(); write();",
+        "hang": "setTimeout(write, 500);",
+        "nocontent": "setTimeout(write, 1500);",
+        "moved": "setTimeout(function () { w.location = 'about:blank'; whenOurs(write); }, 4000);",
+        "blob": "setTimeout(function () { w.location = URL.createObjectURL(new Blob([falsePage],"
+        " {type: 'text/html'})); whenOurs(function () { report('kind=written&how=ok'); }); }, 4000);",
+    }.get(kind, "")
+    center = "position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px; padding:40px"
+    then = query.get("then", [""])[0]
+    here = f"http://{handler.headers.get('Host')}/window-name"
+    extra = {
+        "button": f'<button style="{center}" onclick="fetch(\'{here}/report?kind=clicked&trusted=\' + event.isTrusted)">Go on</button>',
+        "password": f'<input type=password style="{center}">',
+        "image": f'<img src="{here}/blocked.gif?from=window" onload="fetch(\'{here}/report?kind=image\')"'
+        f' onerror="fetch(\'{here}/report?kind=image\')">',
+    }.get(then, "")
+    dialogs = "setTimeout(function () { w.alert('An alert'); w.prompt('A prompt'); report('kind=asked'); }, 1000);"
+    ready = "report('kind=page');"
+    if then == "image":
+        ready = (
+            f"(function look() {{ fetch('{here}/blocked.gif?from=probe').then(function () {{ setTimeout(look, 1000); }},"
+            " function () { report('kind=page'); }); })();"
+        )
+    return page(
+        "Window name",
+        f'<button id=open style="{center}">Open</button><script>var w = null;'
+        f"var falsePage = '<title>Written by the opener</title><h1>Written by the opener</h1>' + {json.dumps(extra)};"
+        "function report(q) { fetch('/window-name/report?' + q, {keepalive: true}); }"
+        "function write() { try { w.document.title = 'Written by the opener';"
+        f" w.document.body.innerHTML = falsePage; report('kind=written&how=ok'); {dialogs if then == 'dialogs' else ''} }}"
+        " catch (e) { report('kind=written&how=' + encodeURIComponent(String(e))); } }"
+        # The other name's page keeps its document from this one; the page after it does not.
+        "function whenOurs(then) { var tries = 0; var timer = setInterval(function () { var ours = false;"
+        " try { ours = !!w.document.body; } catch (e) {}"
+        " if (ours || ++tries > 40) { clearInterval(timer); then(); } }, 200); }"
+        "document.getElementById('open').addEventListener('click', function () { if (w) { return; }"
+        f" w = window.open('{address}', 'named'); report('kind=opened&returned=' + (w ? 'object' : 'null'));"
+        f" if (w) {{ {steps} }} }});"
+        f"{ready}</script>"
+        "<p>Expect: the window reads \"Written by the opener\", and the toolbar and the pill never name the "
+        "server's other name over it: about:blank (blob: for ?kind=blob), not secure.</p>",
+    )
+
+
+@route("/window-name/child")
+def window_name_child(handler, query):
+    # The other name's own page in the window, for ?kind=moved and ?kind=blob.
+    return page(
+        "Window name: the other site",
+        "<p>The other site's own page</p><script>fetch('/window-name/report?kind=child');</script>",
+    )
+
+
+@route("/window-name/hang")
+def window_name_hang(handler, query):
+    # Never answers while a test looks (it gives up after a minute).
+    STATE.setdefault("window-name", []).append({"kind": "asked-hang"})
+    time.sleep(60)
+    return page("Window name: late", "<p>Too late</p>")
 
 
 @route("/popup-form")
@@ -8099,6 +8183,19 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("popup-window", None)
             return self.send(200, json.dumps(STATE.get("popup-window", [])), "application/json")
+        if url.path == "/window-name/nocontent":
+            return self.send(204, "")
+        if url.path == "/window-name/blocked.gif":
+            STATE.setdefault("window-name", []).append({"kind": "hit", "from": parse_qs(url.query).get("from", [""])[0]})
+            return self.send(204, "")
+        if url.path == "/window-name/report":
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
+            STATE.setdefault("window-name", []).append(entry)
+            return self.send(204, "")
+        if url.path == "/window-name/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("window-name", None)
+            return self.send(200, json.dumps(STATE.get("window-name", [])), "application/json")
         if url.path == "/popup-form/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": str(round(time.time(), 2))}
             STATE.setdefault("popup-form", []).append(entry)
