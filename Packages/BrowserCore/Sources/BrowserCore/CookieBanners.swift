@@ -237,7 +237,9 @@ public enum CookieBannerMessage: Equatable, Sendable {
             "enablePrehide": prehides,
             "enableCosmeticRules": true,
             "enableGeneratedRules": true,
-            "enableHeuristicDetection": true,
+            // Only a scan of the whole page's text for the `report` message, which the app drops
+            // (`.other`); `heuristicMode` is what finds and answers a pop-up no rule knows.
+            "enableHeuristicDetection": false,
             "heuristicMode": "reject",
             "detectRetries": 20,
             "isMainWorld": false,

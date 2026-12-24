@@ -7456,6 +7456,11 @@ The app plays the part of autoconsent's background worker:
   by CSS in the opt-in). Hiding such a notice instead of leaving it was
   weighed and dropped
   ([`2026-12-04-cookie-notice-rules.md`](research/2026-12-04-cookie-notice-rules.md)).
+- The settings leave out autoconsent's scan of the page's whole text
+  (`enableHeuristicDetection`): it kept a new page busy
+  ([bug](bugs/2026-12-23-cookie-text-scan-keeps-the-page-busy.md)), and its
+  result only fills the `report` message, which the app drops. The heuristic
+  that answers a pop-up no rule knows is `heuristicMode`, which stays on.
 - `eval`: a rule asks for one of its 93 snippets (a consent manager's own
   JavaScript API, say `Didomi.setUserDisagreeToAll()`) in the page's world.
   The app runs it in that frame's page world and answers `evalResp` with
