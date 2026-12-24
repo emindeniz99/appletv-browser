@@ -508,9 +508,10 @@ def validate_sources(root):
 # loader or the app's Localizable catalog names is held to the app's code: the first name is a page
 # of SettingsPage, every later one a label the app shows, and each language names the same labels as
 # the app does in that language. A path in the same sentence as "the Apple TV's" is tvOS's own
-# Settings app ("the Apple TV's Settings > Accessibility"), which the app does not draw.
+# Settings app ("the Apple TV's Settings > Accessibility"), which the app does not draw. A path from
+# Website Settings, the panel the page menu opens, names that panel and rows the app shows.
 SETTINGS_VIEW = "Browser/UI/SettingsView.swift"
-SETTINGS_PATH = re.compile(r"\bSettings(?=\s*>)")
+SETTINGS_PATH = re.compile(r"\b(Website )?Settings(?=\s*>)")
 PATH_STEP = re.compile(r"\s*>\s*")
 # The text whose Settings paths are checked: the phone's tables and the app's own strings.
 PATH_TEXTS = set(TABLES) | {"Localizable"}
@@ -522,6 +523,10 @@ REMOVED_PLACES = [
     (re.compile(r"(?<!page )\bthe menu\b|\bthe TV[’']s menu\b", re.IGNORECASE),
      "names the TV's menu, which went in design stage 6d (docs/engine.md, The old menu and where its "
      "buttons went): name the Settings path instead, as Settings > Phone Remote > Pair a Phone"),
+    # "Reset This Site" and "Block Ads on This Site" are buttons, and mean the site.
+    (re.compile(r"\b[Ii]n This Site\b|\bThis Site\s*(?:>|can\b|choices\b)"),
+     "names This Site, the panel called Website Settings since the page menu came on 2026-11-14 "
+     "(docs/bugs/2026-12-23-text-names-this-site-now-website-settings.md)"),
 ]
 
 
@@ -541,6 +546,8 @@ def settings_paths(english, pages, labels):
         if SYSTEM_SETTINGS.search(english[:match.start()]):
             continue
         rest, names, path = english[match.end():], pages, []
+        if match.group(1):
+            names, path = labels, ["Website Settings"]
         while step := PATH_STEP.match(rest):
             rest = rest[step.end():]
             if path and FORMAT_STEP.match(rest):

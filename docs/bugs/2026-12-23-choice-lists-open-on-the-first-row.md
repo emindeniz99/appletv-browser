@@ -1,6 +1,6 @@
 # A list of choices opens on its first row, not on the current choice
 
-Status: open
+Status: fixed (510ff28c)
 
 Found on 2026-12-23 in the
 [0.9.0 walkthrough](../research/2026-12-23-walkthrough-0.9.0.md), tvOS 27.2
@@ -30,3 +30,12 @@ the list (Answer Cookie Banners, one of one).
 `ChoiceList` in `Browser/UI/SettingsView.swift` marks the selected row and
 names no default focus, so the focus engine takes the first. The same list
 serves This Site's rows; those were not opened.
+
+**Fix.** The list scrolls to the current choice and puts the focus on it, as
+DESIGN.md's table says it should. Scrolled first, since a row below the
+screen's edge is not made yet and focus skips it. One view serves every list,
+Website Settings' too.
+
+`FocusTransitions/testAListOfChoicesOpensOnTheCurrentOne` opens a short list
+and one whose current choice starts below the screen. Where the focus comes
+back after a choice in App Language is unchanged.

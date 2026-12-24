@@ -7,8 +7,8 @@
 //  first page brings the toolbar back, as on any page. On Launch can open it in front of the
 //  session's tabs.
 //
-//  XCUIRemote's long press does not open the tile's held menu, so `-WBTestWebApp <address>` marks
-//  the favourite as its Open as App would, and `-WBTestLaunchWebApp YES` sets On Launch to it.
+//  `-WBTestWebApp <address>` marks the favourite as its held menu's Always Open as App would, and
+//  `-WBTestLaunchWebApp YES` sets On Launch to it.
 //  Each test has its own profile: an app favourite and On Launch's app would otherwise open in
 //  every later test's launch.
 //
@@ -67,6 +67,31 @@ nonisolated final class WebAppTests: XCTestCase {
         }
         expectFocus(app, on: "browser.surface", "the app's page at launch, not the start page", timeout: 10)
         XCTAssertTrue(ToolbarPath.pageTitle(app).contains("Slow page"), "the app's page did not open at launch")
+        app.terminate()
+    }
+
+    /// Always Open as App in the tile's held menu is a switch, and the tile looks the same after it: a
+    /// toast says what it changed (docs/bugs/2026-12-24-open-as-app-says-nothing.md).
+    @MainActor
+    func testTheHeldMenusSwitchSaysWhatItChanged() {
+        let app = launch(profile: "5a5a0e34", arguments: ["-settings.restoreTabs", "NO"])
+        expectFocus(app, on: "start.first", "the app's tile, first on the start page", timeout: 10)
+        Thread.sleep(forTimeInterval: 1.5)
+        // The launch marked it, so the first press turns it off and the second on again.
+        for said in ["Test App now opens as a page again.", "Test App now opens full screen, as an app."] {
+            XCUIRemote.shared.press(.select, forDuration: 1.2)
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Always Open as App'"))
+                .firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "the held menu has no Always Open as App")
+            Thread.sleep(forTimeInterval: 1)
+            // Under Move, the menu's first row.
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.5)
+            XCUIRemote.shared.press(.select)
+            XCTAssertTrue(app.staticTexts[said].waitForExistence(timeout: 5), "nothing said: \(said)")
+            expectFocus(app, on: "start.first", "the tile after its menu")
+            Thread.sleep(forTimeInterval: 1.5)
+        }
         app.terminate()
     }
 

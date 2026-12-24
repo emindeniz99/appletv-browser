@@ -1214,7 +1214,8 @@ address. Top to bottom:
 3. While you type, in this order: the completed address, when the text
    starts the host of a site you visited or saved (C35); a row that does
    exactly what you typed (opens the address, or searches for the
-   words); a Quick Website Search row; the top hit (a site: icon, title,
+   words; words that can be a spoken address, "cooking with dot art",
+   get both rows, the address first); a Quick Website Search row; the top hit (a site: icon, title,
    host) when nothing completed; Bookmarks and History; the search
    engine's suggestions; "Find on This Page" with the match count, when a
    page is open.
@@ -1282,9 +1283,11 @@ ROADMAP's Later list.
   does nothing special: focus goes to the toolbar and the tile stays
   where it was. The new order is saved when the tile is dropped, so
   iCloud and the phone see it.
-- **Open as App** in a favourite's held menu, checked while on (C32):
-  the favourite opens full screen in a tab of its own, and opened again
-  it shows that tab as it was. The same switch is in the phone's
+- **Always Open as App** in a favourite's held menu, checked while on
+  (C32): the favourite opens full screen in a tab of its own, and opened
+  again it shows that tab as it was. The name says it is a switch, not a
+  command ("Open as App" read as one), and a toast says what a press
+  changed, since the tile looks the same. The same switch is in the phone's
   bookmark editor, and On Launch lists each app favourite by its
   tile's name.
 - **Only the carried tile jiggles**, as on tvOS, where Apple's guide
@@ -1378,7 +1381,10 @@ Profiles and the profile editor. They follow tvOS's own Settings (owner,
   appeared inside a focused row, so a row keeps its height when focus
   moves. VoiceOver still reads the explanation as the row's hint.
 - **What goes where:** text about one row is that row's explanation. Text
-  about a whole section stays under the section as its footer.
+  about a whole section stays under the section as its footer. Rows that
+  belong to a switch, as the kinds under Skip Sponsored Segments, get a
+  section of their own under it, with a header ("Segments to Skip"), and
+  each says what it does.
 
 The picture each page shows:
 
@@ -1774,6 +1780,10 @@ gets.
   profiles, so live and kept profiles together never pass that. Recently
   Deleted also offers Delete Now, which asks first: a person who deletes
   a profile to remove its data should not have to wait 30 days.
+- **Deleting the open profile opens the default one, and a toast says
+  so** ("Kids was deleted. Me is open now.", 6 s): nobody chose it, and
+  its tabs are another person's. Behind the locked picker there is none;
+  the picker shows who is asked for.
 - The picker ("Who's browsing?") is a centred row of circles with names
   in Callout under them, on `neutral`; a locked profile has a lock badge.
 - The PIN pad's keys sit on one grid, bottom row included. They are the
@@ -1865,6 +1875,10 @@ phone presses a system sheet's rows, and one sheet serves both places.
 An AVKit menu of the streams would need every length read before the
 player opens, for each video, and AVKit shows no line under an item.
 Turkish: Video Akışları.
+
+**What the player calls a video:** the video's own title or the page's,
+with the site under it. A stream address sent from a phone has no page:
+it goes by its file's name and its own host.
 
 **A page's video in full screen** (its own, or enlarged in the page) skips
 10 s with Left and Right, as a click on the clickpad's edge does in the TV

@@ -6729,6 +6729,12 @@ own AVPlayerViewController
       says so for 8 s.
     - A DASH video uses the loader with Check Video Streams off too, when
       its address ends in `.mpd`, and is never tried without it.
+    - A manifest opened by its own address (typed, or a link) is a page
+      without a player: WebKit shows an HLS address in a player of its own
+      and draws a manifest as the text between its tags. The tab counts
+      the address among its streams (`PlaylistSniff.isDASHDocument`), so
+      the toolbar and the page menu offer Play Video
+      ([bug](bugs/2026-12-24-typed-dash-address-shows-file-names.md)).
   - Segments are the one thing the loader does not fetch. AVFoundation
     takes a segment from a resource loader only as a redirect
     (`CoreMediaErrorDomain -12881`, "custom url not redirect", for TS and

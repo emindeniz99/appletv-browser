@@ -99,4 +99,5 @@ their bytes, so such files stay out.
   (`VIDEO-RANGE`); no public HDR stream was tried.
 - With Check Video Streams off, a manifest whose address does not end in
   `.mpd` still fails with the format line.
-- The phone's hint under Play Stream Address names only video files and HLS.
+- The phone's hint under Play Stream Address named only video files and HLS;
+  it names DASH since 2026-12-24.

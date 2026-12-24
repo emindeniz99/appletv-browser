@@ -69,6 +69,8 @@ struct StartPageView: View {
     var onReopen: (TabManager.ClosedTab) -> Void = { _ in }
     /// The picture of a page an open tab still holds, for a Continue Watching card.
     var pageImage: (URL) -> UIImage? = { _ in nil }
+    /// What a held menu's row did, where the page itself shows no change.
+    var onNotice: (String) -> Void = { _ in }
 
     /// Read when the page is made: it is made again each time it shows. (A shelf with nothing to
     /// show has no view, so it would never get an `onAppear` to read them in.)
@@ -93,6 +95,17 @@ struct StartPageView: View {
     @State private var lastItem: String?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// What Always Open as App says after a press.
+    private static func appNotice(_ name: String, opensAsApp: Bool) -> String {
+        opensAsApp
+            ? String(
+                localized: "\(name) now opens full screen, as an app.",
+                comment: "Toast after Always Open as App was turned on; the argument is a favorite's name")
+            : String(
+                localized: "\(name) now opens as a page again.",
+                comment: "Toast after Always Open as App was turned off; the argument is a favorite's name")
+    }
 
     private var frequentlyVisited: [HistoryEntry] {
         isPrivate ? [] : Array(library.topSites.prefix(StartPageShelf.frequentlyVisited.limit))
@@ -293,13 +306,16 @@ struct StartPageView: View {
                                 Label("Move", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
                             }
                         }
-                        // Open as App (C32): full screen in its own tab, no toolbar until Back or
-                        // Play/Pause. Checked while on, as a system menu checks a setting.
+                        // Always Open as App (C32): full screen in its own tab, no toolbar until Back
+                        // or Play/Pause. Checked while on, as a system menu checks a setting, and a
+                        // toast says what it changed: the tile looks the same.
                         Button {
-                            library.setOpensAsApp(!favorite.isWebApp, for: favorite.id)
+                            let opensAsApp = !favorite.isWebApp
+                            library.setOpensAsApp(opensAsApp, for: favorite.id)
+                            onNotice(Self.appNotice(favorite.tileTitle, opensAsApp: opensAsApp))
                         } label: {
                             Label(
-                                "Open as App",
+                                "Always Open as App",
                                 systemImage: favorite.isWebApp ? "checkmark" : "arrow.up.left.and.arrow.down.right")
                         }
                         Button(role: .destructive) {

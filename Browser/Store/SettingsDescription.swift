@@ -224,7 +224,8 @@ enum SettingsDescription {
                 OnLaunch.choices(apps: LibraryStore.shared.apps.map(\.id)).map { ($0.localizedName, $0) },
                 wire: \.rawValue)
             item.about = String(
-                localized: "A favorite set to Open as App can open at launch, in front of the last session's tabs.")
+                localized:
+                    "A favorite set to Always Open as App can open at launch, in front of the last session's tabs.")
             return item
         case .pageMargins:
             var item = choice(
@@ -310,7 +311,7 @@ enum SettingsDescription {
         case .sponsorBlockSponsor, .sponsorBlockSelfPromo, .sponsorBlockInteraction, .sponsorBlockIntro,
             .sponsorBlockOutro, .sponsorBlockPreview, .sponsorBlockHook, .sponsorBlockFiller, .sponsorBlockMusic:
             let category = SponsorCategory.allCases.first { $0.settingID == id } ?? .sponsor
-            var item = toggle(id, category.localizedName, s, \.[skips: category])
+            var item = toggle(id, category.localizedName, s, \.[skips: category], about: category.about)
             item.enabled = s.sponsorBlock
             return item
         case .blockRedirects:
@@ -423,9 +424,17 @@ enum SettingsDescription {
         case .clearHistoryOnExit:
             return toggle(id, String(localized: "Clear History On Exit"), s, \.clearHistoryOnExit)
         case .httpsOnly:
-            return toggle(id, String(localized: "HTTPS-Only"), s, \.httpsOnly)
+            return toggle(
+                id, String(localized: "HTTPS-Only"), s, \.httpsOnly,
+                about: String(
+                    localized:
+                        "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
+                ))
         case .globalPrivacyControl:
-            var item = toggle(id, String(localized: "Global Privacy Control"), s, \.globalPrivacyControl)
+            var item = toggle(
+                id, String(localized: "Global Privacy Control"), s, \.globalPrivacyControl,
+                about: String(
+                    localized: "Sites are asked not to sell or share your data. Some laws make them honour it."))
             item.hidden = !WebKitRuntime.canSendGlobalPrivacyControl
             return item
         case .hideNowPlaying:
