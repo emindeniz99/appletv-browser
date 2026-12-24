@@ -80,10 +80,22 @@ So its top is seen 15 to 45 ms later with the setting on; one rule for each
 selector takes 25 ms of that back on a large page. Here the later start was
 not measured.
 
-The first frame callback after the second half came 30 to 33 ms later with the
-setting on at 1,000 elements and 98 to 105 at 5,000, as the search ran first.
-In this page that half is far below the screen. Where the part sent last is
-on screen, it would be seen that much later.
+The second half waits for the search, which runs before the next frame. When
+it reached the app, median ms from the navigation
+([`last_part.py`](2026-12-24-when-a-page-is-seen/last_part.py)):
+
+| | 1,000: first load | 1,000: next site | 5,000: first load | 5,000: next site |
+|---|---|---|---|---|
+| setting off | 105 | 113 | 125 | 132 |
+| main | 134 | 142 | 224 | 230 |
+| **one rule for each selector** | 129 | 138 | 196 | 209 |
+
+In this page that half is below the screen. Where the part sent last is on
+screen, a viewer sees it 24 or 25 ms later with the setting on at 1,000
+elements and 71 to 77 at 5,000, the new rules included. A later start of the
+search could take most of that away. It stays out: under 100 ms, and only for
+what comes last. 2,000 elements were not measured; they should lie between
+the two.
 
 ## How long the page is busy
 
@@ -155,4 +167,4 @@ selector. One rule for each keeps the reason for the `:is()`.
 - The Apple TV: none of this ran on it.
 - What the search costs when it repeats, every half second for up to 10 s on a
   page without a banner.
-- Whether a part sent last and on screen is seen late on real pages.
+- How real pages from the network behave: these come from the same Mac.
