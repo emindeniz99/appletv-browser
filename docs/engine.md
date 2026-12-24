@@ -6755,6 +6755,10 @@ own AVPlayerViewController
       the TV has (`DashRefusal`, `VideoReason`). Subtitles in TTML or in
       MP4 are left out and the film plays; when it has no others, a line
       says so for 8 s.
+    - Select on a video whose own address is a manifest opens the player,
+      1.5 s after the page got the click and did nothing with it
+      (`NativeOnPlay.opensAfterSelect`,
+      [the bug](bugs/2026-12-24-select-on-a-dash-video-does-nothing.md)).
     - A DASH video uses the loader with Check Video Streams off too, when
       its address ends in `.mpd`, and is never tried without it.
     - A manifest opened by its own address (typed, or a link) is a page
