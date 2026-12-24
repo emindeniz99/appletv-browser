@@ -647,8 +647,10 @@ async function checkProfiles(page: Page) {
   const filled = await page.run("return document.querySelectorAll('#pinSheet .pin-dot.on').length;");
   // No key when the sheet never opened (a busy Mac, 2026-11-14): then nothing is sent and the check
   // fails, instead of the click throwing and ending the run with no summary.
+  // The keep-alive (`k`) can go out meanwhile, from the panel's own timer.
   const sent: unknown[] = await page.run(`
-    const sent = []; const original = tvRemote.send; tvRemote.send = (m) => { sent.push(m); return original.call(tvRemote, m); };
+    const sent = []; const original = tvRemote.send;
+    tvRemote.send = (m) => { if (m.t !== 'k') sent.push(m); return original.call(tvRemote, m); };
     [...document.querySelectorAll('#pinSheet .pin-key')].find((b) => b.getAttribute('aria-label') === '7')?.click();
     await new Promise((done) => setTimeout(done, 300));
     tvRemote.send = original;

@@ -12,7 +12,8 @@ import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
 
 type Check = (name: string, ok: boolean, detail?: string | number) => void;
 
-/** Wraps tvRemote.send for the length of `body` (page script) and returns what went out. */
+/** Wraps tvRemote.send for the length of `body` (page script) and returns what went out, but for the
+ *  keep-alive (`k`), which the panel's own timer can send at any moment. */
 const counting = (body: string) => `
   const sent = []; const original = tvRemote.send;
   tvRemote.send = (m) => { sent.push(m); return original.call(tvRemote, m); };
@@ -27,7 +28,7 @@ const counting = (body: string) => `
   } finally {
     tvRemote.send = original;
   }
-  return sent.map((m) => ({ t: m.t, dx: m.dx, dy: m.dy }));`;
+  return sent.filter((m) => m.t !== 'k').map((m) => ({ t: m.t, dx: m.dx, dy: m.dy }));`;
 
 const total = (sent: { t: string; dx?: number; dy?: number }[], t: string) =>
   sent.filter((m) => m.t === t).reduce((sum, m) => ({ dx: sum.dx + (m.dx ?? 0), dy: sum.dy + (m.dy ?? 0) }), { dx: 0, dy: 0 });
