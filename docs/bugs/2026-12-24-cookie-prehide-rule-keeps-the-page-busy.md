@@ -30,8 +30,9 @@ What stays the same, and why:
   match one by one.
 - **How strongly.** The list took the weight of its strongest selector for all
   of them; each has its own now. That decides nothing here: the sheet is the
-  user's, whose `!important` beats the page's whatever the weight, and no other
-  sheet of the browser at that level sets the same three properties.
+  user's, whose `!important` beats the page's whatever the weight. Of the
+  browser's other sheets at that level only the text viewer's sets one of the
+  same three properties, on a button of its own.
 - **For how long.** The rules are still one sheet, put in and taken out by the
   same calls.
 
