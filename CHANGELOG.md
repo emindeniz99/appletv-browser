@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.9.1](https://github.com/emindeniz99/appletv-browser/compare/v0.9.0...v0.9.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **dash:** bound every address a template fills in ([7d9a6d3](https://github.com/emindeniz99/appletv-browser/commit/7d9a6d3fe0d2e25e3503fd46759e1ad6676b2d52))
+* **engine:** dim Collapse All while no row is open ([99a668d](https://github.com/emindeniz99/appletv-browser/commit/99a668d52e54ba507708275b2427d2a2ecac8f5c))
+* **extensions:** keep what a private tab stores with private tabs ([2b6fa53](https://github.com/emindeniz99/appletv-browser/commit/2b6fa5318a481eb64a01d2e77b0a40a9313ed9d6))
+* **find:** drop a search's answer once its find bar is closed ([39f530a](https://github.com/emindeniz99/appletv-browser/commit/39f530a7dd1e7e334f7ff1ec29840563495af37a))
+* **find:** go to the match when the find bar closes ([ed93ab0](https://github.com/emindeniz99/appletv-browser/commit/ed93ab076a3f8b5b38b9cdde6143a67073396387))
+* **focus:** press an element's own middle, not that of its visible part ([2d0f5a4](https://github.com/emindeniz99/appletv-browser/commit/2d0f5a411d6b26fe6507f409e02ad074ac452adc))
+* **full-check:** fail on tests that did not run, and on unknown files ([4457368](https://github.com/emindeniz99/appletv-browser/commit/445736825c1ee2b4e9ad121df9f61196178aa3f4))
+* **l10n:** capitalise a language's name by its own rules ([f58ac99](https://github.com/emindeniz99/appletv-browser/commit/f58ac99497eaeafa4cee6fee196ef4c25c76afbf))
+* **l10n:** send people to Website Settings, not This Site ([6781696](https://github.com/emindeniz99/appletv-browser/commit/678169676ae81573f5b94d1e8d81ed7e41abd17a))
+* **menu:** keep the focus on a page menu button that has done its work ([e4ba4e4](https://github.com/emindeniz99/appletv-browser/commit/e4ba4e49ba63d5df4d6826d8ab68a65d71bf2874))
+* **menu:** say that rows lie past the menu's edge ([ea7b5e5](https://github.com/emindeniz99/appletv-browser/commit/ea7b5e521fab1fdb93208f84d5cc9a6cf1eefabd))
+* **privacy:** write no log line that names a private tab's site ([46b54ed](https://github.com/emindeniz99/appletv-browser/commit/46b54ed58aafc734ae3a621f410475a9d42090c1))
+* **profiles:** cover the old page while a switch leaves it ([05f3bd7](https://github.com/emindeniz99/appletv-browser/commit/05f3bd71a0583088bae2bb2c25feace9310483c1))
+* **profiles:** keep a deleted profile's folder from coming back ([d161bb0](https://github.com/emindeniz99/appletv-browser/commit/d161bb0a82ef9b3572b928aa77eb61160fb83ea9))
+* **profiles:** keep a header's capitals out of the dialog ([68d263c](https://github.com/emindeniz99/appletv-browser/commit/68d263ca62a45787d308fc65567884bb22aa7233))
+* **profiles:** say which profile opens after a deletion ([772d784](https://github.com/emindeniz99/appletv-browser/commit/772d7847b40888eeb21a53d53baea705dda3407a))
+* **profiles:** take a profile off the list before its data goes ([3da1b21](https://github.com/emindeniz99/appletv-browser/commit/3da1b2141e8046e90820cc8aa3f229821c6f9828))
+* **remote:** bring the phone panel to the same names ([4c7e267](https://github.com/emindeniz99/appletv-browser/commit/4c7e2679af409e24717401d4dc89e3458fa3ef5b))
+* **remote:** give Pair a Phone's two choices one width ([766d4d5](https://github.com/emindeniz99/appletv-browser/commit/766d4d5aee331c2ef66e3c12c0d30c209abdf1a2))
+* **remote:** hide another profile's YouTube lines in the phone's log ([18fe8e1](https://github.com/emindeniz99/appletv-browser/commit/18fe8e1f0da001d3b51c506513239f4373e724f7))
+* **remote:** keep http:// with its host on Pair a Phone ([1036561](https://github.com/emindeniz99/appletv-browser/commit/1036561edaaf13c05034809052ebb1ea3120cc77))
+* **remote:** make Pair a Phone read clearly ([1d29dc2](https://github.com/emindeniz99/appletv-browser/commit/1d29dc2448fc2eaf4f563eac17457d27311bc982))
+* **remote:** run nothing in a browser its profile was left in ([45eff1e](https://github.com/emindeniz99/appletv-browser/commit/45eff1eef9269e123976e7ea1d9931da30b6f589))
+* **search:** offer a search beside a spoken address ([3c861e1](https://github.com/emindeniz99/appletv-browser/commit/3c861e164c42b8db37b08778a9f445f94ff15528))
+* **settings:** explain privacy switches beside their rows ([05809b1](https://github.com/emindeniz99/appletv-browser/commit/05809b173b96656cba81c1c3ef01182409354203))
+* **settings:** open a list of choices on the current one ([510ff28](https://github.com/emindeniz99/appletv-browser/commit/510ff28c4d8541eb57c3d0b3fb85ba99931fee13))
+* **settings:** say what each kind of skipped segment is ([02f22b3](https://github.com/emindeniz99/appletv-browser/commit/02f22b378df38494b3a851de226ba9f5c88e6bbf))
+* **start-page:** name Always Open as App as the switch it is ([dae7a6a](https://github.com/emindeniz99/appletv-browser/commit/dae7a6a54875ea5fd88a76a2620eecbde83feaff))
+* **tab-history:** let Leave This Site keep its words ([695823d](https://github.com/emindeniz99/appletv-browser/commit/695823d3686afdfad01d68a436ff05be14139db2))
+* **tabs:** keep a page's name, count and colour to that page ([ed9dc93](https://github.com/emindeniz99/appletv-browser/commit/ed9dc93ff7ce1b56212432ad8d47f71535291e68))
+* **video:** hold a film's end for Undo Skip only ([ab21535](https://github.com/emindeniz99/appletv-browser/commit/ab2153529d9a95a3c2444fbcecf3ee16167ea10e))
+* **video:** offer Play Video on a DASH address opened by itself ([c51b969](https://github.com/emindeniz99/appletv-browser/commit/c51b96955883bb26b16c8ec15db46087ca56a872))
+* **video:** play a DASH film again after it has ended ([19668bb](https://github.com/emindeniz99/appletv-browser/commit/19668bbc1ea57f7ec6df3fc81318ac0c8e7b739e))
+* **video:** play a stream from the phone under its own name ([0742a49](https://github.com/emindeniz99/appletv-browser/commit/0742a49d895905c1d9aff4dc6cc219e791eb55cb))
+
+
+### Performance
+
+* **cookies:** give each selector of the prehide its own rule ([35f6cdd](https://github.com/emindeniz99/appletv-browser/commit/35f6cdd0ad8229858ade9fae91543d986953d5f0))
+* **cookies:** leave out a text scan whose result nothing reads ([49d4bea](https://github.com/emindeniz99/appletv-browser/commit/49d4beac39a241dd03e265fe62877f365e9264e1))
+
 ## [0.9.0](https://github.com/emindeniz99/appletv-browser/compare/v0.8.0...v0.9.0) (2026-12-23)
 
 
