@@ -309,7 +309,7 @@ enum PageScripts {
             },
             // What a Select at page point (x, y) means (`PageFunctions.selectedVideo`), for opening
             // it at once (`NativeOnPlay.opensAtSelect`): JSON {how, video, width, height, muted,
-            // loop, ad} or ''. A video under the point counts in same-origin frames too; a play
+            // loop, ad, loaded} or ''. A video under the point counts in same-origin frames too; a play
             // control only in this document.
             at: function(x, y) {
               var cx = x - window.scrollX, cy = y - window.scrollY;
@@ -323,7 +323,8 @@ enum PageScripts {
               var v = found.v, r = v.getBoundingClientRect(), out = found.bridge.info(v);
               out.id = makeID(found.path, out.id);
               return JSON.stringify({how: how, video: out, width: r.width, height: r.height,
-                                     muted: !!(v.muted || v.volume === 0), loop: !!v.loop, ad: !!isAd(v)});
+                                     muted: !!(v.muted || v.volume === 0), loop: !!v.loop, ad: !!isAd(v),
+                                     loaded: v.readyState > 0 || !!v.srcObject});
             },
             // Pauses video `id` while the native player shows it; with `like` (Full Screen Like an
             // iPhone) the page is told its video went full screen. Answers whether each of its text

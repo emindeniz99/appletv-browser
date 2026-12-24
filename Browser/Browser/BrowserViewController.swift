@@ -225,6 +225,8 @@ final class BrowserViewController: UIViewController {
     /// The panel or menu last presented over the page (`presentPanel`, `presentSearch`): while it
     /// is on screen the page's media is suspended, and it plays on when it closes.
     private weak var coveringScreen: UIViewController?
+    /// A Select on a DASH video waits for the page (`openDASHThePageCannotPlay`).
+    private var isWaitingForDASH = false
     /// "Who's browsing?", over the page or over the locked profile.
     private weak var profilePicker: UIViewController?
     /// The picker is up, or a profile's PIN pad: whoever is at the TV is choosing whose pages come
@@ -3722,6 +3724,7 @@ final class BrowserViewController: UIViewController {
             pointerFreeze.release()
             guard tab === currentTab, presentedViewController == nil else { return }
             handleClickResult(json, in: tab)
+            await openDASHThePageCannotPlay(in: tab, at: point)
         }
     }
 
@@ -5352,6 +5355,25 @@ final class BrowserViewController: UIViewController {
             "Select opened the native player at once (\(selected.how)): found in \(found) ms, "
                 + "presented after \(Int((CACurrentMediaTime() - start) * 1000)) ms")
         return true
+    }
+
+    /// Select on a DASH film the page only names in its `<video>`: WebKit crosses its play sign out, so
+    /// the native player opens, as Play Video would, once the page has had the click and its time to
+    /// play the film itself (`NativeOnPlay.opensAfterSelect`). The page's click is done with by then.
+    private func openDASHThePageCannotPlay(in tab: BrowserTab, at point: CGPoint) async {
+        guard !isWaitingForDASH,
+            tab.streams.entries.contains(where: { $0.kind == .element && PlaylistSniff.isDASH($0.url) })
+        else { return }
+        // More presses on the crossed-out sign meanwhile ask for the same film.
+        isWaitingForDASH = true
+        defer { isWaitingForDASH = false }
+        try? await Task.sleep(for: .seconds(NativeOnPlay.dashWait))
+        guard tab === currentTab, presentedViewController == nil, let selected = await tab.selectedVideo(at: point),
+            NativeOnPlay.opensAfterSelect(selected, captured: tab.streams.entries)
+        else { return }
+        Diagnostics.log(.video, "Select on a DASH video the page cannot play: opening the native player")
+        tab.forgetPageClick()
+        await startNativePlayback(of: selected.video, in: tab, frame: nil, trigger: .userRequest)
     }
 
     /// A video that has no source yet, after what a person would do to get one

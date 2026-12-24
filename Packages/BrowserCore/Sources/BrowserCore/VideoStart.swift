@@ -95,10 +95,12 @@ public struct SelectedVideo: Decodable, Equatable, Sendable {
     public var muted: Bool
     public var loop: Bool
     public var ad: Bool
+    /// WebKit has media for it: it read a length, or a script gave the video a stream (`srcObject`).
+    public var loaded: Bool
 
     public init(
         how: String = "video", video: PageVideo, width: Double, height: Double, muted: Bool = false,
-        loop: Bool = false, ad: Bool = false
+        loop: Bool = false, ad: Bool = false, loaded: Bool = false
     ) {
         self.how = how
         self.video = video
@@ -107,6 +109,7 @@ public struct SelectedVideo: Decodable, Equatable, Sendable {
         self.muted = muted
         self.loop = loop
         self.ad = ad
+        self.loaded = loaded
     }
 
     /// The marks as a start reports them, so the same preview rules apply.
@@ -189,6 +192,22 @@ public enum NativeOnPlay {
     /// A short video does not wait here: it is what the viewer pointed at, not what played first.
     public static func opensAtSelect(_ selected: SelectedVideo, choice: VideoStart, source: PlaybackSource) -> Bool {
         choice == .native && selected.video.paused && previewSkip(selected.marks) == nil && opens(source)
+    }
+
+    /// How long the page has to act on a Select before `opensAfterSelect` is asked.
+    public static let dashWait = VideoActivation.activationWait
+
+    /// Whether Select on `selected` opens the native player after all, `dashWait` after the page got
+    /// the click: the video's own address is a DASH manifest, which WebKit cannot play (it shows a
+    /// crossed-out play sign), and nothing else came of the click. A page that plays DASH itself is
+    /// left alone: by then its script has given the video a `blob:` address or a stream, or has
+    /// fetched the manifest (`captured`).
+    public static func opensAfterSelect(_ selected: SelectedVideo, captured: [CapturedStream]) -> Bool {
+        guard !selected.loaded, previewSkip(selected.marks) == nil,
+            !selected.video.src.lowercased().hasPrefix("blob:"),
+            case .native(let url) = selected.video.playback, PlaylistSniff.isDASH(url)
+        else { return false }
+        return !captured.contains { $0.kind == .dash }
     }
 }
 
