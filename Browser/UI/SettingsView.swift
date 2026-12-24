@@ -1187,6 +1187,10 @@ struct ChoiceRow<Value: Hashable>: View {
     var body: some View {
         NavigationLink {
             ChoiceList(title: title, selection: $selection, choices: choices, color: color, picture: picture)
+                // The focus comes back to this row by itself, but not when the choice added or took away
+                // another row: it went to the page's first one
+                // (docs/bugs/2026-12-24-focus-leaves-app-language-after-a-choice.md).
+                .onDisappear { isFocused = true }
         } label: {
             ChoiceRowLabel(
                 title: title, about: about, value: currentName, dot: color.map { $0(selection) })
