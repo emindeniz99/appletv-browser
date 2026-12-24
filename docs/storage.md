@@ -88,9 +88,11 @@ app switches to the default profile first, locked behind the picker when
 it has a PIN), has WebKit remove its data from its store, lets go of the
 store, cancels the store's pending writes ([Writing](#writing)), and only
 then deletes its folder, cookie file, suites and Keychain items. Deleting
-an open store's folders crashed WebKit on the TV (research note). A store
-still referenced after that waits: its id goes on `profiles.pendingDelete`
-and the next launch deletes its files before any store is made.
+an open store's folders crashed WebKit on the TV (research note). The
+profile's id is on `profiles.pendingDelete` from the start and stays there: the
+next launch, before any store is made, deletes the files of a store that was
+still referenced, and anything WebKit wrote after the files went
+([bug](bugs/2026-12-24-deleted-profiles-folder-comes-back.md)).
 
 ### Recently Deleted
 
