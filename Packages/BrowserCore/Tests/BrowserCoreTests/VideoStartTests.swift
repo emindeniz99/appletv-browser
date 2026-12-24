@@ -347,7 +347,8 @@ import Testing
         #expect(!NativeOnPlay.opensAfterSelect(selected(attached), captured: [element]))
         // Its script has only fetched the manifest yet.
         let fetched = CapturedStream(url: url, kind: .dash, date: click)
-        #expect(!NativeOnPlay.opensAfterSelect(selected(PageVideo(id: "1", src: address)), captured: [element, fetched]))
+        let named = PageVideo(id: "1", src: address)
+        #expect(!NativeOnPlay.opensAfterSelect(selected(named), captured: [element, fetched]))
         // A stream given as `srcObject` changes no address.
         var stream = selected(PageVideo(id: "1", src: "", sources: [address]))
         stream.loaded = true
