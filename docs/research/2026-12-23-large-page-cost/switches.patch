@@ -1,0 +1,166 @@
+diff --git a/Browser/App/TestMode.swift b/Browser/App/TestMode.swift
+index 62ee4f0c..e8a8b0f6 100644
+--- a/Browser/App/TestMode.swift
++++ b/Browser/App/TestMode.swift
+@@ -16,6 +16,8 @@ import BrowserRemote
+ import Foundation
+ 
+ enum TestMode {
++    static let costSkip = Set((LaunchArguments.current.string("WBCostSkip") ?? "").split(separator: ",").map(String.init))
++    static func skips(_ name: String) -> Bool { costSkip.contains(name) }
+     /// `-WBTestPrivate YES`: pages opened from outside (`appletvbrowser://open`) open in a new
+     /// private tab, userscripts run in private tabs whatever their switch says, and
+     /// `-WBPageProbe` reads private tabs too. For checks on the owner's Apple TV that must
+diff --git a/Browser/Browser/BrowserTab.swift b/Browser/Browser/BrowserTab.swift
+index ebe256c6..f6e09a3e 100644
+--- a/Browser/Browser/BrowserTab.swift
++++ b/Browser/Browser/BrowserTab.swift
+@@ -2388,6 +2388,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
+ 
+     func webViewDidFinishLoad(_ webView: BrowserWebView) {
+         syncFromEngine()
++        if TestMode.skips("finish") { return }
+         checkErrorPage(in: webView)
+         if !isReaderActive { showTextViewer(in: webView) }
+         zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
+@@ -2415,7 +2416,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
+                 Diagnostics.log(.navigation, "Probe on \(url.host() ?? ""): \(value ?? "no value")")
+             }
+         }
+-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.captureSnapshot() }
++        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if !TestMode.skips("snapshot") { self?.captureSnapshot() } }
+     }
+ 
+     func webView(_ webView: BrowserWebView, didFailLoad error: any Error) {
+diff --git a/Browser/Engine/BrowserWebView.swift b/Browser/Engine/BrowserWebView.swift
+index 4df3fbf5..0c313ff2 100644
+--- a/Browser/Engine/BrowserWebView.swift
++++ b/Browser/Engine/BrowserWebView.swift
+@@ -316,7 +316,7 @@ final class BrowserWebView: UIView {
+         // Dark Pages' colour filter: WebKit parses `-apple-color-filter` only in a web view made with
+         // the switch on. On for every view, as Dark Pages can change while a page is open; the rule
+         // that uses it applies only to a darkened page (`DarkPagesStyle`).
+-        if Self.filtersColors {
++        if Self.filtersColors, !TestMode.skips("filter") {
+             ((configuration as AnyObject) as? WebKitColorFilterSwitch)?.setColorFilterEnabled(true)
+         }
+         // A page's windows (`window.open`, `target=_blank` links and forms) are WebKit's own, and
+@@ -832,7 +832,7 @@ final class BrowserWebView: UIView {
+     /// private API the rules do not apply: in the page's DOM the page would read and remove them.
+     private func applyStyleSheets() {
+         let wanted =
+-            PageAddOns.styleSheets(isPrivate: isPrivate) + (Self.filtersColors ? DarkPagesStyle.styleSheets : [])
++            TestMode.skips("sheets") ? [] : PageAddOns.styleSheets(isPrivate: isPrivate) + (Self.filtersColors ? DarkPagesStyle.styleSheets : [])
+             + advancedStyleSheets.sheets
+         guard wanted != styleSheets, let sheetClass = WebKitRuntime.userStyleSheet,
+             let controller = (userContentController as AnyObject) as? WebKitUserStyleSheets
+@@ -961,7 +961,8 @@ final class BrowserWebView: UIView {
+         else { return }
+         let names = pageWorldNames
+         let wanted =
+-            blockingPage.map { PageAddOns.scripts(for: $0, isPrivate: isPrivate, log: log, names: names) } ?? []
++            (blockingPage.map { PageAddOns.scripts(for: $0, isPrivate: isPrivate, log: log, names: names) } ?? [])
++            .enumerated().filter { !TestMode.skips("addons") && !TestMode.skips("a\($0.offset)") }.map(\.element)
+         guard wanted != pageScripts || names != appliedNames else { return }
+         if names != appliedNames, let userScriptClass = WebKitRuntime.userScript {
+             baseUserScripts = Self.userScripts(
+@@ -969,6 +970,9 @@ final class BrowserWebView: UIView {
+                 clientWorld: clientWorld)
+             appliedNames = names
+         }
++        for (i, s) in wanted.enumerated() {
++            Diagnostics.log(.engine, "COST addon a\(i) \(s.world) \(s.source.count) \(s.source.prefix(60).replacing("\n", with: " "))")
++        }
+         removal.removeAllUserScripts()
+         for script in baseUserScripts { userContentController.addUserScript(script) }
+         for script in wanted { add(script) }
+@@ -1007,7 +1011,7 @@ final class BrowserWebView: UIView {
+                 scripts.append(script)
+             }
+         }
+-        return scripts
++        return scripts.enumerated().filter { !TestMode.skips("base") && !TestMode.skips("b\($0.offset)") }.map(\.element)
+     }
+ 
+     /// Adds one add-on script in its world, with its message handler. A script whose world this
+@@ -1084,7 +1088,9 @@ final class BrowserWebView: UIView {
+     /// Runs `script` in the main frame. Strings come back as they are and numbers or booleans as
+     /// their string form; anything else, or an error, gives nil.
+     func evaluate(_ script: String) async -> String? {
+-        await withCheckedContinuation { continuation in
++        if TestMode.skips("eval") || TestMode.skips("evals") { return nil }
++        if TestMode.costSkip.contains("log") { Diagnostics.log(.engine, "COST eval \(script.count) \(script.prefix(90).replacing("\n", with: " "))") }
++        return await withCheckedContinuation { continuation in
+             engine.evaluateJavaScript(script) { result, _ in
+                 let text: String? =
+                     switch result {
+@@ -1122,6 +1128,8 @@ final class BrowserWebView: UIView {
+     /// script calls (`JSON.stringify`, say) or plant what it keeps on `window`. A WebKit without
+     /// content worlds runs it in the page world instead.
+     func evaluateIsolated(_ script: String) async -> String? {
++        if TestMode.skips("eval") || TestMode.skips("evals") { return nil }
++        if TestMode.costSkip.contains("log") { Diagnostics.log(.engine, "COST eval \(script.count) \(script.prefix(90).replacing("\n", with: " "))") }
+         guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:),
+             let world = WebKitRuntime.contentWorld?.defaultClientWorld
+         else { return await evaluate(script) }
+@@ -1150,6 +1158,8 @@ final class BrowserWebView: UIView {
+     /// closed shadow roots and, like the client world, shares only the page's DOM. Without it the
+     /// script runs where `fallback` says, as before.
+     func evaluatePointer(_ script: String, fallback: PointerFallback) async -> String? {
++        if TestMode.skips("pointer") || TestMode.skips("evals") { return nil }
++        if TestMode.costSkip.contains("log") { Diagnostics.log(.engine, "COST pointer \(script.count) \(script.prefix(90).replacing("\n", with: " "))") }
+         guard let world = WebKitRuntime.pointerWorld,
+             let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:)
+         else { return fallback == .page ? await evaluate(script) : await evaluateIsolated(script) }
+@@ -1253,6 +1263,8 @@ final class BrowserWebView: UIView {
+     /// `evaluateIsolated(_:)` does: the world the client scripts live in. A frame that has gone
+     /// away, or a WebKit without content worlds, gives nil.
+     func evaluateIsolated(_ script: String, in frame: WebKitFrameInfo?) async -> String? {
++        if TestMode.skips("eval") || TestMode.skips("evals") { return nil }
++        if TestMode.costSkip.contains("log") { Diagnostics.log(.engine, "COST eval \(script.count) \(script.prefix(90).replacing("\n", with: " "))") }
+         guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:),
+             let world = WebKitRuntime.contentWorld?.defaultClientWorld
+         else { return nil }
+diff --git a/Browser/Engine/CookieBanners.swift b/Browser/Engine/CookieBanners.swift
+index 241a7d4c..bf952b66 100644
+--- a/Browser/Engine/CookieBanners.swift
++++ b/Browser/Engine/CookieBanners.swift
+@@ -50,11 +50,24 @@ enum CookieBanners {
+               window.addEventListener('pageshow', function(event) { if (event.persisted) { hiding.forEach(post); } });
+             })();
+             if (window.autoconsentSendMessage && !window.autoconsentReceiveMessage) {
++            \(TestMode.skips("early") ? costLater : "")
+             \(source)
+             }
+             """
+     }()
+ 
++    /// The start that was tried and dropped: autoconsent's search waits for the first drawn frame.
++    private static let costLater = """
++        window.requestIdleCallback = function(callback, options) {
++          var ran = false;
++          function run() { if (!ran) { ran = true; callback({didTimeout: false, timeRemaining: function() { return 0; }}); } }
++          if (document.visibilityState === 'hidden') { setTimeout(run, 0); return 0; }
++          requestAnimationFrame(function() { setTimeout(run, 0); });
++          setTimeout(run, (options && options.timeout) || 500);
++          return 0;
++        };
++        """
++
+     /// The rule set, read and compiled once, off the main thread (600 KB of JSON and about 870
+     /// URL patterns).
+     private static let rules = Task.detached(priority: .utility) { () -> CookieBannerRules? in
+@@ -127,8 +140,11 @@ enum CookieBanners {
+             Task {
+                 guard let rules = await rules.value else { return }
+                 let json = rules.rulesJSON(url: url, isMainFrame: isMainFrame)
+-                _ = await webView.evaluateIsolated(
+-                    CookieBannerMessage.initResponse(rulesJSON: json, isMainFrame: isMainFrame, mode: mode), in: frame)
++                var answer = CookieBannerMessage.initResponse(rulesJSON: json, isMainFrame: isMainFrame, mode: mode)
++                if TestMode.costSkip.contains("scan") {
++                    answer = answer.replacing("\"enableHeuristicDetection\":false", with: "\"enableHeuristicDetection\":true")
++                }
++                _ = await webView.evaluateIsolated(answer, in: frame)
+             }
+         case .prehide(let css):
+             guard isTopDocument(frame, of: webView) else { return }

@@ -244,6 +244,25 @@ import Testing
         }
     }
 
+    @Test("The page's text is not scanned for a report nobody reads")
+    func noTextScan() throws {
+        // `enableHeuristicDetection` reads the whole page's `innerText` at every attempt to find a
+        // banner, up to 21 times, for two fields of the `report` message. The app drops that message;
+        // should it ever read it, or the bundle use the fields for more, this must be decided again.
+        let script = CookieBannerMessage.initResponse(
+            rulesJSON: #"{"v":1,"s":[],"r":[]}"#, isMainFrame: true, mode: .default)
+        #expect(script.contains(#""enableHeuristicDetection":false"#))
+        guard case .other = CookieBannerMessage(body: ["type": "report", "state": ["heuristicPatterns": ["x"]]]) else {
+            Issue.record("the app reads autoconsent's report")
+            return
+        }
+        let file = URL(filePath: #filePath).deletingLastPathComponent()
+            .appending(path: "../../../../Browser/Resources/Autoconsent/autoconsent.playwright.js")
+        let bundle = try String(contentsOf: file, encoding: .utf8)
+        #expect(bundle.components(separatedBy: "enableHeuristicDetection").count == 3, "its default and the scan")
+        #expect(bundle.components(separatedBy: "state.heuristicPatterns").count == 3, "the scan's own comparison")
+    }
+
     @Test("An eval answers a boolean, and a throwing snippet counts as false")
     func evaluation() {
         #expect(CookieBannerMessage.evaluation(code: "(() => x.y)()").contains("catch (err) { return '0'; }"))

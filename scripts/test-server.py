@@ -3370,17 +3370,24 @@ def picker_attack_hang(handler, query):
 def cookie_banner(handler, query):
     # A consent pop-up no autoconsent rule knows, so only its heuristic finds it. Each button
     # reports to the log (/beacon?consent=...); Answer Cookie Banners should press Reject all.
+    # ?known=1: one its generic coki61 rule knows, but has nothing to hide in advance for. Both report
+    # `chosen` with the button to /cookie-notice/report (CookieBannerTests).
+    if query.get("known", [""])[0] == "1":
+        ids, reject = ("coki61", "class=cok_but1")
+    else:
+        ids, reject = ("banner", "")
     return page(
         "Cookie banner",
         "<p id=choice>No choice yet.</p>"
-        '<div id=banner role=dialog aria-label="Cookie consent" style="position:fixed;left:0;right:0;bottom:0;'
+        f'<div id={ids} role=dialog aria-label="Cookie consent" style="position:fixed;left:0;right:0;bottom:0;'
         'padding:40px;background:#222;color:#fff;font-size:28px;z-index:10">'
         "<p>We use cookies and similar technologies to personalise content and ads and to analyse our traffic. "
         "You can accept all cookies or reject the ones that are not necessary.</p>"
-        "<button id=accept>Accept all</button> <button id=reject>Reject all</button></div>"
+        f"<button id=accept>Accept all</button> <button id=reject {reject}>Reject all</button></div>"
         "<script>function choose(c) { fetch('/beacon?consent=' + c);"
+        "fetch('/cookie-notice/report?step=chosen&choice=' + c);"
         "document.getElementById('choice').textContent = 'Chose: ' + c;"
-        "document.getElementById('banner').style.display = 'none'; }"
+        f"document.getElementById('{ids}').style.display = 'none'; }}"
         "document.getElementById('accept').onclick = function() { choose('accept'); };"
         "document.getElementById('reject').onclick = function() { choose('reject'); };</script>",
     )
