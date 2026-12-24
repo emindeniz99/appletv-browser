@@ -95,7 +95,10 @@ final class PhoneBackup {
                 reply(Self.previewMessage(id: id, file: file, preview), client)
             }
         case .apply(let id, let names, let replace):
-            guard let window = SceneDelegate.window else { return failed(id, "busy", to: client) }
+            // Opening the profile again would close the picker.
+            guard let window = SceneDelegate.window, !browser.isChoosingProfile else {
+                return failed(id, "busy", to: client)
+            }
             guard let file = pending.take(id, for: client, now: now) else {
                 return failed(id, BackupNotice.gone, to: client)
             }

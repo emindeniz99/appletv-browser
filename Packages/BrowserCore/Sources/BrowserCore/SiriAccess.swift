@@ -15,12 +15,13 @@ public enum SiriAccess {
         /// The browser runs it.
         case run
         /// It waits until a profile is open and unlocked: no browser yet (the picker at launch),
-        /// the picker over a locked profile, which stays, or a profile being left for another.
+        /// the picker over a profile's pages, locked or not, which stays, or a profile being left for
+        /// another.
         case wait
     }
 
-    public static func decide(hasBrowser: Bool, isLocked: Bool, isSwitching: Bool) -> Decision {
-        hasBrowser && !isLocked && !isSwitching ? .run : .wait
+    public static func decide(hasBrowser: Bool, isLocked: Bool, isSwitching: Bool, isChoosing: Bool) -> Decision {
+        hasBrowser && !isLocked && !isSwitching && !isChoosing ? .run : .wait
     }
 
     /// Whether Siri may learn the active profile's favourites: never while it is locked, and for a

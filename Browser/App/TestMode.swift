@@ -59,7 +59,8 @@ enum TestMode {
     static let slowSwitch: Double? = LaunchArguments.current.string("WBTestSlowSwitch").flatMap(Double.init)
 
     /// `-WBTestSwitchLink <address>`: with `-WBTestSlowSwitch`, opens the address during that wait,
-    /// as a Top Shelf tile does: XCUITest on tvOS cannot open a link in the app.
+    /// as a Top Shelf tile does: XCUITest on tvOS cannot open a link in the app. Without it, opens the
+    /// address each time the app returns to the front.
     static let switchLink = LaunchArguments.current.string("WBTestSwitchLink").flatMap(URL.init(string:))
 
     /// `-WBTestDeleteLink <address>`: when a profile's deletion is asked for, opens the address one turn

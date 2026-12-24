@@ -225,6 +225,14 @@ final class BrowserViewController: UIViewController {
     /// The panel or menu last presented over the page (`presentPanel`, `presentSearch`): while it
     /// is on screen the page's media is suspended, and it plays on when it closes.
     private weak var coveringScreen: UIViewController?
+    /// "Who's browsing?", over the page or over the locked profile.
+    private weak var profilePicker: UIViewController?
+    /// The picker is up, or a profile's PIN pad: whoever is at the TV is choosing whose pages come
+    /// next. What a phone or a link asks for meanwhile neither closes that screen nor opens in the
+    /// profile being left (docs/bugs/2026-12-24-phone-open-closes-the-profile-picker.md).
+    var isChoosingProfile: Bool {
+        profilePicker?.presentingViewController != nil || PinPadModel.active?.purpose == .unlock
+    }
     /// Whether the covering screen is on screen, as last seen.
     private var isCoveringScreenShown = false
     /// The tab whose media the covering screen suspended.
@@ -970,7 +978,7 @@ final class BrowserViewController: UIViewController {
     /// The picker over the page (the sidebar's profile row), or over a profile that locked again. The
     /// page goes on under it until a card is chosen, so Menu can still back out.
     func presentProfilePicker(_ mode: ProfilePickerMode, animated: Bool = true) {
-        presentPanel(
+        profilePicker = presentPanel(
             ProfilePickerView(
                 mode: mode,
                 onChoose: { id in ProfileActions.open(id) },
@@ -3304,6 +3312,7 @@ final class BrowserViewController: UIViewController {
         }
         if isOverPageFullscreen { keepWindowOverPageFullscreen() }
         followCoveringScreen()
+        ProfileSwitch.openWaiting(in: self)
         focusShownTabIfLeftInToolbar()
         // A screen over the page gets the arrows' releases, so nothing it covers stays held.
         releaseLostArrows(all: presentedViewController != nil || isPageCovered)

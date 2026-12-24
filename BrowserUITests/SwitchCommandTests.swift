@@ -16,6 +16,9 @@
 //  chosen while it is deleted for good, or after it went to Recently Deleted under its PIN pad
 //  (docs/bugs/2026-12-23-profile-opens-while-it-is-deleted.md).
 //
+//  The same while "Who's browsing?" is up over the page, which is when the profile is about to be left
+//  (docs/bugs/2026-12-24-phone-open-closes-the-profile-picker.md).
+//
 //  Needs the test server (`mise run ui:only` starts one). Simulator only.
 //
 
@@ -182,7 +185,93 @@ nonisolated final class SwitchCommandTests: XCTestCase {
         app.terminate()
     }
 
+    /// "Who's browsing?" is up over the old profile's page. Everything a phone sends that would close it
+    /// is refused, so the Select meant for a card chooses that card. It went to a link on the page that
+    /// had opened in the picker's place, in the profile being left.
+    @MainActor
+    func testAPhoneDoesNotCloseThePicker() async throws {
+        let mark = "picker\(Int.random(in: 100_000...999_999))"
+        let (app, phone) = try await launch([])
+        openPicker(app)
+        let page = server + "/find?mark=\(mark)"
+        let commands: [[String: Any]] = [
+            ["t": "open", "text": page], ["t": "open", "text": page, "newTab": true],
+            ["t": "open", "share": true, "text": page, "newTab": true], ["t": "tab", "op": "new"],
+            ["t": "btn", "b": "home"], ["t": "btn", "b": "history"],
+            ["t": "addons", "op": "install", "id": "r1", "url": server + "/addons/phone.user.js"],
+        ]
+        for command in commands {
+            await phone.send(command)
+            let answers = await notices(phone, for: 1.5)
+            XCTAssertEqual(answers.codes, ["busy"], "the phone's answer to \(command)")
+            XCTAssertTrue(picker(app).exists, "\(command) closed the picker")
+        }
+        choose(app, "default")
+        let next = await settled(phone, in: "default", mark: mark)
+        XCTAssertEqual(next?.tabs.filter { $0.contains(mark) }, [], "a refused page opened in the next profile")
+        phone.close()
+        app.terminate()
+        try await expectNoTrace(of: mark)
+    }
+
+    /// A link from outside (Top Shelf, another app) while the picker is up waits for the choice: the
+    /// chosen profile opens it, or this one when Menu closes the picker. The same for Siri's.
+    @MainActor
+    func testALinkWaitsForThePicker() async throws {
+        for (flag, choice) in [
+            ("-WBTestSwitchLink", "default"), ("-WBTestSwitchLink", nil), ("-WBTestSiriOnReturn", "default"),
+            ("-WBTestSiriOnReturn", nil),
+        ] {
+            let mark = "link\(Int.random(in: 100_000...999_999))"
+            let what = "\(flag), \(choice ?? "Menu")"
+            let pairing = RemotePairing.generate()
+            let (app, phone) = try await launch([flag, server + "/find?mark=\(mark)"], pairing: pairing)
+            openPicker(app)
+            // The app stops listening in the background; the link comes with its return.
+            phone.close()
+            XCUIRemote.shared.press(.home)
+            try await Task.sleep(for: .seconds(2))
+            app.activate()
+            try await Task.sleep(for: .seconds(4))
+            XCTAssertTrue(picker(app).exists, "\(what): the link closed the picker")
+            if let choice { choose(app, choice) } else { XCUIRemote.shared.press(.menu) }
+            let again = try await connect(pairing)
+            let next = await settled(again, in: choice ?? Self.old, mark: mark)
+            XCTAssertEqual(
+                next?.tabs.filter { $0.contains(mark) }.count, 1, "\(what): its tabs: \(next?.tabs ?? [])")
+            again.close()
+            app.terminate()
+            if choice != nil { try await expectNoTrace(of: mark) }
+        }
+    }
+
     // MARK: Helpers
+
+    /// "Who's browsing?" over the page, from the sidebar's profile row, focus on the open profile.
+    @MainActor
+    private func openPicker(_ app: XCUIApplication) {
+        ToolbarPath.openSidebar(app)
+        ToolbarPath.chooseInSidebar(app, app.buttons["sidebar.profile"])
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: picker(app), timeout: 8), "the picker did not open")
+    }
+
+    /// The old profile's card, which only the picker shows.
+    @MainActor
+    private func picker(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["profiles.card.\(Self.old)"].firstMatch
+    }
+
+    /// Chooses the card of profile `id`, left of the open one's or right of it.
+    @MainActor
+    private func choose(_ app: XCUIApplication, _ id: String) {
+        let card = app.descendants(matching: .any)["profiles.card.\(id)"].firstMatch
+        for _ in 0..<8 where !card.hasFocus {
+            XCUIRemote.shared.press(card.frame.midX < picker(app).frame.midX ? .left : .right)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        XCTAssertTrue(card.hasFocus, "could not move focus to the card of \(id)")
+        XCUIRemote.shared.press(.select)
+    }
 
     /// The codes of the notices the phone gets in the next `seconds`, and the TV's last state among what
     /// came, for `settled`: the TV sends a state only when it changes. It reads My Filters meanwhile,
