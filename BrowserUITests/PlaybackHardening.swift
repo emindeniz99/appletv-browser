@@ -626,6 +626,81 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    /// A film that has ended plays again from its start, as an MP4 does. The page's own video cannot
+    /// open a manifest and so has no length: the film's last second, handed back to it, did not read
+    /// as an end, and Play Video opened the player there, which closed at once
+    /// (docs/bugs/2026-12-23-dash-film-ends-at-once-when-played-again.md).
+    @MainActor
+    func testADashFilmPlaysAgainAfterItsEnd() {
+        for via in ["video", "source"] {
+            let app = launch(page: "/dash?kind=number&via=\(via)")
+            let container = clearAppLog()
+            openNativePlayer(app)
+            let first = waitForAppLog(container, containing: "first picture after", timeout: 30)
+            XCTAssertTrue(first.contains("first picture after"), "\(via): no picture")
+            for _ in 0..<2 {
+                XCUIRemote.shared.press(.right)
+                Thread.sleep(forTimeInterval: 0.7)
+            }
+            XCTAssertTrue(
+                waitForAppLog(container, containing: "playedToEnd", timeout: 30).contains("playedToEnd"),
+                "\(via): the film did not end")
+            FocusLook.wait(app, "\(via): the browser after the film's end", timeout: 10) {
+                $0 == Self.surface || $0.hasPrefix("toolbar.")
+            }
+            // Before the page's video is loaded again (1.5 s) and after its last try (12 s).
+            for wait in [0.0, 13] {
+                Thread.sleep(forTimeInterval: wait)
+                let again = clearAppLog()
+                openNativePlayer(app)
+                XCTAssertTrue(
+                    waitForAppLog(again, containing: "first picture after", timeout: 30)
+                        .contains("first picture after"), "\(via): no picture the second time")
+                Thread.sleep(forTimeInterval: 6)
+                XCTAssertFalse(appLog(again).contains("playedToEnd"), "\(via): the film ended at once")
+                pressMenu(app, until: [Self.surface])
+                if wait == 0 {
+                    // Left in the middle, it goes on there; the next round plays it to its end again.
+                    openNativePlayer(app)
+                    for _ in 0..<2 {
+                        XCUIRemote.shared.press(.right)
+                        Thread.sleep(forTimeInterval: 0.7)
+                    }
+                    XCTAssertTrue(
+                        waitForAppLog(again, containing: "playedToEnd", timeout: 30).contains("playedToEnd"),
+                        "\(via): the film did not end the second time")
+                    FocusLook.wait(app, "\(via): the browser after the second end", timeout: 10) {
+                        $0 == Self.surface || $0.hasPrefix("toolbar.")
+                    }
+                }
+            }
+            app.terminate()
+        }
+    }
+
+    /// Select on a video with the system's controls plays and pauses it, also when the video runs past
+    /// the screen's foot. The play button is in the video's middle, and Select went to the middle of the
+    /// part on screen: it only hid the controls, and a paused video stayed paused
+    /// (docs/bugs/2026-12-24-select-misses-a-videos-play-button.md). Page 59's video starts by itself
+    /// and reports its state.
+    @MainActor
+    func testSelectPausesAndPlaysAVideoThatRunsPastTheScreen() {
+        let app = launch(page: "/sponsorblock-page?v=none", arguments: ["-settings.pointerMode", "smartFocus"])
+        let page = "sponsorblock-page"
+        XCTAssertNotNil(waitForReport(page) { (Double($0["t"] ?? "") ?? 0) > 1 }, "the video did not start")
+        let ring = app.descendants(matching: .any)["browser.linkRing"].firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "the highlight is not on the video")
+        XCTAssertGreaterThan(ring.frame.maxY, 1080, "the whole video is on screen, so this proves nothing")
+        // The first press on a playing video may only bring its controls up.
+        for _ in 0..<3 where report(page)?["paused"] != "1" {
+            XCUIRemote.shared.press(.select)
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        XCTAssertEqual(report(page)?["paused"], "1", "Select never paused the video")
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(waitForReport(page, timeout: 4) { $0["paused"] == "0" }, "Select did not play it again")
+    }
+
     /// A DASH film opened by its own address: WebKit draws the manifest as a run of file names, so the
     /// toolbar offers Play Video, as over the page it gives an HLS address
     /// (docs/bugs/2026-12-24-typed-dash-address-shows-file-names.md).

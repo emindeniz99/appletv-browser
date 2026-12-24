@@ -1,5 +1,6 @@
 import BrowserCore
 import Foundation
+import JavaScriptCore
 import Testing
 
 /// WebKit's video full screen fails on tvOS, so the browser plays the page's video in AVPlayer. It must pick a
@@ -50,6 +51,42 @@ import Testing
     @Test("A video that played to its end starts over, like pressing play on an ended video")
     func endedVideoStartsOver() {
         #expect(PageVideo(id: "1", src: "https://e.com/a.mp4", time: 179.6, duration: 180).startTime == 0)
+    }
+
+    // A page cannot open a DASH manifest, so its video has no length and an ended film did not read as
+    // ended: Play Video opened the player at the last second, where it closed at once
+    // (docs/bugs/2026-12-23-dash-film-ends-at-once-when-played-again.md).
+    @Test("A video the page cannot open takes its length from the player, for the source it was told for")
+    func lengthFromThePlayer() throws {
+        let context = try #require(JSContext())
+        context.evaluateScript(
+            """
+            var lengths = (\(PageVideo.lengths))();
+            function video(duration, src, sources) {
+              return {duration: duration, src: src, querySelectorAll: function() {
+                return (sources || []).map(function(s) { return {src: s}; }); }};
+            }
+            var film = video(NaN, 'https://a.example/film.mpd'), before = lengths.of(film);
+            lengths.tell(film, 30);
+            var after = lengths.of(film);
+            film.src = 'https://a.example/next.mpd';
+            var next = lengths.of(film);
+            var listed = video(NaN, '', ['https://a.example/film.mpd']);
+            lengths.tell(listed, 95);
+            var opened = video(180, 'https://a.example/a.mp4');
+            lengths.tell(opened, 30);
+            var live = video(Infinity, 'https://a.example/live.m3u8');
+            lengths.tell(live, 30);
+            var untold = video(NaN, 'https://a.example/b.mpd');
+            lengths.tell(untold, -1);
+            var answers = [before, after, next, lengths.of(listed), lengths.of(opened), lengths.of(live), lengths.of(untold)];
+            """)
+        #expect(context.exception == nil, "\(String(describing: context.exception))")
+        let answers = context.objectForKeyedSubscript("answers").toArray().compactMap { ($0 as? NSNumber)?.doubleValue }
+        // The element's own length always wins, and a live stream has none.
+        #expect(answers == [-1, 30, -1, 95, 180, -1, -1])
+        // With it the film starts over.
+        #expect(PageVideo(id: "1", src: "https://a.example/film.mpd", time: 30, duration: answers[1]).startTime == 0)
     }
 
     @Test("A live stream or unknown duration (sent as -1, since JSON has no NaN) keeps the page's position")

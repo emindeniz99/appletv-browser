@@ -233,10 +233,12 @@ class Stand {
   tagName: string;
   className = '';
   hidden = false;
+  disabled = false;
   tabIndex = -1;
   type = '';
   firstChild: { length: number; text: string } | null = null;
   private listeners: Record<string, (() => void)[]> = {};
+  private catchers: Record<string, (() => void)[]> = {};
   private attributes: Record<string, string> = {};
   private isOpen = false;
 
@@ -282,10 +284,14 @@ class Stand {
     if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1);
     this.parent = null;
   }
-  addEventListener(name: string, listener: () => void) {
-    (this.listeners[name] ??= []).push(listener);
+  addEventListener(name: string, listener: () => void, capture = false) {
+    ((capture ? this.catchers : this.listeners)[name] ??= []).push(listener);
   }
+  /** As the browser does: a disabled button gets no click, and nothing bubbles (`toggle` does not,
+   * and no test needs a click to), but what is over the node can catch it on its way down. */
   send(name: string) {
+    if (this.disabled && name === 'click') return;
+    for (let node = this.parent; node; node = node.parent) for (const catcher of node.catchers[name] ?? []) catcher();
     for (const listener of this.listeners[name] ?? []) listener();
   }
   setAttribute(name: string, value: string) {
@@ -388,6 +394,35 @@ describe('the viewer', () => {
     expect(collapse.hidden).toBe(false);
   });
 
+  test('Collapse All is dimmed while every row is folded, and keeps its place', async () => {
+    const toggled = () => new Promise((done) => setTimeout(done));
+    // A larger answer opens folded: there is nothing for the button to do.
+    const viewer = openViewer({ list: Array(model.OPEN_ROWS).fill(0), more: { inner: { x: 1 } } });
+    const collapse = viewer.button('Collapse All')!;
+    expect(collapse.disabled).toBe(true);
+    // Opened by hand, as a Select on the row does.
+    const [list, more] = viewer.body.all().filter((node) => node.tagName === 'DETAILS');
+    more.open = true;
+    await toggled();
+    expect(collapse.disabled).toBe(false);
+    // Folded by hand with a row open inside it: nothing open is on screen.
+    const inner = more.all().find((node) => node.tagName === 'DETAILS')!;
+    inner.open = true;
+    more.open = false;
+    await toggled();
+    expect(collapse.disabled).toBe(true);
+    list.open = true;
+    await toggled();
+    collapse.send('click');
+    expect(viewer.open()).toBe(0);
+    expect(collapse.disabled).toBe(true);
+    // Find opens the way to its match.
+    viewer.find('inner')!.reveal(0);
+    await toggled();
+    expect(collapse.disabled).toBe(false);
+    // A small answer opens fully, so it can be folded at once.
+    expect(openViewer({ a: { b: 1 } }).button('Collapse All')!.disabled).toBe(false);
+  });
   test('an answer with nothing to fold has no Collapse All', () => {
     expect(openViewer({ a: 1 }).button('Collapse All')).toBeUndefined();
   });

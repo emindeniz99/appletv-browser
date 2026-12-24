@@ -1003,7 +1003,13 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   pauses a video playing in the page; two presses within half a second
   raise the toolbar with the reading as it was, as over page media.
 - **Adjustments keep the menu open** (rows 1, 2, 8, 9), with focus on
-  the row; the rest close it. This is today's `MenuBehavior`.
+  the row; the rest close it. This is today's `MenuBehavior`. The focus
+  stays also when the press left the button nothing to do: the level back
+  at Default, Larger at the largest zoom, Hide Reader on a page with no
+  article. The button dims (the level reads as it always does at Default),
+  Select on it does nothing, and once the focus has moved off, focus skips
+  it. Until 2026-12-24 the reset gave the focus to the first row, and a
+  second Select opened the site's feed.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
   in the last five minutes (today's `MenuFocusMemory`, narrowed to this
   menu). On Zoom it is the larger button: Select on the level resets the
@@ -1041,10 +1047,16 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   The panel copies the system menu's drawing: a checkmark column, the
   symbol, the name, the light platter (`platter-focus`) on the focused row,
   and Pointer Mode's choices opening beside it as a submenu does.
+- **The menu ends at the safe area, and its rows scroll** when they do not
+  fit (2026-12-24). The twelve fit with 10 pt to spare, so one row the page
+  offers, or Read Aloud, is enough to need it. An edge with rows past it
+  fades over 24 pt and shows a small chevron in the platter's margin. The rejected ways: lower rows for that case (66 pt is the
+  row's height everywhere), and leaving a row out (a row is found where it
+  always is).
 - **At the accessibility text sizes** the menu, and Share with it, is the
   two-column width (860 pt), a name may take two lines, a value goes under
-  its name, the columns grow with the text, and the rows scroll inside the
-  safe area. Pointer Mode's choices open beside the menu's leading edge
+  its name, the columns grow with the text, and Share's rows scroll inside
+  the safe area too. Pointer Mode's choices open beside the menu's leading edge
   where its trailing side has no room (stage 7 audit, T3). The same test
   applies to every held-Select menu (`contextMenu`): a system alert
   needed a private trigger to pass it.
@@ -1540,6 +1552,8 @@ Where focus starts, and where it returns:
 | The search screen opens | The keyboard |
 | A panel opens | Its first row; a list of choices opens on the chosen one |
 | Any layer closes | The control that opened it; if that is gone, its neighbour; else the address |
+| The Find bar closes on a match | The page, at the match |
+| A page menu button's press leaves it nothing to do (the zoom reset, the last zoom step) | It stays there, dimmed, until the viewer moves it |
 | Another tab is shown again | Its page, smart focus's highlight on the element it was on; if that is gone, as a page that opens |
 | A toolbar control dims while it has focus (Back on the first page, Forward on the last) | The nearest control that applies; of two as near, the one toward the address |
 | Down from the toolbar into the start page's shelves, or from All Tabs' header into its cards | The item left, as a tvOS shelf remembers it; the first time, as the table says above |
@@ -1833,7 +1847,9 @@ gets.
   at the very end of the page, where it would cover it. WebKit's find
   overlay dims the page and leaves every match clear, in the page's own
   colours, so a match reads on a dark page and under Dark Pages too; the
-  current one has the smart-focus ring, in the accent.
+  current one has the smart-focus ring, in the accent. Closed on a match,
+  it leaves the viewer there: the focus goes to the page, with the pointer
+  or the highlight at the match.
 - **A page that cannot load gets a native error screen**: a symbol, the
   reason in Title 3, one Body sentence that says what happened or what to
   try, the address in `secondary`, and Reload and Edit Address.

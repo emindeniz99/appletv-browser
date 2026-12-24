@@ -186,7 +186,7 @@ enum PageScripts {
             var sources = [], list = v.querySelectorAll('source');
             for (var i = 0; i < list.length; i++) { if (list[i].src) { sources.push(list[i].src); } }
             return {id: idOf(v), src: v.currentSrc || v.src || '', sources: sources, time: v.currentTime || 0,
-                    duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended, rate: v.playbackRate || 1,
+                    duration: lengths.of(v), paused: v.paused || v.ended, rate: v.playbackRate || 1,
                     title: document.title || '', tracks: collectTracks(v, Date.now, \#(PageTextTrack.cueBudget)), preload: v.preload || '',
                     pageCaptionsOn: !!document.querySelector(\#(JavaScript.stringLiteral(PageVideo.pageCaptionsSelector))),
                     encrypted: !!(v.mediaKeys || v.webkitKeys) || encrypted.has(v), fetched: fetched.slice(),
@@ -237,6 +237,8 @@ enum PageScripts {
           var rootWatchers = [watchPlayer];
           var restoreEnlarged = \#(PageFunctions.restoreEnlarged), fullscreenEvent = \#(PageFunctions.fullscreenEvent);
           var reattachStep = \#(HandbackReattach.step), collectTracks = \#(PageTextTrack.collect);
+          // How long a video is, from the native player where the element cannot say.
+          var lengths = (\#(PageVideo.lengths))();
           // The videos of `win` and of its same-origin frames, shadow roots included
           // (`deepVideos`), with rectangles in this window's viewport. Another origin's frame
           // throws on access and is left to its own button.
@@ -342,15 +344,16 @@ enum PageScripts {
               for (var i = 0; i < list.length; i++) { shown.push(list[i].mode === 'showing'); }
               return JSON.stringify(shown);
             },
-            // Hands the player's time and speed back; with `like` the page is told its video left
+            // Hands the player's time and speed back, with the length it found; with `like` the page is told its video left
             // full screen. Answers how ('shadow', 'controls', 'none', `PageFunctions.fullscreenEvent`), '1'
             // without `like`, '0' when the video is gone.
-            restore: function(id, time, rate, like) {
+            restore: function(id, time, rate, length, like) {
               var r = route(window, id);
-              if (r && r.win !== window) { return r.win.__wbVideo.restore(r.id, time, rate, like); }
+              if (r && r.win !== window) { return r.win.__wbVideo.restore(r.id, time, rate, length, like); }
               var v = r && byId(r.id);
               if (!v) { return '0'; }
               native.delete(v);
+              lengths.tell(v, length);
               if (time >= 0) { try { v.currentTime = time; } catch (err) {} }
               if (rate > 0) { try { v.playbackRate = rate; } catch (err) {} }
               if (!like) { return '1'; }
@@ -908,10 +911,11 @@ enum PageScripts {
     static let unfillVideo = "(function(){ return window.__wbVideo ? window.__wbVideo.unfill() : '0'; })();"
 
     /// Moves the video to `time` and sets its `playbackRate` to `rate` after the native player
-    /// closes; nil leaves either as it is. `like` tells the page its video left full screen.
-    static func restoreVideo(id: String, time: Double?, rate: Double?, like: Bool) -> String {
+    /// closes; nil leaves either as it is. `length` is the video's as the player found it, nil for
+    /// none (`PageVideo.lengths`). `like` tells the page its video left full screen.
+    static func restoreVideo(id: String, time: Double?, rate: Double?, length: Double?, like: Bool) -> String {
         let id = JavaScript.stringLiteral(id)
-        let call = "window.__wbVideo.restore(\(id), \(time ?? -1), \(rate ?? -1), \(like))"
+        let call = "window.__wbVideo.restore(\(id), \(time ?? -1), \(rate ?? -1), \(length ?? -1), \(like))"
         return "(function(){ return window.__wbVideo ? \(call) : '0'; })();"
     }
 

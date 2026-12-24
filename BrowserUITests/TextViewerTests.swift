@@ -29,6 +29,7 @@ nonisolated final class TextViewerTests: XCTestCase {
         let first = waitForReport("/text-view/data.json") { $0["mode"] == "tree" }
         XCTAssertEqual(first?["rows"], "4", "the top level is not four rows: \(first ?? [:])")
         XCTAssertEqual(first?["open"], "0", "a row opened by itself: \(first ?? [:])")
+        XCTAssertEqual(first?["dim"], "true", "Collapse All is offered with nothing open: \(first ?? [:])")
         XCTAssertEqual(first?["id"], "12345678901234567890", "the ID lost its digits")
 
         // The highlight goes onto the Tree button once the viewer has drawn the page.
@@ -37,6 +38,7 @@ nonisolated final class TextViewerTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let opened = waitForReport("/text-view/data.json") { $0["open"] == "1" }
         XCTAssertEqual(opened?["rows"], "7", "Select did not open the first row: \(opened ?? [:])")
+        XCTAssertNotNil(waitForReport("/text-view/data.json") { $0["dim"] == "false" }, "Collapse All stayed dimmed")
 
         // Up lands on the button nearest the row, so to the last button, Collapse All, and one back.
         XCUIRemote.shared.press(.up)
@@ -51,7 +53,7 @@ nonisolated final class TextViewerTests: XCTestCase {
     /// A small answer opens with every row on screen, and Collapse All, the last button, folds it.
     @MainActor
     func testASmallAnswerOpensFullyAndCollapseAllFoldsIt() {
-        _ = launch("/text-view/small.json")
+        let app = launch("/text-view/small.json")
         let opened = waitForReport("/text-view/small.json") { $0["mode"] == "tree" }
         XCTAssertEqual(opened?["rows"], "8", "not every row was drawn: \(opened ?? [:])")
         XCTAssertEqual(opened?["open"], "3", "not every row is open: \(opened ?? [:])")
@@ -61,6 +63,21 @@ nonisolated final class TextViewerTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertNotNil(
             waitForReport("/text-view/small.json") { $0["open"] == "0" }, "Collapse All did not fold the rows")
+        // Nothing is left to fold, so it dims, and the highlight stays on it: another Select does
+        // nothing, where one on the next button would change the view.
+        XCTAssertNotNil(waitForReport("/text-view/small.json") { $0["dim"] == "true" }, "it is not dimmed")
+        Thread.sleep(forTimeInterval: 3)
+        let ring = app.descendants(matching: .any)["browser.linkRing"].firstMatch
+        XCTAssertTrue(ring.exists, "the highlight went with the last fold")
+        let shot = XCTAttachment(image: XCUIScreen.main.screenshot().image)
+        shot.name = "collapse all, folded"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        let after = waitForReport("/text-view/small.json") { _ in true }
+        XCTAssertEqual(after?["mode"], "tree", "the second Select changed the view")
+        XCTAssertEqual(after?["open"], "0", "the second Select opened a row")
     }
 
     /// Find on Page in Tree finds a value in a folded list, past the 100 rows a list draws at first,
@@ -93,6 +110,22 @@ nonisolated final class TextViewerTests: XCTestCase {
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "Item 120\n")
         XCTAssertNotNil(waitForReport("/text-view/data.json") { $0["open"] == "3" }, "row 120 did not open")
         assertMatchIsShown(app, clearOf: field, "Item 120")
+
+        // Closing the bar goes to the match: the highlight is on its row, not at the top of the screen,
+        // and the focus is on the page, not on the toolbar button Find was opened from.
+        let match = app.descendants(matching: .any)["find.match"].firstMatch.frame
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Menu did not close the find bar")
+        FocusLook.wait(app, "the page after Find", timeout: 5) { $0 == KeysPage.surface }
+        let ring = app.descendants(matching: .any)["browser.linkRing"].firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "no highlight on the page after Find")
+        Thread.sleep(forTimeInterval: 1)
+        let shot = XCTAttachment(image: XCUIScreen.main.screenshot().image)
+        shot.name = "after find"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(ring.label.contains("item 120"), "the highlight is on another row: \(ring.label)")
+        XCTAssertTrue(ring.frame.intersects(match), "the highlight is at \(ring.frame), the match at \(match)")
     }
 
     /// The ring is on the match, in the part of the screen the toolbar and the find bar leave free,
@@ -198,6 +231,7 @@ nonisolated final class TextViewerTests: XCTestCase {
         var q={page:location.pathname,mode:r.getAttribute("data-jv-mode")||"",on:r.classList.contains("jv-on"),\
         open:document.querySelectorAll("details[open]").length,\
         rows:document.querySelectorAll(".jv-tree summary,.jv-tree .jv-leaf").length,\
+        dim:!!document.querySelector(".jv-collapse:disabled"),\
         note:!!document.querySelector(".jv-note"),id:n?n.textContent:"",\
         mono:c?/mono|menlo|courier/i.test(c.fontFamily):"",wrap:c?c.whiteSpace:"",\
         pressed:t?getComputedStyle(t).backgroundColor:""};\

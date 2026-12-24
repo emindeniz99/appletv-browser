@@ -1191,11 +1191,13 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   whatever the scroll had brought there, with no ring drawn (owner's trial,
   2026-11-14). Keeping the ring on its element while it stays on screen
   was already the rule (`refreshLinkRing`); the gap was Select ignoring
-  that the ring had gone. Otherwise Select checks where the element is now and clicks the middle of its
-  first line box through the pointer's click (`performClick`), so a text
-  field opens the keyboard prompt, a `<select>` its sheet, and a frame from
-  another origin gets the click by its path. The hidden pointer sits on
-  the element, so a held Play/Pause plays a ringed video and a held Select
+  that the ring had gone. Otherwise Select checks where the element is now
+  and clicks the middle of its first line box (its own middle also when
+  part of it is off the screen, `LinkNavigation.aim`; a video's play button
+  is there) through the pointer's click (`performClick`), so a text field
+  opens the keyboard prompt, a `<select>` its sheet, and a frame from
+  another origin gets the click by its path. The hidden pointer sits on the
+  element, so a held Play/Pause plays a ringed video and a held Select
   grabs a ringed slider (Drag mode shows the pointer until the drop).
 - **After Select** (`followSelect`), for about two seconds, unless the
   ring moves or the page goes: when the clicked element went away and
@@ -1820,6 +1822,16 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   answered sat under that host's name and lock
   (docs/bugs/2026-12-07-toolbar-names-pending-load.md;
   `PageIsolationTests/testThePageOnScreenKeepsItsNameWhileItsOwnLoadWaits`).
+- **What belongs to a page goes with it.** The title is the one the
+  document on screen gave (`TabTitle` in BrowserCore, tested there): it goes
+  when another document commits, and already when the tab names an address
+  still on its way, since WebKit gives the old page's title until then
+  (`TabAddress.names`). A page without a title (JSON, text) is named by its
+  host, in the sidebar and in History
+  ([bug](bugs/2026-12-23-untitled-page-keeps-the-last-pages-title.md)). A
+  reload and a restored tab keep their name until the page has loaded. The
+  blocked count follows the same rule, and the pill takes the site's colour
+  only from a page of the site it names.
 - **A page with no site** shows `about:blank`, `blob:` or `data:` in the
   address's place and is never secure (`TabAddress.unnamed`). A page's
   window is such a page until its own first page commits, even for a typed
@@ -2169,7 +2181,9 @@ follows WebKit's list, and Back and Forward follow the tree (owner,
     Back in the toolbar, then Leave This Site" (`LeaveSiteHint`), once.
     Firefox for Fire TV had the same need on YouTube and solved it with a
     Back handler for that one site; this works for any site and leaves Back
-    as it is.
+    as it is. The button always keeps its words: when the line gets short
+    the search field gives way, then the summary
+    ([bug](bugs/2026-12-23-leave-this-site-button-has-no-label.md)).
   - The map is one focusable button that takes the move commands
     (`onMoveCommand`), so focus moves as `TabHistoryMap` says rather than
     as the focus engine guesses; its accessibility label and value name the
@@ -2574,6 +2588,11 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   for its answer then; each opening of the bar is a `PageFindBar`, and an
   answer for one that is over is dropped
   ([bug](bugs/2026-12-23-find-closed-during-a-search-dims-the-page.md)).
+  With a match on screen the focus then goes to the page, at the match: the
+  pointer onto it, smart focus's highlight onto what is nearest. Without
+  one it goes back to the control Find was opened from, as from any screen.
+  Over the PDF reader it goes to the document, on the match's page
+  ([bug](bugs/2026-12-24-find-closes-away-from-its-match.md)).
 - **The bar** stays at the bottom, and moves to the top while the current
   match is at the very end of the page, where no scroll lifts it above the
   bar (`PageFind.barAtTop`). Until 2026-11-21 the find script gave the
@@ -4011,6 +4030,10 @@ for the page's site: its host without `www.`, and its subdomains
 (`BlockingOffSites`). The sites live in `UserDefaults` (`blocking.offSites`,
 8 KB share). The tab reloads, its count starts again, and the status capsule
 shows a crossed-out shield. Clear History empties it.
+
+The count is the page's: it starts again with every document, and an address
+still on its way shows 0
+([bug](bugs/2026-12-23-blocked-count-carries-to-a-typed-address.md)).
 
 In a private tab the switch makes a choice for private tabs only, kept in
 memory like every This Site choice there (see [This Site](#this-site)); the
@@ -5894,7 +5917,12 @@ own AVPlayerViewController
   until the next step) and, once its metadata is in, moved to the player's
   position or the live edge; a last look at 12 s only reports. A video
   gone from the page is replaced by the page's largest one, for a player
-  that made a new element. The ladder stops as soon as the video is back,
+  that made a new element. The hand-back also tells the bridge how long the
+  player found the video (`PageVideo.lengths`). An element that cannot open
+  its source, a DASH manifest, never learns its length, and without one a
+  film left at its end does not read as ended
+  ([bug](bugs/2026-12-23-dash-film-ends-at-once-when-played-again.md)).
+  The ladder stops as soon as the video is back,
   never acts while the page's media is suspended (the menu, another tab,
   the player again), and ends with a new document. The log names the
   outcome without an address: `Hand-back: the page's live stream went to
@@ -9037,8 +9065,10 @@ otherwise run in the page's world.
   (`tabDidRedrawPage`), which lands on Tree: the one placed at load time
   had only WebKit's `<pre>` to choose from. A
   row's children are drawn the first time it opens, 100 at a time, with a
-  Show More button after each hundred. Collapse All closes every open row
-  and shows only in Tree, when there is something to fold. Pretty writes the value with two
+  Show More button after each hundred. Collapse All closes every open row.
+  It shows only in Tree, for an answer with something to fold, and is
+  dimmed while every row on screen is folded
+  ([bug](bugs/2026-12-24-collapse-all-offered-with-nothing-open.md)). Pretty writes the value with two
   spaces a level; Raw is WebKit's own `<pre>`, as the server sent it. An
   integer past 2^53 keeps its digits where the engine's `JSON.parse`
   gives a reviver the source text.

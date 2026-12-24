@@ -104,10 +104,24 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// leaves the page alone on screen while the tab shows a page of that favourite's site.
     /// Kept across relaunches with the session.
     var webApp: UUID?
-    private(set) var title: String = ""
+    /// The page's title, "" for a page without one and before the page has said it (`TabTitle`).
+    var title: String { pageTitle.text }
+    private var pageTitle = TabTitle()
+    /// Changes the title, and tells its readers only when it became another: WebKit's state arrives
+    /// many times a second during a load.
+    private func retitle(_ change: (inout TabTitle) -> Void) {
+        var new = pageTitle
+        change(&new)
+        if new != pageTitle { pageTitle = new }
+    }
     /// What the tab is on. Set only from what WebKit has on screen or for the browser's own load
     /// (`ShownAddress`), never from an address a page asked for.
-    private(set) var address = TabAddress.startPage
+    private(set) var address = TabAddress.startPage {
+        didSet { if address != oldValue { retitle { $0.addressChanged(isOnScreen: isAddressOnScreen) } } }
+    }
+    /// The page `address` names is on screen, not on its way. The page before it is, until the new
+    /// one commits: its title, its colour and its blocked loads are not the new one's.
+    private var isAddressOnScreen: Bool { address.names(committed: webView?.committedURL) }
     /// The web address the tab may be named by, looked up, kept and shared under; nil on the start
     /// page and on a page with no site (`TabAddress.unnamed`).
     var url: URL? { address.url }
@@ -115,7 +129,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     private(set) var progress: Double = 0
     private(set) var canGoBack = false
     private(set) var canGoForward = false
-    private(set) var blockedCount = 0
+    /// How many loads the lists blocked on the page the tab names, 0 while it is on its way.
+    var blockedCount: Int { isAddressOnScreen ? blockedOnPage : 0 }
+    private var blockedOnPage = 0
     /// Counts each blocked load once, however many lists blocked it.
     @ObservationIgnored private var blockedLoads = BlockedLoadCounter()
     /// Which compiled lists blocked the last few loads, so a blocked page can say which list
@@ -322,7 +338,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // parameters, as `load(_:)` does.
         let url = url.map { TrackingParameterRemoval.cleaned($0, isPrivate: isPrivate) }
         if let url { address = .page(at: url) }
-        self.title = title
+        pageTitle = TabTitle(saved: title)
         self.pendingURL = url
     }
 
@@ -570,10 +586,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         pendingURL = current
         // A page with no site goes with its engine, its title too, and the next engine opens the
         // site's own page. It is the browser's load, in a view no opener can write into.
-        if let current, url == nil {
-            address = .page(at: current)
-            title = ""
-        }
+        if let current, url == nil { address = .page(at: current) }
         resetProgress()
         media.clear()
         mediaFrames = [:]
@@ -1058,7 +1071,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         errorPageCheck?.cancel()
         errorPageCheck = nil
         address = .startPage
-        title = ""
         pendingURL = nil
         if isReaderActive { Task { await hideReader(byViewer: false) } }
         delegate?.tabDidUpdate(self)
@@ -1982,15 +1994,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Moves the page's video to where the native player stopped, at the speed it was left at
-    /// (nil leaves the page's own). With `like` the page is told its video left full screen; answers
-    /// how (`PageFunctions.fullscreenEvent`).
+    /// (nil leaves the page's own), and tells the page's bridge how long the player found it
+    /// (`length`, `PageVideo.lengths`). With `like` the page is told its video left full screen;
+    /// answers how (`PageFunctions.fullscreenEvent`).
     @discardableResult
     func restoreVideo(
-        _ video: PageVideo, time: Double?, rate: Double?, like: Bool, in frame: WebKitFrameInfo?
+        _ video: PageVideo, time: Double?, rate: Double?, length: Double?, like: Bool, in frame: WebKitFrameInfo?
     ) async -> String? {
         lastMediaGesture = Date()
         return await webView?.evaluateVideo(
-            PageScripts.restoreVideo(id: video.id, time: time, rate: rate, like: like), in: frame)
+            PageScripts.restoreVideo(id: video.id, time: time, rate: rate, length: length, like: like), in: frame)
     }
 
     /// The hand-back ladder running for this tab (`HandbackReattach`); a new hand-back or a new
@@ -2123,25 +2136,27 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             if siteColor != nil { siteColor = nil }
             return
         }
-        let color = isReaderActive ? nil : webView.siteColor
-        if color != siteColor { siteColor = color }
         syncTree(webView)
+        takeAddress(from: webView)
+        // The colour is the site's on screen: a load of another one, named already, does not borrow it.
+        let isOnSite = address.url?.host() == webView.committedURL?.host()
+        let color = isReaderActive || !isOnSite ? nil : webView.siteColor
+        if color != siteColor { siteColor = color }
         canGoBack = webView.canGoBack || isReaderActive || navigationTree.backTarget != nil
         canGoForward = webView.canGoForward || navigationTree.forwardTarget != nil
         isLoading = webView.isLoading || documentProgress != nil
         progress =
             webView.isLoading ? max(0.08, webView.estimatedProgress) : documentProgress.map { max(0.08, $0) } ?? 0
-        takeAddress(from: webView)
-        if let pageTitle = webView.title, !pageTitle.isEmpty, pageTitle != title {
-            // The history entry was written when the load finished; a title the page sets later
-            // reaches it here.
-            if let update = HistoryTitle.update(
-                oldTitle: title, newTitle: pageTitle, url: url, isPrivate: isPrivate || webView.isPrivate,
+        let before = title
+        retitle { $0.said(webView.title, isOnScreen: isAddressOnScreen) }
+        // The history entry was written when the load finished; a title the page sets later reaches
+        // it here.
+        if title != before,
+            let update = HistoryTitle.update(
+                oldTitle: before, newTitle: title, url: url, isPrivate: isPrivate || webView.isPrivate,
                 isReaderActive: isReaderActive)
-            {
-                library.updateTitle(update.title, for: update.url)
-            }
-            title = pageTitle
+        {
+            library.updateTitle(update.title, for: update.url)
         }
         delegate?.tabDidUpdate(self)
     }
@@ -2278,7 +2293,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             if kind.isUserNavigation { httpFallback = nil }
-            if url?.host != target.host { resetBlockedCount() }
             // Only the browser's own load is named before it commits (`ShownAddress`): a page that
             // sends itself to a host that never answers stays named as itself.
             if byBrowser { address = addressRule.asked(for: target, committed: webView.committedURL) }
@@ -2395,6 +2409,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webViewDidFinishLoad(_ webView: BrowserWebView) {
         syncFromEngine()
+        retitle { $0.finished(webView.title) }
         checkErrorPage(in: webView)
         if !isReaderActive { showTextViewer(in: webView) }
         zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
@@ -2685,7 +2700,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         } else {
             address = .startPage
             pendingURL = nil
-            title = ""
             resetProgress()
             delegate?.tabDidUpdate(self)
         }
@@ -2694,14 +2708,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Starts the count again, as when blocking is turned off or on for the site.
     func resetBlockedCount() {
         blockedLoads.reset()
-        blockedCount = 0
+        blockedOnPage = 0
     }
 
     func webViewDidBlockLoad(_ webView: BrowserWebView, url: URL, list: String) {
         blockReports.record(url: url, list: list)
         if list.hasPrefix(ThirdPartyRules.identifierPrefix) { thirdPartyBlocked.record(url) }
         blockedLoads.record(url: url.absoluteString, list: list)
-        blockedCount = blockedLoads.count
+        blockedOnPage = blockedLoads.count
     }
 
     func webViewDidChangeState(_ webView: BrowserWebView) {
@@ -3002,10 +3016,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         documentCount += 1
         // The guard's question was about the document that has gone; the next one is measured anew.
         ruleQuestion = nil
-        // The title was the page's that has gone, or what an opener wrote into its window: another
-        // site's page does not keep it until it has one of its own. A restored tab's saved title
-        // stays until then.
-        if committedPage != nil || webView.isWindow, committedPage?.host() != webView.url?.host() { title = "" }
+        // The title was the page's that has gone, or what an opener wrote into its window. A restored
+        // tab's saved title stays until its page has loaded.
+        retitle { $0.committed(from: committedPage, to: webView.url, isWindow: webView.isWindow) }
         committedPage = webView.url
         addressRule.committed()
         // The new document is on screen: the tab names it from here (the page's own load was not
@@ -3017,6 +3030,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         redirectGuard.committed(webView.url)
         popupGuard.committed()
         stoppedRedirect = nil
+        resetBlockedCount()
         blockReports.reset()
         thirdPartyBlocked = ThirdPartyBlockedLoads()
         // Reflow zoom went on with the document's answer (`willShowMainFrameAnswer`); a page with

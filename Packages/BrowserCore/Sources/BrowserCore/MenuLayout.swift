@@ -123,6 +123,16 @@ public enum PageMenu {
     /// zoom change asked for most on a TV. The level would reset the zoom on a stray Select.
     public static let initialFocus: BrowserAction = .zoomIn
 
+    /// Where focus starts: the button remembered, or, where it has nothing to do on the page as it is
+    /// (Larger at the largest zoom, the level back at Default), Zoom's larger, else its smaller. A
+    /// button that is dimmed takes no focus, and the system would then choose: the first row, which
+    /// on a page with a feed leaves the page.
+    public static func startFocus(
+        remembered: BrowserAction, isAvailable: (BrowserAction) -> Bool
+    ) -> BrowserAction {
+        [remembered, initialFocus, .zoomOut].first(where: isAvailable) ?? .siteSettings
+    }
+
     /// Dark's choices, in the order they are listed: Default (nil, what Settings or a parent site
     /// gives), then Off, On and Automatic.
     public static let darkChoices: [DarkPages?] = [nil] + DarkPages.allCases

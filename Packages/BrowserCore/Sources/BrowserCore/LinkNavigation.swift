@@ -217,6 +217,19 @@ public enum LinkNavigation {
         return shown.first { $0 < autofocus.count && autofocus[$0] } ?? shown.first
     }
 
+    /// Where Select presses the ring's element, `rect` on screen: its middle, where a player keeps its
+    /// play button, also when part of the element is off the screen; the middle of the part on screen
+    /// when the element's own middle is not on it. Nil for an element off the screen altogether.
+    /// Aimed at the middle of what showed of a video that ran past the screen's foot, Select missed
+    /// the play button and only hid the controls
+    /// (docs/bugs/2026-12-24-select-misses-a-videos-play-button.md).
+    public static func aim(at rect: CGRect, screen: CGRect) -> CGPoint? {
+        let visible = rect.intersection(screen)
+        guard !visible.isNull, !visible.isEmpty else { return nil }
+        let middle = CGPoint(x: rect.midX, y: rect.midY)
+        return screen.contains(middle) ? middle : CGPoint(x: visible.midX, y: visible.midY)
+    }
+
     /// The candidate to start from when there is no ring yet: the one on screen nearest `point`.
     /// `visible` says which candidates are on screen and not under a bar.
     public static func nearest(to point: CGPoint, candidates: [CGRect], visible: [Bool]) -> Int? {

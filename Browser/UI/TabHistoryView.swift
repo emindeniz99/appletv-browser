@@ -44,6 +44,7 @@ struct TabHistoryView: View {
     @State private var focusKey: TabHistoryMap.Key?
     @State private var query = ""
     @State private var bump: TabHistoryMap.Direction?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var motion: MotionPolicy { MotionPolicy(reduceMotion: reduceMotion) }
     /// The search field keeps taking focus while its keyboard is up (focus is then off the panel).
@@ -117,18 +118,24 @@ struct TabHistoryView: View {
 
     // MARK: Header
 
+    /// The most the header takes of the line it shares with the title: the longest title of the
+    /// shipped languages fits beside it.
+    private static let headerWidth: CGFloat = 1120
+
+    /// When the line gets short the search field gives way first, down to 300 points, then the
+    /// summary (it can quote a long search); Leave This Site always keeps its words
+    /// (docs/bugs/2026-12-23-leave-this-site-button-has-no-label.md).
     private var header: some View {
         HStack(spacing: 24) {
-            Text(summary)
-                .font(.body).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
-                .fixedSize()
-                .accessibilityIdentifier("tabHistory.summary")
-            if isPrivate {
-                Label("Private · not saved", systemImage: "hand.raised.fill")
-                    .font(.body).foregroundStyle(Theme.color(.secondary))
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(summary)
+                    .accessibilityIdentifier("tabHistory.summary")
+                if isPrivate { Label("Private · not saved", systemImage: "hand.raised.fill") }
             }
+            .font(.body).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
+            .layoutPriority(1)
             TextField("Search", text: $query, prompt: Text("Type or dictate"))
-                .frame(width: 460)
+                .frame(minWidth: 300, maxWidth: 460)
                 .focused($focus, equals: .search)
                 .disabled(!searchReachable)
                 .onSubmit { jumpToMatch() }
@@ -139,13 +146,17 @@ struct TabHistoryView: View {
                 Button {
                     onChoose(exit.node)
                 } label: {
-                    Label("Leave This Site", systemImage: "arrow.uturn.backward")
+                    Label("Leave This Site", systemImage: "arrow.uturn.backward").lineLimit(1)
                 }
+                .fixedSize()
                 .focused($focus, equals: .leaveSite)
                 .disabled(!searchReachable)
                 .accessibilityIdentifier("tabHistory.leaveSite")
             }
         }
+        // At the accessibility sizes the header has a line of its own (`PanelLayout`).
+        .frame(maxWidth: typeSize.isAccessibilitySize ? nil : Self.headerWidth, alignment: .trailing)
+        .layoutPriority(1)
     }
 
     private var summary: String {

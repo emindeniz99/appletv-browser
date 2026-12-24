@@ -473,11 +473,20 @@ var wbTextViewer = (function () {
       if (Object.keys(parsed.value).some(function (key) { return isContainer(parsed.value[key]); })) {
         collapse = element('button', 'jv-collapse', labels.collapse);
         collapse.type = 'button';
+        // Dimmed while every row on screen is folded, rather than taken away: it keeps its place,
+        // and smart focus keeps its ring there after it was pressed.
+        var dimWhenFolded = function () {
+          collapse.disabled = !top.rows.some(function (row) { return row.branch && row.branch.node.open; });
+        };
         collapse.addEventListener('click', function () {
           tree.querySelectorAll('details[open]').forEach(function (node) {
             node.open = false;
           });
+          dimWhenFolded();
         });
+        // `toggle` does not bubble, so it is caught on its way down.
+        tree.addEventListener('toggle', dimWhenFolded, true);
+        dimWhenFolded();
         bar.appendChild(collapse);
       }
     } else top.rows[0] = drawRow(tree, null, null, parsed.value, labels);

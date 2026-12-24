@@ -2955,12 +2955,11 @@ final class BrowserViewController: UIViewController {
         visionReading = nil
     }
 
-    /// The hidden pointer goes to the middle of the ring's element (its part on screen), so
+    /// The hidden pointer goes to the middle of the ring's element (`LinkNavigation.aim`), so
     /// Select, Play/Pause held over a video and a held Select's grab all aim at it.
     private func placeLinkPointer(on rect: CGRect) {
-        let visible = rect.intersection(view.bounds.insetBy(dx: 4, dy: 4))
-        guard !visible.isNull, !visible.isEmpty else { return }
-        cursor.hotspot = CGPoint(x: visible.midX, y: visible.midY)
+        guard let point = LinkNavigation.aim(at: rect, screen: view.bounds.insetBy(dx: 4, dy: 4)) else { return }
+        cursor.hotspot = point
     }
 
     /// Page rectangle `rect` (CSS pixels from the page's top left) on screen.
@@ -4549,7 +4548,10 @@ final class BrowserViewController: UIViewController {
     /// way a screen closes is covered.
     private func followCoveringScreen() {
         // The phone's Back and an opened address close the find bar without its own Done.
-        if let find = openFind, find.host?.presentingViewController == nil { endFind(find) }
+        if let find = openFind, find.host?.presentingViewController == nil {
+            endFind(find)
+            goToMatch(of: find)
+        }
         let covers = coveringScreen?.presentingViewController != nil
         guard covers != isCoveringScreenShown else { return }
         isCoveringScreenShown = covers
@@ -5137,14 +5139,20 @@ final class BrowserViewController: UIViewController {
     private func presentFind(starting words: String = "") {
         // Over the PDF reader the document's text is searched, page by page.
         if let reader = coverHost as? PDFReaderViewController {
+            var hasMatch = false
             presentPanel(
                 FindBarView(
                     initialText: words,
-                    onFind: { [weak reader] query in await reader?.find(query) ?? 0 },
+                    onFind: { [weak reader] query in
+                        let count = await reader?.find(query) ?? 0
+                        hasMatch = count > 0
+                        return count
+                    },
                     onStep: { [weak reader] delta in await reader?.findStep(delta) ?? "0/0" },
                     dismiss: { [weak self, weak reader] in
                         reader?.endFind()
-                        self?.dismiss(animated: true)
+                        // To the document, which shows the match's page (`goToMatch`).
+                        self?.dismiss(animated: true) { if hasMatch { self?.pageChosen() } }
                     }))
             return
         }
@@ -5158,7 +5166,7 @@ final class BrowserViewController: UIViewController {
                 onStep: { [weak self] delta in await self?.stepFind(delta, in: find) ?? "0/0" },
                 dismiss: { [weak self] in
                     self?.endFind(find)
-                    self?.dismiss(animated: true)
+                    self?.dismiss(animated: true) { self?.goToMatch(of: find) }
                 }
             ))
     }
@@ -5182,6 +5190,7 @@ final class BrowserViewController: UIViewController {
         guard let answer = await ask(PageScripts.find(query), for: find) else { return 0 }
         let count = Int(answer) ?? 0
         find.words = count > 0 ? query : nil
+        find.match = nil
         find.tab?.webView?.markFindMatches(find.words)
         return count
     }
@@ -5219,9 +5228,11 @@ final class BrowserViewController: UIViewController {
     /// bar to the top when the match is at the very end of the page (`PageFind.barAtTop`).
     private func showFindMatch(_ match: PageFind.Match, in find: PageFindBar, scrolls: Bool) {
         guard let tab = find.tab, tab === currentTab, let webView = tab.webView, let rect = match.pageRect else {
+            find.match = nil
             findRing.hide()
             return
         }
+        find.match = match
         let screen = screenRect(forPage: rect, in: webView)
         let safe = PageFind.area(
             in: LinkNavigation.safeArea(in: view.bounds), barTop: find.placement.bottomBarTop)
@@ -5263,6 +5274,25 @@ final class BrowserViewController: UIViewController {
         guard let tab = find.tab else { return }
         tab.webView?.markFindMatches(nil)
         Task { _ = await tab.evaluateClientWorld(PageScripts.findClear) }
+    }
+
+    /// The find bar has closed on a match: the focus goes to the page, there. It went back to the
+    /// toolbar button Find was opened from, and the highlight to the top of the screen, so the
+    /// match just found was the one place the remote was not. The pointer goes to the match, and
+    /// smart focus's highlight to what is nearest it. Without a match nothing was found to go to, and
+    /// the bar closes onto its button, as any screen does.
+    private func goToMatch(of find: PageFindBar) {
+        guard openFind == nil, presentedViewController == nil, let tab = find.tab, tab === currentTab,
+            let webView = tab.webView, let rect = find.match?.pageRect
+        else { return }
+        pageChosen()
+        let shown = screenRect(forPage: rect, in: webView).intersection(view.bounds.insetBy(dx: 4, dy: 4))
+        guard !shown.isNull, !shown.isEmpty else { return }
+        cursor.hotspot = CGPoint(x: shown.midX, y: shown.midY)
+        hoverNeedsCheck = true
+        guard isSmartFocus else { return }
+        clearLinkFocus()
+        moveLinkFocus(nil)
     }
 
     // MARK: Native video
@@ -5832,7 +5862,8 @@ final class BrowserViewController: UIViewController {
             // page's stream to its live edge instead (`HandbackReattach`).
             let time = ending.isLive ? nil : ending.handbackTime
             Task {
-                let told = await tab.restoreVideo(video, time: time, rate: rate, like: likeIPhone, in: frame)
+                let told = await tab.restoreVideo(
+                    video, time: time, rate: rate, length: ending.duration, like: likeIPhone, in: frame)
                 if likeIPhone {
                     Diagnostics.log(
                         .video, "Hand-back: the page was told its video left full screen (\(told ?? "no answer"))")

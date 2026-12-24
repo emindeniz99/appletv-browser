@@ -112,6 +112,8 @@ struct PageMenuView: View {
     /// sizes no longer runs into its neighbour (stage 7 audit, T3).
     @ScaledMetric(relativeTo: .callout) private var checkColumn = 28.0
     @ScaledMetric(relativeTo: .body) private var symbolColumn = 40.0
+    /// Rows lie past the top or the bottom of the menu, scrolled away.
+    @State private var hidden = HiddenRows(above: false, below: false)
     /// The row whose choices are open beside the menu, as a system submenu opens.
     @State private var openSubmenu: PageMenuSubmenu?
     /// Where each such row is on screen (the menu's offset included), for its choices to open
@@ -143,33 +145,63 @@ struct PageMenuView: View {
     /// and the rows touched (T3).
     private var rowPadding: Double { typeSize.isAccessibilitySize ? SpacingToken.sm.value : 0 }
 
-    /// The rows; at the accessibility sizes in a scroll view that ends at the safe area, where the
-    /// grown rows ran past the screen's foot (focus scrolls it).
-    @ViewBuilder private var menuRows: some View {
-        if typeSize.isAccessibilitySize {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) { rows }
-            }
-            .frame(
-                maxHeight: SpacingToken.canvasHeight.value - SpacingToken.safeTop.value - origin.y
-                    - 2 * SpacingToken.md.value
-            )
-            .fixedSize(horizontal: false, vertical: true)
-            // The last 24 points fade, so a sliver of the next row reads as more to come.
-            .mask {
-                // A mask reads only alpha: any opaque colour.
-                VStack(spacing: 0) {
-                    Rectangle()
-                    LinearGradient(
-                        colors: [Theme.color(.primary), Theme.color(.primary).opacity(0)], startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: SpacingToken.lg.value)
-                }
-            }
-        } else {
+    private struct HiddenRows: Equatable {
+        var above: Bool
+        var below: Bool
+    }
+
+    /// The rows, in a scroll view that ends at the safe area (focus scrolls it). The twelve rows fit;
+    /// with what a page offers above them, with Read Aloud, or grown at the accessibility sizes they
+    /// ran past the screen's foot. At an edge with rows past it 24 points fade and a small chevron says
+    /// there is more: with one row too many, what fades is the gap over Website Settings.
+    private var menuRows: some View {
+        ScrollView {
             VStack(alignment: .leading, spacing: 0) { rows }
         }
+        .frame(
+            maxHeight: SpacingToken.canvasHeight.value - SpacingToken.safeTop.value - origin.y
+                - 2 * SpacingToken.md.value
+        )
+        .fixedSize(horizontal: false, vertical: true)
+        .scrollIndicators(.hidden)
+        // The focused row's shadow reaches past the rows; the mask leaves it the platter's own margin.
+        .scrollClipDisabled()
+        .onScrollGeometryChange(for: HiddenRows.self) { geometry in
+            HiddenRows(
+                above: geometry.visibleRect.minY > 1,
+                below: geometry.visibleRect.maxY < geometry.contentSize.height - 1)
+        } action: { _, now in
+            hidden = now
+        }
+        .mask {
+            // A mask reads only alpha: any opaque colour.
+            let opaque = Theme.color(.primary)
+            let fade = SpacingToken.lg.value
+            let margin = SpacingToken.md.value
+            VStack(spacing: 0) {
+                LinearGradient(colors: [opaque.opacity(0), opaque], startPoint: .top, endPoint: .bottom)
+                    .frame(height: hidden.above ? fade : 0)
+                Rectangle()
+                LinearGradient(colors: [opaque, opaque.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: hidden.below ? fade : 0)
+            }
+            .padding(.horizontal, -margin)
+            .padding(.top, hidden.above ? 0 : -margin)
+            .padding(.bottom, hidden.below ? 0 : -margin)
+        }
+        .overlay(alignment: .top) { moreRows("chevron.compact.up", isShown: hidden.above) }
+        .overlay(alignment: .bottom) { moreRows("chevron.compact.down", isShown: hidden.below) }
+    }
+
+    /// Rows lie past this edge. In the platter's own margin, clear of the rows.
+    private func moreRows(_ symbol: String, isShown: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Theme.color(.secondary))
+            .frame(height: 2 * SpacingToken.md.value)
+            .offset(y: (symbol.hasSuffix("up") ? -1 : 1) * SpacingToken.md.value / 2)
+            .opacity(isShown ? 1 : 0)
+            .accessibilityHidden(true)
     }
 
     var body: some View {
@@ -219,7 +251,7 @@ struct PageMenuView: View {
         .onExitCommand(perform: back)
         .onPlayPauseCommand(perform: onDismiss)
         .onAppear {
-            focus = .action(startFocus)
+            focus = .action(PageMenu.startFocus(remembered: model.initialFocus, isAvailable: isAvailable))
             // The phone's Back goes back one level too, as the remote's does (`PhoneScreen.back`).
             PanelDismissals.add(dismissalID, back)
         }
@@ -247,11 +279,30 @@ struct PageMenuView: View {
         }
     }
 
-    /// The remembered button, or Zoom's larger when it is the level and the level is dimmed
-    /// (back at Default, nothing to reset).
-    private var startFocus: BrowserAction {
-        model.initialFocus == .zoomReset && !state.zoom.canReset ? PageMenu.initialFocus : model.initialFocus
+    /// Whether a button that adjusts the page (`MenuBehavior.adjusts`) has anything to do as the page
+    /// is now; the others say so where they are drawn.
+    private func isAvailable(_ action: BrowserAction) -> Bool {
+        switch action {
+        case .zoomIn, .zoomOut:
+            let direction = action == .zoomIn ? 1 : -1
+            return state.isReaderActive
+                ? ReaderTextSize.step(from: state.readerTextSize, direction: direction) != nil
+                : ZoomSteps.step(from: state.zoom.zoom, direction: direction) != nil
+        // Away from Default Page Zoom, or from Reader's 100%.
+        case .zoomReset:
+            return state.isReaderActive ? state.readerTextSize != ReaderTextSize.standard : state.zoom.canReset
+        case .reader: return state.reader != .unavailable
+        case .toggleSiteBlocking: return state.siteBlocking != nil
+        default: return true
+        }
     }
+
+    /// The level is a button while it can be reset, and stays one while it has the focus: Select on it
+    /// left nothing to reset, the button went, and the focus fell to the menu's first row, where a
+    /// second Select opened the site's feed
+    /// (docs/bugs/2026-12-23-zoom-reset-moves-focus-to-the-feed-row.md). A button that is only
+    /// dimmed by its own press, as Larger at the largest zoom, keeps the focus by itself.
+    private var levelIsButton: Bool { isAvailable(.zoomReset) || focus == .action(.zoomReset) }
 
     // MARK: Rows
 
@@ -275,7 +326,7 @@ struct PageMenuView: View {
         divider
         row(
             .reader, state.reader == .hide ? "Hide Reader" : "Show Reader", "doc.plaintext",
-            isOn: state.reader == .hide, isEnabled: state.reader != .unavailable)
+            isOn: state.reader == .hide, isEnabled: isAvailable(.reader))
         if state.isReaderActive {
             readAloudRow
             submenuRow(
@@ -309,7 +360,7 @@ struct PageMenuView: View {
         row(
             .toggleSiteBlocking, "Block Ads on This Site", "shield.lefthalf.filled", isOn: state.siteBlocking == true,
             subtitle: state.siteBlocking == nil ? nil : String(localized: "\(state.blockedCount) blocked"),
-            isEnabled: state.siteBlocking != nil)
+            isEnabled: isAvailable(.toggleSiteBlocking))
         row(.siteRequestDesktop, "Request Desktop Website", "desktopcomputer", isOn: state.requestsDesktop)
         submenuRow(.pointerMode, "Pointer Mode", "cursorarrow.rays", value: state.pointer.localizedName)
         row(.magnifier, "Magnifier", "plus.magnifyingglass", isOn: state.isMagnifying, isEnabled: state.canMagnify)
@@ -348,10 +399,11 @@ struct PageMenuView: View {
         HStack(spacing: SpacingToken.sm.value) {
             zoomButton(.zoomOut, "textformat.size.smaller", label: "Smaller")
             // At Default there is nothing to reset: the level is a label then, not a dimmed
-            // button, since Default is what the owner sees most and must read clearly.
-            if canResetLevel {
+            // button, since Default is what the owner sees most and must read clearly. Reset just
+            // now, it is still the button, with the focus.
+            if levelIsButton {
                 Button {
-                    onAction(.zoomReset)
+                    if isAvailable(.zoomReset) { onAction(.zoomReset) }
                 } label: {
                     zoomLevel
                 }
@@ -377,18 +429,13 @@ struct PageMenuView: View {
     private var zoomLevel: some View {
         VStack(spacing: 0) {
             Text(percent).font(.body).monospacedDigit()
-            Text(zoomKind).font(.caption2).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
+            Text(zoomKind).font(.caption2).onFocusPlatter(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
     }
 
     private var percent: String {
         String(localized: "\(state.isReaderActive ? state.readerTextSize : state.zoom.percent)%")
-    }
-
-    /// Whether the level can be pressed: away from Default Page Zoom, or from Reader's 100%.
-    private var canResetLevel: Bool {
-        state.isReaderActive ? state.readerTextSize != ReaderTextSize.standard : state.zoom.canReset
     }
 
     private var zoomKind: LocalizedStringKey {
@@ -401,11 +448,7 @@ struct PageMenuView: View {
     }
 
     private func zoomButton(_ action: BrowserAction, _ systemImage: String, label: LocalizedStringKey) -> some View {
-        let step = action == .zoomIn ? 1 : -1
-        let isAvailable =
-            state.isReaderActive
-            ? ReaderTextSize.step(from: state.readerTextSize, direction: step) != nil
-            : ZoomSteps.step(from: state.zoom.zoom, direction: step) != nil
+        let isAvailable = isAvailable(action)
         return Button {
             onAction(action)
         } label: {
@@ -690,14 +733,16 @@ struct PageMenuRowStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
+                // Behind an open submenu the rows take no focus but keep their look, dimmed or not. The
+                // content alone: a button its own press dimmed keeps the focus, and its platter must
+                // still say where the focus is.
+                .opacity(isAvailable && (isEnabled || isBehindSubmenu) ? 1 : FocusToken.disabledOpacity.value)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
                     FocusPlatter(shape: Capsule()).opacity(isFocused ? 1 : 0)
                     Capsule().fill(Theme.color(.hairlineContrast)).opacity(isOpen && !isFocused ? 0.4 : 0)
                 }
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
-                // Behind an open submenu the rows take no focus but keep their look, dimmed or not.
-                .opacity(isAvailable && (isEnabled || isBehindSubmenu) ? 1 : FocusToken.disabledOpacity.value)
                 .animation(.easeOut(duration: 0.12), value: isFocused)
                 .contentShape(Capsule())
         }

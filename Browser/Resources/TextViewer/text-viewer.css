@@ -16,6 +16,8 @@ html.jv-on .jv-mode, html.jv-on .jv-collapse, html.jv-on .jv-more {
 }
 /* Bold too, so the open view shows without its colour. */
 html.jv-on .jv-mode[aria-pressed="true"] { background: #0a64d6; border-color: #0a64d6; color: #fff; font-weight: 700; }
+/* As the app dims a control that has nothing to do. */
+html.jv-on .jv-collapse:disabled { opacity: 0.35; }
 html.jv-on .jv-more { margin: 4px 0 4px 20px; }
 
 html.jv-on .jv-tree, html.jv-on .jv-pretty, html.jv-on .jv-raw {

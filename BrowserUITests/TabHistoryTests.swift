@@ -91,6 +91,38 @@ nonisolated final class TabHistoryTests: XCTestCase {
             "Leave This Site did not go to the page before the site")
     }
 
+    /// The button keeps its words with everything else the header can hold: a branch in the summary, a
+    /// private tab's note, a long language, and a long search. It is found by its identifier above,
+    /// so that test never saw that a branch had squeezed it to a square with an arrow
+    /// (docs/bugs/2026-12-23-leave-this-site-button-has-no-label.md).
+    @MainActor
+    func testLeaveThisSiteKeepsItsWords() {
+        for (language, arguments) in [
+            ("en", []), ("tr", []), ("de", ["-WBTestPrivate", "YES"]), ("ru", ["-WBTestPrivate", "YES"]),
+        ] {
+            let app = launch(
+                page: "/spa?views=4&branch=1", host: "localhost",
+                arguments: ["-AppleLanguages", "(\(language))"] + arguments)
+            XCTAssertTrue(
+                ToolbarPath.waitForTitle(app, containing: "SPA branch", timeout: 20), "\(language): no branch was made")
+            openTabHistory(app)
+            let leave = app.buttons["tabHistory.leaveSite"].firstMatch
+            XCTAssertTrue(leave.waitForExistence(timeout: 5), "\(language): no Leave This Site")
+            let summary = app.staticTexts["tabHistory.summary"].firstMatch
+            XCTAssertTrue(summary.label.contains("·"), "\(language): no branch in the summary: \(summary.label)")
+            let shot = XCTAttachment(image: XCUIScreen.main.screenshot().image)
+            shot.name = "leave this site \(language)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            // One line of words beside the arrow: the arrow alone is about 110 points wide, and two
+            // lines about 110 high.
+            XCTAssertGreaterThan(leave.frame.width, 240, "\(language): the words are gone: \(leave.frame)")
+            XCTAssertLessThan(leave.frame.height, 90, "\(language): the words take two lines: \(leave.frame)")
+            XCTAssertLessThanOrEqual(leave.frame.maxX, 1842, "\(language): past the safe area: \(leave.frame)")
+            app.terminate()
+        }
+    }
+
     /// The owner's rule (2026-11-09): after choosing a page on another branch, Back goes to that
     /// page's parent in the tree (a), not to the page it was chosen from (c), which is where
     /// WebKit's own Back would go.
