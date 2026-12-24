@@ -138,7 +138,7 @@ function accepts(host: string, port: number, token: string): Promise<boolean> {
 /** The close code a socket opened with `token` ends with, or null when it says hello instead. The TV
  *  answers in milliseconds, but not while Apple's network code looks up a proxy for connections of its
  *  own: 3.2 s right after a launch on a Mac with Auto Proxy Discovery on
- *  (docs/bugs/2026-12-24-two-tests-fail-now-and-then.md). */
+ *  (docs/bugs/2026-12-24-three-tests-fail-now-and-then.md). */
 export function closeCode(host: string, port: number, token: string, protocol = PROTOCOL): Promise<number | null> {
   return new Promise((resolve) => {
     const ws = new WebSocket(`ws://${host}:${port}/ws`, [protocol, `tvremote.token.${token}`]);

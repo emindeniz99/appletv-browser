@@ -1,9 +1,10 @@
-# Two tests fail now and then
+# Three tests fail now and then
 
-Status: fixed (a7d4be8e)
+Status: fixed (a7d4be8e, a8ae0fae)
 
 Found on 2026-12-24 by the second full check before 0.9.1. Both had passed in
-the check a few hours before. Neither shows a fault in the app.
+the check a few hours before. The merge gate of their fixes then failed on a
+third. None shows a fault in the app.
 
 ## The phone check "the code is one-time"
 
@@ -42,6 +43,15 @@ along from the other profile.
 The test waits for both and compares every report but "set": exactly one, and
 it says "empty".
 
+## The phone check "hover over the pad moves the TV's pointer"
+
+`scripts/remote/e2e-mouse.mts` records what the panel sends while the mouse
+moves, and wants nothing but moves before the click. The panel's keep-alive,
+sent every 15 s, fell into that half second. The move itself was right, 250 of
+250 points. The recorder leaves the keep-alive out now. So does the one of the
+PIN pad check in `e2e-secure.mts`, which wants exactly one message and had not
+failed yet. The other recorders ask for certain messages only.
+
 ## Tests
 
-These are the tests. The next full check runs both.
+These are the tests. The next full check runs all three.
