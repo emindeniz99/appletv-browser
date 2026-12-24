@@ -71,7 +71,9 @@
             }
         }
 
-        @Test("One rule for each selector hides what the one list hides, and all of it shows again", .timeLimit(.minutes(1)))
+        @Test(
+            "One rule for each selector hides what the one list hides, and all of it shows again",
+            .timeLimit(.minutes(1)))
         func sameElements() async throws {
             let selectors = try vendoredSelectors()
             let list = ":is(\(selectors.joined(separator: ","))) { opacity: 0 !important; }"
@@ -80,7 +82,8 @@
             #expect(found[0].hidden.count > 700, "the page has too few elements the prehide knows to prove much")
             #expect(found[1].hidden == found[0].hidden)
             #expect(found.map(\.left) == [0, 0])
-            #expect(found.map(\.rules) == [1, split.components(separatedBy: "\n").count], "WebKit parses every selector")
+            #expect(
+                found.map(\.rules) == [1, split.components(separatedBy: "\n").count], "WebKit parses every selector")
         }
 
         @Test("A selector WebKit cannot parse drops only itself, in either form", .timeLimit(.minutes(1)))

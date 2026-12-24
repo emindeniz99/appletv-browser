@@ -248,7 +248,9 @@ import Testing
     func prehideRules() {
         // docs/bugs/2026-12-24-cookie-prehide-rule-keeps-the-page-busy.md.
         func prehide(_ css: String) -> String? {
-            guard case .prehide(let css) = CookieBannerMessage(body: ["type": "wbPrehide", "css": css]) else { return nil }
+            guard case .prehide(let css) = CookieBannerMessage(body: ["type": "wbPrehide", "css": css]) else {
+                return nil
+            }
             return css
         }
         #expect(prehide(":is(#a,.b > c) { opacity: 0 } ") == "#a{ opacity: 0 } \n.b > c{ opacity: 0 } ")
@@ -280,7 +282,8 @@ import Testing
         // Each rule is whole: its brackets close, those in a string aside.
         for rule in css.replacing(/"[^"]*"|'[^']*'/, with: "").components(separatedBy: "\n") {
             for (open, close) in [("(", ")"), ("[", "]")] {
-                #expect(rule.components(separatedBy: open).count == rule.components(separatedBy: close).count, "\(rule)")
+                #expect(
+                    rule.components(separatedBy: open).count == rule.components(separatedBy: close).count, "\(rule)")
             }
         }
     }

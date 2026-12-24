@@ -162,6 +162,29 @@ ms:
 The plain list is as fast but goes whole when WebKit cannot parse one
 selector. One rule for each keeps the reason for the `:is()`.
 
+## Does a banner show for longer?
+
+The split rule must not let a banner be seen that the list hid. The last build
+loaded pages with three kinds of banner, 6 times each with both forms, the
+order drawn afresh each time. Every frame callback in which the page's own
+script found the banner visible counts, and so does the time from the load until
+it was answered or hidden:
+
+| Banner, elements | Frames, list | Frames, split | Answered after, list | Answered after, split |
+|---|---|---|---|---|
+| OneTrust, 1,000 | 6 | 5 | 571 ms | 564 ms |
+| OneTrust, 5,000 | 4 | 6 | 692 | 653 |
+| a rule's banner, 1,000 | 11 | 9 | 67 | 58 |
+| a rule's banner, 5,000 | 18 | 16 | 204 | 148 |
+| hidden, not answered, 1,000 | 6 | 6 | 64 | 56 |
+| hidden, not answered, 5,000 | 4 | 4 | 141 | 110 |
+| all 36 loads | 49 | 46 | | |
+
+The times are medians. Two of the 36 loads with the split rule took much
+longer, 646 and 246 ms, with one frame each; none with the list did. Another
+program's tests started on the Mac near the end of the run, and the cause of
+the two was not looked for.
+
 ## Not known
 
 - The Apple TV: none of this ran on it.
