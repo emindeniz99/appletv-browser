@@ -204,7 +204,7 @@ public enum CookieBannerMessage: Equatable, Sendable {
                 clicks: message["totalClicks"] as? Int ?? 0)
         case "wbPrehide":
             guard let css = message["css"] as? String, !css.isEmpty else { return nil }
-            self = .prehide(css: css)
+            self = .prehide(css: CookieBannerPrehide.ruleForEachSelector(css))
         case "wbUndoPrehide":
             self = .endPrehide
         case "wbHide":
@@ -284,6 +284,48 @@ public enum CookieBannerMessage: Equatable, Sendable {
         default:
             nil
         }
+    }
+}
+
+/// The prehide's CSS as WebKit matches it cheapest.
+public enum CookieBannerPrehide {
+    /// Autoconsent sends one rule, `:is(<1,042 selectors>) { … }`. WebKit files a rule under the id,
+    /// class or tag its selector ends in and tries it only on elements that have it; an `:is()` list
+    /// ends in none, so every selector was tried on every element of the page, 178 of them with
+    /// `:has()` (docs/bugs/2026-12-24-cookie-prehide-rule-keeps-the-page-busy.md). One rule for each
+    /// selector hides the same elements, and a selector WebKit cannot parse still drops only itself,
+    /// which is what the `:is()` is for. CSS of any other form comes back as it is.
+    public static func ruleForEachSelector(_ css: String) -> String {
+        let text = Array(css.utf8)
+        let open = Array(":is(".utf8)
+        guard text.starts(with: open) else { return css }
+        var selectors: [ArraySlice<UInt8>] = []
+        var start = open.count
+        var depth = 0
+        var quote: UInt8?
+        var index = start
+        while index < text.count {
+            let byte = text[index]
+            switch byte {
+            case UInt8(ascii: "\\"): index += 1
+            case _ where quote != nil: if byte == quote { quote = nil }
+            case UInt8(ascii: "\""), UInt8(ascii: "'"): quote = byte
+            case UInt8(ascii: "("), UInt8(ascii: "["): depth += 1
+            case UInt8(ascii: ")") where depth == 0:
+                selectors.append(text[start..<index])
+                let block = text[(index + 1)...].drop { $0 == UInt8(ascii: " ") }
+                // Only a declaration block after the list: anything else is not autoconsent's rule.
+                guard block.first == UInt8(ascii: "{") else { return css }
+                return selectors.map { String(decoding: $0 + block, as: UTF8.self) }.joined(separator: "\n")
+            case UInt8(ascii: ")"), UInt8(ascii: "]"): depth -= 1
+            case UInt8(ascii: ",") where depth == 0:
+                selectors.append(text[start..<index])
+                start = index + 1
+            default: break
+            }
+            index += 1
+        }
+        return css
     }
 }
 

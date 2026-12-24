@@ -16,11 +16,12 @@ for the Apple TV.
   and 109 ms sooner at 5,000
   ([bug](../bugs/2026-12-23-cookie-text-scan-keeps-the-page-busy.md)).
 - **No table here says when a viewer sees the page.** The clock was meant to,
-  and does not ([below](#what-the-clock-really-measures)).
+  and does not ([below](#what-the-clock-really-measures)). The
+  [note of the next day](2026-12-24-when-a-page-is-seen.md) does.
 - Starting the search for banners after a drawn frame was tried and dropped:
   on top of the fix it brought 3 ms.
 - About 58 ms at 1,000 elements and 163 at 5,000 remain between the app with
-  the setting on and off. Their cause is not known yet.
+  the setting on and off. The next note says what they are.
 
 ## Method
 
@@ -169,9 +170,8 @@ work is WebKit's own style and layout, which come before anything is drawn:
 So the sibling selectors cost something only in the badware list, and only on
 a page with very many children in one parent.
 
-## Left
+## What came of it
 
-- Whether a viewer sees a page later because of Answer Cookie Banners.
-- The 58 and 163 ms Answer Cookie Banners still adds: which part of
-  autoconsent or of the app's answer to it they are.
-- Whether the badware list's sibling selectors can go or be rewritten.
+- Whether a page is seen later because of Answer Cookie Banners, and what the
+  58 and 163 ms are: [the next note](2026-12-24-when-a-page-is-seen.md).
+- Whether the badware list's sibling selectors can go or be rewritten: open.

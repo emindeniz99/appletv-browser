@@ -7504,7 +7504,12 @@ The app plays the part of autoconsent's background worker:
   web view, at the user level (`BrowserWebView.addCookiePrehide`, through
   `insertDocumentStyleSheet`), so it goes into the top document open at
   that moment and into no later one, and `wbUndoPrehide` takes it out
-  (`CookieBannerSheets` in BrowserCore). A main-frame load of another
+  (`CookieBannerSheets` in BrowserCore). autoconsent sends one
+  `:is(<1,042 selectors>)` rule, which WebKit tries whole on every element;
+  the app gives it one rule for each selector
+  (`CookieBannerPrehide.ruleForEachSelector`,
+  [bug](bugs/2026-12-24-cookie-prehide-rule-keeps-the-page-busy.md)).
+  A main-frame load of another
   document takes it out before the old page can go into the back-forward
   cache, where nothing would remove it; a prehide that arrives while the
   page is being left, or from a page whose host is no longer the tab's, is
