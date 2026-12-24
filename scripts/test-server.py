@@ -3419,7 +3419,8 @@ def cookie_prehide(handler, query):
     # changed), clicked (Reject all pressed: both opacities at that moment), hidden and shown (the
     # filter's opacity went to 0, and back to 1), cosmetic (the cosmetic banner's display went to
     # none), and done (visible: frames the banner showed before it was first hidden; first: its
-    # opacity in the first frame). ?go=<url> leaves for that address a second after the answer;
+    # opacity in the first frame). The page's own CSS says opacity 1 !important for both, with two
+    # ids and two classes. ?go=<url> leaves for that address a second after the answer;
     # back on it from the back-forward cache, the page reports restored with the banner's display.
     # ?kind=none&back=1 is a page with no banner that goes back after a second. The block lists'
     # cookie notices list hides these banners too: test them with blocking off.
@@ -3449,9 +3450,14 @@ def cookie_prehide(handler, query):
             "banner = document.getElementById('onetrust-banner-sdk'),"
             " filter = document.querySelector('.onetrust-pc-dark-filter');"
         )
+    # The page insists on showing both, as strongly as a page can: the prehide must still win.
+    insist = (
+        "<style>#onetrust-banner-sdk#onetrust-banner-sdk, .onetrust-pc-dark-filter.onetrust-pc-dark-filter"
+        " { opacity: 1 !important; }</style>"
+    )
     return page(
         "Cookie prehide",
-        "<p id=choice>No choice yet.</p>" + banner + "<script>(function () {"
+        insist + "<p id=choice>No choice yet.</p>" + banner + "<script>(function () {"
         f"var go = {json.dumps(go)}, t0 = performance.now(), " + elements + ""
         "function ms() { return Math.round(performance.now() - t0); }"
         "function report(o) { o.t = ms(); fetch('/cookie-prehide/report?' + Object.keys(o).map(function (k) {"

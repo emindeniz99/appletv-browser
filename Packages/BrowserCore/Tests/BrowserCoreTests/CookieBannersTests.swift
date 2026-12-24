@@ -244,6 +244,50 @@ import Testing
         }
     }
 
+    @Test("The prehide is one rule for each selector, not one list tried on every element")
+    func prehideRules() {
+        // docs/bugs/2026-12-24-cookie-prehide-rule-keeps-the-page-busy.md.
+        func prehide(_ css: String) -> String? {
+            guard case .prehide(let css) = CookieBannerMessage(body: ["type": "wbPrehide", "css": css]) else {
+                return nil
+            }
+            return css
+        }
+        #expect(prehide(":is(#a,.b > c) { opacity: 0 } ") == "#a{ opacity: 0 } \n.b > c{ opacity: 0 } ")
+        // Commas and brackets that are part of a selector: a list in `:is()` or `:not()`, a string,
+        // an escape.
+        #expect(
+            prehide(#":is(.a:not(.b, .c),[d="),]"],.e\,f,.g\)h:has(a[href*='x'])) {x:y}"#)
+                == #".a:not(.b, .c){x:y}"# + "\n" + #"[d="),]"]{x:y}"# + "\n" + #".e\,f{x:y}"# + "\n"
+                + #".g\)h:has(a[href*='x']){x:y}"#)
+        // Any other form stays as it is: a rule that only starts with the list, or no whole rule.
+        for css in [":is(#a, .b) > c {x:y}", ":is(#a, .b", ".a, .b {x:y}"] { #expect(prehide(css) == css) }
+    }
+
+    @Test("Every selector of the vendored prehide gets its own rule, none lost or cut")
+    func vendoredPrehideRules() throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent()
+            .appending(path: "../../../../Browser/Resources/Autoconsent/compact-rules.json")
+        let rules = try #require(CookieBannerRules(json: Data(contentsOf: file)))
+        let json = Data(rules.rulesJSON(url: "https://a.test/", isMainFrame: true).utf8)
+        let generic = try #require(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        let strings = try #require(generic["s"] as? [String])
+        let selectors = try #require(generic["r"] as? [[Any]]).flatMap { rule in
+            (rule[5] as? [Int] ?? []).map { strings[$0] }
+        }
+        #expect(selectors.count > 900)
+        let list = selectors.joined(separator: ",")
+        let css = CookieBannerPrehide.ruleForEachSelector(":is(\(list)) {}")
+        #expect(css.components(separatedBy: "{}\n").joined(separator: ",") == list + "{}")
+        // Each rule is whole: its brackets close, those in a string aside.
+        for rule in css.replacing(/"[^"]*"|'[^']*'/, with: "").components(separatedBy: "\n") {
+            for (open, close) in [("(", ")"), ("[", "]")] {
+                #expect(
+                    rule.components(separatedBy: open).count == rule.components(separatedBy: close).count, "\(rule)")
+            }
+        }
+    }
+
     @Test("The page's text is not scanned for a report nobody reads")
     func noTextScan() throws {
         // `enableHeuristicDetection` reads the whole page's `innerText` at every attempt to find a

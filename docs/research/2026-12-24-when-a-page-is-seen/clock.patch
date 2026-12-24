@@ -1,0 +1,62 @@
+diff --git a/Browser/Engine/BrowserWebView.swift b/Browser/Engine/BrowserWebView.swift
+index 4df3fbf5..39a89fae 100644
+--- a/Browser/Engine/BrowserWebView.swift
++++ b/Browser/Engine/BrowserWebView.swift
+@@ -372,6 +372,7 @@ final class BrowserWebView: UIView {
+         engineView.isUserInteractionEnabled = false
+         let scrollView = engine.scrollView
+         scrollView.bounces = true
++        CostClock.shared.watch(scrollView)
+         scrollView.showsVerticalScrollIndicator = true
+         addSubview(engineView)
+ 
+@@ -1735,3 +1736,24 @@ extension SiteColor {
+         self.init(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
+     }
+ }
++
++/// Throwaway: writes the wall clock of every commit that changes the page's height to a file.
++@MainActor final class CostClock {
++    static let shared = CostClock()
++    private var kept: [NSKeyValueObservation] = []
++    private let file = LaunchArguments.current.string("WBCostLog").flatMap { path -> FileHandle? in
++        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
++        let handle = FileHandle(forWritingAtPath: path)
++        handle?.seekToEndOfFile()
++        return handle
++    }
++    func watch(_ view: UIScrollView) {
++        guard let file else { return }
++        kept.append(view.observe(\.contentSize) { view, _ in
++            let now = Date().timeIntervalSince1970 * 1000
++            MainActor.assumeIsolated {
++                file.write(Data(String(format: "commit\t%.1f\t%.0f\n", now, view.contentSize.height).utf8))
++            }
++        })
++    }
++}
+diff --git a/Browser/Engine/CookieBanners.swift b/Browser/Engine/CookieBanners.swift
+index 241a7d4c..413225cf 100644
+--- a/Browser/Engine/CookieBanners.swift
++++ b/Browser/Engine/CookieBanners.swift
+@@ -31,7 +31,8 @@ enum CookieBanners {
+     /// the next one commits (`CookieBannerSheets`), and autoconsent, done with the page, would not.
+     static let script: String? = {
+         guard
+-            let source = Bundle.main.url(forResource: "autoconsent.playwright", withExtension: "js")
++            let source = (LaunchArguments.current.string("WBCostJS").map { URL(filePath: $0) }
++                ?? Bundle.main.url(forResource: "autoconsent.playwright", withExtension: "js"))
+                 .flatMap({ try? String(contentsOf: $0, encoding: .utf8) })
+         else { return nil }
+         return """
+@@ -126,7 +127,9 @@ enum CookieBanners {
+             let mode = BrowserSettings.shared.cookieBanners
+             Task {
+                 guard let rules = await rules.value else { return }
+-                let json = rules.rulesJSON(url: url, isMainFrame: isMainFrame)
++                let skip = LaunchArguments.current.string("WBCostSkip") ?? ""
++                if skip.contains("noinit") { return }
++                let json = skip.contains("norules") ? #"{"v":1,"s":[],"r":[]}"# : rules.rulesJSON(url: url, isMainFrame: isMainFrame)
+                 _ = await webView.evaluateIsolated(
+                     CookieBannerMessage.initResponse(rulesJSON: json, isMainFrame: isMainFrame, mode: mode), in: frame)
+             }
