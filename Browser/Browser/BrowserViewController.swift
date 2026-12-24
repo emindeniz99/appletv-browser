@@ -1273,7 +1273,8 @@ final class BrowserViewController: UIViewController {
                 self.tabManager.forgetClosed(closed)
                 self.currentTab?.load(closed.url)
             },
-            pageImage: { [weak self] page in self?.pageSnapshot(for: page) }
+            pageImage: { [weak self] page in self?.pageSnapshot(for: page) },
+            onNotice: { [weak self] text in self?.toast.show(text) }
         )
     }
 
@@ -5446,7 +5447,10 @@ final class BrowserViewController: UIViewController {
     func playStreamAddress(_ url: URL) -> String? {
         guard let tab = currentTab, presentedViewController == nil, nativePlayer == nil else { return "busy" }
         let stream = CapturedStream(url: url, kind: StreamCapture.requestKind(url) ?? .element, date: Date())
-        Task { await startNativePlayback(of: nil, in: tab, frame: nil, trigger: .userRequest, stream: stream) }
+        Task {
+            await startNativePlayback(
+                of: nil, in: tab, frame: nil, trigger: .userRequest, stream: stream, isFromPhone: true)
+        }
         return nil
     }
 
@@ -5457,10 +5461,12 @@ final class BrowserViewController: UIViewController {
     /// request, a page's request right after a click (`NativePlayback`), or a video the viewer
     /// started on a site whose videos open here (`NativeOnPlay`) gets here. `stream`, when given,
     /// is played instead of what the page has: a stream address from the phone, or one the viewer
-    /// chose of those the page loaded.
+    /// chose of those the page loaded. `isFromPhone`: a stream address, which goes by its own name
+    /// and site (`CapturedStream.names`), not by those of the page that happens to be on screen
+    /// (docs/bugs/2026-12-24-sent-stream-named-after-the-page.md).
     private func startNativePlayback(
         of video: PageVideo?, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger,
-        stream chosen: CapturedStream? = nil
+        stream chosen: CapturedStream? = nil, isFromPhone: Bool = false
     ) async {
         let requestedAt = ContinuousClock.now
         // A session whose player left the screen without ending it would block every later one.
@@ -5675,7 +5681,11 @@ final class BrowserViewController: UIViewController {
         let subtitleDelay = delayKey.map {
             isPrivate ? PrivateSession.subtitleDelays.delay(forKey: $0) : BrowserStore.shared.subtitleDelay(forKey: $0)
         }
-        let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
+        let sent = isFromPhone ? CapturedStream.names(for: url) : nil
+        let title = sent?.title ?? video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
+        // Continue Watching opens a page, and no page holds a stream the phone sent: its position is
+        // kept for the next time the address comes, without a page to list.
+        let watchedPage = isFromPhone ? nil : pageURL
         // Remembered player choices (`PlayerChoices`): read in a private tab too, written only from
         // a normal one. A track the page shows, or captions its own button shows on, win over a
         // remembered subtitle choice: the viewer turned them on in the page. A track the page shows
@@ -5808,7 +5818,7 @@ final class BrowserViewController: UIViewController {
         if let resumeKey {
             player.onCheckpoint = { position, duration in
                 BrowserStore.shared.setPlaybackPosition(
-                    position, forKey: resumeKey, page: pageURL, title: title, duration: duration)
+                    position, forKey: resumeKey, page: watchedPage, title: title, duration: duration)
             }
         }
         player.onOpenInInfuse = { [weak self] link in self?.openInInfuse(link) }
@@ -5839,7 +5849,7 @@ final class BrowserViewController: UIViewController {
             self?.updateMedia()
             if pageGoesFullscreen { tab?.webView?.exitFullscreen() }
             if let view = tab?.webView { UserscriptHost.playerFullscreen(false, in: view, frame: frame) }
-            if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
+            if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: watchedPage, title: title) }
             // What the viewer changed in the player is kept for the next video (`PlayerChoices`);
             // a private tab keeps nothing.
             profileSettings.remember(
@@ -5894,7 +5904,9 @@ final class BrowserViewController: UIViewController {
         nativePlayerDocument = tab.documentCount
         updateMedia()
         // The site and the page's image only reach Now Playing; with it hidden nothing is fetched.
-        if !tab.isPrivate, !hidesNowPlaying {
+        if !tab.isPrivate, !hidesNowPlaying, let sent {
+            player.setNowPlaying(site: sent.site, artwork: nil)
+        } else if !tab.isPrivate, !hidesNowPlaying {
             let site = URLResolver.displayHost(pageURL)
             player.setNowPlaying(site: site, artwork: pageURL.flatMap { FaviconStore.shared.cachedImage(for: $0) })
             Task { [weak player, weak tab] in
@@ -6075,7 +6087,8 @@ final class BrowserViewController: UIViewController {
             if result.hidden > 0 {
                 toast.show(
                     String(
-                        localized: "Cleared \(result.hidden) overlays. This Site > Hide an Element hides one for good.")
+                        localized:
+                            "Cleared \(result.hidden) overlays. Website Settings > Hide an Element hides one for good.")
                 )
             } else if result.unlocked {
                 toast.show(String(localized: "No overlays found. Scrolling unlocked."))

@@ -147,6 +147,28 @@ import Testing
         #expect(rows.first == .goTo("example.com"))
     }
 
+    @Test(
+        "Words that can be a spoken address also offer a search for them as they stand, under the address",
+        arguments: ["cooking with dot art", "Example dot com."])
+    func spokenAddressCanBeSearched(text: String) {
+        let rows = SearchSuggestions.rows(
+            for: text, engines: engines, sites: [], suggestions: [], pageIsOpen: false)
+        #expect(rows.count == 2)
+        #expect(rows.last == .search(engine: engines.defaultEngine.name, text: text))
+        // What the row hands on is searched: as an address it would open the site after all.
+        let engine = engines.defaultEngine
+        #expect(URLResolver.url(from: text, engine: engine) == engine.searchURL(for: text))
+    }
+
+    @Test("An address as it is typed offers no search: with a full stop after it, it is still that address")
+    func typedAddressIsNoSearch() {
+        for text in ["example.com", "example.com.", "www.example.com/a"] {
+            let rows = SearchSuggestions.rows(
+                for: text, engines: engines, sites: [], suggestions: [], pageIsOpen: false)
+            #expect(!rows.contains { if case .search = $0 { true } else { false } }, "\(text): \(rows)")
+        }
+    }
+
     @Test("Return opens the cleaned address too, so it does what the row above it says")
     func returnOpensTheCleanedAddress() {
         #expect(

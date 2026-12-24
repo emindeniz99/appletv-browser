@@ -40,6 +40,8 @@ struct SettingsView: View {
     @State private var choiceStepper = ChoiceStepper()
     /// Settings > Profiles > Recently Deleted: a profile with a PIN waiting for it before Restore.
     @State private var restoringWithPIN: DeletedProfile?
+    /// The profile chosen in Recently Deleted: Restore or Delete Now.
+    @State private var chosenDeleted: DeletedProfile?
     /// Allowed Websites' pad or list page, pushed over Privacy (`AllowedSitesSection`).
     @State private var allowedSitesStep: AllowedSitesStep?
     /// Bytes in the diagnostics log; nil until measured.
@@ -240,6 +242,7 @@ struct SettingsView: View {
             .onExitCommand(perform: dismiss)
             .navigationDestination(for: SettingsPage.self) { page in
                 settingsForm { content(of: page) }.panelPage(page.title, picture: .symbol(page.symbol))
+                    .modifier(RecentlyDeletedDialogs(chosen: $chosenDeleted, askingPIN: $restoringWithPIN))
                     // Restore of a profile with a PIN: its pad, pushed as Edit Profile's is, so
                     // Back cancels it.
                     .navigationDestination(item: $restoringWithPIN) { entry in
@@ -299,7 +302,7 @@ struct SettingsView: View {
         case .reading: readingPage
         case .tabs: tabsPage
         case .siriRemote: siriRemotePage
-        case .profiles: ProfilesSection(askingPIN: $restoringWithPIN)
+        case .profiles: ProfilesSection(chosenDeleted: $chosenDeleted)
         case .phoneRemote: phoneRemotePage
         case .privacy: privacyPage
         case .iCloud: ICloudSection()
@@ -428,8 +431,11 @@ struct SettingsView: View {
                 about: About.sponsorBlock
             )
             .accessibilityIdentifier("settings.sponsorBlock")
-            // The kinds it skips, while it is on.
-            if settings.sponsorBlock {
+        }
+        // The kinds it skips, while it is on: under a header, since between the other rows
+        // "Sponsor" and "Filler Tangent" read as settings of their own.
+        if settings.sponsorBlock {
+            Section {
                 sponsorCategoryRow(.sponsor)
                     .accessibilityIdentifier("settings.sponsorBlockSponsor")
                 sponsorCategoryRow(.selfpromo)
@@ -448,7 +454,13 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.sponsorBlockFiller")
                 sponsorCategoryRow(.musicOfftopic)
                     .accessibilityIdentifier("settings.sponsorBlockMusic")
+            } header: {
+                FormNote {
+                    Text("Segments to Skip")
+                }
             }
+        }
+        Section {
             SettingToggle("Let Clicks Through", isOn: $settings.clickThroughLayers, about: About.clickThrough)
                 .accessibilityIdentifier("settings.clickThroughLayers")
             SettingToggle("Block Automatic Redirects", isOn: $settings.blockRedirects, about: About.blockRedirects)
@@ -459,9 +471,10 @@ struct SettingsView: View {
     /// One kind of segment Skip Sponsored Segments skips, by SponsorBlock's name for it.
     private func sponsorCategoryRow(_ category: SponsorCategory) -> some View {
         let settings = settings
-        return Toggle(
-            category.localizedName,
-            isOn: Binding(get: { settings[skips: category] }, set: { settings[skips: category] = $0 }))
+        return SettingToggle(
+            LocalizedStringKey(category.localizedName),
+            isOn: Binding(get: { settings[skips: category] }, set: { settings[skips: category] = $0 }),
+            about: LocalizedStringKey(category.about))
     }
 
     /// Website Language and App Language, apart (docs/research/2026-11-16-language-settings.md):
@@ -609,7 +622,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.hideStickyBars")
         } footer: {
             FormNote {
-                Text("This Site can choose differently for one site.")
+                Text("Website Settings, in the page menu, can choose differently for one site.")
             }
         }
         Section {
@@ -685,7 +698,7 @@ struct SettingsView: View {
             ChoiceRow(
                 "On Launch", selection: $settings.onLaunch,
                 choices: OnLaunch.choices(apps: LibraryStore.shared.apps.map(\.id)).map { ($0.localizedName, $0) },
-                about: "A favorite set to Open as App can open at launch, in front of the last session's tabs."
+                about: "A favorite set to Always Open as App can open at launch, in front of the last session's tabs."
             )
             .accessibilityIdentifier("settings.onLaunch")
             ChoiceRow(
@@ -899,11 +912,18 @@ struct SettingsView: View {
             }
         }
         Section {
-            Toggle("HTTPS-Only", isOn: $settings.httpsOnly)
-                .accessibilityIdentifier("settings.httpsOnly")
+            SettingToggle(
+                "HTTPS-Only", isOn: $settings.httpsOnly,
+                about:
+                    "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
+            )
+            .accessibilityIdentifier("settings.httpsOnly")
             if WebKitRuntime.canSendGlobalPrivacyControl {
-                Toggle("Global Privacy Control", isOn: $settings.globalPrivacyControl)
-                    .accessibilityIdentifier("settings.globalPrivacyControl")
+                SettingToggle(
+                    "Global Privacy Control", isOn: $settings.globalPrivacyControl,
+                    about: "Sites are asked not to sell or share your data. Some laws make them honour it."
+                )
+                .accessibilityIdentifier("settings.globalPrivacyControl")
             }
             SettingToggle(
                 "Hide What's Playing from Other Devices",
@@ -920,19 +940,9 @@ struct SettingsView: View {
             .accessibilityIdentifier("settings.blockAllCookies")
         } footer: {
             FormNote {
-                VStack(alignment: .leading, spacing: 8) {
-                    if settings.globalPrivacyControl, WebKitRuntime.canSendGlobalPrivacyControl {
-                        Text("Sites are asked not to sell or share your data. Some laws make them honour it.")
-                    }
-                    if settings.httpsOnly {
-                        Text(
-                            "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
-                        )
-                    }
-                    Text(
-                        "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
-                    )
-                }
+                Text(
+                    "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
+                )
             }
         }
         AllowedSitesSection(settings: settings, step: $allowedSitesStep)
@@ -1356,8 +1366,31 @@ struct ChoiceList<Value: Hashable>: View {
     /// The picture of the page that opened it.
     var picture: PanelPicture?
     @Environment(\.dismiss) private var dismiss
+    /// The row with focus, by its place in `choices`.
+    @FocusState private var focused: Int?
+
+    private var current: Int? { choices.firstIndex { $0.1 == selection } }
 
     var body: some View {
+        // The list opens on the current choice (DESIGN.md, Where focus starts), scrolled to it first:
+        // a row below the screen's edge is not made yet, and focus skips it.
+        ScrollViewReader { scroller in
+            list
+                .defaultFocus($focused, current)
+                .onAppear {
+                    guard let current else { return }
+                    scroller.scrollTo(current, anchor: .center)
+                    focused = current
+                }
+        }
+        .panelPage(title, picture: picture)
+        // Menu goes back a page. In This Site it closed the whole panel instead
+        // (docs/bugs/2026-11-08-choice-list-menu-closes-panel.md, 2026-11-08): the innermost
+        // handler wins over the panel's own.
+        .onExitCommand { dismiss() }
+    }
+
+    private var list: some View {
         Form {
             ForEach(choices.indices, id: \.self) { index in
                 let choice = choices[index]
@@ -1375,13 +1408,10 @@ struct ChoiceList<Value: Hashable>: View {
                     }
                 }
                 .accessibilityAddTraits(choice.1 == selection ? .isSelected : [])
+                .focused($focused, equals: index)
+                .id(index)
             }
         }
-        .panelPage(title, picture: picture)
-        // Menu goes back a page. In This Site it closed the whole panel instead
-        // (docs/bugs/2026-11-08-choice-list-menu-closes-panel.md, 2026-11-08): the innermost
-        // handler wins over the panel's own.
-        .onExitCommand { dismiss() }
     }
 }
 

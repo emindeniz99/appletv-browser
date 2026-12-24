@@ -121,4 +121,16 @@ import Testing
         #expect(!pending(.language("tr-TR"), .automatic, website: nil, supported: false))
         #expect(pending(.language("tr-TR"), .language("tr"), website: nil, supported: false))
     }
+
+    @Test(
+        "A language's own name takes its capital from its own alphabet, whatever the menus' language",
+        arguments: [
+            ("it", "Italiano"), ("tr", "Türkçe"), ("de", "Deutsch"), ("pt-BR", "Português (Brasil)"),
+            ("ru", "Русский"), ("ja", "日本語"),
+            // Azerbaijani has the dotted capital too: its "i" becomes "İ", as in Turkish.
+            ("az", "Azərbaycan"), ("id", "Indonesia"),
+        ])
+    func ownNames(code: String, name: String) {
+        #expect(AppLanguage.ownName(of: code) == name)
+    }
 }

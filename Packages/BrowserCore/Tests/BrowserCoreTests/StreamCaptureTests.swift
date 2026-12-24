@@ -180,6 +180,19 @@ import Testing
         #expect(capture.fresh(since: at(5), now: at(7.6))?.kind == .element)
     }
 
+    @Test(
+        "A stream no page named goes by its file and its site, or by its site alone",
+        arguments: [
+            ("https://www.cdn.example/films/My%20Film.mp4?token=secret", "My Film.mp4", "cdn.example"),
+            ("https://cdn.example/live/master.m3u8", "master.m3u8", "cdn.example"),
+            ("https://cdn.example/", "cdn.example", nil), ("https://cdn.example", "cdn.example", nil),
+        ] as [(String, String, String?)])
+    func names(address: String, title: String, site: String?) throws {
+        let names = CapturedStream.names(for: try #require(URL(string: address)))
+        #expect(names.title == title)
+        #expect(names.site == site)
+    }
+
     @Test("A reloaded frame's own captures count, not another frame's; DASH only when nothing else came")
     func freshFromItsFrame() {
         var capture = StreamCapture()

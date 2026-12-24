@@ -42,6 +42,15 @@ public struct CapturedStream: Equatable, Sendable {
         self.frameURL = frameURL
         self.date = date
     }
+
+    /// What the player calls a stream that no page gave a title, one a phone sent: its file's name, as
+    /// browsers title a page that is only a video, and its site under it. An address without a file
+    /// is named by its site alone.
+    public static func names(for url: URL) -> (title: String, site: String?) {
+        let site = URLResolver.displayHost(url)
+        let file = url.lastPathComponent
+        return file.isEmpty || file == "/" ? (site, nil) : (file, site)
+    }
 }
 
 public struct StreamCapture: Sendable {

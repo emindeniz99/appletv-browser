@@ -36,6 +36,29 @@ extension SponsorCategory {
         }
     }
 
+    /// The line that says what its switch skips, in Settings and on the phone: SponsorBlock's names are
+    /// its own words, which a viewer cannot be expected to know.
+    var about: String {
+        switch self {
+        case .sponsor:
+            String(localized: "Skips a part the maker of the video was paid for, such as an ad they read out.")
+        case .selfpromo:
+            String(
+                localized:
+                    "Skips a part about the maker's own shop, donations or other channels, or someone they recommend without being paid."
+            )
+        case .interaction: String(localized: "Skips a short reminder to like, subscribe or follow.")
+        case .intro: String(localized: "Skips an opening animation, a title card or a pause where nothing happens.")
+        case .outro: String(localized: "Skips the credits and the cards for other videos at the end.")
+        case .preview:
+            String(localized: "Skips clips of what comes later in the video, or of what happened in an earlier one.")
+        case .hook: String(localized: "Skips a teaser meant to keep you watching, a greeting or a goodbye.")
+        case .filler:
+            String(localized: "Skips jokes and side stories the video does not need. This can take out a lot.")
+        case .musicOfftopic: String(localized: "In a music video, skips the parts without music, such as talking.")
+        }
+    }
+
     /// The line under Skip Sponsored Segments, with the credit SponsorBlock's licence asks for.
     static var settingAbout: String {
         String(

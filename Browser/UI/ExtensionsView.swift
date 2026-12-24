@@ -330,7 +330,7 @@ struct ExtensionsView: View {
             } footer: {
                 FormNote {
                     Text(
-                        "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules, scripting, most of tabs, notifications as a message on screen and menus in This Site; an extension's popup and options page open here, as there is no toolbar."
+                        "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules, scripting, most of tabs, notifications as a message on screen and menus in Website Settings; an extension's popup and options page open here."
                     )
                 }
             }

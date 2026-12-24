@@ -37,7 +37,9 @@ loader checks against its pin ([`remote.md`](remote.md#the-loader),
 [`2026-12-03-panel-language-tables.md`](design/2026-12-03-panel-language-tables.md)).
 
 App Language in Settings offers every localization the bundle has, so a new
-language needs no code. Website Language lists its 26 languages by their
+language needs no code. Each is listed by its own name, capitalised by its
+own rules (`AppLanguage.ownName`): by the menus' language, Turkish made
+Italian "İtaliano". Website Language lists its 26 languages by their
 names in the menus' language, after Automatic, which names the TV's; none
 comes first (English and Turkish did until 2026-12-03).
 
@@ -148,7 +150,9 @@ and English) and fails on:
   labels from the catalog (the word Settings itself may be inflected, as
   Russian does). A name the app fills in (`%@`) ends a path. A path in the
   same sentence as "the Apple TV's" is tvOS's own Settings app and is not
-  checked. "The menu", which went in design stage 6d, fails outright. The
+  checked. A path from Website Settings names that panel and rows the app
+  shows. "The menu", which went in design stage 6d, and "This Site" used as
+  the name of the panel now called Website Settings, fail outright. The
   phone's "Not paired" page sent people to it until 2026-12-17
   ([`2026-12-16-unpaired-page-names-a-removed-menu.md`](bugs/2026-12-16-unpaired-page-names-a-removed-menu.md)),
   and the TV's own text named "Settings > Userscripts" and "Settings >

@@ -158,6 +158,9 @@ nonisolated final class ProfileTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             app.buttons["settings.deletedProfile.restore"].firstMatch.waitForExistence(timeout: 5), "no Restore")
+        XCTAssertEqual(
+            app.buttons["settings.deletedProfile.restore"].firstMatch.label, "Restore",
+            "the section's capitals reached the dialog")
         focusInDialog(app, "settings.deletedProfile.restore")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons[identifier].waitForExistence(timeout: 10), "Restore did not bring it back")
@@ -555,6 +558,13 @@ nonisolated final class ProfileTests: XCTestCase {
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
         focusInDialog(app, "profiles.delete.confirm.destructive")
         XCUIRemote.shared.press(.select)
+        // Nobody chose the profile that opens, so the screen says it
+        // (docs/bugs/2026-12-24-deleting-the-open-profile-says-nothing.md).
+        let said = NSPredicate(
+            format: "label BEGINSWITH 'Test \(Self.gamma) was deleted. ' AND label ENDSWITH ' is open now.'")
+        XCTAssertTrue(
+            app.staticTexts.matching(said).firstMatch.waitForExistence(timeout: 15),
+            "nothing says that another profile is open")
         // The default profile brings no tab back (`-settings.restoreTabs NO`): without the link it
         // shows its start page.
         expectFocus(app, on: Self.surface, "the link's page in the default profile", timeout: 15)

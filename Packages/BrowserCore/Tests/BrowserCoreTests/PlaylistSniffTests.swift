@@ -25,6 +25,23 @@ import Testing
         #expect(PlaylistSniff.isHLSPlaylist(Data("\r\n  #EXTM3U".utf8)))
     }
 
+    @Test(
+        "A page is a DASH manifest by its type or its address, not when it is an error or a web page",
+        arguments: [
+            ("https://cdn.example/film.mpd", "application/dash+xml", 200, true),
+            ("https://cdn.example/film.mpd?t=1", "text/xml; charset=utf-8", 200, true),
+            ("https://cdn.example/play?id=1", "application/dash+xml", 206, true),
+            // From the back-forward cache there is no answer, only the address.
+            ("https://cdn.example/film.MPD", nil, nil, true),
+            ("https://cdn.example/film.mpd", "application/dash+xml", 404, false),
+            ("https://cdn.example/film.mpd", "text/html; charset=utf-8", 200, false),
+            ("https://cdn.example/film.xml", "text/xml", 200, false),
+        ] as [(String, String?, Int?, Bool)])
+    func dashDocuments(address: String, mimeType: String?, status: Int?, expected: Bool) throws {
+        let url = try #require(URL(string: address))
+        #expect(PlaylistSniff.isDASHDocument(url, mimeType: mimeType, status: status) == expected)
+    }
+
     @Test("Anything else is left alone: an MP4, an error page, a playlist named only further down, nothing")
     func notPlaylists() {
         #expect(!PlaylistSniff.isHLSPlaylist(Data([0, 0, 0, 0x20]) + Data("ftypisom".utf8)))

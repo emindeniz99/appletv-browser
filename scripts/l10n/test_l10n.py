@@ -232,6 +232,29 @@ class SettingsPathTests(unittest.TestCase):
         self.assertEqual(len(self.findings(text)), 1)
         self.assertIn("the TV's menu", self.findings(text)[0])
 
+    def test_the_panels_old_name_is_an_error(self):
+        # Four texts of 0.9.0 sent people to "This Site", a panel called Website Settings by then
+        # (docs/bugs/2026-12-23-text-names-this-site-now-website-settings.md).
+        for old in ["This Site can choose differently for one site.", "Choose them in This Site.",
+                    "This Site > Hide an Element hides one for good.", "This Site choices"]:
+            found = self.findings(entry("PhonePanel", "x", en=old))
+            self.assertEqual(len(found), 1, old)
+            self.assertIn("Website Settings", found[0])
+        for button in ["Reset This Site", "Block Ads on This Site", "This Site"]:
+            self.assertEqual(self.findings(entry("Localizable", button, en=button)), [])
+
+    def test_a_path_from_website_settings_names_rows(self):
+        labels = [entry("Localizable", "Website Settings", en="Website Settings", de="Website-Einstellungen"),
+                  entry("Localizable", "Hide an Element", en="Hide an Element", de="Element ausblenden")]
+        good = entry("Localizable", "x", en="Website Settings > Hide an Element hides one for good.",
+                     de="„Website-Einstellungen“ > „Element ausblenden“ blendet eines dauerhaft aus.")
+        self.assertEqual(self.findings(*labels, good), [])
+        stale = entry("Localizable", "x", en="Website Settings > Hide an Element hides one for good.",
+                      de="„Diese Website“ > „Element ausblenden“ blendet eines dauerhaft aus.")
+        self.assertIn("Website-Einstellungen", self.findings(*labels, stale)[0])
+        self.assertIn("names no row", self.findings(
+            *labels, entry("Localizable", "x", en="Website Settings > Pick an Element."))[0])
+
     def test_a_row_named_as_a_page_is_an_error(self):
         # Userscripts is a row of General, not a page of Settings.
         text = entry("PhonePanel", "x", en="See Settings > Userscripts.")
