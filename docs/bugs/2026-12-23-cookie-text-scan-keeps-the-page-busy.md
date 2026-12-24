@@ -1,6 +1,6 @@
 # A scan of the page's text for cookie banners keeps a new page busy
 
-Status: open
+Status: fixed (49d4beac)
 
 Found on 2026-12-23 while looking for what makes large pages slow in the app
 ([research note](../research/2026-12-23-large-page-cost.md)). With Answer
