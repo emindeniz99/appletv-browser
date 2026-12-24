@@ -100,8 +100,8 @@ final class Profiles {
         }
     }
 
-    /// Deletes the folders of profiles whose store was still open when they were deleted, and the
-    /// data of profiles kept 30 days under Recently Deleted. Runs at launch, before any store is
+    /// Deletes what is left of profiles deleted in the run before, whose store was still open or whose
+    /// files WebKit wrote again, and the data of profiles kept 30 days under Recently Deleted. Runs at launch, before any store is
     /// made, so none of them is open now.
     func deletePending() {
         let expired = recentlyDeleted.expired(now: Self.now)
@@ -120,7 +120,7 @@ final class Profiles {
             ProfileStorage.deleteFiles(of: id)
         }
         device.removeObject(forKey: Keys.pendingDelete)
-        Diagnostics.log(.storage, "Deleted the files of \(pending.count) profiles removed in an earlier run")
+        Diagnostics.log(.storage, "Deleted what was left of \(pending.count) profiles removed in an earlier run")
     }
 
     /// Seconds since 1970, the unit `RecentlyDeleted` and iCloud's records use.
@@ -256,15 +256,6 @@ final class Profiles {
         device.set(pending, forKey: Keys.pendingDelete)
     }
 
-    fileprivate func deletionEnded(_ id: String) {
-        let pending = (device.stringArray(forKey: Keys.pendingDelete) ?? []).filter { $0 != id }
-        if pending.isEmpty {
-            device.removeObject(forKey: Keys.pendingDelete)
-        } else {
-            device.set(pending, forKey: Keys.pendingDelete)
-        }
-    }
-
     private func save() {
         device.set(list.encoded(), forKey: Keys.list)
     }
@@ -298,6 +289,4 @@ private final class ProfileRemover: ProfileRemovalHost {
         Profiles.shared.deleteAtNextLaunch(id)
         ProfileSecrets.deleteAll(of: id)
     }
-
-    func deletionEnded(_ id: String) { Profiles.shared.deletionEnded(id) }
 }

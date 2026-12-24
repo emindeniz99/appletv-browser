@@ -327,10 +327,6 @@ import Testing
             isPending = true
             steps.append("pending")
         }
-        func deletionEnded(_ id: String) {
-            #expect(steps.last == "delete")
-            isPending = false
-        }
     }
 
     @MainActor
@@ -339,7 +335,7 @@ import Testing
         let host = Host()
         #expect(await ProfileRemoval.run("0000000a", active: Profile.defaultID, host: host) == .deleted)
         #expect(host.steps == ["off", "pending", "close", "remove", "delete"])
-        #expect(!host.isPending, "the next launch has nothing left to delete")
+        #expect(host.isPending, "the next launch deletes what WebKit wrote after the files went")
 
         let held = Host()
         held.releases = false

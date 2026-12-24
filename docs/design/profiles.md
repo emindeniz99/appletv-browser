@@ -648,18 +648,20 @@ covers it.
    second or more, and a card still there could open the profile meanwhile
    ([bug](../bugs/2026-12-23-profile-opens-while-it-is-deleted.md)). A
    switch opens only a profile that is on the list.
-2. Make its store (not loaded otherwise), remove every data type with
-   `removeDataOfTypes:modifiedSince:distantPast`, and drop it.
+2. Make its store (not loaded otherwise), remove every data type, WebKit's
+   private ones too, with `removeDataOfTypes:modifiedSince:distantPast`, and
+   drop it.
 3. Delete `Caches/WebKit/Profiles/<id>`, its cookie file, `Caches/Store/<id>.store`
    with `-wal` and `-shm`, the code of its userscripts and extensions, its
-   `p.<id>.` keys and its Keychain items (cookie copy, PIN), and take the id off
-   `profiles.pendingDelete`.
+   `p.<id>.` keys and its Keychain items (cookie copy, PIN). The id stays on
+   `profiles.pendingDelete` until the next launch.
 
 Measured in the simulator: after step 2 the folder could be deleted at
 once, and a store made again on the same folders read nothing. Should a
 file still be in use, or the app end in between, the next launch deletes
-the folders of what is still on `profiles.pendingDelete`, before any store is
-made.
+the folders of what is on `profiles.pendingDelete`, before any store is made.
+So does it with a file WebKit writes after step 3
+([bug](../bugs/2026-12-24-deleted-profiles-folder-comes-back.md)).
 
 ## Limits
 

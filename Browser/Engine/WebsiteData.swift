@@ -135,6 +135,10 @@ enum WebsiteData {
 
     /// Deleting profile `id` (`ProfileRemoval`), which is not the active one: its store is made
     /// on its folders, WebKit removes every kind of data from it, and the app lets go of it.
+    /// The private types too: WebKit opens tracking prevention's database on a queue of its own, and
+    /// without its type it answered before that. On a busy device the database, and the profile's
+    /// folder with it, was then made again after the folder had gone
+    /// (docs/bugs/2026-12-24-deleted-profiles-folder-comes-back.md).
     /// True when no reference to a store of that profile is left, so its folders may go.
     static func removeData(ofProfile id: String) async -> Bool {
         guard id != ProfileStorage.current.id, let storeClass = WebKitRuntime.websiteDataStore else { return false }
@@ -143,7 +147,7 @@ enum WebsiteData {
             guard let store = madeStores[id]?.store ?? makePersistentStore(for: storage) else { return true }
             madeStores[id] = WeakStore(store: store)
             await withCheckedContinuation { continuation in
-                store.removeData(ofTypes: storeClass.allWebsiteDataTypes(), modifiedSince: .distantPast) {
+                store.removeData(ofTypes: everyType(storeClass), modifiedSince: .distantPast) {
                     continuation.resume()
                 }
             }

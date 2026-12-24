@@ -428,7 +428,9 @@ public enum ProfileLock {
 /// WebKit takes a second or more. The profile leaves the lists before that wait: its card was still on
 /// the picker, somebody could open it, and what they did was written into new files that nothing removed
 /// (docs/bugs/2026-12-23-profile-opens-while-it-is-deleted.md). It waits for the next launch from then
-/// on too, or an app ended during the wait would keep the files of a profile in no list.
+/// on too, or an app ended during the wait would keep the files of a profile in no list. That stays so
+/// once its files are gone: WebKit writes from a process of its own and could make one again
+/// (docs/bugs/2026-12-24-deleted-profiles-folder-comes-back.md).
 @MainActor
 public protocol ProfileRemovalHost: AnyObject {
     /// Takes the profile off the list and out of Recently Deleted, so nothing can open or restore it
@@ -443,8 +445,6 @@ public protocol ProfileRemovalHost: AnyObject {
     func deleteFiles(of id: String)
     /// Puts the id on `profiles.pendingDelete`, for the next launch, before any store is made.
     func deleteAtNextLaunch(_ id: String)
-    /// Its files are gone: takes the id off `profiles.pendingDelete`.
-    func deletionEnded(_ id: String)
 }
 
 public enum ProfileRemoval {
@@ -464,7 +464,6 @@ public enum ProfileRemoval {
         host.closeWebViews(of: id)
         guard await host.removeWebsiteDataAndReleaseStore(of: id) else { return .deferred }
         host.deleteFiles(of: id)
-        host.deletionEnded(id)
         return .deleted
     }
 }
