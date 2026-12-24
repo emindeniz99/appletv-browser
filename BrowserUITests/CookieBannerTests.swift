@@ -40,6 +40,18 @@ nonisolated final class CookieBannerTests: XCTestCase {
         XCTAssertEqual(reject.last { $0["step"] == "done" }?["display"], "block", "\(reject)")
     }
 
+    /// The two ways to a banner that is not hidden in advance: a rule that knows it (`?known=1`), and
+    /// the heuristic, which reads the page for a pop-up no rule knows and presses only a button that
+    /// says reject. Both must go on working without autoconsent's scan of the page's text
+    /// (docs/bugs/2026-12-23-cookie-text-scan-keeps-the-page-busy.md).
+    @MainActor
+    func testBannersAreRejectedByARuleAndByTheHeuristic() throws {
+        for page in ["/cookie-banner?known=1", "/cookie-banner"] {
+            let all = try noticeReports(page: page, until: "chosen", mode: "reject")
+            XCTAssertEqual(all.filter { $0["step"] == "chosen" }.map { $0["choice"] }, ["reject"], "\(page): \(all)")
+        }
+    }
+
     /// Without the launch argument the profile gets the default, which is Reject.
     @MainActor
     func testRejectIsTheDefault() throws {
@@ -159,17 +171,20 @@ nonisolated final class CookieBannerTests: XCTestCase {
         return [folder.appending(path: "wb.1.log"), folder.appending(path: "wb.log")]
     }
 
-    /// Opens `/cookie-notice` with Answer Cookie Banners at `mode` (the default when nil) and
-    /// returns its reports once it is done (10 s after its load). Blocking is off: the block lists'
-    /// cookie notices list may hide the notice itself, and autoconsent answers only what it sees.
+    /// Opens `page` with Answer Cookie Banners at `mode` (the default when nil) and returns its
+    /// reports once it sent the step `last` (`/cookie-notice` is done 10 s after its load). Blocking is
+    /// off: the block lists' cookie notices list may hide the notice itself, and autoconsent answers
+    /// only what it sees.
     @MainActor
-    private func noticeReports(mode: String?) throws -> [[String: String]] {
+    private func noticeReports(
+        page: String = "/cookie-notice", until last: String = "done", mode: String?
+    ) throws -> [[String: String]] {
         XCTAssertNotNil(reports(reset: true), "No test server answers at \(server)")
         let app = XCUIApplication()
         app.launchArguments =
             TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.blockAds", "NO",
-                "-WBOpenURL", server + "/cookie-notice", "-WBProfile", "default",
+                "-WBOpenURL", server + page, "-WBProfile", "default",
             ] + (mode.map { ["-settings.cookieBanners", $0] } ?? [])
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
@@ -177,11 +192,11 @@ nonisolated final class CookieBannerTests: XCTestCase {
         var all: [[String: String]] = []
         repeat {
             all = reports() ?? []
-            if all.contains(where: { $0["step"] == "done" }) { break }
+            if all.contains(where: { $0["step"] == last }) { break }
             Thread.sleep(forTimeInterval: 0.5)
         } while Date() < deadline
-        print("cookie-notice \(mode ?? "default"): \(all)")
-        XCTAssertNotNil(all.first { $0["step"] == "done" }, "the page never finished: \(all)")
+        print("\(page) \(mode ?? "default"): \(all)")
+        XCTAssertNotNil(all.first { $0["step"] == last }, "the page never finished: \(all)")
         app.terminate()
         return all
     }
