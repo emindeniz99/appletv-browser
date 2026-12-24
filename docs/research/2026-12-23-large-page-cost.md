@@ -170,8 +170,51 @@ work is WebKit's own style and layout, which come before anything is drawn:
 So the sibling selectors cost something only in the badware list, and only on
 a page with very many children in one parent.
 
+### One rule, known and left
+
+It is one selector, `#cmdTextDisplay ~ *`. It hides what follows the command
+on a fake "prove you are human" page that tells the visitor to paste it into a
+computer. It applies on every site, and its last part is `*`, so WebKit tries
+it on every element, and each walks all the siblings before it: N²/2 steps for
+N children, at the first layout and again when a row is put in at the front.
+The rows need not be equal. The list's other sibling rule for every site hides
+a cover over the whole window, added for one betting site, and costs nothing:
+its last part asks for an exact `style`.
+
+Style and layout in the Mac's own WebKit
+([`selector_cost.py`](2026-12-24-when-a-page-is-seen/selector_cost.py)),
+median ms:
+
+| Children of one parent | no list | badware | without that selector |
+|---|---|---|---|
+| 1,000 equal rows | 2 | 4 | 2 |
+| 5,000 equal rows | 13 | 81 | 13 |
+| 15,000 equal rows | 39 | 718 | 39 |
+| 5,000 rows, each with its own id and classes | 21 | 106 | 22 |
+| 15,000 of those | 63 | 854 | 63 |
+
+Left as it is, on 2026-12-24. Of twelve large or well-known pages tried, one
+gave no HTML and one had more than 2,200 children in one parent: the HTML
+Standard on one page, 10,633. A novel on Project Gutenberg had 2,165, a
+Wikipedia list 504, BBC News 103. Against that stand a special case in the
+converter, a protection rule harder to read, and one more conversion of the
+lists on every TV.
+
+If a real page suffers, this is the way. It hides the same elements, asks
+first whether the parent has a `#cmdTextDisplay`, and costs 14 ms at 5,000
+equal rows and 42 at 15,000:
+
+```css
+#cmdTextDisplay ~ :is(:has(> #cmdTextDisplay) > *, :not(* > *))
+```
+
+The second part is for the top of a shadow tree, where an element has no
+parent element. On 4,000 random trees, half of them shadow trees, both forms
+matched the same 103,951 elements. An exception (`#@#`) has to be rewritten
+with it, as the converter compares their text.
+
 ## What came of it
 
 - Whether a page is seen later because of Answer Cookie Banners, and what the
   58 and 163 ms are: [the next note](2026-12-24-when-a-page-is-seen.md).
-- Whether the badware list's sibling selectors can go or be rewritten: open.
+- The badware list's sibling selectors: [known and left](#one-rule-known-and-left).
