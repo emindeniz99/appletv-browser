@@ -39,10 +39,12 @@ extension ProfileTests {
         expectFocus(app, on: "profiles.card.\(Self.beta)", "the picker, on the open profile")
         choose(app, "profiles.card.\(Self.alpha)")
         expectFocus(app, onAnyOf: ["start.first", Self.surface], "the alpha profile's first screen", timeout: 15)
+        // Two requests, sent one after the other, that can reach the server in either order.
+        waitForExtensionReport("quiet-session-empty", count: 1)
         waitForExtensionReport("quiet-session-set", count: 1)
         let list = extensionReports()
         XCTAssertEqual(
-            list.first { $0.hasPrefix("quiet-session-") }, "quiet-session-empty",
+            list.filter { $0.hasPrefix("quiet-session-") && $0 != "quiet-session-set" }, ["quiet-session-empty"],
             "the other profile's session values came along: \(list)")
         app.terminate()
     }
