@@ -27,8 +27,10 @@ right PIN then opened it.
 - `ProfileRemoval` takes the profile off the list and out of Recently Deleted
   before anything waits. The picker loses its card at once, and Restore cannot
   bring back a profile whose files are going.
-- From then on the profile is also marked for the next launch, and the mark goes
-  with the last file. An app that ended in the middle used to keep the rest.
+- From then on the profile is also marked for the next launch. An app that
+  ended in the middle used to keep the rest. (The mark went with the last file
+  at first; it stays now:
+  [bug](2026-12-24-deleted-profiles-folder-comes-back.md).)
 - `ProfileSwitch.start` and the picker at launch open only what is on the list
   (`ProfileOpening.mayOpen`). The picker stays, and a phone hears "profile-gone".
 - A choice that is refused leaves a locked picker locked. The lock was taken off
