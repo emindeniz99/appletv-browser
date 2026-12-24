@@ -1,6 +1,6 @@
 # The rule that hides cookie banners in advance keeps a new page busy
 
-Status: open
+Status: fixed (35f6cdd0)
 
 Found on 2026-12-24 while looking for what Answer Cookie Banners still cost
 after [the text scan](2026-12-23-cookie-text-scan-keeps-the-page-busy.md) was
