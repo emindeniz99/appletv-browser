@@ -28,6 +28,7 @@ pointer moves and swipe scrubbing go through this. See docs/testing.md for the s
     atv.py steps "click,wait:1,text:hello"        type into the text field the keyboard shows
     atv.py steps "sleep"                          put the TV to sleep; exit 1 unless it says Asleep
     atv.py steps "wake"                           wake it; exit 1 unless it says Awake
+    atv.py steps "state"                          print Awake, Screensaver or Asleep; changes nothing
     atv.py steps "listen:30"                     print what the TV tells keyboards about the field
                                                   for 30 s, while someone types from the iPhone
     atv.py steps "keys:merhaba dünya,expect:merhaba dünya"
@@ -288,6 +289,9 @@ async def run(loop, storage, steps):
                 print(f"the TV is {state}", flush=True)
                 if state != POWER_STEPS[name][1]:
                     sys.exit(1)
+            elif name == "state":
+                state = await atv.remote_control.main_instance.api.fetch_attention_state()
+                print(f"the TV is {state.name}", flush=True)
             elif name == "wait":
                 await asyncio.sleep(float(args[0]))
             else:

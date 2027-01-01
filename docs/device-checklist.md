@@ -23,6 +23,20 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
 
 Record the tvOS build (Settings > General > About) with every result.
 
+`mise run tv-check` ([`testing.md`](testing.md#the-apple-tv-check)) does
+parts of these items by itself. The rest of each still needs a person:
+
+- 1: the app starts and a page renders; the log names no missing part of
+  WebKit.
+- 11: page 1 (`/video`) opens in the native player and plays. Not the other
+  pages, the start time or the hand-back.
+- 24: the names of five segments under Skip Sponsored Segments, in Turkish.
+- 75: the focus after a choice in App Language. Not what the two languages do
+  after Quit Now.
+
+It also checks three things that have no item here: Switch to Tab on the
+search screen, the switch of the Favorites shelf, and a passkey request.
+
 ## Engine
 
 1. **WebKit loads at run time.** Launch the app; a page renders. Copy the
