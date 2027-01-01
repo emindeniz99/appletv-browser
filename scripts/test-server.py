@@ -634,7 +634,7 @@ def small_targets(handler, query):
             f'<a id=next href="{html.escape(following)}" style="position:fixed;left:30%;top:30%;width:40%;height:40%;'
             'z-index:1;background:#ddd;display:flex;align-items:center;justify-content:center">Next site</a>'
         )
-    where = "&w=' + innerWidth + '&h=' + location.host + '&t=' + Date.now() + '"
+    where = "&w=' + innerWidth + '&d=' + devicePixelRatio + '&h=' + location.host + '&t=' + Date.now() + '"
     return page(
         "Small targets",
         buttons

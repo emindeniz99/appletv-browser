@@ -78,6 +78,7 @@ enum TestMode {
     static let shortcutURL: String? = nil
     static let remoteLoaderURL: String? = nil
     static let remotePortBase: Int? = nil
+    static let endPageAfter = 0.0
     static let frameProbe = false
     static let mediaAddressLog = false
     static let muteMedia = false

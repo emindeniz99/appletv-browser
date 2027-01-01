@@ -173,9 +173,20 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
     page that keeps ending stops again at once. An ending on another page
     (the fragment aside) starts from nothing.
 
+  The page comes back drawn with one pixel a point instead of a 4K TV's two
+  (`PagePixels` in BrowserCore, WebKit's private
+  `_setOverrideDeviceScaleFactor:`), which took 32 to 60% off the peak of the
+  pages [measured on the TV](research/2027-01-01-fewer-pixels.md). Text and
+  pictures look softer; a video stays sharp. It lasts for that site in that tab, until the
+  tab opens another site or the app starts again, and every other page stays
+  sharp. It follows a memory limit and a crash alike: a page that tvOS ends at
+  its limit reaches the app as a crash. On a 1080p TV, which has one pixel a
+  point, nothing changes.
+
   A background tab drops its web view and loads the page again when it is
   next shown; its endings use none of the budget. The log line says
-  `reloading` or `stopped until the user reloads`, with the reason. Before
+  `reloading` (`, drawn with fewer pixels` when it is) or `stopped until the
+  user reloads`, with the reason. Before
   2026-11-07 every crash reloaded, so a page that crashed while loading
   reloaded forever; until 2026-11-15 the tab reloaded once, and a second
   ending within 30 s stopped it.
