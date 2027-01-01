@@ -8,15 +8,16 @@
 // exceptions are in another compiled list than the rules they undo, which only works because they
 // also go after every group's rules (`ExceptionTail`). A `trusted-` scriptlet saved from the phone
 // waits for the TV's "Allow Trusted Rules?", which only the TV's remote answers (the simulator's
-// keyboard, `axe`). Everything a check adds is removed again.
+// keyboard, press.sh). Everything a check adds is removed again.
 
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recordScreens } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
 import { click as panelClick, defineLive } from './e2e-panel.mts';
+import { press } from '../sim/press.mts';
 
 interface Filters {
   text: string; on: boolean; status: string; failure?: { code: string; line?: number }; waiting?: number;
@@ -173,10 +174,10 @@ export async function checkFilters({ page, watcher, check, sim }: {
       const toward = id.endsWith('.allow') ? '79' : '80';
       for (let i = 0; i < 6; i++) {
         if ((await ui()).includes(`focus: [${id}]`)) {
-          execFileSync('axe', ['key', '40', '--udid', sim], { stdio: 'ignore' });
+          press(sim, '40');
           return true;
         }
-        execFileSync('axe', ['key', toward, '--udid', sim], { stdio: 'ignore' });
+        press(sim, toward);
         await sleep(400);
       }
       return false;

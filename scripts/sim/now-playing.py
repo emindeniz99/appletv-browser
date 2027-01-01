@@ -23,6 +23,7 @@ from collections import Counter
 from datetime import datetime
 
 # The app's bundle id as this checkout builds it (scripts/bundle-id.sh; README.md, Names).
+PRESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "press.sh")
 BUNDLE = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bundle-id.sh")],
                         capture_output=True, text=True, check=True).stdout.strip()
 
@@ -79,7 +80,7 @@ def main() -> int:
         capture_output=True, check=True)
     time.sleep(6)
     if options.native:
-        subprocess.run(["axe", "key", "44", "--duration", "1.2", "--udid", options.sim], capture_output=True)
+        subprocess.run([PRESS, "44", "--duration", "1.2", "--udid", options.sim], check=True)
     time.sleep(options.wait)
     log = mediaremoted(options.sim, "--start", start)
     # Per player of this launch: the titles of its items (`item:<id/title/…>`, and the older

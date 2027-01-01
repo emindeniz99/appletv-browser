@@ -16,7 +16,7 @@ Error: This simulator has no built-in touch display, as on Apple TV. AXe support
 `axe describe-ui` fails with the same message. `axe key` still works and
 exits 0, so remote presses go on working while reading the screen does not.
 
-[`testing.md`](../testing.md#driving-the-simulator-with-axe) names `axe
+[`testing.md`](../testing.md#pressing-the-remotes-keys-in-the-simulator) names `axe
 screenshot` and `axe describe-ui` for the simulator, and the pool's key
 check on a new claim compares `axe describe-ui` before and after a press
 ([`testing.md`](../testing.md#the-simulator-pool), `scripts/sim/pool.mts`).
@@ -50,7 +50,7 @@ tvOS 27.2, and each press changed it. A claim on 2026-12-17 said
 the screen could not be read and then, wrongly, that it took key presses.
 That second line went too: a check that could not run now says only that.
 
-[`testing.md`](../testing.md#driving-the-simulator-with-axe) names
+[`testing.md`](../testing.md#pressing-the-remotes-keys-in-the-simulator) names
 `simctl io` for screenshots and `mise run wb -- ui` for the screen as
 text; `axe` stays for key presses, which 2.2 still sends. An older axe
 was not tried.

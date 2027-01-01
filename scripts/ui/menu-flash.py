@@ -17,7 +17,7 @@ only the toolbar's band of the screen is read.
 
 usage: python3 -I scripts/ui/menu-flash.py <sim-udid> [--page URL] [--out DIR] [--keep]
 
-Needs the app installed in that simulator, axe, ffmpeg and ffprobe, and with --page the test server
+Needs the app installed in that simulator, ffmpeg and ffprobe, and with --page the test server
 (`mise run test-server -- --port 8200`). Standard library only.
 """
 
@@ -31,9 +31,10 @@ import time
 import urllib.request
 
 # The app's bundle id as this checkout builds it (scripts/bundle-id.sh; README.md, Names).
+PRESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sim", "press.sh")
 BUNDLE = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bundle-id.sh")],
                         capture_output=True, text=True, check=True).stdout.strip()
-# axe keycodes for the Siri Remote (docs/testing.md).
+# The Siri Remote's keys, for scripts/sim/press.sh (docs/testing.md).
 SELECT_PLAY, RIGHT, LEFT = 44, 79, 80
 # Frames are scaled to 480 x 270, 4 points a pixel.
 W, H, SCALE = 480, 270, 4
@@ -47,7 +48,7 @@ BUTTON = {"width": (56, 100), "height": 56, "area": 120, "band": (40, 170)}
 
 
 def key(udid, code, pause, hold=None):
-    cmd = ["axe", "key", str(code), "--udid", udid] + (["--duration", str(hold)] if hold else [])
+    cmd = [PRESS, str(code), "--udid", udid] + (["--duration", str(hold)] if hold else [])
     subprocess.run(cmd, check=True, capture_output=True)
     time.sleep(pause)
 
@@ -130,7 +131,7 @@ def main():
     parser.add_argument("--out", default=os.path.join(os.environ.get("WB_WORK_ROOT", "build"), "menu-flash"))
     parser.add_argument("--keep", action="store_true", help="keep the video when nothing is found")
     args = parser.parse_args()
-    for tool in ("axe", "ffmpeg", "ffprobe"):
+    for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             sys.exit(f"{tool} is not on PATH (docs/testing.md, Tools)")
     if args.page:

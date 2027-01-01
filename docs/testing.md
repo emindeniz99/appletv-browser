@@ -13,7 +13,7 @@ TV itself. What to check lives in [`test-pages.md`](test-pages.md) and
 | Xcode (version in `.xcode-version`) | build, simulator, `devicectl`, `xcstringstool`, `swift-format` | Mac App Store or `xcodes install` |
 | [mise](https://mise.jdx.dev) | Bun, uv and Python at the versions the repository pins, and the `mise run` tasks | `brew install mise`, then `mise trust && mise install` in the checkout |
 | tvOS simulator runtime | the simulator | Xcode > Settings > Components |
-| [axe](https://github.com/cameroncooke/AXe) | remote presses, screenshots and the accessibility tree in the simulator | `brew install cameroncooke/axe/axe` |
+| [axe](https://github.com/cameroncooke/AXe) | taps on the iPhone simulator, for the README's screenshots. Not for Apple TV simulators ([bug](bugs/2027-01-01-axe-refuses-tvos-keys.md)) | `brew install cameroncooke/axe/axe` |
 | ffmpeg | renders the test video on the server's first run; reads the video `menu-flash` records; scales the README screenshots | `brew install ffmpeg` |
 | cwebp, avifenc, ssimulacra2 | the README screenshots: WebP and AVIF encoders and the score that picks their quality ([README screenshots](#readme-screenshots)) | `brew install webp libavif jpeg-xl` |
 | `/usr/bin/python3` | the test server and the crash report reader (standard library only) | ships with macOS |
@@ -936,23 +936,22 @@ agents running, so only roughly); an idle iPhone simulator's footprint was
 6.0 to 7.3 GB. On a 16 GB Mac shared with builds, one idle simulator is the
 limit.
 
-**Key presses.** A booted Apple TV simulator sometimes stops taking `axe key`
+**Key presses.** A booted Apple TV simulator sometimes stops taking key
 presses until it reboots, while the agent channel still works
 (`docs/bugs/2026-11-15-sim-stops-taking-key-presses.md`). A new claim of one
 (not a renewal, which would put Settings in front of the holder's app)
 launches tvOS's Settings app, which needs none of ours, presses Down (then
-Up) with `axe key` and compares `xcrun simctl io <udid> screenshot` before
+Up) with `scripts/sim/press.sh` and compares `xcrun simctl io <udid> screenshot` before
 and after (Settings at rest gives the same picture every time; a moved focus
 does not), then closes Settings. Output: `<name> takes key presses`. When
 neither press changed the screen the claim says `<name> does not take key
 presses: rebooting it`, shuts the simulator down, slims it again, boots it
 and checks once more; if it is still deaf it says so and hands it out
 anyway, with the advice to `release --erase`. It adds about 5 to 10 s to a
-claim. Without `axe`, or when no screenshot can be taken, it checks nothing
-and says only that (`<name>'s screen could not be read: key presses are not
-checked`). The iPhone simulator is not checked. The check read the screen
-with `axe describe-ui` until axe 2.2 refused Apple TV simulators
-([bug](bugs/2026-12-16-axe-refuses-tvos-screenshots.md)).
+claim. When a press cannot be sent, or no screenshot can be taken, it checks
+nothing and says only that (`<name>'s screen could not be read: key presses are not
+checked`). The iPhone simulator is not checked.
+
 
 To open a page from the Mac, use the app's URL scheme (the URL is
 percent-encoded):
@@ -1018,27 +1017,28 @@ quick e2e passed (56/56, 59/59), and so did the native player, sign-in,
 certificate, TV keyboard, menu focus, start page and tab UI tests (9 of 9,
 launch times as usual).
 
-## Driving the simulator with axe
+## Pressing the remote's keys in the simulator
 
-`axe` sends remote presses as keyboard keycodes without a window in front.
+`scripts/sim/press.sh` sends remote presses as keyboard keycodes without a
+window in front; it needs Xcode only.
 The simulator maps keys to the Siri Remote: 40 (Return) is select, 41
 (Escape) is Menu, 44 (Space) is Play/Pause, and 79 to 82 are right, left,
-down and up. Since 2.2, axe refuses `screenshot` and `describe-ui` on an
-Apple TV simulator ("This simulator has no built-in touch display"); take
-the screenshot with `simctl` and read the screen through agent access
+down and up. `axe` is no use on an Apple TV simulator: 2.3.0 to 2.4.1
+refuse its keys ([bug](bugs/2027-01-01-axe-refuses-tvos-keys.md)). Take the screenshot with
+`simctl` and read the screen through agent access
 ([Reading the screen as text](#reading-the-screen-as-text)).
 
 ```bash
-axe key 41 --duration 0.15 --udid <sim-udid>   # Menu
-axe key 40 --udid <sim-udid>                   # select
+scripts/sim/press.sh 41 --udid <sim-udid>       # Menu
+scripts/sim/press.sh 40 --udid <sim-udid>       # select
 xcrun simctl io <sim-udid> screenshot shot.png  # 3840 × 2160; sips -Z 960 shot.png to read it cheaply
 mise run wb -- ui                              # the screen as text, after a launch with agent access
 ```
 
 Traps found while testing this app:
 
-- Hold Menu and the player's keys for `--duration 0.1` or more; shorter
-  presses are dropped. Arrows and select work without it.
+- Hold Menu and the player's keys for 0.1 s (the default) or more; shorter
+  presses are dropped.
 - Fast bursts of presses can wedge the simulator's input: the window gets
   the events but nothing responds. Reboot the simulator before calling it an
   app bug.
@@ -1046,10 +1046,9 @@ Traps found while testing this app:
   highlight again once an arrow is held 0.45 s, so one Right went past
   YouTube's search box to the microphone (load average 30 to 385,
   [`bugs/2026-12-17-youtube-right-skips-search-box.md`](bugs/2026-12-17-youtube-right-skips-search-box.md)).
-  `axe key 79 --duration 0.7` does the same on purpose. Read where the
+  `press.sh 79 --duration 0.7` does the same on purpose. Read where the
   highlight is after each press (`mise run wb -- ui --all`, the
   `browser.linkRing` line) before calling a skip a bug.
-- Typing through `axe` drops characters now and then. Check what landed.
 - To change the app's settings from outside, edit the plist in the app's
   data container (`xcrun simctl get_app_container <udid> "$(scripts/bundle-id.sh)" data`)
   and restart `cfprefsd` in the simulator. `xcrun simctl spawn … defaults write`
@@ -1138,8 +1137,8 @@ rows 20 to 24). Opening an address deep-links straight to the install sheet:
 
 ```bash
 xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8400%2Fextension%2Fsample.crx"
-axe key 82 --udid <sim-udid>    # Cancel has focus; Up moves to Install
-axe key 40 --udid <sim-udid>    # Select
+scripts/sim/press.sh 82 --udid <sim-udid>    # Cancel has focus; Up moves to Install
+scripts/sim/press.sh 40 --udid <sim-udid>    # Select
 ```
 
 For Dark Reader, download its release zip once (outside the repository),
@@ -2046,8 +2045,7 @@ then fail with "the page's video plays under the native player".
 ## Now Playing
 
 `scripts/sim/now-playing.py` launches the app in your simulator on a page,
-optionally holds Play/Pause to open the native player (`--native`, needs
-`axe`), and prints every player `mediaremoted` made for that launch:
+optionally holds Play/Pause to open the native player (`--native`), and prints every player `mediaremoted` made for that launch:
 WebKit's (`com.apple.WebKit.GPU`, a page's media, counted also before or
 without the app as its parent, as for a private tab) or the app's own
 (AVKit's native player), with the titles of its items, whether it played
@@ -2499,8 +2497,8 @@ Guard rails:
 
 The XCUITest harness has no touch surface; the phone's moves stand in for
 it (they move the same pointer). Its presses go through `XCUIRemote`, so
-the simulator's input wedge after fast bursts (Driving the simulator with
-axe) can look like a hang: a hang finding is checked by hand before it
+the simulator's input wedge after fast bursts (Pressing the
+remote's keys in the simulator) can look like a hang: a hang finding is checked by hand before it
 counts as an app bug.
 
 ## Touch-surface swipes and clicks: pyatv
@@ -2745,7 +2743,7 @@ In a simulator only (it adds and deletes a profile), it relaunches into a
 test profile (`-WBProfile e2e0e2e0`, `-WBProfileLockSeconds 2`) and checks
 profiles from the phone: the state names the profiles by name and picture
 only; Set PIN in Settings > Profiles (reached with agent presses, and
-`axe` down presses where a row is not on screen yet) puts the pad on the
+Down presses where a row is not on screen yet) puts the pad on the
 phone, whose digits fill the dots, Delete takes one off, and the PIN typed
 twice is set; a switch to a profile without a PIN keeps the phone
 connected; one with a PIN puts the TV's pad on the phone with no notice,
@@ -2756,7 +2754,7 @@ on the phone's lock screen unlocks nothing, and the right one there unlocks
 the TV too, once over its locked picker and once with the TV's own pad up
 (read from the app's diagnostics log, since a locked session sees no screen):
 one PIN, not two (2026-11-15). Last it deletes the test profile
-(Edit Profile through the picker's long press, as `axe` presses it; the
+(Edit Profile through the picker's long press, as `press.sh` presses it; the
 alert's Delete from the phone's list, `ctl`, as any listed control; the TV
 chooses the action, `SystemAlertPress`). The per-session PIN lock adds seven
 checks: a new PIN locks the phone's own session, a wrong and the right PIN
@@ -3100,7 +3098,7 @@ What made them faster, so the next check does not bring it back:
 What is still slow, and why: `e2e`'s buttons and screen list (about 16 s)
 wait on the app's own screen list, which refreshes 0.6 s after a button and
 reaches the phone with the next state; the profile checks press the
-picker's long press and the delete alert through `axe` with short pauses,
+picker's long press and the delete alert through `press.sh` with short pauses,
 because the simulator drops presses that come too fast. In `e2e-secure`,
 the wrong certificate hash keeps a fixed 8 s: WebKit leaves that
 handshake pending, with no failure to wait for. The reopened page of check

@@ -54,7 +54,7 @@ are in the row; neither skips anything.
 
 `LinkNavigationTests.youTubeSearchRow` keeps the measured row: each arrow
 moves one step, and Down from the logo never reaches the microphone.
-[`testing.md`](../testing.md#driving-the-simulator-with-axe) now says that
+[`testing.md`](../testing.md#pressing-the-remotes-keys-in-the-simulator) now says that
 an arrow can arrive as a hold on a loaded Mac, and to read the ring after
 each press before calling a skip a bug.
 
