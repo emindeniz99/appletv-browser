@@ -46,9 +46,11 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     private let isPrivate: Bool
 
     /// `currentAddress`: the page on screen, which the Edit Address row puts in the field.
+    /// `openTabs`: the pages of the other tabs, for Switch to Tab.
     init(
         library: LibraryStore, settings: BrowserSettings, isPrivate: Bool, initialText: String? = nil,
-        currentAddress: String? = nil, page: FindOnPage? = nil, onSubmit: @escaping (String) -> Void,
+        currentAddress: String? = nil, page: FindOnPage? = nil, openTabs: @escaping () -> [OpenTab] = { [] },
+        onSubmit: @escaping (String) -> Void, onSwitch: @escaping (OpenTab) -> Void = { _ in },
         onOpen: @escaping (URL) -> Void, onOpenApp: @escaping (Bookmark) -> Void = { _ in },
         dismiss: @escaping () -> Void
     ) {
@@ -57,7 +59,8 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
         let results = UIHostingController(
             rootView: AddressSearchResults(
                 query: query, library: library, settings: settings, isPrivate: isPrivate,
-                currentAddress: currentAddress, page: page, onSubmit: onSubmit, onOpen: onOpen,
+                currentAddress: currentAddress, page: page, openTabs: openTabs, onSubmit: onSubmit,
+                onSwitch: onSwitch, onOpen: onOpen,
                 onOpenApp: onOpenApp))
         results.view.backgroundColor = .clear
         let search = UISearchController(searchResultsController: results)
@@ -150,8 +153,8 @@ struct FindOnPage {
 /// The screen under the search keyboard (DESIGN.md, The search screen). Before anything is typed:
 /// Edit Address when a page is open, a line on typing with the phone remote, Recent Searches,
 /// Favorites as site tiles, then the pages visited last. While typing, in this order
-/// (`SearchSuggestions.rows`): the completed address, the row Return acts on, the top hit when
-/// nothing completed, Bookmarks and History, the engine's suggestions, then Find on This Page when
+/// (`SearchSuggestions.rows`): the completed address, the row Return acts on, Switch to Tab, the top
+/// hit when nothing completed, Bookmarks and History, the engine's suggestions, then Find on This Page when
 /// a page is open. The rows follow the field's text however it got there: typed on the TV, sent
 /// by the phone remote, or put there by Edit Address. Every row is a system card
 /// button, so each lifts on focus. A private tab's screen is on the private surface and says so.
@@ -166,7 +169,10 @@ struct AddressSearchResults: View {
     let currentAddress: String?
     /// Nil when no page is open.
     let page: FindOnPage?
+    /// The pages open in the other tabs on this one's side, the last shown first.
+    let openTabs: () -> [OpenTab]
     let onSubmit: (String) -> Void
+    let onSwitch: (OpenTab) -> Void
     let onOpen: (URL) -> Void
     /// A Favorites tile marked Open as App (C32): it opens in its own tab, as from the start page.
     let onOpenApp: (Bookmark) -> Void
@@ -306,8 +312,8 @@ struct AddressSearchResults: View {
 
     private var rows: [SearchRow] {
         SearchSuggestions.rows(
-            for: query.text, engines: settings.searchEngines, completion: completion, sites: local,
-            suggestions: suggestions, pageIsOpen: page != nil, dictated: query.dictated)
+            for: query.text, engines: settings.searchEngines, completion: completion, tabs: openTabs(),
+            sites: local, suggestions: suggestions, pageIsOpen: page != nil, dictated: query.dictated)
     }
 
     @ViewBuilder
@@ -315,7 +321,7 @@ struct AddressSearchResults: View {
         let rows = rows
         let lead = rows.filter { row in
             switch row {
-            case .completion, .keywordSearch, .goTo, .search, .topHit: true
+            case .completion, .keywordSearch, .goTo, .search, .switchToTab, .topHit: true
             default: false
             }
         }
@@ -360,6 +366,20 @@ struct AddressSearchResults: View {
             resultButton(icon: "magnifyingglass", title: String(localized: "Search \(engine) for “\(text)”")) {
                 onSubmit(trimmed)
             }
+        case .switchToTab(let tab):
+            SiteRowCard(
+                url: tab.url, title: tab.title.isEmpty ? URLResolver.displayHost(tab.url) : tab.title,
+                allowsNetwork: !isPrivate
+            ) {
+                onSwitch(tab)
+            } trailing: {
+                Text(
+                    "Switch to Tab",
+                    comment: "On a search screen row: the page is open in another tab; Select goes there"
+                )
+                .font(.caption2).onFocusPlatter(.secondary)
+            }
+            .accessibilityIdentifier("search.switchToTab")
         case .topHit(let site):
             siteRow(site)
         case .site(let site):

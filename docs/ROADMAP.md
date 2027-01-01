@@ -1612,13 +1612,10 @@ is the system's (`UISearchController`): tvOS draws the field, the keyboard
 and dictation at the top, and the app fills the results below
 (`AddressSearchView.swift`).
 
-- **Search: Switch to Tab.** When what you type matches a page open in
-  another tab, a row that goes to that tab instead of opening it again, as
-  Safari does. Small.
 - **Start page: a "From your iPhone" shelf.** The pages sent to the TV
   from the phone (Send to TV, Open on TV). Medium.
-- **Start page: Edit.** Show, hide and order the shelves, as Safari's
-  start page does. Medium.
+- **Start page: Edit.** Order the shelves, as Safari's start page does;
+  hiding them is done. Medium.
 - **Start page: a background picture**, as Safari has. Low value: it
   fights the contrast that stage 7 balanced. Medium.
 

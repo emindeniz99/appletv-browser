@@ -8,7 +8,7 @@
 //  search made from a normal tab the next time the screen opens. Over a page: Edit Address, which
 //  puts the page's address in the field, and the completion of a visited site's host, first of the
 //  rows while typing (C35). An address typed in spoken form, as dictation leaves it, gets Go to
-//  for the address it means (C8).
+//  for the address it means (C8). A page open in another tab gets Switch to Tab.
 //
 //  Each test runs in a profile of its own, with suggestions off and every load but loopback
 //  refused (`-WBLocalOnly`), so nothing typed here leaves the simulator.
@@ -142,6 +142,31 @@ nonisolated final class SearchScreenTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Typing the start of a host open in another tab offers that tab, and Select goes to it: the
+    /// page is on screen and no second tab holds it.
+    @MainActor
+    func testAPageOpenInAnotherTabIsSwitchedTo() throws {
+        // The test page's tab, then a new tab on the start page, which is the current one. The first
+        // has never been shown, so it has an address and no title yet, as a tab opened behind has.
+        let host = try XCTUnwrap(URL(string: server)?.host)
+        let app = launch(["-WBOpenURL", server + "/find", "-WBTestTabs", "2"])
+        openSearch(app)
+        typing(app).typeText(String(host.prefix(5)))
+        let row = element(app, "search.switchToTab")
+        XCTAssertTrue(row.label.contains(host), "the row does not name the site: \(row.label)")
+        XCTAssertTrue(row.label.contains("Switch to Tab"), "the row does not say what it does: \(row.label)")
+        for _ in 0..<6 where !ToolbarPath.waitForFocus(on: row, timeout: 1) { XCUIRemote.shared.press(.down) }
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: row, timeout: 2), "focus did not reach Switch to Tab")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Find on Page"), "the tab did not come on screen")
+        // From that tab the same words offer no tab: it is the one on screen, and no other holds it.
+        openSearch(app)
+        typing(app).typeText("find on")
+        XCTAssertTrue(element(app, "search.find").exists)
+        XCTAssertFalse(
+            app.descendants(matching: .any)["search.switchToTab"].firstMatch.exists, "the page was opened twice")
+    }
 
     @MainActor
     private func launch(_ arguments: [String]) -> XCUIApplication {

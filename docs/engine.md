@@ -1457,7 +1457,11 @@ cards four to three, text cells three to two, here, in Bookmarks, on the search
 screen and in All Tabs. The favourites' limits keep counting the default
 columns.
 
-A shelf with nothing in it is not drawn. A private tab shows Favorites and Suggested Sites only,
+A shelf with nothing in it is not drawn, and neither is one turned off in
+Settings > Search (`BrowserSettings.hiddenShelves`; Suggested Sites has its
+own setting above). The switches change the start page only: the search
+screen still lists favourites and recent pages before you type, and Top Shelf
+keeps its own setting. A private tab shows Favorites and Suggested Sites only,
 under "Private Browsing" and two lines that say what the tab does not keep. An
 item cut off at the trailing edge of a scrolling row says "this shelf
 scrolls": the rows run to the screen's edge from the safe area's 80 points.
@@ -1710,6 +1714,15 @@ opened from the address or the start page's field, in the order DESIGN.md gives
   which marks nothing; the count runs 300 ms after typing stops). The engine
   echoing the typed words is dropped. The person's own sites come before the
   engine's guesses.
+- **Switch to Tab** (`SearchSuggestions.openTabs`, tested): a page open in
+  another tab gets a row under the one Return acts on, when the text is in
+  its title or host or starts its address. Those that start with the text
+  come first, then the tab shown last; at most three, and one for a page
+  open in several. A page with such a row gets no top hit, Bookmarks or
+  History row. The tab on screen is not offered, a normal tab's search
+  never names a private tab, and a private tab's names private tabs only.
+  Nothing leaves the TV for it. A tab closed meanwhile (by the phone) opens
+  its page in the current tab.
 - **An address in spoken form** (C8): dictation, on the TV's keyboard or
   the phone's, writes an address as it heard it. Go to and Return take the
   address it means (`SearchSuggestions.submission`,
@@ -7674,7 +7687,10 @@ The rule is `RedirectGuard` in BrowserCore, one per tab, asked from
   activation ended with the results page. Such a page may send the tab
   on when a load the user started brought it there
   (`RedirectGuard.isSearchBounce`, reason `searchBounce`); a results
-  page's own timer that steps onto its bounce page gets no pass.
+  page's own timer that steps onto its bounce page gets no pass. X's
+  `t.co` is one of them: every outside link on X goes through it, and it
+  forwards a browser by script
+  ([bug](bugs/2027-01-01-links-from-x-stop-at-t-co.md)).
   DuckDuckGo's `/l/` counts too, though link cleaning usually unwraps it
   on the click, as it does Google's `/url`. The idea and the paths come
   from wBlock's redirect guard (GPL-3.0, idea only), which lets those

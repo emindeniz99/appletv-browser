@@ -87,6 +87,20 @@ public struct SiteMatch: Identifiable, Equatable, Sendable {
     public var displayTitle: String { title.isEmpty ? URLResolver.displayHost(url) : title }
 }
 
+/// A page open in another tab that matches what the search screen holds.
+public struct OpenTab: Identifiable, Equatable, Sendable {
+    /// The tab's own id.
+    public var id: UUID
+    public var title: String
+    public var url: URL
+
+    public init(id: UUID, title: String, url: URL) {
+        self.id = id
+        self.title = title
+        self.url = url
+    }
+}
+
 /// One row of the search screen while something is typed (DESIGN.md, The search screen).
 public enum SearchRow: Equatable, Sendable, Identifiable {
     /// The address completed from the person's own sites (`AddressCompletion`): first, above the
@@ -98,6 +112,8 @@ public enum SearchRow: Equatable, Sendable, Identifiable {
     case goTo(String)
     /// The text is words: search the default engine for them.
     case search(engine: String, text: String)
+    /// The page is open in another tab: go to that tab instead of opening it again.
+    case switchToTab(OpenTab)
     /// The site most likely meant: a bookmark or visited page whose host or title starts with the text.
     case topHit(SiteMatch)
     case site(SiteMatch)
@@ -110,6 +126,7 @@ public enum SearchRow: Equatable, Sendable, Identifiable {
         case .keywordSearch(let engine, let words): "keyword|\(engine)|\(words)"
         case .goTo(let text): "go|\(text)"
         case .search(_, let text): "search|\(text)"
+        case .switchToTab(let tab): "tab|\(tab.id)"
         case .topHit(let site): "top|\(site.id)"
         case .site(let site): "site|\(site.id)"
         case .suggestion(let text): "suggestion|\(text)"
@@ -128,17 +145,20 @@ extension SearchSuggestions {
     ///    on what the field shows, not on the completion it does not show. An address left in
     ///    spoken form by dictation goes to the address it means (`submission`), and a search for the
     ///    words as they stand follows it, since they can be words after all ("cooking with dot art");
-    /// 3. the top hit, a site of the person's own, when there is no completion: the completion
+    /// 3. Switch to Tab, for the pages open in other tabs (`openTabs`). A page listed here is not a
+    ///    top hit, Bookmarks or History row too: that row would open it a second time. The
+    ///    completion stays, since Down from the keyboard lands on it;
+    /// 4. the top hit, a site of the person's own, when there is no completion: the completion
     ///    is the top hit then;
-    /// 4. the rest of their Bookmarks and History;
-    /// 5. the engine's suggestions;
-    /// 6. Find on This Page, when a page is open.
+    /// 5. the rest of their Bookmarks and History;
+    /// 6. the engine's suggestions;
+    /// 7. Find on This Page, when a page is open.
     ///
     /// The person's own sites come before the engine's guesses: they are the likeliest target and
     /// need no network. Nothing typed gives no rows (the screen then shows Favorites).
     public static func rows(
-        for text: String, engines: SearchEngines, completion: SiteMatch? = nil, sites: [SiteMatch],
-        suggestions: [String], pageIsOpen: Bool, dictated: Bool = false
+        for text: String, engines: SearchEngines, completion: SiteMatch? = nil, tabs: [OpenTab] = [],
+        sites: [SiteMatch], suggestions: [String], pageIsOpen: Bool, dictated: Bool = false
     ) -> [SearchRow] {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else { return [] }
@@ -156,8 +176,10 @@ extension SearchSuggestions {
                 rows.append(.search(engine: engine.name, text: typed))
             }
         }
-        let completed = completion?.url.normalizedForComparison
-        let listed = sites.filter { $0.url.normalizedForComparison != completed }
+        let open = openTabs(for: typed, in: tabs)
+        rows += open.map(SearchRow.switchToTab)
+        let shown = Set((open.map(\.url) + [completion?.url].compactMap { $0 }).map(\.normalizedForComparison))
+        let listed = sites.filter { !shown.contains($0.url.normalizedForComparison) }
         let top = completion == nil ? topHit(for: typed, in: listed) : nil
         if let top { rows.append(.topHit(top)) }
         rows += listed.filter { $0.id != top?.id }.map(SearchRow.site)
@@ -177,12 +199,44 @@ extension SearchSuggestions {
         return SpokenInput.typedAddress(typed, dictated: dictated, engine: engines.defaultEngine) ?? typed
     }
 
-    /// The first of `sites` whose host or title starts with `text`, a bookmark before a visited page,
-    /// or nil: a site that only contains the text is a match, not a top hit.
-    public static func topHit(for text: String, in sites: [SiteMatch]) -> SiteMatch? {
+    /// How many Switch to Tab rows the screen shows: more would push the person's sites off it.
+    public static let openTabLimit = 3
+
+    /// The `tabs` whose title or host holds `text`, or whose address starts with it: those whose
+    /// title or host starts with it first, each group in the order given. A page open in several tabs
+    /// is listed once, as the first of them.
+    public static func openTabs(for text: String, in tabs: [OpenTab]) -> [OpenTab] {
+        let typed = withoutScheme(text)
+        guard !typed.isEmpty else { return [] }
+        var starting: [OpenTab] = []
+        var holding: [OpenTab] = []
+        for tab in tabs {
+            let host = URLResolver.displayHost(tab.url).lowercased()
+            let title = tab.title.lowercased()
+            if host.hasPrefix(typed) || title.hasPrefix(typed) || withoutScheme(tab.url.absoluteString).hasPrefix(typed)
+            {
+                starting.append(tab)
+            } else if host.contains(typed) || title.contains(typed) {
+                holding.append(tab)
+            }
+        }
+        var seen = Set<String>()
+        return Array(
+            (starting + holding).filter { seen.insert($0.url.normalizedForComparison).inserted }.prefix(openTabLimit))
+    }
+
+    /// `text` in lower case, without spaces around it, `https://` and `www.`.
+    private static func withoutScheme(_ text: String) -> String {
         var typed = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         for scheme in ["https://", "http://"] where typed.hasPrefix(scheme) { typed.removeFirst(scheme.count) }
         if typed.hasPrefix("www.") { typed.removeFirst(4) }
+        return typed
+    }
+
+    /// The first of `sites` whose host or title starts with `text`, a bookmark before a visited page,
+    /// or nil: a site that only contains the text is a match, not a top hit.
+    public static func topHit(for text: String, in sites: [SiteMatch]) -> SiteMatch? {
+        let typed = withoutScheme(text)
         guard !typed.isEmpty else { return nil }
         let ordered = sites.filter(\.isBookmark) + sites.filter { !$0.isBookmark }
         return ordered.first { site in

@@ -134,6 +134,16 @@ enum SettingsDescription {
             return item
         case .showSuggestedSites:
             return toggle(id, String(localized: "Suggested Sites on Start Page"), s, \.showSuggestedSites)
+        case .showContinueWatching:
+            return toggle(id, String(localized: "Continue Watching on Start Page"), s, \.showContinueWatching)
+        case .showFavorites:
+            return toggle(id, String(localized: "Favorites on Start Page"), s, \.showFavorites)
+        case .showFrequentlyVisited:
+            return toggle(id, String(localized: "Frequently Visited on Start Page"), s, \.showFrequentlyVisited)
+        case .showSavedForLater:
+            return toggle(id, String(localized: "Save for Later on Start Page"), s, \.showSavedForLater)
+        case .showRecentlyClosed:
+            return toggle(id, String(localized: "Recently Closed on Start Page"), s, \.showRecentlyClosed)
         case .homePage:
             return Item(
                 id: id.rawValue, kind: .text, title: String(localized: "Home Page (blank = Start Page)"),

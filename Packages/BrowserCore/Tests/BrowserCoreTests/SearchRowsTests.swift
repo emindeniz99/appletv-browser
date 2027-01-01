@@ -194,4 +194,73 @@ import Testing
         let text = "\(entry.keyword!) example dot com"
         #expect(SearchSuggestions.submission(for: text, engines: engines, dictated: true) == text)
     }
+
+    // MARK: Switch to Tab
+
+    private func tab(_ title: String, _ address: String) -> OpenTab {
+        OpenTab(id: UUID(), title: title, url: URL(string: address)!)
+    }
+
+    private func rows(_ text: String, tabs: [OpenTab], sites: [SiteMatch] = [], completion: SiteMatch? = nil)
+        -> [SearchRow]
+    {
+        SearchSuggestions.rows(
+            for: text, engines: engines, completion: completion, tabs: tabs, sites: sites, suggestions: [],
+            pageIsOpen: false)
+    }
+
+    @Test("A page open in another tab comes right under the row Return acts on, which stays first")
+    func openTabUnderReturn() {
+        let open = tab("Apple TV", "https://wiki.example/Apple_TV")
+        let mine = site("Wiki News", "https://news.example/", bookmark: true)
+        #expect(
+            rows("wiki", tabs: [open], sites: [mine]) == [
+                .search(engine: engines.defaultEngine.name, text: "wiki"), .switchToTab(open), .topHit(mine),
+            ])
+    }
+
+    @Test("The page of an open tab is not offered a second time as a bookmark or visited page")
+    func openTabReplacesItsSite() {
+        let open = tab("Apple TV", "https://wiki.example/Apple_TV")
+        let same = site("Apple TV", "https://wiki.example/Apple_TV", bookmark: true)
+        let other = site("Apple", "https://wiki.example/Apple")
+        let found = rows("apple", tabs: [open], sites: [same, other])
+        #expect(found.contains(.switchToTab(open)) && found.contains(.topHit(other)))
+        #expect(!found.contains(.topHit(same)) && !found.contains(.site(same)))
+    }
+
+    @Test("The completion stays above an open tab: Down from the keyboard lands on it")
+    func completionStaysFirst() {
+        let home = site("Wiki", "https://wiki.example/", bookmark: true)
+        let open = tab("Wiki", "https://wiki.example/")
+        let found = rows("wiki", tabs: [open], sites: [home], completion: home)
+        #expect(found.first == .completion(home) && found.contains(.switchToTab(open)))
+    }
+
+    @Test(
+        "A tab matches by its title, its host, or the start of its address",
+        arguments: ["apple tv", "TV", "wiki", "www.wiki", "https://wiki.example/App", " wiki.example/apple "])
+    func openTabMatches(text: String) {
+        let open = tab("Apple TV", "https://www.wiki.example/Apple_TV")
+        #expect(SearchSuggestions.openTabs(for: text, in: [open]) == [open])
+    }
+
+    @Test("Text only in a tab's path or query is no match", arguments: ["secret", "q=", "https://", ""])
+    func openTabDoesNotMatch(text: String) {
+        let open = tab("Results", "https://site.example/find?q=secret")
+        #expect(SearchSuggestions.openTabs(for: text, in: [open]).isEmpty)
+    }
+
+    @Test("At most three tabs, those that start with the text first, one for each page")
+    func openTabOrder() {
+        let holds = tab("The News", "https://a.example/")
+        let first = tab("News today", "https://b.example/")
+        let again = tab("News today", "https://b.example/")
+        let second = tab("", "https://news.example/")
+        let third = tab("Newspaper", "https://c.example/")
+        #expect(
+            SearchSuggestions.openTabs(for: "news", in: [holds, first, again, second]) == [first, second, holds])
+        #expect(
+            SearchSuggestions.openTabs(for: "news", in: [holds, first, again, second, third]) == [first, second, third])
+    }
 }

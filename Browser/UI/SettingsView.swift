@@ -560,9 +560,6 @@ struct SettingsView: View {
             }
             .disabled(currentHomePage == nil)
             .accessibilityIdentifier("settings.setHomePage")
-            // Brings the start page's Suggested Sites back after a held Select hid them.
-            Toggle("Suggested Sites on Start Page", isOn: $settings.showSuggestedSites)
-                .accessibilityIdentifier("settings.showSuggestedSites")
         } footer: {
             FormNote {
                 if let homeStatus {
@@ -571,6 +568,24 @@ struct SettingsView: View {
                     Text("A private tab's page can't be the home page: its address would be saved.")
                 }
             }
+        }
+        // The start page's shelves, in the order it draws them (`StartPageShelf`).
+        Section {
+            Toggle("Continue Watching on Start Page", isOn: $settings.showContinueWatching)
+                .accessibilityIdentifier("settings.showContinueWatching")
+            Toggle("Favorites on Start Page", isOn: $settings.showFavorites)
+                .accessibilityIdentifier("settings.showFavorites")
+            // Brings Suggested Sites back after a held Select hid them.
+            Toggle("Suggested Sites on Start Page", isOn: $settings.showSuggestedSites)
+                .accessibilityIdentifier("settings.showSuggestedSites")
+            Toggle("Frequently Visited on Start Page", isOn: $settings.showFrequentlyVisited)
+                .accessibilityIdentifier("settings.showFrequentlyVisited")
+            Toggle("Save for Later on Start Page", isOn: $settings.showSavedForLater)
+                .accessibilityIdentifier("settings.showSavedForLater")
+            Toggle("Recently Closed on Start Page", isOn: $settings.showRecentlyClosed)
+                .accessibilityIdentifier("settings.showRecentlyClosed")
+        } footer: {
+            FormNote { Text("Turning one off only hides it. Nothing is deleted.") }
         }
     }
 
