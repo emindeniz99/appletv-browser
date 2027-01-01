@@ -1710,6 +1710,15 @@ opened from the address or the start page's field, in the order DESIGN.md gives
   which marks nothing; the count runs 300 ms after typing stops). The engine
   echoing the typed words is dropped. The person's own sites come before the
   engine's guesses.
+- **Switch to Tab** (`SearchSuggestions.openTabs`, tested): a page open in
+  another tab gets a row under the one Return acts on, when the text is in
+  its title or host or starts its address. Those that start with the text
+  come first, then the tab shown last; at most three, and one for a page
+  open in several. A page with such a row gets no top hit, Bookmarks or
+  History row. The tab on screen is not offered, a normal tab's search
+  never names a private tab, and a private tab's names private tabs only.
+  Nothing leaves the TV for it. A tab closed meanwhile (by the phone) opens
+  its page in the current tab.
 - **An address in spoken form** (C8): dictation, on the TV's keyboard or
   the phone's, writes an address as it heard it. Go to and Return take the
   address it means (`SearchSuggestions.submission`,

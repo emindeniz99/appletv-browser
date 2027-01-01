@@ -4609,6 +4609,7 @@ final class BrowserViewController: UIViewController {
             currentAddress: address == nil && !isPageCovered
                 ? AddressCompletion.editableAddress(currentTab?.url) : nil,
             page: page,
+            openTabs: { [weak self] in self?.otherOpenTabs ?? [] },
             onSubmit: { [weak self] text in
                 // Recent Searches: a search from a normal tab only, never a private tab or Guest.
                 if let self {
@@ -4619,6 +4620,18 @@ final class BrowserViewController: UIViewController {
                 self?.dismiss(animated: true) {
                     self?.currentTab?.load(input: text)
                     self?.pageChosen()
+                }
+            },
+            onSwitch: { [weak self] open in
+                self?.dismiss(animated: true) {
+                    guard let self else { return }
+                    // The phone may have closed the tab meanwhile: then the page opens here.
+                    if let tab = self.tabManager.tabs.first(where: { $0.id == open.id }) {
+                        self.tabManager.select(tab)
+                    } else {
+                        self.currentTab?.load(open.url)
+                    }
+                    self.pageChosen()
                 }
             },
             onOpen: { [weak self] url in
@@ -4637,6 +4650,16 @@ final class BrowserViewController: UIViewController {
         )
         present(search, animated: true)
         coveringScreen = search
+    }
+
+    /// The pages open in the other tabs, the last shown first, for the search screen's Switch to Tab:
+    /// of the current tab's side only, so a normal tab's search never names a private tab.
+    private var otherOpenTabs: [OpenTab] {
+        guard let current = currentTab else { return [] }
+        return tabManager.tabs(on: current.isPrivate ? .private : .normal)
+            .filter { $0 !== current }
+            .sorted { $0.lastShown > $1.lastShown }
+            .compactMap { tab in tab.url.map { OpenTab(id: tab.id, title: tab.title, url: $0) } }
     }
 
     /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in

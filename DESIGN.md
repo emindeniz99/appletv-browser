@@ -1227,7 +1227,8 @@ address. Top to bottom:
    starts the host of a site you visited or saved (C35); a row that does
    exactly what you typed (opens the address, or searches for the
    words; words that can be a spoken address, "cooking with dot art",
-   get both rows, the address first); a Quick Website Search row; the top hit (a site: icon, title,
+   get both rows, the address first); a Quick Website Search row; Switch
+   to Tab, for a page open in another tab; the top hit (a site: icon, title,
    host) when nothing completed; Bookmarks and History; the search
    engine's suggestions; "Find on This Page" with the match count, when a
    page is open.
@@ -1240,6 +1241,12 @@ address. Top to bottom:
   `docs/roadmap/candidates/c35-inline-address-completion.md`). The rows
   follow the field however its text got there: the Siri Remote, the
   phone, or Edit Address.
+
+- **Switch to Tab is a row of its own**, under the row Return acts on: the
+  page's icon, title and host, with "Switch to Tab" on the right. At most
+  three, matched by title and host, and the same page is then no top hit,
+  Bookmarks or History row. Return keeps doing what it says, and the
+  completion stays first, so Down and Select still opens the site here.
 
 - **Your own sites come before the engine's guesses.** They are the
   likeliest target and need no network.
