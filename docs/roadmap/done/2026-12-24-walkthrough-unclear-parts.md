@@ -34,8 +34,9 @@ phones it may not be meant for that profile.
 
 ## Left
 
-- The Turkish names of three kinds of segment can be misread (Ara veya Giriş,
-  Ücretsiz veya Kendi Tanıtımı, Kanca veya Selamlama). The help lines say what
-  they mean; the names are the owner's to choose.
+- The Turkish names of some kinds of segment could be misread. The owner chose
+  five new ones on 2027-01-01: Mola veya İntro, Karşılıksız Tanıtım veya Kendi
+  Reklamı, Merak Uyandıran Giriş veya Selamlama, Konudan Sapma, and Beğen ve
+  Abone Ol Hatırlatması.
 - The translations of the new texts have been read by no native speaker.
 - After a choice in App Language the focus still comes back on another row.

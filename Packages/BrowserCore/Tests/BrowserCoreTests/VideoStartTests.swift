@@ -325,6 +325,40 @@ import Testing
         #expect(NativeOnPlay.opensAtSelect(selected(clip), choice: .native, source: source(clip)))
     }
 
+    @Test("A DASH film the page only names opens once the page did nothing with the click")
+    func dashLeftByThePage() throws {
+        let address = "https://films.example/film.mpd"
+        let named = PageVideo(id: "1", src: address)
+        // WebKit skips a <source> of a type it cannot play, so the video has no address of its own.
+        let source = PageVideo(id: "1", src: "", sources: [address])
+        let element = CapturedStream(url: try #require(URL(string: address)), kind: .element, date: click)
+        #expect(NativeOnPlay.opensAfterSelect(selected(named), captured: [element]))
+        #expect(NativeOnPlay.opensAfterSelect(selected(source), captured: [element]))
+        #expect(!NativeOnPlay.opensAfterSelect(selected(film), captured: []), "WebKit plays an MP4 itself")
+        #expect(!NativeOnPlay.opensAfterSelect(selected(named, ad: true), captured: [element]))
+    }
+
+    @Test("A page that plays its DASH film itself is left alone, whatever its script has done so far")
+    func dashThePagePlays() throws {
+        let address = "https://films.example/film.mpd"
+        let url = try #require(URL(string: address))
+        let element = CapturedStream(url: url, kind: .element, date: click)
+        let attached = PageVideo(id: "1", src: "blob:https://films.example/1", sources: [address])
+        #expect(!NativeOnPlay.opensAfterSelect(selected(attached), captured: [element]))
+        // Its script has only fetched the manifest yet.
+        let fetched = CapturedStream(url: url, kind: .dash, date: click)
+        let named = PageVideo(id: "1", src: address)
+        #expect(!NativeOnPlay.opensAfterSelect(selected(named), captured: [element, fetched]))
+        // A stream given as `srcObject` changes no address.
+        var stream = selected(PageVideo(id: "1", src: "", sources: [address]))
+        stream.loaded = true
+        #expect(!NativeOnPlay.opensAfterSelect(stream, captured: [element]))
+        // Protected: only the page's player gets the keys.
+        #expect(
+            !NativeOnPlay.opensAfterSelect(
+                selected(PageVideo(id: "1", src: address, isEncrypted: true)), captured: [element]))
+    }
+
     @Test("A short clip after the click may be a pre-roll: it stays in the page and holds for the film")
     func shortClip() {
         let ad = StartedVideo(id: "1", event: "playing", width: 960, height: 540, duration: 6)
@@ -416,10 +450,11 @@ import Testing
     func selectedMessage() throws {
         let json = #"""
             {"how":"control","video":{"id":"1.0:3","src":"https://media.example/film.mp4","paused":true,"duration":5400},
-             "width":960,"height":540,"muted":false,"loop":false,"ad":false}
+             "width":960,"height":540,"muted":false,"loop":false,"ad":false,"loaded":true}
             """#
         let answer = try JSONDecoder().decode(SelectedVideo.self, from: Data(json.utf8))
         #expect(answer.how == "control" && answer.video.id == "1.0:3" && answer.video.duration == 5400)
+        #expect(answer.loaded)
         #expect(NativeOnPlay.opensAtSelect(answer, choice: .native, source: source(answer.video)))
     }
 }

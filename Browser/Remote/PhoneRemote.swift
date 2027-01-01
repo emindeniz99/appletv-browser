@@ -707,9 +707,9 @@ final class PhoneRemote {
 
     /// Whether what a phone asked for may still run in `browser` after a wait: no switch runs, and none
     /// that ended meanwhile left it. A quick switch ends before a screen has closed
-    /// (docs/bugs/2026-12-23-waiting-phone-command-runs-in-the-left-browser.md).
+    /// (docs/bugs/2026-12-23-waiting-phone-command-runs-in-the-left-browser.md). Nor is the picker up.
     private func mayStillAct(in browser: BrowserViewController) -> Bool {
-        !isChangingProfile && !ProfileSwitch.isLeaving(browser)
+        !isChangingProfile && !ProfileSwitch.isLeaving(browser) && !browser.isChoosingProfile
     }
 
     /// The TV asks a question only the Siri Remote answers: these, and `TVQuestions`' (its own
@@ -723,6 +723,8 @@ final class PhoneRemote {
     /// A link a phone shared: opened at once, or, with Ask Before Opening Shared Links on and no
     /// Accept for a Day, after the question.
     private func share(_ link: SharedLink, from client: Int) {
+        // Asked now, the TV's yes would come over the picker and open nothing.
+        guard browser?.isChoosingProfile != true else { return notice("busy", to: client) }
         let ask = settings.askBeforeSharedLinks
         if !ask || phoneList.trustsShares(link.phone, at: Date()) {
             // Opening would close the question on screen, which only the Siri Remote answers.
@@ -853,11 +855,10 @@ final class PhoneRemote {
             }
             self?.schedulePublish()
         }
-        // The native player stays, as for the Type screen's Open: the phone would otherwise close a
-        // video the user is watching.
+        // The native player and the picker stay, as for the Type screen's Open (`whenFree`).
         guard let presented = browser.presentedViewController else { return open(browser) }
-        if presented === browser.nativePlayer?.controller {
-            Diagnostics.log(.remote, "Shared link refused: the player is open")
+        if presented === browser.nativePlayer?.controller || browser.isChoosingProfile {
+            Diagnostics.log(.remote, "Shared link refused: the player or the profile picker is open")
             for client in clients { notice("busy", to: client) }
             return
         }
@@ -1353,12 +1354,15 @@ final class PhoneRemote {
     }
 
     /// Runs `action` once the menu or a panel is out of the way. The native player stays: the phone
-    /// would otherwise close a video the user is watching.
+    /// would otherwise close a video the user is watching. So does the picker ("Who's browsing?") or a
+    /// profile's PIN pad: the Select meant for a card went to the page that opened in its place.
     private func whenFree(
         _ browser: BrowserViewController, _ client: Int, _ action: @escaping (BrowserViewController) -> Void
     ) {
         guard let presented = browser.presentedViewController else { return action(browser) }
-        if presented === browser.nativePlayer?.controller { return notice("busy", to: client) }
+        if presented === browser.nativePlayer?.controller || browser.isChoosingProfile {
+            return notice("busy", to: client)
+        }
         browser.dismiss(animated: true) { [weak self, weak browser] in
             guard let self else { return }
             // A switch may have begun, or ended, while the screen closed.

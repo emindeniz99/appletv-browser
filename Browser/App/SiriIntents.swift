@@ -27,21 +27,22 @@ enum SiriCommand: Equatable {
 }
 
 /// Delivers intents to the browser. An intent that launches the app can run before the scene has
-/// its browser, and one can come while the profile waits for its PIN or is being left for another;
-/// the command then waits for `profileDidOpen`, and the picker stays.
+/// its browser, and one can come while the profile waits for its PIN, is being left for another, or has
+/// the picker over its pages; the command then waits for `profileDidOpen`, and the picker stays.
 enum SiriRouter {
     private static var pending: SiriCommand?
 
     static func run(_ command: SiriCommand) {
         let browser = currentBrowser
         switch SiriAccess.decide(
-            hasBrowser: browser != nil, isLocked: ProfileLockState.isLocked, isSwitching: ProfileSwitch.isSwitching)
+            hasBrowser: browser != nil, isLocked: ProfileLockState.isLocked, isSwitching: ProfileSwitch.isSwitching,
+            isChoosing: browser?.isChoosingProfile == true)
         {
         case .run:
             browser?.perform(command)
         case .wait:
             if browser != nil {
-                let what = ProfileSwitch.isSwitching ? "next profile" : "profile's PIN"
+                let what = ProfileLockState.isLocked && !ProfileSwitch.isSwitching ? "profile's PIN" : "next profile"
                 Diagnostics.log(.storage, "Siri's command waits for the \(what)")
             }
             pending = command

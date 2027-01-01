@@ -56,6 +56,23 @@ nonisolated final class HeldMenuTests: XCTestCase {
             "the first Select after the row's menu closed did not open the tab")
     }
 
+    /// The start page: hold Select on a tile, Back out of its menu, hold again: the menu opens again, each
+    /// time. With `axe`'s keys the second hold did nothing or acted wrongly
+    /// (docs/research/2026-12-23-walkthrough-0.9.0.md).
+    @MainActor
+    func testATilesMenuOpensAgainAfterItClosed() {
+        let app = XCUIApplication()
+        app.launchArguments =
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBTestWebApp", server + "/link-actions",
+            ]
+        app.launchEnvironment = Monkey.appEnvironment()
+        app.launch()
+        let tile = app.descendants(matching: .any)["start.first"].firstMatch
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: tile, timeout: 10), "focus did not open on the first tile")
+        for _ in 0..<4 { openAndCloseHeldMenu(app, backOn: tile, row: "Remove from Start Page") }
+    }
+
     /// The toolbar's All Tabs held: its menu opens on New Private Tab, not on the red Close This
     /// Tab, where the next Select closed the tab (first-time walkthrough, 2026-12-16).
     @MainActor
@@ -119,16 +136,16 @@ nonisolated final class HeldMenuTests: XCTestCase {
         XCUIRemote.shared.press(.select)
     }
 
-    /// Holds Select on the focused row or card until its menu shows Close Tab, then closes the menu
+    /// Holds Select on the focused row or card until its menu shows `row`, then closes the menu
     /// with Back, and waits until the menu is gone and focus is back on `item` (the focused list
     /// cell when nil) for a second.
     @MainActor
     private func openAndCloseHeldMenu(
-        _ app: XCUIApplication, backOn item: XCUIElement?, file: StaticString = #filePath, line: UInt = #line
+        _ app: XCUIApplication, backOn item: XCUIElement?, row: String = "Close Tab",
+        file: StaticString = #filePath, line: UInt = #line
     ) {
         XCUIRemote.shared.press(.select, forDuration: 1.2)
-        let closeTab = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Close Tab"))
-            .firstMatch
+        let closeTab = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", row)).firstMatch
         XCTAssertTrue(closeTab.waitForExistence(timeout: 5), "holding Select opened no menu", file: file, line: line)
         XCUIRemote.shared.press(.menu, forDuration: 0.15)
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: closeTab)

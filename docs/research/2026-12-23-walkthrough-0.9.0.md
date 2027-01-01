@@ -33,10 +33,10 @@ code, not proved with a test.
 | broken | Resetting the zoom moves the focus to Latest from This Site, and a second Select opens the feed ([bug](../bugs/2026-12-23-zoom-reset-moves-focus-to-the-feed-row.md)) | page menu, sites with a feed | 2 of 2 |
 | confusing | Lists of choices open on the first row, not the current choice: 25% for a zoom of 175% ([bug](../bugs/2026-12-23-choice-lists-open-on-the-first-row.md)) | Settings | 3 of 3 lists |
 | confusing | Select on a page video that is paused with the system's controls hides the controls and does not play it. Play Video works | page 59 | 3 of 3 presses, one page load; not filed |
-| confusing | Select on a DASH video in the page shows a crossed-out play sign. Nothing says that Play Video in the toolbar plays it | page 58 | 1 of 1 |
+| confusing | Select on a DASH video in the page shows a crossed-out play sign. Nothing says that Play Video in the toolbar plays it ([bug](../bugs/2026-12-24-select-on-a-dash-video-does-nothing.md)) | page 58 | 1 of 1 |
 | confusing | A typed `.mpd` address opens as a run of file names, with no Play Video. Only the phone's Play Stream Address plays it, and its hint names video files and HLS (the hint is [known](../roadmap/done/2026-12-22-dash-films.md#left)) | address field | 1 of 1 |
 | confusing | A stream sent from the phone plays under the title and host of the page behind it | player, phone's Media tab | 1 of 1 |
-| confusing | Open on the phone while the TV shows "Who's browsing?" closes the picker and opens the page in the profile being left. The Select meant for the other profile then follows a link on that page | profile picker | 2 of 2 |
+| confusing | Open on the phone while the TV shows "Who's browsing?" closes the picker and opens the page in the profile being left. The Select meant for the other profile then follows a link on that page ([bug](../bugs/2026-12-24-phone-open-closes-the-profile-picker.md)) | profile picker | 2 of 2 |
 | confusing | After Done in the find bar the focus is on Page Menu and the highlight starts near the top of the screen, not at the match | Find on Page, JSON and Wikipedia | 2 of 2 looks |
 | confusing | Open as App reads like a command and is a switch: Select opens nothing and says nothing, and the tile looks the same | favourite's held menu | 1 of 1 |
 | confusing | The nine kinds under Skip Sponsored Segments look like settings of their own and have no line of help: "Sponsor", "Hook or Greetings", "Filler Tangent" | Settings > General | always |
@@ -56,6 +56,12 @@ Known and seen again: a dark logo stays dark under Dark Pages (test page
 110% ([`engine.md`](../engine.md)). Once, about half a minute after a load
 and just after Done in the find bar, the article showed at the large size
 for a moment; three more tries did not show it.
+
+After a start page tile's held menu closed, holding Select on a tile did
+nothing or acted wrongly. That comes from `axe`'s key presses, not from the
+app: with the simulator's remote the menu opened four times of four
+(`HeldMenuTests/testATilesMenuOpensAgainAfterItClosed`, 2026-12-24;
+[the same effect before](../bugs/2026-11-14-select-lost-after-held-menu.md)).
 
 Not seen: a film that stands still before its end, and a page left dimmed
 after Find. Both are fixed on main (`ab215352`, `39f530a7`).

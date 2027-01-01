@@ -92,6 +92,33 @@ nonisolated final class LanguageTests: XCTestCase {
         app.terminate()
     }
 
+    /// A choice in App Language's list goes back to its row, also when the choice adds Quit Now under it
+    /// or takes it away. Focus came back on Ad Blocking or on Website Language
+    /// (docs/bugs/2026-12-24-focus-leaves-app-language-after-a-choice.md).
+    @MainActor
+    func testFocusComesBackToAppLanguageAfterAChoice() {
+        let app = launch([])
+        ToolbarPath.openSettings(app)
+        focus(app, app.buttons["settings.page.general"], file: #filePath, line: #line)
+        XCUIRemote.shared.press(.select)
+        let row = app.descendants(matching: .any)["settings.appLanguage"].firstMatch
+        // Quit Now comes with the first, stays with the second and goes with the third.
+        var lost: [String] = []
+        for name in ["Deutsch", "Türkçe", "English"] {
+            focus(app, row, file: #filePath, line: #line)
+            XCUIRemote.shared.press(.select)
+            focus(app, app.buttons[name].firstMatch, file: #filePath, line: #line)
+            XCUIRemote.shared.press(.select)
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertTrue(row.label.contains(name), "\(name) was not chosen: \(row.label)")
+            if !ToolbarPath.hasFocus(app, row) {
+                lost.append("after \(name): \(FocusLook.focused(app)?.label ?? "nothing")")
+            }
+        }
+        XCTAssertEqual(lost, [], "the focus is not on App Language")
+        app.terminate()
+    }
+
     // MARK: Helpers
 
     private var server: String {

@@ -38,4 +38,5 @@ Website Settings' too.
 
 `FocusTransitions/testAListOfChoicesOpensOnTheCurrentOne` opens a short list
 and one whose current choice starts below the screen. Where the focus comes
-back after a choice in App Language is unchanged.
+back after a choice in App Language has
+[its own bug](2026-12-24-focus-leaves-app-language-after-a-choice.md).
