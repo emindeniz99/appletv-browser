@@ -6,14 +6,16 @@ checksums are how a copy is checked.
 
 | File | From | Licence | SHA-256 |
 | --- | --- | --- | --- |
-| `popupblocker.user.js` | [AdguardTeam/PopupBlocker](https://github.com/AdguardTeam/PopupBlocker) tag `v2.5.117` (commit `482cefe`), the release's userscript, byte for byte the file at `https://userscripts.adtidy.org/release/popup-blocker/2.5/popupblocker.user.js` on 2026-11-07 | LGPL-3.0 (`popupblocker.LICENSE`, the repository's `LICENSE` at that commit) | `892ebe701e929c267b10d5ad0700ec3e8112cd91bf90250ef004c2d9f3a82870` |
+| `popupblocker.user.js` | [AdguardTeam/PopupBlocker](https://github.com/AdguardTeam/PopupBlocker) tag `v2.5.120` (commit `2c20001`), the release's userscript, byte for byte the file at `https://userscripts.adtidy.org/release/popup-blocker/2.5/popupblocker.user.js` on 2027-01-01 | LGPL-3.0 (`popupblocker.LICENSE`, the repository's `LICENSE` at that commit) | `b821042264fa96946376154b1bf4589c5934abc97033db58920a128c01e58638` |
 
-What was read before it came in (2026-11-07):
+What was read before it came in (2.5.117 on 2026-11-07; the source and
+built file's diff to 2.5.120 on 2027-01-01, not rebuilt):
 
-- Grants `GM_getValue`, `GM_setValue`, `GM_deleteValue`, `GM_listValues`,
-  `GM_getResourceURL` and `unsafeWindow`, so it runs in the page's world with
+- Grants `GM_getValue`, `GM_setValue`, `GM_getResourceURL` and
+  `unsafeWindow`, so it runs in the page's world with
   the GM bridge (docs/engine.md, Userscripts). It stores `allowed` and
-  `silenced` (comma-separated domains), `ver` and `#id`.
+  `silenced` (comma-separated domains), `theme` and `#id`.
+  Since 2.5.120 it ignores a stored value that is not a host name.
 - `GM_getResourceURL` builds the `@font-face` rules of its alert from six
   `@resource` fonts on `userscripts.adtidy.org`. The browser fetches no
   `@resource`, gives an empty address, and the alert uses a system font.
@@ -21,8 +23,8 @@ What was read before it came in (2026-11-07):
   `no-cache` headers when its instance id or its lists change. Its alert's
   Options menu has Manage preferences, which opens
   `https://popupblocker.adguard.com/release/v1/options.html` with
-  `window.open`. The alert takes only trusted events, so none of its
-  controls answers the remote yet
+  `window.open`. The alert takes only trusted events, so its
+  controls need Trusted Clicks, which is on by default
   (`docs/bugs/2026-12-17-popup-blocker-notice-ignores-remote.md`). On that options page (and its two mirrors) it
   blocks nothing and hands the page an `optionsApi` with its lists.
 - No `eval`, `new Function`, `GM_xmlhttpRequest` or script elements in the

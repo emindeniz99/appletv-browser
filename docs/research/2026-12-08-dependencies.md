@@ -1086,6 +1086,123 @@ Current: SafariConverterLib 4.3.4, `@adguard/scriptlets` 3.0.1, Extended
 CSS 2.3.0, PDF.js 6.5.438, Readability, PopupBlocker, React, React Aria,
 `actions/checkout` and `actions/cache`.
 
+## 2027-01-01: updates taken
+
+Branch `chore/deps-2027-01-01`, cut from main at `e14e66f6`. The usual seven
+days: `deps.py check` ran at 12:00 UTC (output:
+[`check-output-2027-01-01.md`](2026-12-08-dependencies/check-output-2027-01-01.md)),
+so a release counts when it was out before 2026-12-25 12:00 UTC. Nothing was
+installed or built from a package before its read. Downloads and clones sit
+outside the repository; every npm tarball matched the registry's integrity
+hash and every wheel PyPI's SHA-256.
+
+| Dependency | From | To (released) | Read |
+| --- | --- | --- | --- |
+| jdx/mise-action (in PR #22) | 5.6.2 | 5.7.0 (2026-12-23 23:46 UTC) | Source and bundle diff; two minified files compared with npm's |
+| googleapis/release-please-action (in PR #22) | 5.0.3 | 5.0.4 (2026-12-18 16:28 UTC) | The bundle, module by module |
+| mise in CI | 2026.12.9 | 2026.12.18 (2026-12-25 10:46 UTC) | In part (below) |
+| uv | 0.13.15 | 0.14.0 (2026-12-17 22:59 UTC) | Release notes; the certificate and unpacking code |
+| Python | 3.14.10 | 3.14.11 (2026-12-08; its build 2026-12-15) | The changelog's security and library entries |
+| Bun, bun-types, @types/bun | 1.4.5 | 1.5.0 (2026-12-18 22:02 UTC; types to 2026-12-19 00:06) | The list of breaking changes; not its source |
+| protobuf, tinytag (TV scripts' lock) | 7.37.0, 2.3.3 | 7.37.1 (2026-12-18 21:01 UTC), 2.3.4 (2026-12-19 04:17 UTC) | Every changed Python file; not protobuf's compiled part |
+| lucide-react | 1.92.0 | 1.96.0 (2026-12-23 06:14 UTC) | Every non-icon file; the list of icons |
+| swift-psl | 1.1.222 | 1.1.226 (2026-12-24 19:49 UTC) | Four commits, data files only |
+| ClearURLs rules | `dd46755` | `0024e16` (2026-12-21 16:02 UTC) | The whole diff |
+| @duckduckgo/autoconsent | 19.1.0 | 19.6.0 (2026-12-23 15:26 UTC) | The whole bundle diff and its sources; rules by script ([audit](../audits/2027-01-01-autoconsent-19.6.0.md)) |
+| AdGuard Popup Blocker | 2.5.117 | 2.5.120 (2026-12-23 13:57 UTC) | The source diff without tests, and the built file's |
+
+Dependabot's PR #22 holds the same two lines for the actions. They are
+commits of their own here, so Dependabot should close it once main has them.
+
+### What the reads found
+
+- **autoconsent 19.6.0 needed one setting.** The rules of 19 sites stopped
+  answering Google's second dialog and leave it to a library setting that
+  is off. The app now turns it on, with a unit and a UI test.
+- **mise-action 5.7.0.** Its own code does not change; a second action
+  beside it, which we do not call, is new. The bundled sigstore code checks
+  more about a signing certificate.
+- **release-please-action 5.0.4.** A `Release-As` footer must now be a
+  whole SemVer version. Nothing else touches our setup.
+- **mise 2026.12.18.** 1,553 files and 257,000 new lines, most of them
+  moved. The lines that are new were picked out and read for what CI runs:
+  installing the three tools, tokens, trust and tasks. Trust is stricter,
+  and no new host is on that path. Not read: Nix, remote tasks, bootstrap,
+  upgrade and skills. Two advisories are fixed (below).
+- **uv 0.14.0.** On a Mac it now trusts the system's certificates instead
+  of its own copy. None of the flags it removed is used here.
+- **Bun 1.5.0.** Its bundler writes other bytes for the same code, so the
+  phone panel and loader are rebuilt. The CSS is now for Safari 16.4 and
+  newer: the copies for older browsers are gone. It also repairs the digits
+  of the pairing code, which the old minifier had left at uneven widths.
+- **Popup Blocker 2.5.120.** It asks for two fewer grants and has no new
+  request. Its Options menu is made of buttons now, not a `<select>`.
+  The remote's click works on a button, so the menu that did nothing
+  before now does what it says
+  ([bug](../bugs/2026-12-17-popup-blocker-notice-ignores-remote.md)).
+- **ClearURLs `0024e16`.** Google's `sa` parameter stays in addresses.
+- **lucide-react 1.96.0.** Six icons are redrawn; the panel uses none.
+
+Nothing hostile was found: no install scripts, no hidden code, no new
+addresses that we would reach.
+
+### Advisories
+
+One pin had any: mise 2026.12.9, with GHSA-6mpx-394w-6p3x (a revoked
+Node.js signing key) and GHSA-88vw-p7pp-r9v8 (npm and pipx tools from Git
+that skip the trust check). CI installs neither kind, so neither reached us,
+and 2026.12.18 has both fixes. `bun audit` finds nothing in the three
+`bun.lock` files (96, 20 and 1 packages), and GitHub shows no open
+Dependabot alert.
+
+### What ran
+
+On this Mac, with the new Bun, uv and Python:
+
+- `deps.py check` and its 21 tests; `mise run lint`, no errors
+  (`lint:design` 91 warnings and `lint:strings` 185, as before).
+- `mise run test`: 3,245 tests. `mise run test:scripts`: 245 bun tests and
+  342 unittests. `mise run build:tools`.
+- `atv:deps-check` (7 tests) and `uv lock --script --check` for the three
+  locked scripts, after uv and again after the relock.
+- autoconsent's `rules.py`, `prehide-selectors.swift` and
+  `autoconsent_notices.py`.
+
+In a pool simulator (tvOS 27.2, Debug): `CookieBannerTests` (5),
+`PageIsolationTests` (25), `PDFReaderTests` (8), `DarkPagesTests` (6),
+`ReaderTests` (11) and `TrustedClickTests` (3), all 58 passed. With the new
+autoconsent setting off, its test fails, as it should. Popup Blocker's
+notice was tried by hand on `/popups?hijack=1`. The pool's check said twice
+that this simulator takes no `axe` key presses, also after an erase; the
+UI tests press the remote another way and were not affected.
+
+The phone remote's end-to-end checks were not run here; the rebuilt panel
+and loader need them.
+
+Not verified: the two actions and mise in CI, which only a run on GitHub
+shows (PR #22's own run was green with the two actions); and anything on an
+Apple TV or on a real site.
+
+### Not taken, and when each can come in
+
+| Dependency | Pinned | Newer | Why not today |
+| --- | --- | --- | --- |
+| AdGuard Extra (fetched on install) | 1.1.41 reviewed | 1.1.44 (2026-12-22) | The owner's call: during an ad break on Twitch it can play a recording the channel kept back ([audit](../audits/2027-01-01-adguard-extra-1.1.44.md)). Until then the sheet says "Not the file we reviewed" |
+| Xcode | 27.2 | 27.3 (2026-12-14) | The owner's call; see the note of [2026-12-22](#2026-12-22-updates-taken) |
+| jdx/mise-action | 5.7.0 | 5.7.1, 5.8.0, 5.9.0 | Pass on 2027-01-02 15:59, 2027-01-04 20:30 and 2027-01-07 12:59 UTC |
+| mise in CI | 2026.12.18 | 2026.12.19, 2026.12.23 | Pass on 2027-01-02 and 2027-01-07 12:50 UTC |
+| lucide-react | 1.96.0 | 1.97.0, 1.98.0 | Pass on 2027-01-06 06:18 and 2027-01-07 06:13 UTC |
+| @adguard/scriptlets | 3.0.1 | 3.0.2 | Passes on 2027-01-04 20:32 UTC |
+| unist-util-is, remark-mdx, vfile, unified (scripts lock) | 6.0.1, 3.1.1, 6.0.3, 11.0.5 | 6.0.2, 3.2.0, 6.0.4, 11.0.6 | Pass on 2027-01-06, the last at 15:12 UTC |
+| annotated-types, attrs (TV scripts) | 0.8.0, 26.1.0 | 0.9.0, 26.2.0 | Pass on 2027-01-04 01:24 and 2027-01-07 16:03 UTC |
+| undici-types | 8.9.0 | 8.14.1 | Held: @types/node 26.6.12 asks for `~8.9.0` |
+| PunycodeSwift | 3.0.0 | 5.0.0 | Held: swift-psl 1.1.226 asks for exactly 3.0.0 |
+| srptools | 1.0.1 | 2.0.0 | Held: breaks pyatv 0.18.0's pairing ([audit](../audits/2026-12-05-tv-script-deps.md)) |
+| citty, format, @types/unist 2 (scripts lock) | | | Held by `@google/design.md` 0.5.0's ranges and its remark packages |
+| @napi-rs/canvas (PDF.js lock) | 1.1.0 | 1.2.1 | Held: optional, never installed |
+
+Everything else in the check's output is at its newest release.
+
 ## How the list was found
 
 Run [`2026-12-08-dependencies/deps.py`](2026-12-08-dependencies/deps.py),

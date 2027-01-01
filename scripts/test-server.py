@@ -3380,6 +3380,19 @@ def cookie_banner(handler, query):
     # reports to the log (/beacon?consent=...); Answer Cookie Banners should press Reject all.
     # ?known=1: one its generic coki61 rule knows, but has nothing to hide in advance for. Both report
     # `chosen` with the button to /cookie-notice/report (CookieBannerTests).
+    # ?then=google: 2 s after the choice comes a second dialog with the class names of Google's
+    # Funding Choices, which reports `google` with its button.
+    google = (
+        "setTimeout(function () { var root = document.createElement('div'); root.className = 'fc-consent-root';"
+        "root.innerHTML = '<div class=fc-dialog-container style=\"position:fixed;left:0;right:0;bottom:0;"
+        "padding:40px;background:#222;color:#fff\"><p>This site asks for your consent to use your data.</p>"
+        "<button class=fc-cta-consent>Consent</button> <button class=fc-cta-do-not-consent>Do not consent</button></div>';"
+        "root.onclick = function (e) { if (e.target.tagName !== 'BUTTON') return;"
+        "fetch('/cookie-notice/report?step=google&choice=' + e.target.className); root.remove(); };"
+        "document.body.appendChild(root); }, 2000);"
+        if query.get("then", [""])[0] == "google"
+        else ""
+    )
     if query.get("known", [""])[0] == "1":
         ids, reject = ("coki61", "class=cok_but1")
     else:
@@ -3395,7 +3408,7 @@ def cookie_banner(handler, query):
         "<script>function choose(c) { fetch('/beacon?consent=' + c);"
         "fetch('/cookie-notice/report?step=chosen&choice=' + c);"
         "document.getElementById('choice').textContent = 'Chose: ' + c;"
-        f"document.getElementById('{ids}').style.display = 'none'; }}"
+        f"document.getElementById('{ids}').style.display = 'none'; {google} }}"
         "document.getElementById('accept').onclick = function() { choose('accept'); };"
         "document.getElementById('reject').onclick = function() { choose('reject'); };</script>",
     )
@@ -6918,7 +6931,7 @@ def trusted_click(handler, query):
 
 @route("/trusted-select")
 def trusted_select(handler, query):
-    # Does a choice in a <select> count as the user's? Like AdGuard Popup Blocker's notice, the
+    # Does a choice in a <select> count as the user's? Like AdGuard Popup Blocker's notice before 2.5.120, the
     # page's change handler acts only on a trusted event. The select sits where the pointer
     # starts; each change reports to /trusted-click/state (`kind=report`, `what=select`) with
     # isTrusted, the value, user activation and whether the handler acted. ?open=1 also asks for
@@ -6931,7 +6944,7 @@ def trusted_select(handler, query):
         "font-size:40px;padding:20px'>"
         "<option value=none disabled selected>Choose</option><option value=first>First</option>"
         "<option value=second>Second</option></select>"
-        "<p>The change handler ignores an untrusted event, as AdGuard Popup Blocker's notice does. "
+        "<p>The change handler ignores an untrusted event, as AdGuard Popup Blocker's notice did before 2.5.120. "
         "Each change reports to <code>/trusted-click/state</code>.</p>"
         "<script>var target = document.getElementById('target');"
         "target.addEventListener('change', function (e) {"

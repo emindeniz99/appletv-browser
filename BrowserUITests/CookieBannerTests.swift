@@ -52,6 +52,17 @@ nonisolated final class CookieBannerTests: XCTestCase {
         }
     }
 
+    /// A site's own banner, then Google's Funding Choices dialog 2 s later. autoconsent's rules answered
+    /// both until 19.4.0, which took the second answer out of them and put it behind a setting that is off
+    /// unless the app turns it on.
+    @MainActor
+    func testGooglesDialogAfterTheSitesOwnBannerIsRejectedToo() throws {
+        let all = try noticeReports(page: "/cookie-banner?known=1&then=google", until: "google", mode: "reject")
+        XCTAssertEqual(all.filter { $0["step"] == "chosen" }.map { $0["choice"] }, ["reject"], "\(all)")
+        XCTAssertEqual(
+            all.filter { $0["step"] == "google" }.map { $0["choice"] }, ["fc-cta-do-not-consent"], "\(all)")
+    }
+
     /// Without the launch argument the profile gets the default, which is Reject.
     @MainActor
     func testRejectIsTheDefault() throws {

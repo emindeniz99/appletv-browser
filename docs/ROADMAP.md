@@ -156,8 +156,15 @@ Left from it:
   ([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md)). It
   added a second to a heavy page's longest frame on the TV; device checklist
   24b says whether that second is gone.
-- **Xcode 27.3** (released 2026-12-14) and **AdGuard Extra 1.1.44** (seven
-  days old on 2026-12-29) wait for a look.
+- **Xcode 27.3** (released 2026-12-14) waits for the owner, and so does
+  **AdGuard Extra 1.1.44**: it was read on 2027-01-01 and not taken
+  ([audit](audits/2027-01-01-adguard-extra-1.1.44.md)).
+- **Dependencies, 2027-01-01**
+  ([note](research/2026-12-08-dependencies.md#2027-01-01-updates-taken)):
+  Bun 1.5.0, uv 0.14.0, Python 3.14.11, autoconsent 19.6.0, AdGuard Popup
+  Blocker 2.5.120, swift-psl 1.1.226, ClearURLs `0024e16`, lucide-react
+  1.96.0, protobuf 7.37.1, tinytag 2.3.4, jdx/mise-action 5.7.0,
+  release-please-action 5.0.4 and mise 2026.12.18 in CI.
 
 Earlier:
 
@@ -705,9 +712,9 @@ Apple TV and pushed before the next starts. Open bugs
 (`mise run bugs -- --open`, [`BUGS.md`](BUGS.md)) come before new features.
 
 1. **Open bugs.** Fix what `mise run bugs -- --open` lists. That command
-   is the list to trust. Of the ones open on 2026-12-23, all but the
-   AdGuard Popup Blocker's Options menu, which waits for a newer WebKit,
-   need the Apple TV or a site only the owner uses.
+   is the list to trust. Of the ones open on 2026-12-23, all but AdGuard
+   Popup Blocker's Options menu (fixed on 2027-01-01) need the Apple TV or
+   a site only the owner uses.
 2. **Small items.** Done (2026-11-07); see
    [`roadmap/done/2026-11-07-small-items.md`](roadmap/done/2026-11-07-small-items.md). The stray-touch
    bug stays open in [`2026-11-07-stray-thumb-moves-pointer.md`](bugs/2026-11-07-stray-thumb-moves-pointer.md) until the owner's thumb has

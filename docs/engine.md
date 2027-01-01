@@ -4930,17 +4930,17 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   script (one from a file or the phone too, when it names `@updateURL` or
   `@downloadURL`); Settings then shows "Update to <version>" on each that has one,
   and a toast says how many. Nothing installs without the sheet.
-- **Built in.** AdGuard Popup Blocker 2.5.117, off by default. It grants
+- **Built in.** AdGuard Popup Blocker 2.5.120, off by default. It grants
   `unsafeWindow`, so it runs among the page's scripts in every frame. On a
   window asked for without any event it does nothing, and the browser's own
   gate blocks it; it stops windows a click on the document or `body` opens
   (click hijacking), which the gate lets through because they follow a
   click. Checked in the simulator with `/popups?hijack=1`: its notice showed
   and `window.open` returned its stand-in window; `/popups` still opened
-  one tab per click. Its notice's buttons and Options menu answer only
-  trusted events: the buttons work with Trusted Clicks (on by default), the
-  Options menu with no setting, since a `<select>` choice reaches the page
-  as an untrusted `change`
+  one tab per click. Its notice answers only trusted events, so its
+  buttons and Options menu need Trusted Clicks (on by default). Before
+  2.5.120 the menu was a `<select>`, whose choice reaches the page as an
+  untrusted `change`, and did nothing
   ([bug](bugs/2026-12-17-popup-blocker-notice-ignores-remote.md)). AdGuard Extra is listed and installed from AdGuard's
   server (see [`SOURCES.md`](SOURCES.md)).
 
@@ -7506,7 +7506,12 @@ The app plays the part of autoconsent's background worker:
   ([bug](bugs/2026-12-23-cookie-text-scan-keeps-the-page-busy.md)), and its
   result only fills the `report` message, which the app drops. The heuristic
   that answers a pop-up no rule knows is `heuristicMode`, which stays on.
-- `eval`: a rule asks for one of its 93 snippets (a consent manager's own
+- The settings turn on `detectMultipleCmps`, which is off in the library.
+  Some sites show their own banner and then Google's Funding Choices
+  dialog. Until 19.4.0 those sites' rules answered both; since then they
+  answer the first, and this setting looks for the second for 5 s more and
+  rejects it ([audit](audits/2027-01-01-autoconsent-19.6.0.md)).
+- `eval`: a rule asks for one of its 113 snippets (a consent manager's own
   JavaScript API, say `Didomi.setUserDisagreeToAll()`) in the page's world.
   The app runs it in that frame's page world and answers `evalResp` with
   its truth in the client world.

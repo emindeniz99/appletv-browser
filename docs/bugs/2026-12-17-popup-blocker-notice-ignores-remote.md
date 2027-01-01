@@ -1,10 +1,12 @@
 # AdGuard Popup Blocker's notice ignores the remote: no button does anything
 
-Status: open
+Status: fixed (c55d5479)
 
-The buttons work since Trusted Clicks became the default (2026-12-17);
-the Options menu waits for a tvOS whose WebKit sends a trusted `change`
-(below).
+The buttons work since Trusted Clicks became the default (2026-12-17),
+and the Options menu since Popup Blocker 2.5.120 (2027-01-01), which makes
+it of buttons instead of a `<select>` ([below](#fixed-by-popup-blocker-25120-2027-01-01)).
+A `<select>` on any other page that wants a trusted `change` still waits
+for a newer WebKit.
 
 Found on 2026-12-17 while checking tracked-source idea 4
 ([`research/2026-12-17-tracked-sources.md`](../research/2026-12-17-tracked-sources.md),
@@ -121,3 +123,22 @@ notice stays; a resting pointer keeps it. `/trusted-select`: choosing First
 in the browser's list set the menu, and the page got `trusted=false`, so the
 Options menu still does nothing on tvOS 27.2.1. The bug stays open for that
 menu.
+
+## Fixed by Popup Blocker 2.5.120 (2027-01-01)
+
+Upstream replaced the menu's `<select>` with a list of buttons, because
+pages could close a native menu by taking the focus (their issue 348). A
+button takes the trusted click that the other controls take.
+
+Checked in the tvOS 27.2 simulator on `/popups?hijack=1`, with Trusted
+Clicks at its default and the pointer clicking through the agent channel:
+
+- Options opens the list.
+- Show opened the blocked window in a new tab.
+- Manage preferences opened AdGuard's options page in a new tab.
+- Allow popups for the host: the next click opened its tab, and so did a
+  click after a relaunch.
+- Don't show this message: the next click was blocked with no notice.
+
+Not checked on the Apple TV (device checklist item 92 c to e), nor with
+smart focus.
