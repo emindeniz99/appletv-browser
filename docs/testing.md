@@ -949,9 +949,8 @@ presses: rebooting it`, shuts the simulator down, slims it again, boots it
 and checks once more; if it is still deaf it says so and hands it out
 anyway, with the advice to `release --erase`. It adds about 5 to 10 s to a
 claim. When a press cannot be sent, or no screenshot can be taken, it checks
-nothing and says only that (`<name>'s screen could not be read: key presses are not
-checked`). The iPhone simulator is not checked.
-
+nothing and says only that (`<name>'s screen could not be read: key presses
+are not checked`). The iPhone simulator is not checked.
 
 To open a page from the Mac, use the app's URL scheme (the URL is
 percent-encoded):

@@ -1,6 +1,6 @@
 # axe 2.3.0 to 2.4.1 refuse key presses in an Apple TV simulator
 
-Status: fixed here by our own key tool, `scripts/sim/press.sh`
+Status: fixed (55aee823)
 
 Found on 2027-01-01, when a full check failed `e2e` and `e2e-secure` (24 of
 174 checks) on code whose quick phone checks had passed an hour before.
