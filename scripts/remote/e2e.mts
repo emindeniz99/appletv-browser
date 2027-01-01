@@ -20,7 +20,7 @@
 // gets a PIN typed on the phone's pad, the phone switches profiles and stays connected, a wrong
 // PIN and a cancel leave the profile as it was, the right one switches, Guest opens, and a profile
 // locked after the app was away sends none of its tabs until its PIN comes from the phone. The
-// test profile is deleted again at the end. Moving focus in Settings needs `axe` (docs/testing.md).
+// test profile is deleted again at the end. Moving focus in Settings presses the simulator's keyboard (scripts/sim/press.sh).
 // Runs on the Bun in mise.toml (global WebSocket). Exit status 0 when every check passed.
 
 import { execFileSync } from 'node:child_process';
@@ -40,6 +40,7 @@ import { bundleID } from '../bundle-id.mts';
 import { testLaunchArgs } from '../test-launch.mts';
 import { leftBehind } from './e2e-tabs.mts';
 import { linesSince, logLines } from './app-log.mts';
+import { press } from '../sim/press.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -1239,9 +1240,8 @@ if (sim && !quick) {
     }
   }
   const listed = () => (p.state?.screen?.sections || []).flatMap((section) => section.controls);
-  const axe = (...keys: string[]) => execFileSync('axe', ['key', ...keys, '--udid', sim], { stdio: 'ignore' });
   // Edit Profile for `id`, from the picker over the page: the sidebar's profile row, focus on the card
-  // (axe arrows), a long press, Edit Profile. Settings > Profiles would be the other way in, but
+  // (the remote's arrows), a long press, Edit Profile. Settings > Profiles would be the other way in, but
   // its row closed Settings in the simulator on 2026-11-08 instead of opening Edit Profile.
   async function openEdit(id: string): Promise<boolean> {
     // Play/Pause right after a screen went can be dropped (as in FocusTransitions): again if the
@@ -1254,12 +1254,12 @@ if (sim && !quick) {
     await actOn({ t: 'key', key: 'playpause' }, (text) => text.includes('[sidebar.profile]'));
     await actOn({ t: 'press', id: 'sidebar.profile' }, (text) => text.includes('focus: [profiles.card.'));
     for (let i = 0; i < 8 && !(await askOn({ t: 'ui' })).text.includes(`focus: [profiles.card.${id}]`); i++) {
-      axe('79');
+      press(sim!, '79');
       await sleep(300);
     }
-    axe('40', '--duration', '1.2');
+    press(sim!, '40', 1.2);
     await sleep(1500);
-    axe('40');
+    press(sim!, '40');
     for (let i = 0; i < 10; i++) {
       await sleep(500);
       if ((await askOn({ t: 'ui' })).text.includes('[profiles.edit.')) return true;
@@ -1468,7 +1468,7 @@ if (sim && !quick) {
   // Select on the TV: the locked picker's focus is on the profile's own card, which opens its pad.
   // The locked session sees nothing of the TV's screen, so the log says which way it unlocked.
   await sleep(1000);
-  axe('40');
+  press(sim!, '40');
   await sleep(1500);
   typePIN('1234');
   s = await p.until((x) => !x.phoneLocked && !!x.page?.url.endsWith('?locked'), 15000);

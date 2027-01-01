@@ -10,7 +10,7 @@
 // It installs WB Phone Sample from its test-server address; the sheet's Install is the TV's alone
 // (docs/bugs/2026-11-15-phone-approves-own-addons.md: a paired phone approved its own add-ons), so
 // the checks see that the phone neither lists nor presses it, that its commands answer `busy`
-// meanwhile, and press it with the simulator's keyboard (`axe`, the Siri Remote's keys). It turns
+// meanwhile, and press it with the simulator's keyboard (press.sh, the Siri Remote's keys). It turns
 // the script off and on; edits its code, which opens the TV's sheet too, and sees the new code run
 // after Save Changes there; saves an edit that adds a @connect host and cancels the sheet it opens
 // on the TV; sets the site's CSS and sees it at once; hides the element on the TV (This Site > Hide
@@ -18,13 +18,14 @@
 // unhides it from the panel; then puts everything back. Panel rows are found by ids and data
 // attributes, the TV's controls by their identifiers.
 
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { recordScreens, type Message } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
 import { click as panelClick, defineLive, typeInto as panelType } from './e2e-panel.mts';
+import { press } from '../sim/press.mts';
 
 interface Script { id: string; name: string; on: boolean; edited: boolean }
 interface Site { site: string; css: string; hidden: { id: string; sel: string }[] }
@@ -148,8 +149,6 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     for (const start = Date.now(); !ready(text) && Date.now() - start < 8000; await sleep(150)) text = await ask({ t: 'ui' });
     return ready(text);
   };
-  /** The TV's own remote: Up, Down and Select as the simulator's keyboard keys. */
-  const axe = (key: string) => execFileSync('axe', ['key', key, '--udid', sim], { stdio: 'ignore' });
   /** Presses the sheet's `id` on the TV with its remote: Down (`down`) or Up until it has focus,
    *  then Select. The sheet opens with focus on its first button, Install. */
   const remote = async (id: string, down: boolean) => {
@@ -158,10 +157,10 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     await agent({ t: 'ui' }, (text) => /focus: \[tvOnly\.installSheet\./.test(text));
     for (let i = 0; i < 6; i++) {
       if ((await readUI()).includes(`focus: [${id}]`)) {
-        axe('40');
+        press(sim, '40');
         return true;
       }
-      axe(down ? '81' : '82');
+      press(sim, down ? '81' : '82');
       await sleep(400);
     }
     return false;

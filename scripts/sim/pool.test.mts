@@ -11,6 +11,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pool, Pool, PoolError, portBases, resultOf, slimProfiles, type Result, type Tools } from './pool.mts';
+import { pressTool } from './press.mts';
 
 const slimProfile = slimProfiles.tv;
 
@@ -30,7 +31,7 @@ const sleepBudget = 200;
 
 type FakeSim = {
   name: string; udid: string; state: string; apps: string[]; slim: boolean;
-  /** Takes no `axe key` presses until it is shut down (the bug), while the screen still reads. */
+  /** Takes no key presses until it is shut down (the bug), while the screen still reads. */
   deaf: boolean;
   /** Which row of Settings has the focus, which the screen shows once Settings is in front. */
   focus: number;
@@ -40,7 +41,7 @@ type FakeSim = {
 
 /** simctl as far as the pool uses it: a device list, create, boot, the installed apps; and simslim:
  * `on` makes a simulator slim, `verify` says whether it is, an erase makes it stock again. */
-function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true, axeInstalled = true) {
+function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true, canPress = true) {
   const sims: FakeSim[] = [];
   const calls: string[] = [];
   const logs: string[] = [];
@@ -67,16 +68,12 @@ function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true, axe
         if (slimVerb === 'on') byUdid(udid).slim = true;
         return ok();
       }
-      if (command === 'axe') {
-        calls.push(`axe ${args.join(' ')}`);
-        if (!axeInstalled) return { status: 127, stdout: '', stderr: 'axe: command not found' };
+      if (command === pressTool) {
+        calls.push(`press ${args.join(' ')}`);
+        if (!canPress) return { status: 1, stdout: '', stderr: "press: this Xcode's SimulatorKit has no keyboard to send to" };
         const udid = args[args.indexOf('--udid') + 1];
         const target = sims.find((sim) => sim.udid === udid);
-        if (args[0] === 'key' && target && !target.deaf) target.focus += args[1] === '81' ? 1 : -1; // Down, Up
-        // axe 2.2 reads no Apple TV screen (docs/bugs/2026-12-16-axe-refuses-tvos-screenshots.md).
-        if (args[0] === 'describe-ui' || args[0] === 'screenshot') {
-          return { status: 1, stdout: '', stderr: 'Error: This simulator has no built-in touch display, as on Apple TV.' };
-        }
+        if (target && !target.deaf) target.focus += args[0] === '81' ? 1 : -1; // Down, Up
         return ok();
       }
       const [, verb, ...rest] = args;
@@ -263,7 +260,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.sim('WB-Pool-tv1').state).toBe('Shutdown');
   });
 
-  // A simulator that swallows `axe key` presses made a whole round of checks report a stuck ring as
+  // A simulator that swallows key presses made a whole round of checks report a stuck ring as
   // an app bug. The claim must notice that before handing it out, reboot it, and say so; and it must
   // not reboot one that works, or touch the app of a holder who claims again.
   devlockTest('a simulator that takes no key presses is rebooted, slimmed again, and the claim says so', async () => {
@@ -304,18 +301,17 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
   devlockTest('a simulator that takes key presses is not rebooted', async () => {
     const mac = fakeMac(lockDir);
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
-    expect(mac.calls).toContain(`axe key 81 --udid ${udid}`);
+    expect(mac.calls).toContain(`press 81 --udid ${udid}`);
     expect(mac.calls.some((call) => call.startsWith('shutdown'))).toBe(false);
     expect(mac.logs.filter((line) => /key presses/.test(line))).toEqual([`WB-Pool-tv1 takes key presses`]);
   });
 
-  // axe 2.2 refused to read an Apple TV's screen, and the check then handed out every simulator
+  // axe 2.2 refused to read an Apple TV's screen, and the check, which used it then, handed out every simulator
   // unchecked while saying it took key presses (docs/bugs/2026-12-16-axe-refuses-tvos-screenshots.md).
   devlockTest('the check reads the screen through simctl, so it still finds a simulator that takes no key presses', async () => {
     const mac = fakeMac(lockDir);
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     expect(mac.calls.some((call) => call.startsWith(`io ${udid} screenshot`))).toBe(true);
-    expect(mac.calls.some((call) => call.includes('describe-ui'))).toBe(false);
   });
 
   devlockTest('a screen that cannot be read is said to be unchecked, never to take key presses', async () => {
@@ -337,17 +333,18 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     mac.calls.length = 0;
     await new Pool('first-agent-task', mac.tools).claim('tv', 'one, again');
-    expect(mac.calls.some((call) => call.startsWith('axe') || call.startsWith('io ') || call.includes('com.apple.TVSettings'))).toBe(false);
+    expect(mac.calls.some((call) => call.startsWith('press') || call.startsWith('io ') || call.includes('com.apple.TVSettings'))).toBe(false);
   });
 
-  devlockTest('the iPhone simulator has no key check, and a Mac without axe still gets its simulator', async () => {
+  devlockTest('the iPhone simulator has no key check, and a press that cannot be sent is named, never called a deaf simulator', async () => {
     const ios = fakeMac(lockDir);
     await new Pool('first-agent-task', ios.tools).claim('ios', 'phone');
-    expect(ios.calls.some((call) => call.startsWith('axe'))).toBe(false);
+    expect(ios.calls.some((call) => call.startsWith('press'))).toBe(false);
     const bare = fakeMac(lockDir, 30, true, false);
     const udid = await new Pool('second-agent-task', bare.tools).claim('tv', 'one');
     expect(bare.sim('WB-Pool-tv1')).toMatchObject({ udid, state: 'Booted' });
-    expect(bare.logs.some((line) => /axe is not installed/.test(line))).toBe(true);
+    expect(bare.logs.filter((line) => /key presses/.test(line))).toEqual([
+      "WB-Pool-tv1: key presses cannot be sent and are not checked (press: this Xcode's SimulatorKit has no keyboard to send to)"]);
     expect(bare.calls.some((call) => call.startsWith('shutdown'))).toBe(false);
   });
 

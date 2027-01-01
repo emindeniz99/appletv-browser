@@ -19,17 +19,19 @@
 // shut-down one costs about as much as creating a new one (10 to 20 s to an app that launches);
 // a booted one is ready in 1 to 5 s, but holds 1 to 2 GB while idle, so never more than one.
 //
-// A booted Apple TV simulator sometimes stops taking `axe key` presses until it reboots while the
+// A booted Apple TV simulator sometimes stops taking key presses until it reboots while the
 // agent channel still works (docs/bugs/2026-11-15-sim-stops-taking-key-presses.md). A claim of one
 // presses Down (then Up) in the Settings app, which needs none of ours, and reboots the simulator
-// when the screen did not change. The screen is read with `simctl io screenshot`: axe 2.2 reads no
-// Apple TV screen (docs/bugs/2026-12-16-axe-refuses-tvos-screenshots.md), only its key presses work.
+// when the screen did not change. The screen is read with `simctl io screenshot`, the keys are pressed
+// with press.sh.
 
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { pressTool } from './press.mts';
 
 export type Kind = 'tv' | 'ios';
 export const pool: Record<Kind, string[]> = {
@@ -65,7 +67,7 @@ const defaultTtl = 3 * 60 * 60;
 const keepBootedAtLevel = 50;
 /** tvOS's own Settings app: the claim's key check runs in it, so it needs none of ours. */
 const settingsBundle = 'com.apple.TVSettings';
-/** HID keycodes for `axe key`: Down, then Up. */
+/** HID keycodes for press.sh: Down, then Up. */
 const keyDown = '81';
 const keyUp = '82';
 
@@ -227,15 +229,11 @@ export class Pool {
     }
   }
 
-  /** Whether `axe key` presses reach the simulator: in Settings, Down or Up moves the focus, which
-   * changes the screen, and an idle screen does not change. Null when nothing could check it (no
-   * axe, or a screen that cannot be read): only a press that is seen not to arrive counts as a
+  /** Whether key presses reach the simulator: in Settings, Down or Up moves the focus, which
+   * changes the screen, and an idle screen does not change. Null when nothing could check it (a
+   * press that could not be sent, or a screen that cannot be read): only a press that is seen not to arrive counts as a
    * fault. Leaves Settings closed. */
   private async takesKeyPresses(sim: Simulator): Promise<boolean | null> {
-    if (this.tools.run('axe', ['--version']).status !== 0) {
-      this.tools.log('axe is not installed: key presses are not checked');
-      return null;
-    }
     try {
       this.tools.run('xcrun', ['simctl', 'launch', sim.udid, settingsBundle]);
       let before = await this.settledScreen(sim.udid);
@@ -244,7 +242,11 @@ export class Pool {
         return null;
       }
       for (const key of [keyDown, keyUp]) {
-        this.tools.run('axe', ['key', key, '--udid', sim.udid]);
+        const pressed = this.tools.run(pressTool, [key, '--udid', sim.udid]);
+        if (pressed.status !== 0) {
+          this.tools.log(`${sim.name}: key presses cannot be sent and are not checked (${pressed.stderr.trim()})`);
+          return null;
+        }
         const after = await this.settledScreen(sim.udid);
         if (after !== null && after !== before) return true;
         before = after ?? before;
