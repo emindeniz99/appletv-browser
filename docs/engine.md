@@ -1356,6 +1356,10 @@ enters frames from other origins itself and sends `pointerdown`,
   tvOS 27.2 ([research](research/2026-11-09-trusted-click.md)). On the
   Apple TV (tvOS 27.2.1) it closed AdGuard Popup Blocker's notice, which
   ignores the script's click.
+- After such a click, WebKit (tvOS 27.2) leaves a page's `position: fixed`
+  elements where they were when the browser scrolls it in one step, until
+  `PageFunctions.settleFixed` runs: once the page rests, and before a click
+  ([bug](bugs/2027-01-01-fixed-elements-missed-after-a-click.md)).
 - Off by default until 2026-12-17, when the owner turned it on for every
   profile after that first run on the TV. Only the registered default
   changed: a profile that turned it off keeps it off.

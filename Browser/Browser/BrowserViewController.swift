@@ -267,6 +267,8 @@ final class BrowserViewController: UIViewController {
     private var displayLink: CADisplayLink?
     /// The phone's pushes against a screen edge (Scroll at Screen Edges).
     private var phoneEdgePush = EdgePush()
+    /// When the page rests after a scroll (`settleFixedElements`).
+    private var scrollSettle = ScrollSettle()
     /// Every `observe` running, cancelled when the browser leaves its profile.
     private var observations: [Task<Void, Never>] = []
     /// The app's notifications this browser follows, removed when it leaves its profile: an old
@@ -3324,6 +3326,11 @@ final class BrowserViewController: UIViewController {
         restPointerIfIdle(at: link.timestamp)
         updateMagnifier(at: link.timestamp)
         stepGamepad(at: link.timestamp, dt: link.targetTimestamp - link.timestamp)
+        if let scrollView = currentTab?.webView?.scrollView,
+            scrollSettle.rested(at: scrollView.contentOffset, now: link.timestamp)
+        {
+            settleFixedElements()
+        }
         guard presentedViewController == nil, !isPageCovered else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
@@ -3386,6 +3393,14 @@ final class BrowserViewController: UIViewController {
         }
 
         reportHover(at: now)
+    }
+
+    /// The page's fixed elements back where the screen shows them (`PageFunctions.settleFixed`), and
+    /// the pointer's look at what it is over after that.
+    private func settleFixedElements() {
+        scrollSettle.settled()
+        currentTab?.runPointer(PageScripts.settleFixed)
+        hoverNeedsCheck = true
     }
 
     /// Hide Pointer When Idle (C3): fades the pointer after a few still seconds where it is the way
@@ -3703,6 +3718,8 @@ final class BrowserViewController: UIViewController {
         // A click from the phone on a faded pointer shows where it landed.
         if pointerIdle.moved(at: CACurrentMediaTime()) { cursor.isResting = false }
         tab.noteUserClick()
+        // A click soon after a scroll does not wait for the page to rest.
+        if scrollSettle.isPending { settleFixedElements() }
         let point = pagePoint(for: cursor.hotspot, in: webView)
         let detail = override ?? clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot)
         // Settings > Siri Remote > Trusted Clicks: WebKit clicks at the pointer as the user.

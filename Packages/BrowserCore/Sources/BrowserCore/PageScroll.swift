@@ -147,6 +147,28 @@ extension PageFunctions {
           return out;
         }
         """
+
+    /// `function(window)`: puts the page's `position: fixed` elements back where they show. Once
+    /// WebKit has clicked in a page (Trusted Clicks), a scroll the browser makes in one step leaves
+    /// the page's layout viewport where it was (tvOS 27.2): the screen is right, but the page lays
+    /// its fixed elements out where they were before the scroll, and a click on a fixed header or
+    /// search field goes to what lies behind it
+    /// (docs/bugs/2027-01-01-fixed-elements-missed-after-a-click.md). The visual viewport's offset
+    /// from the layout viewport shows it: nothing here zooms the visual viewport, so at rest it is
+    /// zero. Scrolling to where the page already is makes WebKit work the layout viewport out
+    /// again; the page does not move and gets no `scroll` event. WebKit ignores that at the page's
+    /// very top (`LocalDOMWindow::scrollTo` returns at 0, 0), so there it goes one pixel down and
+    /// back in one turn, which costs the page one event. Run it only once the page rests
+    /// (`ScrollSettle`), or for a click: it ends a scroll that still runs.
+    public static let settleFixed = """
+        function(w) {
+          var v = w.visualViewport;
+          if (!v || (Math.abs(v.offsetTop) < 1 && Math.abs(v.offsetLeft) < 1)) { return; }
+          var x = w.scrollX, y = w.scrollY;
+          if (x === 0 && y === 0) { w.scrollTo({left: 0, top: 1, behavior: 'instant'}); }
+          w.scrollTo({left: x, top: y, behavior: 'instant'});
+        }
+        """
 }
 
 /// What the scrollable element under the scroll anchor is, as the anchor script reports it
@@ -209,4 +231,33 @@ public enum ScrollRouting {
         let scale = zoomScale.isFinite && zoomScale > 0 ? zoomScale : 1
         return (x * scale, y * scale)
     }
+}
+
+/// When the page has come to rest after a scroll, so `PageFunctions.settleFixed` may run. It looks
+/// at the scroll view's offset each frame, so every scroll counts, whoever made it: the remote, the
+/// phone, Find on Page, the offset put back after Back.
+public struct ScrollSettle: Sendable, Equatable {
+    /// How long the offset must stay as it is. An arrow's jump sets the offset at once and then
+    /// animates for 0.35 s, and the ring looks at the page again 0.45 s after it.
+    public static let rest: TimeInterval = 0.4
+
+    private var offset: CGPoint?
+    private var movedAt: TimeInterval?
+
+    public init() {}
+
+    /// The page scrolled and `settleFixed` has not run since.
+    public var isPending: Bool { movedAt != nil }
+
+    /// A frame at `now` with the page at `offset`: true once, when the page has rested.
+    public mutating func rested(at offset: CGPoint, now: TimeInterval) -> Bool {
+        if let last = self.offset, last != offset { movedAt = now }
+        self.offset = offset
+        guard let movedAt, now - movedAt >= Self.rest else { return false }
+        self.movedAt = nil
+        return true
+    }
+
+    /// `settleFixed` runs now, before the page has rested: a click came.
+    public mutating func settled() { movedAt = nil }
 }

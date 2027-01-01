@@ -1273,6 +1273,9 @@ enum PageScripts {
         """
     }
 
+    /// `PageFunctions.settleFixed` in the top window.
+    static let settleFixed = "(\(PageFunctions.settleFixed))(window);"
+
     /// One scroll of (dx, dy) pixels of the top viewport through the chain `scrollAnchor` kept
     /// (`PageFunctions.scrollAlong`), in the world and frame that kept it. Answers what is left for
     /// the page as "x,y", or `none` when the chain is gone or its elements left the page.
