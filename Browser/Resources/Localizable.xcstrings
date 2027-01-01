@@ -28596,7 +28596,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Konu Dışı Dolgu"
+            "value" : "Konudan Sapma"
           }
         },
         "zh-Hans" : {
@@ -34829,7 +34829,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kanca veya Selamlama"
+            "value" : "Merak Uyandıran Giriş veya Selamlama"
           }
         },
         "zh-Hans" : {
@@ -36581,7 +36581,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Etkileşim Hatırlatması"
+            "value" : "Beğen ve Abone Ol Hatırlatması"
           }
         },
         "zh-Hans" : {
@@ -36652,7 +36652,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ara veya Giriş"
+            "value" : "Mola veya İntro"
           }
         },
         "zh-Hans" : {
@@ -82288,7 +82288,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ücretsiz veya Kendi Tanıtımı"
+            "value" : "Karşılıksız Tanıtım veya Kendi Reklamı"
           }
         },
         "zh-Hans" : {
