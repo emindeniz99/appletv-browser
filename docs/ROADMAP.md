@@ -156,8 +156,15 @@ Left from it:
   ([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md)). It
   added a second to a heavy page's longest frame on the TV; device checklist
   24b says whether that second is gone.
-- **Xcode 27.3** (released 2026-12-14) and **AdGuard Extra 1.1.44** (seven
-  days old on 2026-12-29) wait for a look.
+- **Xcode 27.3** (released 2026-12-14) waits for the owner, and so does
+  **AdGuard Extra 1.1.44**: it was read on 2027-01-01 and not taken
+  ([audit](audits/2027-01-01-adguard-extra-1.1.44.md)).
+- **Dependencies, 2027-01-01**
+  ([note](research/2026-12-08-dependencies.md#2027-01-01-updates-taken)):
+  Bun 1.5.0, uv 0.14.0, Python 3.14.11, autoconsent 19.6.0, AdGuard Popup
+  Blocker 2.5.120, swift-psl 1.1.226, ClearURLs `0024e16`, lucide-react
+  1.96.0, protobuf 7.37.1, tinytag 2.3.4, jdx/mise-action 5.7.0,
+  release-please-action 5.0.4 and mise 2026.12.18 in CI.
 
 Earlier:
 

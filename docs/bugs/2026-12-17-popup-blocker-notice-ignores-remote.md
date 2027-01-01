@@ -1,6 +1,6 @@
 # AdGuard Popup Blocker's notice ignores the remote: no button does anything
 
-Status: open
+Status: fixed (c55d5479)
 
 The buttons work since Trusted Clicks became the default (2026-12-17),
 and the Options menu since Popup Blocker 2.5.120 (2027-01-01), which makes
