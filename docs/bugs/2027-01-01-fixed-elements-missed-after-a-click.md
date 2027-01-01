@@ -86,8 +86,11 @@ before any page was open.
   pointer) did not show it in two UI tests on the old code: the browser
   animates that scroll. A thumb at the screen's edge scrolls in small steps,
   as the phone's push does, and was not tried.
-- Why WebKit stops following after its own click. It looks like a WebKit
-  bug; it is not reported.
+- Why WebKit stops following after its own click is read in its source, not
+  traced: the click puts a caret in the text, and with any selection in the
+  page WebKit works the layout viewport out too early. Public API shows it on
+  iOS too. A [draft report](../research/2027-01-01-fixed-elements-webkit-report/report.md)
+  is written and not sent.
 - For the 0.4 s after a scroll the page's own scripts still read the old
   places.
 - [The failure of 2026-11-07](2026-11-07-e2e-field-prompt-typing.md), one run
