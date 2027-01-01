@@ -7674,7 +7674,10 @@ The rule is `RedirectGuard` in BrowserCore, one per tab, asked from
   activation ended with the results page. Such a page may send the tab
   on when a load the user started brought it there
   (`RedirectGuard.isSearchBounce`, reason `searchBounce`); a results
-  page's own timer that steps onto its bounce page gets no pass.
+  page's own timer that steps onto its bounce page gets no pass. X's
+  `t.co` is one of them: every outside link on X goes through it, and it
+  forwards a browser by script
+  ([bug](bugs/2027-01-01-links-from-x-stop-at-t-co.md)).
   DuckDuckGo's `/l/` counts too, though link cleaning usually unwraps it
   on the click, as it does Google's `/url`. The idea and the paths come
   from wBlock's redirect guard (GPL-3.0, idea only), which lets those
