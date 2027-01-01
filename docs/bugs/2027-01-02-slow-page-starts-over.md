@@ -1,7 +1,8 @@
 # The test server's slow page starts over when the Mac's network changes
 
-Status: fixed (test server only; the app is not at fault)
+Status: fixed (97308b61)
 
+The fault was in the test server only, not in the app.
 Found on 2027-01-02, when the full check for 0.10.0 failed one UI test,
 `NextPageUITests/testAnAddressOnItsWayIsNotNamedByThePageBeforeIt`: "the page
 got no name". The test types the address of `/hang?s=25`, which answers after
