@@ -1924,7 +1924,9 @@ nonisolated final class PlaybackHardening: XCTestCase {
         let app = launch(page: "/click-catcher", arguments: ["-settings.clickThroughLayers", "YES"])
         XCTAssertNotNil(waitForReport("click-catcher") { $0["pe"] == "none" }, "the catcher was not defused")
         XCUIRemote.shared.press(.select)
-        XCTAssertNotNil(waitForReport("click-catcher") { $0["got"] == "target" }, "the click did not reach the page")
+        XCTAssertNotNil(
+            waitForReport("click-catcher") { $0["got"] == "target" },
+            "the click did not reach the page: \(report("click-catcher") ?? [:])")
         _ = app
     }
 
@@ -1950,7 +1952,9 @@ nonisolated final class PlaybackHardening: XCTestCase {
         _ = launch(page: "/click-catcher")
         Thread.sleep(forTimeInterval: 3)
         XCUIRemote.shared.press(.select)
-        XCTAssertNotNil(waitForReport("click-catcher") { $0["got"] == "catcher" }, "the catcher did not get the click")
+        XCTAssertNotNil(
+            waitForReport("click-catcher") { $0["got"] == "catcher" },
+            "the catcher did not get the click: \(report("click-catcher") ?? [:])")
     }
 
     // MARK: Subtitles made in script (4b)

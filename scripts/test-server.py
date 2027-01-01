@@ -7633,8 +7633,10 @@ def click_catcher(handler, query):
     # (the catcher), dim (a visible dark backdrop: Clear Overlays' job, not this one), dialog (a
     # transparent full-screen layer holding a dialog with a button), banner (a cookie banner with
     # buttons in a full-screen wrapper), player (a full-screen video with a transparent click layer
-    # over it). A click reports `got=target` or `got=catcher`; every second `pe` reports the
-    # layer's computed pointer-events.
+    # over it). A click reports `got=target` or `got=catcher`, and where it landed; every second
+    # `pe` reports the layer's computed pointer-events. The server keeps the latest report only, so
+    # each one repeats the last click: without that, the next second's report could take it away
+    # before a test had read it (2027-01-01).
     kinds = ["transparent", "dim", "dialog", "banner", "player"]
     kind = query.get("kind", ["transparent"])[0]
     kind = kind if kind in kinds else "transparent"
@@ -7666,12 +7668,13 @@ def click_catcher(handler, query):
         "Click catcher",
         f"<p>{links}</p><p id=s></p>{under}"
         f'<div id=catcher onclick="report(\'catcher\')" style="{cover}">{inner}</div>'
-        "<script>var c = document.getElementById('catcher');"
-        f"function report(got) {{ fetch('/click-catcher/report?kind={kind}&got=' + got + '&pe=' +"
-        " getComputedStyle(c).pointerEvents); }"
-        f"setInterval(function() {{ var pe = getComputedStyle(c).pointerEvents;"
+        "<script>var c = document.getElementById('catcher'), clicked = '';"
+        "function send() { var pe = getComputedStyle(c).pointerEvents;"
         " document.getElementById('s').textContent = 'pointer-events: ' + pe;"
-        f" fetch('/click-catcher/report?kind={kind}&pe=' + pe); }}, 1000);</script>",
+        f" fetch('/click-catcher/report?kind={kind}&pe=' + pe + clicked); }}"
+        "addEventListener('click', function(e) { clicked = '&at_x=' + e.clientX + '&at_y=' + e.clientY; send(); }, true);"
+        "function report(got) { clicked += '&got=' + got; send(); }"
+        "setInterval(send, 1000);</script>",
     )
 
 
