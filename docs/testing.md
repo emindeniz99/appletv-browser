@@ -21,7 +21,7 @@ TV itself. What to check lives in [`test-pages.md`](test-pages.md) and
 
 ## Toolchain
 
-`mise.toml` pins Bun and uv, `.python-version` pins Python (3.14.10) and
+`mise.toml` pins Bun and uv, `.python-version` pins Python (3.14.11) and
 `.xcode-version` pins Xcode. Every pin is a release at least seven days old
 on the day it was set. mise's release-age filter does not apply to exact
 versions, so check the release date before raising one.
