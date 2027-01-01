@@ -1,0 +1,252 @@
+diff --git a/Browser/App/PageMemoryProbe.swift b/Browser/App/PageMemoryProbe.swift
+new file mode 100644
+index 00000000..5ead9ff2
+--- /dev/null
++++ b/Browser/App/PageMemoryProbe.swift
+@@ -0,0 +1,137 @@
++//
++//  PageMemoryProbe.swift
++//  Browser
++//
++//  The trial of 2027-01-01 (docs/research/2027-01-01-fewer-pixels.md): scrolls the page along a fixed
++//  path and writes the footprints of the page's process, the GPU process and the app ten times a second
++//  to Library/Caches/page-memory.tsv. Runs with `-WBMemoryProbe YES` only.
++//
++
++import BrowserCore
++import UIKit
++
++@MainActor
++enum PageMemoryProbe {
++    private static var task: Task<Void, Never>?
++    private static let start = ContinuousClock.now
++    private static var file: FileHandle?
++
++    /// The path: 8 s still, down at 1,500 points a second for 30,000 points or to the page's end, 3 s
++    /// still, up to the top at 3,000 points a second, 15 s still.
++    private static let down = 1500.0, up = 3000.0, longest = 30_000.0
++
++    private static func line(_ fields: [String]) {
++        file?.write(Data((fields.joined(separator: "\t") + "\n").utf8))
++    }
++    private static var now: Double {
++        let d = ContinuousClock.now - start
++        return Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
++    }
++
++    static func start(_ made: WebKitWebView) {
++        guard task == nil, let view = made as? UIView else { return }
++        _ = start
++        let path = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(
++            path: "page-memory.tsv")
++        FileManager.default.createFile(atPath: path.path, contents: nil)
++        file = try? FileHandle(forWritingTo: path)
++        line([
++            "screen", "\(UIScreen.main.scale)", "\(Int(Date().timeIntervalSince1970))", "\(TestMode.deviceScale)",
++            TestMode.openURL?.absoluteString ?? "",
++        ])
++        if TestMode.deviceScaleAfter > 0 {
++            Task {
++                try? await Task.sleep(for: .seconds(TestMode.deviceScaleAfter))
++                await page(made, "before the change")
++                WebKitRuntime.overrideDeviceScale(of: made, TestMode.deviceScale)
++                try? await Task.sleep(for: .seconds(2))
++                await page(made, "after the change")
++            }
++        }
++        task = Task {
++            while made.url == nil || made.estimatedProgress < 0.2 { try? await Task.sleep(for: .milliseconds(50)) }
++            line(["begin", "\(now)"])
++            let sampler = Task {
++                while !Task.isCancelled {
++                    sample(made)
++                    try? await Task.sleep(for: .milliseconds(100))
++                }
++            }
++            func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
++            await wait(8)
++            await page(made, "before the scroll")
++            line(["layers", layers(view)])
++            line(["down", "\(now)"])
++            await scroll(made.scrollView, by: down, until: longest)
++            line(["bottom", "\(now)"])
++            await wait(3)
++            line(["layers", layers(view)])
++            line(["up", "\(now)"])
++            await scroll(made.scrollView, by: -up, until: 0)
++            line(["top", "\(now)"])
++            await wait(15)
++            await page(made, "settled")
++            line(["layers", layers(view)])
++            sampler.cancel()
++            line(["end", "\(now)"])
++            Diagnostics.log(.engine, "Memory probe: done")
++        }
++    }
++
++    private static func scroll(_ view: UIScrollView, by speed: Double, until target: Double) async {
++        let from = view.contentOffset.y
++        let began = now
++        while true {
++            let end = speed > 0 ? min(target, Double(view.contentSize.height - view.bounds.height)) : target
++            var y = Double(from) + speed * (now - began)
++            let done = speed > 0 ? y >= end : y <= end
++            if done { y = end }
++            view.setContentOffset(CGPoint(x: view.contentOffset.x, y: y), animated: false)
++            if done { return }
++            try? await Task.sleep(for: .milliseconds(16))
++        }
++    }
++
++    private static func sample(_ made: WebKitWebView) {
++        let processes = WebKitRuntime.processFootprints()
++        line(
++            [
++                "s", String(format: "%.2f", now), "\(Int(made.scrollView.contentOffset.y))",
++                "\(PageTextRecognizer.footprint())", "\(processes.gpu / 1_048_576)",
++            ]
++                + processes.pages.map { "\($0.pid):\($0.bytes / 1_048_576)" })
++    }
++
++    private static func page(_ made: WebKitWebView, _ when: String) async {
++        let script = """
++            JSON.stringify({dpr: devicePixelRatio, width: innerWidth, height: document.documentElement.scrollHeight,
++              born: Math.round(performance.timeOrigin), images: document.images.length,
++              loaded: [].filter.call(document.images, function (i) { return i.complete && i.naturalWidth; }).length,
++              kilobytes: Math.round(performance.getEntriesByType('resource').reduce(function (a, r) {
++                return a + (r.initiatorType === 'img' ? r.encodedBodySize : 0); }, 0) / 1024)})
++            """
++        let answer: String = await withCheckedContinuation { done in
++            made.evaluateJavaScript(script) { value, error in
++                done.resume(returning: (value as? String) ?? "\(error.map { "\($0)" } ?? "nothing")")
++            }
++        }
++        line(["page", when, answer])
++    }
++
++    /// The layers under the web view that have a picture, by their scale: how many and how many megabytes.
++    private static func layers(_ view: UIView) -> String {
++        var found: [Double: (Int, Double)] = [:]
++        func walk(_ layer: CALayer) {
++            if layer.contents != nil {
++                let scale = Double(layer.contentsScale)
++                let bytes = Double(layer.bounds.width * layer.bounds.height) * scale * scale * 4
++                let old = found[scale] ?? (0, 0)
++                found[scale] = (old.0 + 1, old.1 + bytes / 1_048_576)
++            }
++            layer.sublayers?.forEach(walk)
++        }
++        walk(view.layer)
++        return found.sorted { $0.key < $1.key }.map { "\($0.key)x: \($0.value.0) layers \(Int($0.value.1)) MB" }
++            .joined(separator: ", ")
++    }
++}
+diff --git a/Browser/App/TestMode.swift b/Browser/App/TestMode.swift
+index 87cd856c..20117742 100644
+--- a/Browser/App/TestMode.swift
++++ b/Browser/App/TestMode.swift
+@@ -335,6 +335,13 @@ enum TestMode {
+     /// `-WBTestEndPage <seconds>`: the process of the launch's first page ends that long after its web
+     /// view was made, as one that ran out of memory does (`PagePixels`, `PagePixelsTests`).
+     static let endPageAfter = LaunchArguments.current.double("WBTestEndPage")
++    /// `-WBDeviceScale <n>`: every page is drawn at n pixels a point.
++    static let deviceScale = LaunchArguments.current.double("WBDeviceScale")
++    /// `-WBDeviceScaleAfter <seconds>`: only that long after the web view was made.
++    static let deviceScaleAfter = LaunchArguments.current.double("WBDeviceScaleAfter")
++    /// `-WBMemoryProbe YES`: scrolls the page along a fixed path and writes each process's footprint.
++    static let memoryProbe = LaunchArguments.current.bool("WBMemoryProbe")
++
+     static let frameProbe = LaunchArguments.current.bool("WBFrameProbe")
+ 
+     /// `-WBWebKitFullscreen YES`: the probe of WebKit's own video full screen
+diff --git a/Browser/App/TestModeDistribution.swift b/Browser/App/TestModeDistribution.swift
+index 4e96393b..a680f24b 100644
+--- a/Browser/App/TestModeDistribution.swift
++++ b/Browser/App/TestModeDistribution.swift
+@@ -79,6 +79,9 @@ enum TestMode {
+     static let remoteLoaderURL: String? = nil
+     static let remotePortBase: Int? = nil
+     static let endPageAfter = 0.0
++    static let deviceScale = 0.0
++    static let deviceScaleAfter = 0.0
++    static let memoryProbe = false
+     static let frameProbe = false
+     static let mediaAddressLog = false
+     static let muteMedia = false
+diff --git a/Browser/Engine/WebKitBridge.swift b/Browser/Engine/WebKitBridge.swift
+index c5a20650..73839f85 100644
+--- a/Browser/Engine/WebKitBridge.swift
++++ b/Browser/Engine/WebKitBridge.swift
+@@ -209,6 +209,12 @@ enum WebKitRuntime {
+         .init(
+             className: "WKWebView", proto: WebKitWebViewKill.self, isRequired: false,
+             feature: "ending a page in a test"),
++        .init(
++            className: "WKProcessPool", proto: WebKitProcessPoolInfo.self, isRequired: false,
++            feature: "the page memory probe"),
++        .init(
++            className: "_WKProcessInfo", proto: WebKitProcessInfo.self, isRequired: false,
++            feature: "the page memory probe"),
+         .init(
+             className: "WKWebView", proto: WebKitWebViewBackForward.self, isRequired: false,
+             feature: "Tab History"),
+@@ -315,7 +321,9 @@ enum WebKitRuntime {
+         WebKitProcesses.willMakeWebView(for: owner)
+         let made = webView.init(frame: frame, configuration: configuration)
+         if TestMode.muteMedia { mutePage(of: made, for: owner) }
++        if TestMode.deviceScale > 0, TestMode.deviceScaleAfter == 0 { overrideDeviceScale(of: made, TestMode.deviceScale) }
+         if TestMode.endPageAfter > 0 { endPage(of: made) }
++        if TestMode.memoryProbe { PageMemoryProbe.start(made) }
+         WebKitProcesses.didMakeWebView(made)
+         return made
+     }
+@@ -345,6 +353,15 @@ enum WebKitRuntime {
+         ((webView as AnyObject) as? WebKitWebViewDeviceScale)?.setOverrideDeviceScaleFactor(CGFloat(pixels ?? 0))
+     }
+ 
++    /// Draws the page at `scale` pixels a point instead of the screen's.
++    static func overrideDeviceScale(of webView: WebKitWebView, _ scale: Double) {
++        guard passes("WKWebView", WebKitWebViewDeviceScale.self),
++            let page = (webView as AnyObject) as? WebKitWebViewDeviceScale
++        else { return Diagnostics.log(.engine, "Device scale: this WebKit cannot change it") }
++        page.setOverrideDeviceScaleFactor(CGFloat(scale))
++        Diagnostics.log(.engine, "Device scale: \(page.overrideDeviceScaleFactor)")
++    }
++
+     /// `-WBTestEndPage <seconds>`: ends the page's process once, that long after the web view was made.
+     private static func endPage(of made: WebKitWebView) {
+         guard !didEndPage, passes("WKWebView", WebKitWebViewKill.self) else { return }
+@@ -356,6 +373,15 @@ enum WebKitRuntime {
+     }
+     private static var didEndPage = false
+ 
++    /// Each web content process and the GPU process with its physical footprint in bytes, as WebKit reads it.
++    static func processFootprints() -> (pages: [(pid: Int32, bytes: UInt)], gpu: UInt) {
++        guard passes("_WKProcessInfo", WebKitProcessInfo.self),
++            let pool = webKitClass("WKProcessPool", adopting: WebKitProcessPoolInfo.self) as? WebKitProcessPoolInfo.Type
++        else { return ([], 0) }
++        let pages = pool.webContentProcessInfo().compactMap { $0 as? WebKitProcessInfo }
++        return (pages.map { ($0.pid, $0.physicalFootprint) }, (pool.gpuProcessInfo() as? WebKitProcessInfo)?.physicalFootprint ?? 0)
++    }
++
+     static var configuration: WebKitWebViewConfiguration.Type? {
+         webKitClass("WKWebViewConfiguration", adopting: WebKitWebViewConfiguration.self)
+             as? WebKitWebViewConfiguration.Type
+@@ -968,6 +994,17 @@ enum WebKitRuntime {
+     @objc(_killWebContentProcess) func killWebContentProcess()
+ }
+ 
++/// WebKit's own account of its processes, private WebKit API (WKProcessPoolPrivate.h, _WKProcessInfo.h).
++@objc protocol WebKitProcessPoolInfo: NSObjectProtocol {
++    @objc(_webContentProcessInfo) static func webContentProcessInfo() -> [AnyObject]
++    @objc(_gpuProcessInfo) static func gpuProcessInfo() -> AnyObject?
++}
++
++@objc protocol WebKitProcessInfo: NSObjectProtocol {
++    @objc(pid) var pid: Int32 { get }
++    @objc(physicalFootprint) var physicalFootprint: UInt { get }
++}
++
+ /// `WKWebView`'s back and forward list (WKWebView.h, iOS 8), for Tab History.
+ @objc protocol WebKitWebViewBackForward: NSObjectProtocol {
+     @objc(backForwardList) var backForwardList: AnyObject { get }
