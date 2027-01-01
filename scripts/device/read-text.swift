@@ -21,7 +21,16 @@ request.recognitionLanguages = [CommandLine.arguments[2]]
 // The words as they are drawn, not as a dictionary would have them.
 request.usesLanguageCorrection = false
 guard let image = CIImage(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])) else { exit(1) }
-try VNImageRequestHandler(ciImage: image).perform([request])
+// Vision can fail while it loads its model, which takes up to a minute when it was not used for a while
+// (2027-01-01: an uncaught error there ended a check of the TV). Once more is enough then; a second
+// failure is the answer, in words.
+func read() throws { try VNImageRequestHandler(ciImage: image).perform([request]) }
+do {
+    do { try read() } catch { try read() }
+} catch {
+    FileHandle.standardError.write(Data("Vision could not read the picture: \(error.localizedDescription)\n".utf8))
+    exit(1)
+}
 print(Int(image.extent.height))
 let lines = (request.results ?? []).map { (box: $0.boundingBox, text: $0.topCandidates(1).first?.string ?? "") }
     .sorted { $0.box.minX < $1.box.minX }
