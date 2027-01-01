@@ -19,7 +19,7 @@
 //  user came through since their last action: sign-in (OAuth, OpenID Connect, SAML) and payment
 //  (3-D Secure) flows hand back to the site that sent the user, by a script or an auto-submitted
 //  form, with no click. A search engine's bounce page the user clicked a result into (Bing's
-//  `/ck/a`, Brave Search's `/go/`, DuckDuckGo's `/l/`) may send them on: its only job is to forward
+//  `/ck/a`, Brave Search's `/go/`, DuckDuckGo's `/l/`), or X's `t.co`, may send them on: its only job is to forward
 //  the result, by a script that runs once the page is up. What is left, a page sending the user to
 //  a site they never chose, is stopped, and the page menu offers it: Allow Once loads it as the
 //  browser's own load, and Always Allow on This Site sets the site to Allow.
@@ -188,6 +188,8 @@ public struct RedirectGuard: Equatable, Sendable {
     /// A search engine's page that only forwards a clicked result to its site: Bing's `/ck/a`,
     /// Brave Search's `/go/`, DuckDuckGo's `/l/`. Google's `/url` never reaches the guard: link
     /// cleaning unwraps it on the click, as it does DuckDuckGo's when the link carries the target.
+    /// X's `t.co` counts too: every outside link on X goes through it, and it answers a browser with
+    /// a script that sends the tab on, not with a server redirect.
     static func isSearchBounce(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
             let host = url.host(percentEncoded: false)?.lowercased()
@@ -197,6 +199,7 @@ public struct RedirectGuard: Equatable, Sendable {
         case "www.bing.com", "bing.com": return path == "/ck/a" || path.hasPrefix("/ck/a/")
         case "search.brave.com": return path.hasPrefix("/go/")
         case "duckduckgo.com": return path.hasPrefix("/l/")
+        case "t.co": return path.count > 1
         default: return host.hasSuffix(".duckduckgo.com") && path.hasPrefix("/l/")
         }
     }

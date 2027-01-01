@@ -190,6 +190,8 @@ import Testing
             ("https://search.brave.com/search?q=films", "https://search.brave.com/go/v1#token"),
             ("https://duckduckgo.com/?q=films", "https://duckduckgo.com/l/?uddg=https%3A%2F%2Ffilms.example"),
             ("https://html.duckduckgo.com/html/?q=films", "https://html.duckduckgo.com/l/?uddg=x"),
+            // X sends every outside link through t.co, whose page forwards by script.
+            ("https://x.com/someone/status/1", "https://t.co/AbCdEf1234"),
         ])
     func searchBounce(results: String, bounce: String) {
         let results = URL(string: results)!
@@ -235,7 +237,7 @@ import Testing
         arguments: [
             "https://www.bing.com/search?q=films", "https://www.bing.com/ck/ab", "https://search.brave.com/goal/x",
             "https://duckduckgo.com/lite/", "https://bounce.example/ck/a", "https://brave.com/go/x",
-            "http://evil-duckduckgo.example/l/",
+            "http://evil-duckduckgo.example/l/", "https://t.co/", "https://not-t.co/AbCdEf1234",
         ])
     func notABounce(page: String) {
         let page = URL(string: page)!
