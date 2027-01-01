@@ -383,6 +383,15 @@ this.attachShadow({mode: '${mode}'}).innerHTML = '<video src="/clip.mp4" muted p
 // A page for a private tab: its title must never reach a paired phone.
 const secretTitle = 'Secret ' + randomBytes(4).toString('hex');
 const secretPage = `<!doctype html><html><head><meta charset="utf-8"><title>${secretTitle}</title></head><body></body></html>`;
+// A bar fixed to the screen's lower half over a tall page. Once a scroll has rested for 0.8 s the
+// title says where the page is and what its own hit test finds on the bar, again and again.
+const fixedPage = `<!doctype html><html><head><meta charset="utf-8"><title>fixed</title>
+<style>body{margin:0;height:400vh} #bar{position:fixed;left:0;top:50%;width:100%;height:50%;background:#533}</style>
+</head><body><div id="bar"></div><script>var moved=0;addEventListener('scroll',function(){moved=Date.now()});
+addEventListener('click',function(){document.title='clicked'});
+setInterval(function(){if(!moved||Date.now()-moved<800)return;
+var hit=document.elementFromPoint(innerWidth*.2,innerHeight*.75);
+document.title='at '+Math.round(scrollY)+' '+(hit&&hit.id||'not the bar')},200);</script></body></html>`;
 // The Referer of each request for the clip that Play Stream Address sent (`?from=phone`).
 const phoneStreamReferers: string[] = [];
 /** Every path the page server was asked for, so a check can say a page never left the TV. */
@@ -402,6 +411,7 @@ const pageServer = createServer((req, res) => {
   }
   res.writeHead(200, { 'Content-Type': 'text/html' });
   if (url.startsWith('/secret')) { res.end(secretPage); return; }
+  if (url.startsWith('/fixed')) { res.end(fixedPage); return; }
   const shadow = /^\/video-shadow\?mode=(open|closed)$/.exec(url);
   if (shadow) { res.end(shadowVideoPage(shadow[1] as 'open' | 'closed')); return; }
   res.end(url.startsWith('/video') ? videoPage : page);
@@ -536,6 +546,30 @@ check('clicking a field announces a prompt, without a value', !!state && !('valu
 phone.send({ t: 'type', text: 'hello remote', submit: true });
 state = await phone.until((s) => s.page?.title === 'typed hello remote');
 check('text typed on the phone fills the field and submits it', !!state, phone.state?.page?.title);
+
+// After a click by WebKit, a page kept its fixed elements where they were before the next scroll:
+// the screen showed the bar, and a click on it went to what lies behind
+// (docs/bugs/2027-01-01-fixed-elements-missed-after-a-click.md). A scroll that came in one step
+// showed it, by the second at the latest. The page says itself what lies on its bar after each.
+const opener = phone.state?.tabs.find((tab) => tab.active);
+phone.send({ t: 'open', text: pageURL.replace('/test', '/fixed'), newTab: true });
+await phone.until((s) => s.page?.title === 'fixed');
+const fixedTab = phone.state?.tabs.find((tab) => tab.active);
+await sleep(800);
+phone.send({ t: 'c' });
+state = await phone.until((s) => s.page?.title === 'clicked');
+const rests: string[] = [];
+for (const dy of state ? [500, -500, 500] : []) {
+  const from = phone.state?.page?.title;
+  phone.send({ t: 's', dx: 0, dy });
+  await phone.until((s) => /^at \d+ /.test(s.page?.title ?? '') && s.page?.title !== from);
+  state = await phone.until((s) => (dy > 0 ? /^at [1-9]\d* bar$/ : /^at 0 bar$/).test(s.page?.title ?? ''), 3000);
+  rests.push(`${phone.state?.page?.title}`);
+  if (!state) break;
+}
+check('after a click, a bar fixed to the screen stays where it shows when the page scrolls', !!state, rests.join(', '));
+if (fixedTab && fixedTab.id !== opener?.id) phone.send({ t: 'tab', op: 'close', id: fixedTab.id });
+await phone.until((s) => !s.tabs.some((tab) => tab.id === fixedTab?.id));
 
 timing.section('tabs');
 // Tabs: a new tab with an address, listed, then closed by id.

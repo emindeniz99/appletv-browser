@@ -332,3 +332,94 @@ private func runScrollScript(_ script: String) throws -> JSValue {
         #expect(try atTop("var start = node(doc, doc.body, {name: 'plain'});"))
     }
 }
+
+/// After a click by WebKit, a scroll in one step left the page's layout viewport, and with it every
+/// fixed header and search field, where it was: the phone's tap on them hit what lies behind
+/// (docs/bugs/2027-01-01-fixed-elements-missed-after-a-click.md). The repair scrolls to where the
+/// page is, which must move nothing and must not run on a page that is right: it would end a
+/// scroll the page itself runs.
+@Suite struct SettleFixedTests {
+    /// The `scrollTo` calls `settleFixed` makes in a window with this visual viewport.
+    private func calls(viewport: String, at scroll: (x: Int, y: Int) = (12, 457)) throws -> String {
+        try runScrollScript(
+            """
+            (function(){
+              var calls = [];
+              (\(PageFunctions.settleFixed))({visualViewport: \(viewport), scrollX: \(scroll.x), scrollY: \(scroll.y),
+                scrollTo: function(o) { calls.push(o.left + ',' + o.top + ',' + o.behavior); }});
+              return calls.join(' ');
+            })()
+            """
+        ).toString()
+    }
+
+    @Test(
+        "A layout viewport left behind is worked out again, without moving the page or gliding",
+        arguments: [
+            "{offsetLeft: 0, offsetTop: -457}", "{offsetLeft: 0, offsetTop: 36}", "{offsetLeft: 300, offsetTop: 0}",
+        ])
+    func leftBehind(viewport: String) throws {
+        #expect(try calls(viewport: viewport) == "12,457,instant")
+    }
+
+    /// WebKit does nothing for a scroll to 0, 0 from there, so the header of a page scrolled back
+    /// to its top stayed out of reach.
+    @Test("At the top of the page it goes a pixel away and back")
+    func atTheTop() throws {
+        #expect(
+            try calls(viewport: "{offsetLeft: 0, offsetTop: -457}", at: (0, 0)) == "0,1,instant 0,0,instant")
+    }
+
+    @Test(
+        "A page whose viewports agree, or that has no visual viewport, is left alone",
+        arguments: ["{offsetLeft: 0, offsetTop: 0}", "{offsetLeft: 0.4, offsetTop: -0.4}", "undefined"])
+    func agreeing(viewport: String) throws {
+        #expect(try calls(viewport: viewport) == "")
+    }
+}
+
+/// The repair ends a scroll that still runs, so it must wait for the page to rest, and it must run
+/// before the ring looks at the page again, 0.45 s after an arrow's jump.
+@Suite struct ScrollSettleTests {
+    @Test("A page that opens where it is, or stays there, has nothing to settle")
+    func still() {
+        var settle = ScrollSettle()
+        for frame in 0..<120 {
+            let due = settle.rested(at: CGPoint(x: 0, y: 500), now: Double(frame) / 60)
+            #expect(!due)
+        }
+        #expect(!settle.isPending)
+    }
+
+    @Test("After a jump it is due once, after the jump's animation and before the ring looks")
+    func jump() {
+        var settle = ScrollSettle()
+        _ = settle.rested(at: .zero, now: 9.9)
+        let due = (0..<120).map { 10 + Double($0) / 60 }.filter {
+            settle.rested(at: CGPoint(x: 0, y: 800), now: $0)
+        }
+        #expect(due.count == 1)
+        #expect(due.allSatisfy { $0 > 10.35 && $0 < 10.45 })
+    }
+
+    @Test("While the page keeps moving it is never due")
+    func keepsMoving() {
+        var settle = ScrollSettle()
+        for frame in 0..<300 {
+            let due = settle.rested(at: CGPoint(x: 0, y: frame / 12), now: Double(frame) / 60)
+            #expect(!due)
+        }
+        #expect(settle.isPending)
+    }
+
+    @Test("A click that settles the page first leaves nothing to settle again")
+    func clickSettles() {
+        var settle = ScrollSettle()
+        _ = settle.rested(at: .zero, now: 1)
+        _ = settle.rested(at: CGPoint(x: 0, y: 800), now: 1.1)
+        #expect(settle.isPending)
+        settle.settled()
+        let due = settle.rested(at: CGPoint(x: 0, y: 800), now: 3)
+        #expect(!due)
+    }
+}
