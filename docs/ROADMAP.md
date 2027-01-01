@@ -705,9 +705,9 @@ Apple TV and pushed before the next starts. Open bugs
 (`mise run bugs -- --open`, [`BUGS.md`](BUGS.md)) come before new features.
 
 1. **Open bugs.** Fix what `mise run bugs -- --open` lists. That command
-   is the list to trust. Of the ones open on 2026-12-23, all but the
-   AdGuard Popup Blocker's Options menu, which waits for a newer WebKit,
-   need the Apple TV or a site only the owner uses.
+   is the list to trust. Of the ones open on 2026-12-23, all but AdGuard
+   Popup Blocker's Options menu (fixed on 2027-01-01) need the Apple TV or
+   a site only the owner uses.
 2. **Small items.** Done (2026-11-07); see
    [`roadmap/done/2026-11-07-small-items.md`](roadmap/done/2026-11-07-small-items.md). The stray-touch
    bug stays open in [`2026-11-07-stray-thumb-moves-pointer.md`](bugs/2026-11-07-stray-thumb-moves-pointer.md) until the owner's thumb has

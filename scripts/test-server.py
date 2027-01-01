@@ -6931,7 +6931,7 @@ def trusted_click(handler, query):
 
 @route("/trusted-select")
 def trusted_select(handler, query):
-    # Does a choice in a <select> count as the user's? Like AdGuard Popup Blocker's notice, the
+    # Does a choice in a <select> count as the user's? Like AdGuard Popup Blocker's notice before 2.5.120, the
     # page's change handler acts only on a trusted event. The select sits where the pointer
     # starts; each change reports to /trusted-click/state (`kind=report`, `what=select`) with
     # isTrusted, the value, user activation and whether the handler acted. ?open=1 also asks for
@@ -6944,7 +6944,7 @@ def trusted_select(handler, query):
         "font-size:40px;padding:20px'>"
         "<option value=none disabled selected>Choose</option><option value=first>First</option>"
         "<option value=second>Second</option></select>"
-        "<p>The change handler ignores an untrusted event, as AdGuard Popup Blocker's notice does. "
+        "<p>The change handler ignores an untrusted event, as AdGuard Popup Blocker's notice did before 2.5.120. "
         "Each change reports to <code>/trusted-click/state</code>.</p>"
         "<script>var target = document.getElementById('target');"
         "target.addEventListener('change', function (e) {"
