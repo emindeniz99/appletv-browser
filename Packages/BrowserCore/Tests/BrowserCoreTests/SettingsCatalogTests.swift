@@ -113,7 +113,10 @@ import Testing
     func sections() {
         #expect(
             SettingsCatalog.ids(in: .search, guest: false)
-                == [.searchEngine, .searchSuggestions, .homePage, .showSuggestedSites])
+                == [
+                    .searchEngine, .searchSuggestions, .homePage, .showContinueWatching, .showFavorites,
+                    .showSuggestedSites, .showFrequentlyVisited, .showSavedForLater, .showRecentlyClosed,
+                ])
         #expect(
             SettingsCatalog.ids(in: .reading, guest: true) == [.minimumFontSize, .textSize, .boldText, .hideStickyBars])
         #expect(

@@ -1274,6 +1274,11 @@ What an empty or new tab shows: the toolbar, expanded, over shelves.
    saved first; never in a private tab)
 6. Recently Closed (text cells)
 
+Each shelf has a switch in Settings > Search, on by default (owner,
+2027-01-01): on a family TV, Continue Watching, Frequently Visited and
+Recently Closed tell the room what you opened. Off hides the shelf and
+deletes nothing. The order is fixed.
+
 Privacy Report is not on the start page (owner, 2026-11-12); it waits in
 ROADMAP's Later list.
 

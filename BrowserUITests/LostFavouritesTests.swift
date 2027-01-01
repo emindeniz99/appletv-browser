@@ -88,6 +88,30 @@ nonisolated final class LostFavouritesTests: XCTestCase {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
 
+    /// Favorites on Start Page off takes the shelf away and leaves the next one; on again, the same
+    /// favourites are there, so hiding loses nothing.
+    @MainActor
+    func testAHiddenFavoritesShelfComesBackWithItsFavourites() {
+        func start(_ arguments: [String]) -> XCUIApplication {
+            let app = XCUIApplication()
+            // A profile with the starter favourites, which the suggestions follow.
+            app.launchArguments =
+                TestLaunch.arguments + [
+                    "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBLocalOnly", "YES",
+                    "-WBProfile", "5a5a0d02",
+                ] + arguments
+            app.launchEnvironment = Monkey.appEnvironment()
+            app.launch()
+            return app
+        }
+        let hidden = start(["-settings.showFavorites", "NO"])
+        XCTAssertTrue(hidden.staticTexts["Suggested Sites"].waitForExistence(timeout: 8), "no Suggested Sites shelf")
+        XCTAssertFalse(hidden.staticTexts["Favorites"].exists, "the Favorites shelf shows while it is off")
+        hidden.terminate()
+        let shown = start([])
+        XCTAssertTrue(shown.staticTexts["Favorites"].waitForExistence(timeout: 8), "Favorites did not come back")
+    }
+
     /// A launch on `page`, or on the start page. `-library.seeded` keeps the starter favourites out,
     /// and `-settings.showSuggestedSites NO` the suggestions.
     @MainActor

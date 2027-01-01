@@ -7,7 +7,8 @@
 //  own list, `SuggestedSites`; owner, 2026-12-06), Frequently Visited, Save for Later (its unread
 //  pages, where Safari's start page puts its Reading List) and Recently Closed. A shelf with nothing
 //  in it is not drawn, and a private tab shows Favorites and Suggested Sites only: the others name
-//  pages the person opened or kept to read, and the suggestions name none.
+//  pages the person opened or kept to read, and the suggestions name none. Each shelf has a switch in
+//  Settings > Search; a shelf that is off is not drawn, and keeps what it holds.
 //
 
 import Foundation
@@ -40,20 +41,21 @@ public enum StartPageShelf: Equatable, Sendable, CaseIterable {
         }
     }
 
-    /// The shelves to draw, in order, for the counts of what each could show.
+    /// The shelves to draw, in order, for the counts of what each could show, less the `hidden` ones.
     public static func shelves(
         isPrivate: Bool, continueWatching: Int, favorites: Int, suggestedSites: Int = 0, frequentlyVisited: Int,
-        savedForLater: Int = 0, recentlyClosed: Int
+        savedForLater: Int = 0, recentlyClosed: Int, hidden: Set<StartPageShelf> = []
     ) -> [StartPageShelf] {
         if isPrivate {
-            return [(StartPageShelf.favorites, favorites), (.suggestedSites, suggestedSites)].filter { $0.1 > 0 }
-                .map(\.0)
+            return [(StartPageShelf.favorites, favorites), (.suggestedSites, suggestedSites)].filter {
+                $0.1 > 0 && !hidden.contains($0.0)
+            }.map(\.0)
         }
         let counts: [StartPageShelf: Int] = [
             .continueWatching: continueWatching, .favorites: favorites, .suggestedSites: suggestedSites,
             .frequentlyVisited: frequentlyVisited, .savedForLater: savedForLater, .recentlyClosed: recentlyClosed,
         ]
-        return allCases.filter { counts[$0, default: 0] > 0 }
+        return allCases.filter { counts[$0, default: 0] > 0 && !hidden.contains($0) }
     }
 }
 

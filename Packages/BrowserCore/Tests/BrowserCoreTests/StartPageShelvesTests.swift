@@ -8,11 +8,11 @@ import Testing
 @Suite struct StartPageShelvesTests {
     private func shelves(
         isPrivate: Bool = false, watching: Int = 0, favorites: Int = 0, suggested: Int = 0, frequent: Int = 0,
-        saved: Int = 0, closed: Int = 0
+        saved: Int = 0, closed: Int = 0, hidden: Set<StartPageShelf> = []
     ) -> [StartPageShelf] {
         StartPageShelf.shelves(
             isPrivate: isPrivate, continueWatching: watching, favorites: favorites, suggestedSites: suggested,
-            frequentlyVisited: frequent, savedForLater: saved, recentlyClosed: closed)
+            frequentlyVisited: frequent, savedForLater: saved, recentlyClosed: closed, hidden: hidden)
     }
 
     @Test(
@@ -34,6 +34,21 @@ import Testing
     func emptyShelvesAreSkipped() {
         #expect(shelves(favorites: 3, closed: 2) == [.favorites, .recentlyClosed])
         #expect(shelves().isEmpty)
+    }
+
+    @Test("A shelf turned off is not drawn, whatever it holds, and the others keep their order")
+    func hiddenShelves() {
+        // On a family TV these name what was watched and visited.
+        #expect(
+            shelves(
+                watching: 2, favorites: 1, suggested: 1, frequent: 3, saved: 1, closed: 2,
+                hidden: [.continueWatching, .frequentlyVisited, .recentlyClosed])
+                == [.favorites, .suggestedSites, .savedForLater])
+        #expect(shelves(watching: 2, favorites: 1, hidden: [.continueWatching, .favorites]).isEmpty)
+        // A switch counts in a private tab too, and brings no shelf there.
+        #expect(
+            shelves(isPrivate: true, favorites: 2, suggested: 3, frequent: 4, hidden: [.favorites]) == [.suggestedSites]
+        )
     }
 
     @Test("A private tab shows Favorites and Suggested Sites only, whatever else is known")

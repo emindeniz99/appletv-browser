@@ -128,7 +128,8 @@ struct StartPageView: View {
         StartPageShelf.shelves(
             isPrivate: isPrivate, continueWatching: watching.count, favorites: library.favorites.count,
             suggestedSites: suggestedSites.count, frequentlyVisited: frequentlyVisited.count,
-            savedForLater: savedForLater.count, recentlyClosed: recentlyClosed.count)
+            savedForLater: savedForLater.count, recentlyClosed: recentlyClosed.count,
+            hidden: settings.hiddenShelves)
     }
 
     var body: some View {

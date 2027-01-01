@@ -139,6 +139,25 @@ final class BrowserSettings {
     /// The start page's Suggested Sites shelf (`SuggestedSites`): on until the profile hides it,
     /// from the shelf's held menu or here (owner, 2026-12-06).
     var showSuggestedSites: Bool { didSet { defaults.set(showSuggestedSites, forKey: Keys.showSuggestedSites) } }
+    /// The start page's other shelves, each on until turned off in Settings > Search (owner, 2027-01-01):
+    /// on a family TV they tell the room what was opened. Off hides the shelf and deletes nothing.
+    var showContinueWatching: Bool { didSet { defaults.set(showContinueWatching, forKey: Keys.showContinueWatching) } }
+    var showFavorites: Bool { didSet { defaults.set(showFavorites, forKey: Keys.showFavorites) } }
+    var showFrequentlyVisited: Bool {
+        didSet { defaults.set(showFrequentlyVisited, forKey: Keys.showFrequentlyVisited) }
+    }
+    var showSavedForLater: Bool { didSet { defaults.set(showSavedForLater, forKey: Keys.showSavedForLater) } }
+    var showRecentlyClosed: Bool { didSet { defaults.set(showRecentlyClosed, forKey: Keys.showRecentlyClosed) } }
+    /// The shelves the switches above turned off. Suggested Sites has its own way (`SuggestedSites.shelf`).
+    var hiddenShelves: Set<StartPageShelf> {
+        var hidden: Set<StartPageShelf> = []
+        if !showContinueWatching { hidden.insert(.continueWatching) }
+        if !showFavorites { hidden.insert(.favorites) }
+        if !showFrequentlyVisited { hidden.insert(.frequentlyVisited) }
+        if !showSavedForLater { hidden.insert(.savedForLater) }
+        if !showRecentlyClosed { hidden.insert(.recentlyClosed) }
+        return hidden
+    }
     /// Off, On or Automatic (`DarkPages`); stored as the choice's name. A switch stored by a build
     /// before Automatic reads as On or Off.
     var darkPages: DarkPages { didSet { defaults.set(darkPages.rawValue, forKey: Keys.darkPages) } }
@@ -382,6 +401,11 @@ final class BrowserSettings {
         static let fitNarrowPages = "settings.fitNarrowPages"
         static let showHints = "settings.showHints"
         static let showSuggestedSites = "settings.showSuggestedSites"
+        static let showContinueWatching = "settings.showContinueWatching"
+        static let showFavorites = "settings.showFavorites"
+        static let showFrequentlyVisited = "settings.showFrequentlyVisited"
+        static let showSavedForLater = "settings.showSavedForLater"
+        static let showRecentlyClosed = "settings.showRecentlyClosed"
         static let darkPages = "settings.darkPages"
         static let minimumFontSize = "settings.minimumFontSize"
         static let textSize = "settings.textSize"
@@ -473,6 +497,11 @@ final class BrowserSettings {
             Keys.fitNarrowPages: false,
             Keys.showHints: true,
             Keys.showSuggestedSites: true,
+            Keys.showContinueWatching: true,
+            Keys.showFavorites: true,
+            Keys.showFrequentlyVisited: true,
+            Keys.showSavedForLater: true,
+            Keys.showRecentlyClosed: true,
             Keys.darkPages: DarkPages.off.rawValue,
             Keys.minimumFontSize: ReadingOptions.standard.minimumFontSize,
             Keys.textSize: ReadingOptions.standard.textSize,
@@ -547,6 +576,11 @@ final class BrowserSettings {
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
         showHints = defaults.bool(forKey: Keys.showHints)
         showSuggestedSites = defaults.bool(forKey: Keys.showSuggestedSites)
+        showContinueWatching = defaults.bool(forKey: Keys.showContinueWatching)
+        showFavorites = defaults.bool(forKey: Keys.showFavorites)
+        showFrequentlyVisited = defaults.bool(forKey: Keys.showFrequentlyVisited)
+        showSavedForLater = defaults.bool(forKey: Keys.showSavedForLater)
+        showRecentlyClosed = defaults.bool(forKey: Keys.showRecentlyClosed)
         darkPages = DarkPages(stored: defaults.object(forKey: Keys.darkPages))
         minimumFontSize = ReadingScale.nearest(
             defaults.integer(forKey: Keys.minimumFontSize), in: ReadingScale.minimumFontSizes)
@@ -666,6 +700,11 @@ final class BrowserSettings {
         take(\.fitNarrowPages)
         take(\.showHints)
         take(\.showSuggestedSites)
+        take(\.showContinueWatching)
+        take(\.showFavorites)
+        take(\.showFrequentlyVisited)
+        take(\.showSavedForLater)
+        take(\.showRecentlyClosed)
         take(\.darkPages)
         take(\.minimumFontSize)
         take(\.textSize)

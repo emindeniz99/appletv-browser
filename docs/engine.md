@@ -1457,7 +1457,11 @@ cards four to three, text cells three to two, here, in Bookmarks, on the search
 screen and in All Tabs. The favourites' limits keep counting the default
 columns.
 
-A shelf with nothing in it is not drawn. A private tab shows Favorites and Suggested Sites only,
+A shelf with nothing in it is not drawn, and neither is one turned off in
+Settings > Search (`BrowserSettings.hiddenShelves`; Suggested Sites has its
+own setting above). The switches change the start page only: the search
+screen still lists favourites and recent pages before you type, and Top Shelf
+keeps its own setting. A private tab shows Favorites and Suggested Sites only,
 under "Private Browsing" and two lines that say what the tab does not keep. An
 item cut off at the trailing edge of a scrolling row says "this shelf
 scrolls": the rows run to the screen's edge from the safe area's 80 points.
