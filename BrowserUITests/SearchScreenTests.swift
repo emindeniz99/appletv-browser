@@ -143,16 +143,18 @@ nonisolated final class SearchScreenTests: XCTestCase {
 
     // MARK: Helpers
 
-    /// Typing the title of a page open in another tab offers that tab, and Select goes to it: the
+    /// Typing the start of a host open in another tab offers that tab, and Select goes to it: the
     /// page is on screen and no second tab holds it.
     @MainActor
-    func testAPageOpenInAnotherTabIsSwitchedTo() {
-        // The test page's tab, then a new tab on the start page, which is the current one.
+    func testAPageOpenInAnotherTabIsSwitchedTo() throws {
+        // The test page's tab, then a new tab on the start page, which is the current one. The first
+        // has never been shown, so it has an address and no title yet, as a tab opened behind has.
+        let host = try XCTUnwrap(URL(string: server)?.host)
         let app = launch(["-WBOpenURL", server + "/find", "-WBTestTabs", "2"])
         openSearch(app)
-        typing(app).typeText("find on")
+        typing(app).typeText(String(host.prefix(5)))
         let row = element(app, "search.switchToTab")
-        XCTAssertTrue(row.label.contains("Find on Page"), "the row does not name the page: \(row.label)")
+        XCTAssertTrue(row.label.contains(host), "the row does not name the site: \(row.label)")
         XCTAssertTrue(row.label.contains("Switch to Tab"), "the row does not say what it does: \(row.label)")
         for _ in 0..<6 where !ToolbarPath.waitForFocus(on: row, timeout: 1) { XCUIRemote.shared.press(.down) }
         XCTAssertTrue(ToolbarPath.waitForFocus(on: row, timeout: 2), "focus did not reach Switch to Tab")
