@@ -1,6 +1,6 @@
 # After a click, a tap on a fixed header or field goes to what lies behind it
 
-Status: open
+Status: fixed (b78f9039)
 
 Found on 2027-01-01 by two checks of `mise run e2e:quick` that failed now
 and then on main: "clicking a field announces a prompt, without a value" and
