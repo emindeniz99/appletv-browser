@@ -204,6 +204,7 @@ import Testing
         #expect(script.contains("type: 'initResp'"))
         #expect(script.contains(#""autoAction":"optOut""#))
         #expect(script.contains(#""heuristicMode":"reject""#))
+        #expect(script.contains(#""detectMultipleCmps":true"#))
         #expect(script.contains(#"compact: {"v":1,"s":[],"r":[]}"#))
     }
 

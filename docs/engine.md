@@ -7493,7 +7493,12 @@ The app plays the part of autoconsent's background worker:
   ([bug](bugs/2026-12-23-cookie-text-scan-keeps-the-page-busy.md)), and its
   result only fills the `report` message, which the app drops. The heuristic
   that answers a pop-up no rule knows is `heuristicMode`, which stays on.
-- `eval`: a rule asks for one of its 93 snippets (a consent manager's own
+- The settings turn on `detectMultipleCmps`, which is off in the library.
+  Some sites show their own banner and then Google's Funding Choices
+  dialog. Until 19.4.0 those sites' rules answered both; since then they
+  answer the first, and this setting looks for the second for 5 s more and
+  rejects it ([audit](audits/2027-01-01-autoconsent-19.6.0.md)).
+- `eval`: a rule asks for one of its 113 snippets (a consent manager's own
   JavaScript API, say `Didomi.setUserDisagreeToAll()`) in the page's world.
   The app runs it in that frame's page world and answers `evalResp` with
   its truth in the client world.

@@ -3,7 +3,7 @@
 Two files the app uses to answer cookie banners, copied from the npm
 registry's tarball of
 [`@duckduckgo/autoconsent`](https://github.com/duckduckgo/autoconsent)
-19.1.0 (published 2026-12-15; MPL-2.0, the licence sits next to them),
+19.6.0 (published 2026-12-23; MPL-2.0, the licence sits next to them),
 with one local change to `autoconsent.playwright.js` (below). Do not
 reformat them: their checksums are how a copy is checked against the
 registry. What was read before it came in:
@@ -16,16 +16,18 @@ to 18.22.0
 ([`docs/audits/2026-12-16-autoconsent-18.22.0.md`](../../../docs/audits/2026-12-16-autoconsent-18.22.0.md))
 to 18.23.0
 ([`docs/audits/2026-12-17-autoconsent-18.23.0.md`](../../../docs/audits/2026-12-17-autoconsent-18.23.0.md))
-and to 19.1.0
-([`docs/audits/2026-12-22-autoconsent-19.1.0.md`](../../../docs/audits/2026-12-22-autoconsent-19.1.0.md)).
+to 19.1.0
+([`docs/audits/2026-12-22-autoconsent-19.1.0.md`](../../../docs/audits/2026-12-22-autoconsent-19.1.0.md))
+and to 19.6.0
+([`docs/audits/2027-01-01-autoconsent-19.6.0.md`](../../../docs/audits/2027-01-01-autoconsent-19.6.0.md)).
 
 Tarball `dist.integrity` (matched the registry):
-`sha512-FhKRNPYtXuYX4SjkPX/sRbfVloFZdykdZjCWIQdcc/+dDp+zXjZqCyIVtnMgDi57dz/Ns5mj7qE64vEbcHs9wg==`
+`sha512-ekdHBORxcy5V8/9V0LklIjlESlMNgDzowkuEvBaMuINwJ+MpjMgdMUiu/8PJVKv8VaB41O7TskCP2169qAbxZQ==`
 
 | File | From the package | SHA-256 |
 | --- | --- | --- |
-| `autoconsent.playwright.js` | `dist/autoconsent.playwright.js` | `d7bfd19f2d1bf021b5e07193e024aa542d046551dae679eb1b0514ad6195555e` as published, `188b2acfc6dfe93775e1240f15f2f3227f7dc988ef1593f88639b3baafdc1c43` with the local change |
-| `compact-rules.json` | `rules/compact-rules.json` | `e8f97aaa08d2cfb7c8556d160c7a008288993b2c6e91ca433117b5be9c1ae973` |
+| `autoconsent.playwright.js` | `dist/autoconsent.playwright.js` | `9d2bda16f86c521945cda76f7725314aa65bf9b027677e871021a6dc522bf987` as published, `d610970ee505dbafb66297b6b0522c358818fbbbb3d647121b988a7d231b9d01` with the local change |
+| `compact-rules.json` | `rules/compact-rules.json` | `9b5f3005342c05f7abc42ffd4ccf6a793c2d78154dad30f344893c7fe0e42e08` |
 | `LICENSE` | `LICENSE` | `fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85` |
 
 ## Local change
@@ -59,7 +61,7 @@ one selector WebKit cannot parse drops a plain selector list whole: in
 no prehide on any page. `:is()` takes a forgiving list, so such a selector
 drops only itself
 ([audit](../../../docs/audits/2026-12-04-autoconsent-18.13.0.md)). In
-19.1.0 WebKit parses all 991 generic prehide selectors.
+19.6.0 WebKit parses all 1,032 generic prehide selectors.
 
 `getStyleElement`, `hideElements` and `appendStylesheetRule` stay in the
 file, unused. Nothing else changed: `git diff` against the published file
@@ -74,12 +76,12 @@ is missing or anything else calls `getStyleElement`.
   picks a frame's rules from it as autoconsent's `filterCompactRules` does
   (`CookieBannerRules` in BrowserCore).
 - What the bundle does (read for 17.2.0 and again, as a diff, for 18.13.0,
-  18.15.0, 18.19.0, 18.22.0, 18.23.0 and 19.1.0):
+  18.15.0, 18.19.0, 18.22.0, 18.23.0, 19.1.0 and 19.6.0):
   it has no `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `eval`,
   `new Function`, script elements or URLs. It reads `document.cookie` (in
   its `cookieContains` step, two consent managers' self-tests and some
   snippets) and `localStorage` (in snippets) to test whether a choice was
-  stored, and writes neither. The 104 snippets (`EVAL_*`), which the app runs
+  stored, and writes neither. The 113 snippets (`EVAL_*`), which the app runs
   in the page's world when a rule asks, call the consent manager's own
   JavaScript API (Didomi, Sourcepoint, Usercentrics and others), read its
   cookie, or press its button with a synthetic mouse event; one posts a
@@ -97,7 +99,8 @@ is missing or anything else calls `getStyleElement`.
   (close, OK, sometimes labelled accept): what their opt-out clicks, their
   opt-in clicks too. 86 rules in 17.2.0, 168 in 18.13.0 (54 generic), 192
   in 18.15.0 (65 generic), 229 in 18.19.0 (76 generic), 229 in 18.22.0
-  and in 18.23.0 (77 generic), 246 in 19.1.0 (84 generic).
+  and in 18.23.0 (77 generic), 246 in 19.1.0 (84 generic), 278 in
+  19.6.0 (99 generic).
   Answer Cookie Banners' Reject, the default, disables them through the
   `disabledCmps` of the `init` answer; Reject or Dismiss runs them. Their
   names are in `Packages/BrowserCore/Sources/BrowserCore/CookieBannerNotices.swift`,

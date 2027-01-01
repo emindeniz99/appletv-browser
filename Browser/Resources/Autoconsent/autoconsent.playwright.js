@@ -83,7 +83,7 @@
   function hideElements(styleEl, selector, method = "display") {
     const rule = `${selector} { ${getHidingStyle(method)} } `;
     if (styleEl instanceof HTMLStyleElement) {
-      styleEl.innerText += rule;
+      styleEl.textContent += rule;
       return selector.length > 0;
     }
     return false;
@@ -93,13 +93,13 @@
       return false;
     }
     const markerComment = marker ? `/* autoconsent:${marker} */` : "";
-    if (markerComment && styleEl.innerText.includes(markerComment)) {
+    if (markerComment && styleEl.textContent?.includes(markerComment)) {
       return true;
     }
-    if (!markerComment && styleEl.innerText.includes(cssRule.trim())) {
+    if (!markerComment && styleEl.textContent?.includes(cssRule.trim())) {
       return true;
     }
-    styleEl.innerText += `${markerComment}${markerComment ? " " : ""}${cssRule} `;
+    styleEl.textContent += `${markerComment}${markerComment ? " " : ""}${cssRule} `;
     return true;
   }
   async function waitFor(predicate, maxTimes, interval) {
@@ -159,9 +159,11 @@
       },
       performanceLoggingEnabled: false,
       heuristicPopupSearchTimeout: 100,
+      detectionBatchSize: 25,
       enableHeuristicHitTest: false,
-      heuristicMode: "off"
+      heuristicMode: "off",
       // heuristic disabled by default
+      detectMultipleCmps: false
     };
     const updatedConfig = copyObject(defaultConfig);
     for (const key of Object.keys(defaultConfig)) {
@@ -170,6 +172,14 @@
       }
     }
     return updatedConfig;
+  }
+  function yieldToMain() {
+    const scheduler = globalThis.scheduler;
+    if (scheduler?.postTask) {
+      return scheduler.postTask(() => {
+      }, { priority: "user-visible" });
+    }
+    return new Promise((resolve) => setTimeout(resolve, 0));
   }
   function scheduleWhenIdle(callback, timeout = 500) {
     if (globalThis.requestIdleCallback) {
@@ -249,10 +259,17 @@
       const cmpData = window.__cmp?.("getCMPData");
       return !!cmpData && typeof cmpData === "object";
     },
-    EVAL_CONSENTMANAGER_2: () => window.__cmp?.("consentStatus")?.userChoiceExists === false,
+    EVAL_CONSENTMANAGER_2: () => {
+      const cmpStatus = window.__cmp?.("getCMPData")?.gppdata?.cmpStatus;
+      if (cmpStatus === "stub" || cmpStatus === "loading") return false;
+      return window.__cmp?.("consentStatus")?.userChoiceExists === false;
+    },
     EVAL_CONSENTMANAGER_3: () => __cmp("setConsent", 0),
     EVAL_CONSENTMANAGER_4: () => __cmp("setConsent", 1),
     EVAL_CONSENTMANAGER_5: () => __cmp("consentStatus").userChoiceExists,
+    // the CMP's own pay-or-consent wall is not open
+    EVAL_CONSENTMANAGER_NO_PUR: () => window.__cmp?.("getCMPData")?.purModeActive !== true,
+    EVAL_CONSENTMANAGER_NO_CONTENTPASS: () => !window.CPObject,
     EVAL_CONSENTMANAGER_NCMP_REJECT: () => {
       if (typeof window.__npcmp !== "function") return false;
       window.__npcmp("reject");
@@ -320,6 +337,13 @@
       return true;
     },
     EVAL_BIGCOMMERCE_CONSENT_MANAGER_DETECT: () => !!(window.consentManager && window.consentManager.version),
+    EVAL_BOBSWATCHES_DENY: () => {
+      if (!window.BWConsent) return false;
+      window.BWConsent.deny("banner_dismissed");
+      return true;
+    },
+    // Rocket Loader re-fires DOMContentLoaded, which re-opens the dialog; wait until it has finished
+    EVAL_BOBSWATCHES_READY: () => document.readyState === "complete" && (!window.__cfQR || !!window.__cfRLUnblockHandlers),
     EVAL_BORLABS_0: () => !JSON.parse(
       decodeURIComponent(
         document.cookie.split(";").find((c) => c.indexOf("borlabs-cookie") !== -1).split("=", 2)[1]
@@ -383,11 +407,23 @@
     },
     // turn the single-button form into a decline submission, same fields as the CMP's own decline form
     EVAL_EE_CONSENT_DECLINE_0: () => document.querySelectorAll('#cookieConsentFormAccept input[name^="ee:cookies_"]').forEach((i) => i.value = "n") || true,
+    // banner buttons are site-configured, but all of them call the SDK
+    EVAL_EFILLI_REJECT: () => window.efilliSdk.consentManager.rejectAll() || true,
+    EVAL_EFILLI_ACCEPT: () => window.efilliSdk.consentManager.acceptAll() || true,
+    EVAL_EFILLI_TEST: () => {
+      const categories = window.efilliSdk?.consentManager?.getSavedConsent?.()?.categories;
+      return !!categories && Object.entries(categories).every(([name, allowed]) => name === "essential" || !allowed);
+    },
     EVAL_ETSY_0: () => document.querySelectorAll(".gdpr-overlay-body input").forEach((toggle) => {
       toggle.checked = false;
     }) || true,
     EVAL_ETSY_1: () => document.querySelector(".gdpr-overlay-view button[data-wt-overlay-close]").click() || true,
     EVAL_EZOIC_0: () => ezCMP.handleAcceptAllClick(),
+    // the sticky banner's close icon is an SVG, which has no click() method
+    EVAL_FAPHOUSE_STICKY_CLOSE: () => {
+      document.querySelector(".manage-cookie-sticky-banner .icon_close")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      return !document.querySelector(".manage-cookie-sticky-banner");
+    },
     EVAL_FIDES_DETECT_POPUP: () => window.Fides?.initialized,
     // Zero while the embedding page still keeps the consent iframe collapsed.
     EVAL_IFRAME_SHOWN: () => window.innerHeight > 0,
@@ -442,6 +478,14 @@
         document.cookie.split(";").find((s) => s.trim().startsWith("_tracking_consent")).split("=")[1]
       )
     ).purposes.a === false,
+    // false is the site's own "no personalised ads" choice; it can throw after saving it, so the rule checks the result
+    EVAL_SINEMALAR_0: () => {
+      try {
+        dismissCookieDisclaimer(false);
+      } catch {
+      }
+      return true;
+    },
     EVAL_SKYSCANNER_TEST: () => {
       const value = document.cookie.match(/_ketch_consent_v1_=([^;]+)/)?.[1];
       try {
@@ -595,7 +639,7 @@
     // Google's standard notice: "<site> uses cookies from Google to deliver and enhance the quality of its services"
     /uses cookies from google to deliver/gi,
     /(?:this|our) (?:web)?site.{0,100}cookies/gi,
-    /cookies (?:and|or) .{0,100} technologies/gi,
+    /cookies,? (?:and|or) .{0,100} technologies/gi,
     /such as cookies/gi,
     /read more about.{0,100}cookies/gi,
     /consent to.{0,100}cookies/gi,
@@ -685,6 +729,8 @@
     /\baccepter (?:&|et) fermer\b/gi,
     // up to two qualifiers, as in English: "nous utilisons nos propres cookies", "nous utilisons des cookies tiers"
     /\b(?:on utilise|nous utilisons)(?: \S+){0,2} cookies\b/gi,
+    // "ce site utilise les cookies nécessaires à son fonctionnement"
+    /\b(?:ce|notre) site (?:web |internet )?utilise (?:les |des )?cookies\b/gi,
     /\ben (?:naviguant|poursuivant)\b.{0,100}cookies/gi,
     /(?:en continuant.{0,100}cookie)|(?:cookie.{0,100}en continuant)/gi,
     /\ben (?:naviguant|poursuivant|continuant)\b.{0,100}confidentialité/gi,
@@ -702,6 +748,8 @@
     /sie.{0,100}können.{0,100}ihre.{0,100}auswahl/gi,
     /und.{0,100}ähnliche.{0,100}technologien/gi,
     /cookies.{0,100}wir.{0,100}verwenden/gi,
+    /(?:verwenden|nutzen|setzen) wir.{0,100}cookies/gi,
+    /durch die (?:weitere )?nutzung.{0,100}cookies/gi,
     /(?:nur|nicht).{0,100}(?:zusätzliche|essenzielle|funktionale|notwendige|erforderliche).{0,100}(?:cookies|akzeptieren|erlauben|ablehnen)/gi,
     /weiter.{0,100}(?:ohne|mit).{0,100}(?:einwilligung|zustimmung|cookies)/gi,
     /(?:cookies|einwilligung).{0,100}ablehnen/gi,
@@ -824,7 +872,8 @@
     /strona.{0,50} używa (ciasteczek|cookie)/gi,
     /ta strona korzysta z ciasteczek/gi,
     /uzyskujemy dostęp i przechowujemy informacje na urządzeniu/gi,
-    /używa(?:ją)? plik[ió]w? cookie/gi,
+    // "używa skryptów (np. plików cookie)" (uses scripts (e.g. cookies))
+    /używa(?:ją)? (?:\S+ ){0,2}plik[ió]w? cookie/gi,
     /używamy plików.{0,20}cookie/gi,
     /(użyci[ea]|używani[ea]|wykorzystywani[ea]|stosowani[ea]) (ciasteczek|plików cookie)/gi,
     /wykorzystują .{0,100}cookie/gi,
@@ -924,6 +973,9 @@
     /\b(?:vi|nettstedet|nettsiden|siden)\s+bruker?\s.{0,60}?(?:informasjonskapsler|cookies)/gi,
     /\bvi benytter(?: \S+)? (?:cookies|informasjonskapsler)\b/gi,
     /\bbruk av (?:cookies|informasjonskapsler)\b/gi,
+    // Finnish (FI)
+    // e.g. "käytämme evästeitä", "hyödynnämme sivustolla evästeitä", "sivusto käyttää evästeitä"; no \b next to "ä"
+    /(?:käytämme|hyödynnämme|käyttää|hyödyntää|käytetään) (?:\S+ ){0,3}evästeit/gi,
     // Turkish (TR): the verb comes last, hence the long gap; [ıI]/[iİ] match capitals, where the i flag pairs neither
     // e.g. "çerezler kullanıyoruz", "tanımlama bilgilerini ... için kullanıyoruz"; the verb endings skip "Kullanım Koşulları"
     /(?:çerez|cookie|tan[ıI]mlama b[iİ]lg[iİ])[^.]{0,200}(?:kullan|yararlan|faydalan)(?:[ıI]yor|makta|[ıI]lmakta|[ıI]l[ıI]yor|[ıI]l[ıI]r|[ıI]r)/gi,
@@ -1098,6 +1150,12 @@
     // "nei" / "nei takk" (no thanks)
     /^nei(,?\s+takk)?$/is
   ];
+  var REJECT_PATTERNS_FINNISH = [
+    // "hylkää" / "hylkää kaikki (evästeet)" / "kiellä kaikki" (reject (all) (cookies))
+    /^(hylkää|kiellä)(\s+kaikki)?(\s+(valinnaiset\s+)?evästeet)?$/is,
+    // "(salli/hyväksy/käytä) vain välttämättömät (evästeet)" ((allow/accept/use) only necessary (cookies))
+    /^((salli|hyväksy|käytä)\s+)?vain\s+(välttämättömät|välttämättömiä|pakolliset|tarpeelliset)(\s+(evästeet|evästeitä))?$/is
+  ];
   var REJECT_PATTERNS_GREEK = [
     // απόρριψη / απορρίπτω / απόρριψε (reject); not "απόρρητο" (privacy)
     /(^|\s)απ[οό]ρρ[ιί](ψ|πτ)/is,
@@ -1181,6 +1239,7 @@
     ...REJECT_PATTERNS_SWEDISH,
     ...REJECT_PATTERNS_DANISH,
     ...REJECT_PATTERNS_NORWEGIAN,
+    ...REJECT_PATTERNS_FINNISH,
     ...REJECT_PATTERNS_GREEK,
     ...REJECT_PATTERNS_CATALAN,
     ...REJECT_PATTERNS_GALICIAN,
@@ -1532,7 +1591,9 @@
     // Italian (IT)
     "accetta",
     "accetta tutti i cookie",
-    "accetto tutti i cookie"
+    "accetto tutti i cookie",
+    // Finnish (FI), e.g. "hyväksy", "hyväksy kaikki", "salli kaikki evästeet"
+    /^(hyväksy|salli)(\s+kaikki)?(\s+evästeet)?$/is
   ];
   var ACKNOWLEDGE_PATTERNS = [
     // close / dismiss the banner/dialog/message (multilingual). The negative lookahead avoids
@@ -1623,6 +1684,8 @@
     "\\b(?:tout )?refuser\\b",
     "\\brechazar(?: todas?)?\\b",
     "\\brifiuta(?: tutti)?\\b",
+    // no \\b after an accented letter: without the u flag it is not a word character
+    "\\bodrzu(?:\u0107|cam)|\\btylko niezb\u0119dne\\b|\\bpotwierdzam wymagane\\b",
     // purposes and vendors as a button or heading line: some consent dialogs ask "under 18?"
     "^[^\\n]{0,40}\\b(?:purposes|finalit\xE9s|prop\xF3sitos|zwecke|doeleinden|finalit\xE0|vendors|fournisseurs|proveedores|leveranciers|fornitori)(?!\\w)[^\\n]{0,10}$",
     "\\b(?:legitimate (?:business )?interest|int\xE9r\xEAt l\xE9gitime|inter\xE9s leg\xEDtimo|berechtigtes interesse|gerechtvaardigd belang|legittimo interesse)\\b",
@@ -1658,14 +1721,17 @@
       "\\b(?:18|21) a\xF1os\\b",
       "\\b(?:mayor(?:es)? de edad|menores de edad|para adultos|verificaci\xF3n de edad)\\b",
       "\\b(?:18|21) anni\\b",
-      "\\b(?:maggiorenne|minorenni|per adulti)\\b|\\bverifica dell.et\xE0(?!\\w)"
+      "\\b(?:maggiorenne|minorenni|per adulti)\\b|\\bverifica dell.et\xE0(?!\\w)",
+      // not a bare "18 lat": "od 18 lat" also means "for 18 years"
+      "\\b(?:[us]ko\u0144cz\\S*|powy\u017Cej|co najmniej|masz|mam)\\s18\\.?\\s(?:lat\\b|roku? \u017Cycia\\b)",
+      "\\b(?:nie)?pe\u0142noletni|\\bdla (?:os\xF3b )?doros\u0142ych\\b|\\bweryfikacj\\S+ wieku\\b"
     ].join("|"),
     "i"
   );
-  var DISMISS_LINE = /^\s*(?:(?:yes,? )?(?:i )?(?:ok(?:ay)?|accept|agree|allow|decline|deny|reject|refuse|understand|acknowledge(?: the use of cookies)?|got it|understood)(?: all)?(?:,? (?:and|&) (?:continue|close))?(?: non-essential)?|close|dismiss|akzeptieren|zustimmen|verstanden|einverstanden|ablehnen|accepteren|akkoord|weigeren|accepter|j.accepte|d.accord|refuser|fermer|aceptar|acepto|rechazar|entendido|accetto|accetta|rifiuta|ho capito|chiudi)\s*[!.]?\s*$/im;
+  var DISMISS_LINE = /^\s*(?:(?:yes,? )?(?:i )?(?:ok(?:ay)?|accept|agree|allow|decline|deny|reject|refuse|understand|acknowledge(?: the use of cookies)?|got it|understood)(?: all)?(?:,? (?:and|&) (?:continue|close))?(?: non-essential)?|close|dismiss|akzeptieren|zustimmen|verstanden|einverstanden|ablehnen|accepteren|akkoord|weigeren|accepter|j.accepte|d.accord|refuser|fermer|aceptar|acepto|rechazar|entendido|accetto|accetta|rifiuta|ho capito|chiudi|akceptuję(?: wszystkie)?|(?:ok, )?zgadzam się)\s*[!.]?\s*$/im;
   var DISMISS_END = /[.!?]\s+(?:ok(?:ay)?|got it|i agree|accept)\s*!?\s*$|\[\s*[x×]\s*\]|^\s*[x×✕]\s*$/im;
   var NOTICE_CONTROL = new RegExp(`${CONSENT_CHOICE.source}|${DISMISS_LINE.source}|${DISMISS_END.source}`, "im");
-  var LEAVE_LINE = /^\s*(?:(?:no,? )?(?:i )?(?:want to )?(?:leave|exit|verlassen|quitter|sortir|salir|abandonar|esci|uscire|verlaten)\b[^\n]{0,30}|no,? take me away|(?:seite|hier) verlassen|(?:i am|i'm|ich bin|ik ben|je suis|soy|sono) (?:under|unter|onder|jonger dan|menor de(?: edad)?|minorenne|mineur)\b[^\n]{0,10})\s*[!.]?\s*$/im;
+  var LEAVE_LINE = /^\s*(?:(?:no,? )?(?:i )?(?:want to )?(?:leave|exit|verlassen|quitter|sortir|salir|abandonar|esci|uscire|verlaten)\b[^\n]{0,30}|no,? take me away|(?:seite|hier) verlassen|(?:nie,? )?(?:wyjdź|wychodzę|opuść|opuszczam)(?: [^\n]{0,30})?|mam mniej niż 18 lat|(?:i am|i'm|ich bin|ik ben|je suis|soy|sono) (?:under|unter|onder|jonger dan|menor de(?: edad)?|minorenne|mineur)\b[^\n]{0,10})\s*[!.]?\s*$/im;
   var NOTICE_OWN_CONTROL = new RegExp(
     [
       "\\bcookies? verwalten\\b|\\bcookie-?(?:einstellungen|pr\xE4ferenzen)\\b|\\beinstellungen verwalten\\b",
@@ -1829,6 +1895,7 @@
     ["les cookies nous permettent", "nos partenaires et nous"],
     ["accepter "],
     ["on utilise", "nous utilisons"],
+    ["utilise "],
     ["naviguant", "poursuivant"],
     [],
     ["confidentialit\xE9"],
@@ -1845,6 +1912,8 @@
     ["auswahl"],
     ["technologien"],
     ["verwenden"],
+    ["cookies"],
+    ["durch die "],
     ["zus\xE4tzliche", "essenzielle", "funktionale", "notwendige", "erforderliche"],
     ["einwilligung", "zustimmung", "cookies"],
     ["ablehnen"],
@@ -2023,6 +2092,7 @@
     ["informasjonskapsler", "cookies"],
     ["vi benytter"],
     ["bruk av "],
+    ["ev\xE4steit"],
     ["kullan", "yararlan", "faydalan"],
     ["kulland"],
     ["\xE7erez "],
@@ -3090,7 +3160,7 @@
       return false;
     }
     async detectCmp() {
-      const result = this.elementExists(`${cookieSettingsButton},${bannerContainer}`);
+      const result = this.elementExists(cookieSettingsButton) || this.elementExists(bannerContainer);
       if (result) {
         this._shortcutButton = document.querySelector(shortcutOptOut);
       }
@@ -3334,6 +3404,13 @@
     get isCosmetic() {
       return false;
     }
+    // the box is in a shadow root on #cmpwrapper on some sites
+    isBoxVisible(selector = "#cmpbox") {
+      return [...this.elementSelector(selector), ...this.elementSelector(["#cmpwrapper", selector])].some(
+        // contentpass keeps the box at visibility: hidden behind its own wall
+        (el) => isElementVisible(el) && getComputedStyle(el).visibility !== "hidden"
+      );
+    }
     async detectCmp() {
       this.apiAvailable = await this.mainWorldEval("EVAL_CONSENTMANAGER_1");
       if (!this.apiAvailable) {
@@ -3343,21 +3420,26 @@
       }
     }
     async detectPopup() {
-      if (this.elementVisible("#cmpbox .cmpmore", "any")) {
-        return true;
-      }
-      if (!this.apiAvailable && this.elementVisible("#cmpbox", "any")) {
+      if (!this.apiAvailable && this.isBoxVisible()) {
         this.apiAvailable = await this.mainWorldEval("EVAL_CONSENTMANAGER_1");
       }
-      if (this.apiAvailable) {
-        await this.wait(500);
-        return await this.mainWorldEval("EVAL_CONSENTMANAGER_2");
+      if (!this.apiAvailable) {
+        return this.elementVisible("#cmpbox .cmpmore", "any");
       }
-      return false;
+      if (this.isBoxVisible("#cmpbox .cmpmore")) {
+        return await this.mainWorldEval("EVAL_CONSENTMANAGER_NO_PUR");
+      }
+      const boxVisible = this.isBoxVisible();
+      if (!boxVisible) {
+        await this.wait(500);
+      }
+      return await this.mainWorldEval("EVAL_CONSENTMANAGER_2") && await this.mainWorldEval("EVAL_CONSENTMANAGER_NO_PUR") && // contentpass shows its own pay-or-consent wall instead of the CMP's box, sometimes seconds later
+      (boxVisible || await this.mainWorldEval("EVAL_CONSENTMANAGER_NO_CONTENTPASS"));
     }
     async optOut() {
       await this.wait(500);
       if (this.apiAvailable) {
+        await waitFor(() => this.isBoxVisible(), 10, 200);
         return await this.mainWorldEval("EVAL_CONSENTMANAGER_3");
       }
       if (await this.click(".cmpboxbtnno")) {
@@ -3405,7 +3487,7 @@
       return false;
     }
     async detectCmp() {
-      return this.elementExists("#_evidon_banner, #_evidon-barrier-wrapper");
+      return this.elementExists("#_evidon_banner") || this.elementExists("#_evidon-barrier-wrapper");
     }
     async detectPopup() {
       return this.elementVisible("#_evidon_banner, #_evidon-barrier-wrapper #_evidon-banner", "any");
@@ -3742,10 +3824,12 @@
     }
     getVrmNotice() {
       return Array.from(document.querySelectorAll("body > div")).find((element) => {
+        if (getComputedStyle(element).position !== "fixed") {
+          return false;
+        }
         const text = element.innerText || "";
         const rect = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        return style.position === "fixed" && rect.width > 0 && rect.height > 0 && text.includes("Your Privacy") && text.includes("VRM") && text.includes("Admiral");
+        return rect.width > 0 && rect.height > 0 && text.includes("Your Privacy") && text.includes("VRM") && text.includes("Admiral");
       });
     }
     isVisibleElement(element) {
@@ -4133,8 +4217,19 @@
       (config.enableGeneratedRules || !cmp.name.startsWith("auto_"));
     });
   }
+  async function timeBatch(cmpDetections, start) {
+    let end = performance.now();
+    for (const check of cmpDetections) {
+      check.then(() => {
+        end = performance.now();
+      });
+    }
+    await yieldToMain();
+    return end - start;
+  }
   var _config;
   var AutoConsent = class {
+    // the background check started after the first successful opt-out
     constructor(sendContentMessage, config = null, declarativeRules = null) {
       this.id = getRandomID();
       this.rules = [];
@@ -4370,7 +4465,11 @@
           ruleGroup.map((r) => r.name)
         );
         this.config.performanceLoggingEnabled && performance.mark(`findCmpStage_${stageName}`);
-        await Promise.all(ruleGroup.map(runDetectCmp));
+        if (stageName === "generic") {
+          await this.runGenericStage(stageName, ruleGroup, runDetectCmp);
+        } else {
+          await Promise.all(ruleGroup.map(runDetectCmp));
+        }
         this.config.performanceLoggingEnabled && performance.mark(`findCmpStageEnd_${stageName}`);
         this.config.performanceLoggingEnabled && performance.measure(`findCmp_${stageName}`, `findCmpStage_${stageName}`, `findCmpStageEnd_${stageName}`);
         if (foundCMPs.length > 0) {
@@ -4392,6 +4491,32 @@
         return this.findCmp(retries - 1);
       }
       return foundCMPs;
+    }
+    /**
+     * Run the generic stage's detectCmp checks in batches of config.detectionBatchSize rules, yielding to the event loop
+     * between batches, so a large ruleset doesn't block the page in one long task. Checks in a batch start together and are
+     * not awaited, so a check that waits on a timer or an eval doesn't hold up later batches. In a hidden document, where
+     * timers are throttled, there is no pause. With detectionBatchSize 0, every check starts at once, in one task.
+     */
+    async runGenericStage(stageName, ruleGroup, runDetectCmp) {
+      const batchSize = this.config.detectionBatchSize > 0 ? this.config.detectionBatchSize : ruleGroup.length;
+      const stageStart = performance.now();
+      const checks = [];
+      const batchTimes = [];
+      for (let i = 0; i < ruleGroup.length; i += batchSize) {
+        if (i > 0 && document.visibilityState !== "hidden") {
+          await yieldToMain();
+        }
+        const batchStart = performance.now();
+        const batch = ruleGroup.slice(i, i + batchSize).map(runDetectCmp);
+        checks.push(...batch);
+        this.config.performanceLoggingEnabled && batchTimes.push(timeBatch(batch, batchStart));
+      }
+      await Promise.all(checks);
+      if (this.config.performanceLoggingEnabled) {
+        const longestBatch = Math.max(0, ...await Promise.all(batchTimes));
+        performance.measure(`findCmpBlocking_${stageName}`, { start: stageStart, duration: longestBatch });
+      }
     }
     detectHeuristics() {
       if (this.config.enableHeuristicDetection) {
@@ -4498,8 +4623,43 @@
       } else {
         this.updateState({ lifecycle: optOutResult ? "optOutSucceeded" : "optOutFailed" });
       }
+      if (optOutResult && this.config.detectMultipleCmps && this.foundCmp && this.foundCmp.name !== "funding-choices" && isTopFrame() && !this.fundingChoicesCheck) {
+        this.fundingChoicesCheck = this.optOutFundingChoices(this.foundCmp);
+      }
       this.restoreFocus();
       return optOutResult;
+    }
+    /**
+     * Opt out of a Funding Choices dialog left on screen after another CMP's opt-out.
+     * It sends no messages, and its result does not change the first CMP's result.
+     */
+    async optOutFundingChoices(handledCmp) {
+      const ruleName = "funding-choices";
+      const waitAttempts = 11;
+      const waitInterval = 500;
+      const logsConfig = this.config.logs;
+      const fundingChoices = this.rules.find((cmp) => cmp.name === ruleName);
+      if (!fundingChoices) {
+        return;
+      }
+      try {
+        let isOpen = false;
+        for (let attempt = 0; attempt < waitAttempts && !isOpen; attempt++) {
+          if (attempt > 0) {
+            await this.domActions.wait(waitInterval);
+          }
+          isOpen = await fundingChoices.detectCmp() && await fundingChoices.detectPopup();
+        }
+        if (!isOpen) {
+          logsConfig.lifecycle && console.log(`no ${ruleName} popup after ${handledCmp.name} opt-out`);
+          return;
+        }
+        logsConfig.lifecycle && console.log(`CMP ${ruleName}: opt out after ${handledCmp.name} on ${window.location.href}`);
+        const result = await fundingChoices.optOut();
+        logsConfig.lifecycle && console.log(`${ruleName}: opt out result ${result}`);
+      } catch (e) {
+        logsConfig.errors && console.warn(`error opting out of ${ruleName}`, e);
+      }
     }
     async doOptIn() {
       const logsConfig = this.config.logs;
@@ -4655,6 +4815,7 @@
         findCmpSiteSpecific: getRoundedPerformanceEntries("findCmp_site-specific"),
         findCmpGeneric: getRoundedPerformanceEntries("findCmp_generic"),
         findCmpHeuristic: getRoundedPerformanceEntries("findCmp_heuristic"),
+        findCmpBlockingGeneric: getRoundedPerformanceEntries("findCmpBlocking_generic"),
         parseDeclarativeRules: getRoundedPerformanceEntries("parseDeclarativeRules")
       };
     }

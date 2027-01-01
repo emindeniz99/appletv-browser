@@ -241,6 +241,9 @@ public enum CookieBannerMessage: Equatable, Sendable {
             // (`.other`); `heuristicMode` is what finds and answers a pop-up no rule knows.
             "enableHeuristicDetection": false,
             "heuristicMode": "reject",
+            // Google's Funding Choices dialog can come seconds after the site's own banner. Since 19.4.0
+            // the rules of such sites leave it to this check, which waits 5 s and rejects it.
+            "detectMultipleCmps": true,
             "detectRetries": 20,
             "isMainWorld": false,
             "prehideTimeout": 2000,
