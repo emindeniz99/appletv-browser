@@ -100,3 +100,19 @@ minutes on the owner's TV, in a normal tab.
 So the reason is still not in a log. Leave this open until an ending is
 caught, or close it if the page holds through a longer visit in a normal
 tab.
+
+## A page that tvOS ends for memory says "crash", 2027-01-01
+
+On the Apple TV (tvOS 27.3.1) a test page took more memory until its process
+ended, eight times. tvOS's own reports (`JetsamEvent`, reason
+`highwater`) say that it ended the page's process for memory, at 1,041 to
+1,290 MB. WebKit told the app reason 3 each time, and the log line reads
+`Web content process ended on … (crash)`. So the line this bug waited for,
+with `memory limit`, may never come: `crash` is what an ending at tvOS's limit
+looks like, and the report beside it
+(`xcrun devicectl device info files --domain-type systemCrashLogs`) tells it
+from a real crash. tvOS writes a report for some endings only.
+
+The reload now draws the page with one pixel a point, which needs less memory
+([measured](../research/2027-01-01-fewer-pixels.md)). Whether that is enough
+for this page, which goes on growing, was not tried.
