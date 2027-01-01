@@ -1364,7 +1364,8 @@ What the signals did on the owner's TV (tvOS 27.2, 2026-11-08):
 
 `mise run tv-check` checks the browser on a real Apple TV by itself and
 prints PASS, FAIL or SKIP per check. Nobody looks at pictures, so it costs
-no agent's time. It tests the build that is on the TV and installs nothing.
+no agent's time. A run takes about three minutes. It tests the build that is
+on the TV and installs nothing.
 
 ```bash
 export WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip>   # and WB_ATV_CREDS, as for atv.py
@@ -1401,7 +1402,9 @@ on the Mac for the app's own screens (`scripts/device/read-text.swift`). The
 presses that a check is about go through pyatv, so the focus moves as it does
 for a person. The pages come from `scripts/test-server.py`; the passkey check
 opens webauthn.io, chooses Authenticate and never Register, and is skipped
-when the site does not open.
+when the site does not open. On a 3440 x 1440 TV a picture lacks the bottom
+and the right, so the lowest of the five Turkish names is judged by its label
+there; the check says so.
 
 **A new check** is one more entry in `checks` in
 `scripts/device/tv-check.mts`.
@@ -1410,6 +1413,32 @@ when the site does not open.
 XCUITest, which turns Automation Mode on and the physical remote off.
 pyatv alone presses and types but cannot read the app's screen. Agent access
 reads it without either problem, for this app only.
+
+**What XCUITest would add**, from one short trial on the TV (2027-01-01,
+tvOS 27.3.1; the owner allowed the remote to stop meanwhile):
+
+- Its tree has a web page's content: headings, links, fields and buttons with
+  their frames. Agent access has the page's title and address only.
+- It reads other apps. The top level of the TV's Settings came with every row
+  and the focus, which Down and Up moved.
+- Its picture is no larger: `XCUIScreen.main.screenshot()` is the same crop as
+  devicectl's.
+
+Only the passkey check would be simpler. Each run needs a test runner built
+by Xcode and installed on the TV, and takes the remote away, so tv-check stays
+without it. It is worth it for a check that leaves the app, such as the Top
+Shelf's tiles or another app's answer to a link; those were not tried.
+
+Such a run must not install its own build over the one on the TV. In a copy of
+the `.xctestrun` that `build-for-testing` wrote, take `Browser.app` and
+`TopShelf.appex` out of `DependentProductPaths`, remove `UITargetAppPath` and
+set `UseUITargetAppProvidedByTests` to true; then `xcodebuild
+test-without-building -xctestrun <file>` installs the runner alone. Never run
+the other test classes there: some reset the app. Afterwards look for a
+leftover runner ([Remote presses](#remote-presses-on-the-apple-tv)). After the
+trial none was left, but three of Apple's processes were (`testmanagerd`,
+`automationmode-writer`, `AutomationModeUI`); whether the physical remote
+worked with them there was not checked.
 
 ## Silent by default
 
