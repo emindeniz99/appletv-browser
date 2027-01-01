@@ -133,7 +133,7 @@ def index(handler, query):
             ("/video-end", "A 6-second video for the native player's end of playback (the player closes, the page sees ended)"),
             ("/iframe-seek", "An hour-long stream with an AUDIO playlist, two renditions and an I-frame playlist of byte ranges (long seeks in the native player)"),
             ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4, byterange; player-only for Play Without Checking)"),
-            ("/dash", "The test film as DASH, which the browser plays as HLS (?kind=number, time, list, base, bare, webvtt; refused: live, periods, protected; ttml: plays and says its subtitles cannot show; hostile: file: addresses; ?via=source|fetch|none)"),
+            ("/dash", "The test film as DASH, which the browser plays as HLS (?kind=number, time, list, base, bare, webvtt; refused: live, periods, protected; ttml: plays and says its subtitles cannot show; hostile: file: addresses; ?via=source|fetch|none|own)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
             ("/frame-rate", "A 25 frames a second video (?fps=30: the usual 30) for Match Frame Rate"),
@@ -7581,7 +7581,9 @@ def dash_page(handler, query):
     # <video src> with the manifest, as Shaka Player sets it on a browser without Media Source),
     # source (a <source type="application/dash+xml">, which WebKit skips), fetch (a player whose
     # script fetches the manifest and has no address for its video), none (no manifest: the page to
-    # stand on for Play Stream Address). ?kind= picks the manifest (send_dash), ?hls=1 also fetches
+    # stand on for Play Stream Address), own (as video, but its script gives the video a blob: film
+    # half a second after it is asked to play, as a page that loads its DASH player then; the video's
+    # state goes to /dash/report, /test-state "dash"). ?kind= picks the manifest (send_dash), ?hls=1 also fetches
     # the same film's HLS master and ?film=1 a second film, for Video Streams.
     kind = query.get("kind", ["number"])[0]
     via = query.get("via", ["video"])[0]
@@ -7592,8 +7594,17 @@ def dash_page(handler, query):
     if query.get("film"):
         fetches.append("/schemes/film.mp4")
     inside = f'<source src="{address}" type="application/dash+xml">' if via == "source" else ""
-    source = f' src="{address}"' if via == "video" else ""
+    source = f' src="{address}"' if via in ("video", "own") else ""
     script = "".join(f"fetch('{address}').then(function (r) {{ return r.blob(); }});" for address in fetches)
+    if via == "own":
+        script += (
+            "var v = document.getElementById('v'); v.muted = true;"
+            "v.addEventListener('play', function () { setTimeout(function () {"
+            " fetch('/test-film.mp4').then(function (r) { return r.blob(); }).then(function (b) {"
+            " v.src = URL.createObjectURL(b); v.play(); }); }, 500); }, {once: true});"
+            "setInterval(function () { fetch('/dash/report?t=' + v.currentTime.toFixed(1) + '&paused='"
+            " + (v.paused ? 1 : 0) + '&src=' + v.src.slice(0, 5)); }, 500);"
+        )
     return page(
         "DASH film",
         f"<video id=v playsinline controls preload=none width=640{source}>{inside}</video><script>{script}</script>"
@@ -8346,6 +8357,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/sponsorblock-page/report", "/sponsorblock-page/top/report"):
             name = "sponsorblock-top" if "/top/" in url.path else "sponsorblock-page"
             STATE[name] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": time.time()}
+            return self.send(204, "")
+        if url.path == "/dash/report":
+            STATE["dash"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": time.time()}
             return self.send(204, "")
         if url.path == "/stream-choice/report":
             STATE["stream-choice-page"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": time.time()}

@@ -123,6 +123,7 @@ final class PhoneAddOns {
 
         case .openPage(let id, let page):
             guard extensions.record(id) != nil else { return notice(Notice.gone, to: client) }
+            guard !browser.isChoosingProfile else { return notice("busy", to: client) }
             if !ExtensionPageController.present(extensionID: id, kind: page == .popup ? .popup : .options) {
                 notice(Notice.noPage, to: client)
             }
@@ -247,6 +248,8 @@ final class PhoneAddOns {
 
     /// Shows the install sheet and tells the phone that the TV waits for it, then what it did.
     private func sheet(_ sheet: InstallSheet, request: String, client: Int, in browser: BrowserViewController) {
+        // The sheet would close the picker, and install for the profile being left.
+        guard !browser.isChoosingProfile else { return notice("busy", to: client) }
         let shown = browser.presentInstallSheet(sheet) { [weak self] installed in
             var message: [String: any Sendable] = ["t": "addons", "op": "sheet", "id": request, "open": false]
             if let installed { message["installed"] = installed }

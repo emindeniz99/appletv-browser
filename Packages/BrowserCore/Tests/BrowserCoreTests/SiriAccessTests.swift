@@ -7,16 +7,19 @@ import Testing
 @Suite struct SiriAccessTests {
     @Test("A Siri command runs only in an open, unlocked profile; otherwise it waits and the picker stays")
     func commands() {
-        #expect(SiriAccess.decide(hasBrowser: true, isLocked: false, isSwitching: false) == .run)
+        #expect(SiriAccess.decide(hasBrowser: true, isLocked: false, isSwitching: false, isChoosing: false) == .run)
         #expect(
-            SiriAccess.decide(hasBrowser: true, isLocked: true, isSwitching: false) == .wait,
+            SiriAccess.decide(hasBrowser: true, isLocked: true, isSwitching: false, isChoosing: false) == .wait,
             "it would close the locked picker")
         #expect(
-            SiriAccess.decide(hasBrowser: false, isLocked: false, isSwitching: false) == .wait,
+            SiriAccess.decide(hasBrowser: false, isLocked: false, isSwitching: false, isChoosing: false) == .wait,
             "the picker at launch is up")
         #expect(
-            SiriAccess.decide(hasBrowser: true, isLocked: false, isSwitching: true) == .wait,
+            SiriAccess.decide(hasBrowser: true, isLocked: false, isSwitching: true, isChoosing: false) == .wait,
             "it would open in the profile being left")
+        #expect(
+            SiriAccess.decide(hasBrowser: true, isLocked: false, isSwitching: false, isChoosing: true) == .wait,
+            "it would close the picker over the page")
     }
 
     @Test("Siri learns no favourite of a locked profile, nor of one with a PIN that nobody opened")

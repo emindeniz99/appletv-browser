@@ -1035,6 +1035,12 @@ an id the TV does not have). The active profile asks for nothing unless
 it is locked. While a switch runs, every other command that would act
 answers `busy` too: it would act in the profile being left
 ([bug](bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md)).
+While "Who's browsing?" or a profile's PIN pad is up, what would close it
+answers `busy` as well: Open, New Tab, a favorite, Home, Tab History, a
+shared link, an install sheet, an extension's page, a restore and a copy
+into the open profile
+([bug](bugs/2026-12-24-phone-open-closes-the-profile-picker.md)). Back
+still closes it, as Menu does on the TV.
 
 `{"t":"pin","digit":7}`, `{"t":"pin","dir":"U"}` (a pattern's step: `U`,
 `D`, `L` or `R`), `{"t":"pin","delete":true}` and

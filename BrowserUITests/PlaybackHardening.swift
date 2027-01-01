@@ -678,6 +678,44 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    /// WebKit crosses out the play sign of a video whose address is a DASH manifest, and nothing said
+    /// that Play Video plays it: Select on it opens the native player
+    /// (docs/bugs/2026-12-24-select-on-a-dash-video-does-nothing.md). A second press meanwhile opens
+    /// nothing twice, and Select plays it again after the player closed.
+    @MainActor
+    func testSelectOnADashVideoThePageCannotPlay() {
+        for via in ["video", "source"] {
+            let app = launch(page: "/dash?via=\(via)", arguments: ["-settings.pointerMode", "smartFocus"])
+            for round in 1...2 {
+                let container = clearAppLog()
+                XCUIRemote.shared.press(.select)
+                Thread.sleep(forTimeInterval: 0.6)
+                XCUIRemote.shared.press(.select)
+                let log = waitForAppLog(container, containing: "first picture after", timeout: 30)
+                XCTAssertTrue(log.contains("first picture after"), "\(via), \(round): Select played nothing")
+                XCTAssertEqual(
+                    log.components(separatedBy: "Native player asked").count, 2, "\(via), \(round): asked twice")
+                pressMenu(app, until: [Self.surface])
+            }
+            app.terminate()
+        }
+    }
+
+    /// A page that plays DASH itself has the same video until its script answers the click: it gets the
+    /// click and keeps the video.
+    @MainActor
+    func testSelectLeavesAPagesOwnDashPlayerAlone() {
+        resetState()
+        let app = launch(page: "/dash?via=own", arguments: ["-settings.pointerMode", "smartFocus"])
+        let container = clearAppLog()
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(
+            waitForReport("dash") { $0["src"] == "blob:" && (Double($0["t"] ?? "") ?? 0) > 3 },
+            "the page's own player did not play: \(state()?["dash"] ?? "nothing")")
+        XCTAssertFalse(appLog(container).contains("Native player asked"), "the native player opened over the page's")
+        app.terminate()
+    }
+
     /// Select on a video with the system's controls plays and pauses it, also when the video runs past
     /// the screen's foot. The play button is in the video's middle, and Select went to the middle of the
     /// part on screen: it only hid the controls, and a paused video stayed paused

@@ -84,29 +84,35 @@ enum ProfileSwitch {
         return Task { await run(id, in: window, locked: locked) }
     }
 
-    /// Whether `browser` is being left, or was; the page from outside then opens in the next profile, as
-    /// one that comes while the picker is up does: once it is open, or at once when it is already.
+    /// Whether `browser` is being left, or was, or its picker is up; the page from outside then waits
+    /// for the next profile, as one that comes while the picker at launch is up does (`openWaiting`).
     static func keepsForNext(_ url: URL, resume: Bool, asApp: Bool, from browser: BrowserViewController) -> Bool {
-        guard isLeaving(browser) else { return false }
+        guard isLeaving(browser) || browser.isChoosingProfile else { return false }
         pendingTarget = url
         pendingResume = resume
         pendingAsApp = asApp
         Diagnostics.log(.storage, "A page from outside waits for the next profile")
-        if !isSwitching, !ProfileLockState.isLocked,
-            let next = SceneDelegate.window?.rootViewController as? BrowserViewController
-        {
-            openPending(in: next)
-        }
         return true
+    }
+
+    /// What waited opens in `browser` once nobody is choosing a profile any more: the next one was
+    /// open already, or the picker closed without another card. Asked on every frame, so every way
+    /// that screen closes is covered.
+    static func openWaiting(in browser: BrowserViewController) {
+        guard !isSwitching, !ProfileLockState.isLocked, !browser.isChoosingProfile else { return }
+        SiriRouter.profileDidOpen(browser)
+        openPending(in: browser)
     }
 
     /// The page that waited for a profile opens in `browser`, once.
     static func openPending(in browser: BrowserViewController) {
         guard let target = pendingTarget else { return }
+        let (resume, asApp) = (pendingResume, pendingAsApp)
+        // Forgotten first: `open` may keep it again (`keepsForNext`).
         pendingTarget = nil
-        browser.open(target, resume: pendingResume, asApp: pendingAsApp)
         pendingResume = false
         pendingAsApp = false
+        browser.open(target, resume: resume, asApp: asApp)
     }
 
     private static func run(_ id: String, in window: UIWindow, locked: Bool) async {

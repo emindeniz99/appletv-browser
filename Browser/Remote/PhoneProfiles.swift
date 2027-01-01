@@ -213,7 +213,10 @@ final class PhoneProfiles {
             ProfileBackup.write(plan, to: target)
             return done(plan)
         }
-        guard let window = SceneDelegate.window else { return notice("busy", to: client) }
+        // Opening the profile again would close the picker.
+        guard let window = SceneDelegate.window, !browser.isChoosingProfile else {
+            return notice("busy", to: client)
+        }
         let source = Self.store(from)
         Task { @MainActor [weak self] in
             let plan = await ProfileSwitch.reopen(in: window) {
