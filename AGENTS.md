@@ -57,6 +57,8 @@ Once per clone: the String Catalog merge driver
 - `mise run e2e:quick -- --sim <udid>` (about a minute) for everyday checks
   of the phone remote; `mise run e2e` and `mise run e2e-secure` in full
   before merging remote work.
+- `mise run tv-check`: the checks on a real Apple TV that nobody uses, by
+  script ([`testing.md`](docs/testing.md#the-apple-tv-check)).
 - `mise run test-server`, `mise run monkey`, `mise run atv`.
 - `scripts/xcodebuild.sh <xcodebuild arguments>` in place of `xcodebuild`:
   the same build with the compile cache all worktrees share

@@ -1,0 +1,451 @@
+#!/usr/bin/env bun
+// Checks the browser on a real Apple TV by itself: PASS, FAIL or SKIP per check and an exit status,
+// with nobody looking at pictures (docs/testing.md#the-apple-tv-check).
+//
+//   WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip> mise run tv-check [-- --only <text>]
+//
+// It reads the app's screen as text over agent access, presses the remote's real buttons through
+// pyatv, and reads pictures with Vision where there is no text. It installs nothing: it checks the build
+// that is on the TV against this checkout's.
+//
+// It works in a profile of its own, silent, and only on a TV nobody uses: it takes the appletv lock and
+// stops when somebody holds it or the TV is awake. At the end, after a failure and after Ctrl-C too, it
+// deletes that profile, puts the one that was in use back, ends the app (so no later use of it is muted
+// or open to agents) and puts the TV to sleep if it slept. A run that was killed is cleaned up by the next.
+//
+// A new check is one more entry in `checks`: start with `tv.launch`, say what must hold with `expect`,
+// `skip` when something outside the app is missing, and return what it saw.
+//
+// Exit status: 0 every check passed, 1 one failed or the TV was not put back, 2 nothing ran,
+// 3 none failed but one was skipped.
+// Environment: WB_ATV_UDID, WB_ATV_IP, and WB_ATV_CREDS as for scripts/touch/atv.py; DEVLOCK_TOKEN when
+// you hold the appletv lock already.
+
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { sleep } from '../remote/channel.mts';
+import {
+  bridgeFaults, buildOf, exitStatus, leftovers, plain, plan, type Defaults, type Element, type Result,
+} from './tv-check-logic.mts';
+import { addressToward, TV, WrongProfile } from './tv-link.mts';
+
+const repo = join(dirname(new URL(import.meta.url).pathname), '..', '..');
+/** The check's own profile, which `-WBProfile` makes as "Test 7ec4ec00". */
+const OWN = '7ec4ec00';
+/** The profile the owner had in use, until the TV is put back, and the run that wrote it: what a killed
+ *  run leaves for the next. */
+const NOTE = join(homedir(), 'Library/Caches/appletv-browser/tv-check.json');
+/** What the bridge check is known to miss on the current tvOS, as its log line names it. */
+const KNOWN_BRIDGE_FAULTS: string[] = [];
+/** What the app is built from: a build of another commit is this checkout's when none of it differs. */
+const APP_SOURCES = ['Browser', 'TopShelf', 'Packages', 'Vendor', 'Config', 'Browser.xcodeproj'];
+
+class Skip extends Error {}
+const skip = (why: string): never => { throw new Skip(why); };
+function expect(holds: unknown, otherwise: string): asserts holds { if (!holds) throw new Error(otherwise); }
+
+// ---- the checks --------------------------------------------------------------------------------
+
+interface Check { name: string; run(tv: TV, pages: string): Promise<string> }
+
+const fresh = ['-settings.restoreTabs', 'NO'];
+const english = [...fresh, '-AppleLanguages', '(en)'];
+const has = (id: string) => (elements: Element[]) => elements.some((e) => e.id === id);
+
+async function open(tv: TV, address: string, title: string): Promise<void> {
+  tv.send({ t: 'open', text: address });
+  const state = await tv.until((s) => s.page?.title === title, 20_000);
+  expect(state, `the page's title is "${tv.state?.page?.title ?? ''}", not "${title}" (a Mac that waits for an answer `
+    + 'about incoming connections to Python looks like this too)');
+}
+
+async function openSettings(tv: TV, page: string): Promise<void> {
+  await tv.press('toolbar.sidebar');
+  await tv.press('sidebar.settings');
+  await tv.press(`settings.page.${page}`);
+  await sleep(1000);
+}
+
+/** The labels on the start page's shelf with this header, or none when it is not there. */
+function shelf(elements: Element[], title: string): string[] {
+  const start = elements.findIndex((e) => e.id === 'header' && e.label === title);
+  if (start < 0) return [];
+  const rest = elements.slice(start + 1);
+  const end = rest.findIndex((e) => e.id === 'header');
+  // Its tiles have no identifier but the first; the sidebar's rows beside it have one.
+  return rest.slice(0, end < 0 ? undefined : end).filter((e) => e.line.includes('button') && (!e.id || e.id === 'start.first'))
+    .map((e) => e.label);
+}
+
+const checks: Check[] = [
+  {
+    name: 'the app starts, one copy of it, built from this checkout',
+    async run(tv) {
+      await tv.launch(OWN, fresh);
+      const copies = await tv.copies();
+      expect(copies.length === 1, `${copies.length} copies run`);
+      const build = buildOf(await tv.log());
+      expect(build && !build.endsWith('-dirty'), `the build on the TV says ${build ?? 'no commit'}`);
+      const git = spawnSync('git', ['-C', repo, 'diff', '--name-only', build, '--', ...APP_SOURCES], { encoding: 'utf8' });
+      expect(git.status === 0, `the build on the TV is ${build}, which this checkout does not know`);
+      const differing = git.stdout.split('\n').filter(Boolean);
+      expect(differing.length === 0, `the build on the TV is ${build}; ${differing.length} of the app's files differ here`);
+      return `build ${build}`;
+    },
+  },
+  {
+    name: 'a page loads and shows its title',
+    async run(tv, pages) {
+      await tv.launch(OWN, fresh);
+      await open(tv, `${pages}/find`, 'Find on Page');
+      const text = await tv.pageText();
+      expect(!/ 0 lines/.test(text), 'nothing is drawn on the page');
+      return 'Find on Page';
+    },
+  },
+  {
+    name: 'WebKit has everything the bridge asks for',
+    async run(tv, pages) {
+      await tv.launch(OWN, fresh);
+      await open(tv, `${pages}/find`, 'Find on Page');
+      const log = await tv.log();
+      // The page mute goes through the bridge, so its line says that the check ran.
+      expect(log.some((line) => line.includes('Mute flag: muted a tab')), 'the log does not say that a web view was made');
+      const faults = bridgeFaults(log, KNOWN_BRIDGE_FAULTS);
+      expect(faults.length === 0, faults.join('; '));
+      return 'no class or method is missing';
+    },
+  },
+  {
+    name: 'typing a page\'s title offers its tab, and Select goes there',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      const address = `${pages}/find`;
+      await open(tv, address, 'Find on Page');
+      tv.send({ t: 'tab', op: 'new' });
+      expect(await tv.until((s) => s.tabs.length === 2 && !s.page), 'no new tab opened');
+      await tv.press('toolbar.address');
+      await tv.screenWhen((elements) => elements.some((e) => e.line.startsWith('field,search')));
+      await sleep(1000);
+      await tv.remote('keys:Find on');
+      expect(has('search.switchToTab')(await tv.screenWhen(has('search.switchToTab'))), 'no Switch to Tab row');
+      // Down from the keyboard goes to the row Return acts on, then to this one.
+      for (let press = 0; press < 4 && (await tv.focus())?.id !== 'search.switchToTab'; press++) await tv.remote('key:down,wait:0.3');
+      expect((await tv.focus())?.id === 'search.switchToTab', 'the focus did not reach Switch to Tab');
+      await tv.remote('key:select');
+      expect(await tv.until((s) => s.page?.title === 'Find on Page'), 'the tab did not come on screen');
+      await sleep(1000);
+      const tabs = tv.state!.tabs;
+      const holding = tabs.filter((tab) => tab.url === address);
+      expect(tabs.length === 2 && holding.length === 1 && holding[0]!.active,
+        `${holding.length} of ${tabs.length} tabs hold the page`);
+      return 'two tabs before and after';
+    },
+  },
+  {
+    name: 'the Favorites shelf goes and comes back with its switch',
+    async run(tv) {
+      await tv.launch(OWN, english);
+      const title = 'Favorites';
+      const shown = (elements: Element[]) => shelf(elements, title).length > 0;
+      const before = shelf(await tv.screenWhen(shown), title);
+      expect(before.length > 0, 'the start page shows no favorites to begin with');
+      const flip = async () => {
+        await openSettings(tv, 'search');
+        await tv.press('settings.showFavorites');
+        await tv.closePanel();
+      };
+      await flip();
+      const without = await tv.screenWhen((elements) => has('start.first')(elements) && !shown(elements));
+      expect(has('start.first')(without), 'the start page did not come back');
+      expect(!shown(without), 'the shelf is there while its switch is off');
+      await tv.launch(OWN, english);
+      await flip();
+      const after = shelf(await tv.screenWhen(shown), title);
+      expect(after.join('|') === before.join('|'), `${after.length} of ${before.length} favorites came back`);
+      return `${after.length} favorites`;
+    },
+  },
+  {
+    name: 'the Turkish names of five skipped segments are there and not cut off',
+    async run(tv) {
+      const names: Record<string, string> = {
+        SelfPromo: 'Karşılıksız Tanıtım veya Kendi Reklamı', Interaction: 'Beğen ve Abone Ol Hatırlatması',
+        Intro: 'Mola veya İntro', Hook: 'Merak Uyandıran Giriş veya Selamlama', Filler: 'Konudan Sapma',
+      };
+      await tv.launch(OWN, [...fresh, '-AppleLanguages', '(tr)', '-settings.sponsorBlock', 'YES']);
+      await openSettings(tv, 'general');
+      // The label is what the app means to show, the picture what it shows. The first stop has the upper
+      // names in the picture, the page's end the lower ones.
+      const unread = new Set(Object.keys(names));
+      const pictured = new Set<string>();
+      for (const row of ['sponsorBlockOutro', 'blockRedirects']) {
+        await tv.focusOn((e) => e.id === `settings.${row}`);
+        const elements = await tv.screen();
+        const { text, bottom } = await tv.screenText('tr-TR');
+        for (const [kind, name] of Object.entries(names)) {
+          const element = elements.find((e) => e.id === `settings.sponsorBlock${kind}`);
+          if (!element) continue;
+          expect(element.label === name, `${kind} is called "${element.label}", not "${name}"`);
+          // Rows fade under the page's title, which ends at 180.
+          if (element.top >= 180 && element.bottom <= bottom) pictured.add(kind);
+          if (plain(text).includes(plain(name))) unread.delete(kind);
+        }
+      }
+      const cut = [...unread].filter((kind) => pictured.has(kind)).map((kind) => names[kind]);
+      expect(cut.length === 0, `not whole in the picture: ${cut.join(', ')}`);
+      expect(unread.size < 2, `never in the picture: ${[...unread].map((kind) => names[kind]).join(', ')}`);
+      return unread.size === 0 ? 'all five read whole in the picture'
+        : `four read whole in the picture, which ends above "${names[[...unread][0]!]}": that one by its label only`;
+    },
+  },
+  {
+    name: 'the focus stays on App Language after a choice',
+    async run(tv) {
+      // Choosing what is stored already writes nothing new: App Language is the TV's, not the profile's.
+      // `-settings.appLanguage tr` holds for this launch and makes Automatic a change that takes Quit Now
+      // away from under the row, which is when the focus was lost.
+      if ((await tv.defaults()).appLanguage !== null) skip('App Language is not Automatic here, and the check would change it');
+      await tv.launch(OWN, [...english, '-settings.appLanguage', 'tr']);
+      await openSettings(tv, 'general');
+      expect(has('settings.quitNow')(await tv.screen()), 'Quit Now is not there before the choice');
+      await tv.focusOn((e) => e.id === 'settings.appLanguage');
+      await tv.remote('key:select');
+      await tv.screenWhen((elements) => elements.some((e) => e.focused && e.label === 'Türkçe'));
+      await tv.focusOn((e) => e.label.startsWith('Automatic'), 'up');
+      await tv.remote('key:select');
+      const elements = await tv.screenWhen((all) => has('settings.appLanguage')(all) && !has('settings.quitNow')(all));
+      await sleep(1000);
+      const row = elements.find((e) => e.id === 'settings.appLanguage');
+      expect(row && row.label.includes('Automatic'), `Automatic was not chosen: ${row?.label}`);
+      const focus = await tv.focus();
+      expect(focus?.id === 'settings.appLanguage', `the focus is on ${focus?.line ?? 'nothing'}`);
+      return row.label;
+    },
+  },
+  {
+    name: 'a video plays in the native player, without sound',
+    async run(tv, pages) {
+      await tv.launch(OWN, fresh);
+      await open(tv, `${pages}/video`, 'Video with subtitles');
+      const log = await tv.log();
+      expect(log.some((line) => line.includes('Mute flag: muted a tab')) && !log.some((line) => line.includes('no page mute')),
+        'the page is not muted, so nothing was played');
+      await sleep(1000);
+      await tv.remote('key:play_pause:hold');
+      expect(await tv.until((s) => s.media?.native && s.media.playing, 15_000), 'the native player did not start');
+      expect((await tv.log()).some((line) => line.includes('Mute flag: muted the native player')), 'the player is not muted');
+      await sleep(4000);
+      // The app sends the position when something changes; a pause is such a change.
+      tv.send({ t: 'media', op: 'toggle' });
+      const paused = await tv.until((s) => s.media?.playing === false && s.media.time > 0, 8000);
+      expect(paused && paused.media!.time >= 3, `after 4 s the video is at ${tv.state?.media?.time ?? 'no position'}`);
+      return `at ${paused.media!.time.toFixed(1)} s of ${paused.media!.duration} s`;
+    },
+  },
+  {
+    name: 'a passkey request does not end the app',
+    async run(tv) {
+      await tv.launch(OWN, fresh);
+      const [pid] = await tv.copies();
+      tv.send({ t: 'open', text: 'https://webauthn.io/' });
+      if (!await tv.until((s) => /webauthn/i.test(s.page?.title ?? ''), 30_000)) skip('webauthn.io did not open');
+      const lines = (text: string) => [...text.matchAll(/^\s*"(.*)" @(-?\d+),(-?\d+) (\d+)x(\d+)/gm)]
+        .map(([, label, ...box]) => ({ label: label!, box: box.map(Number) as [number, number, number, number] }));
+      let before: ReturnType<typeof lines> = [];
+      for (let tries = 0; tries < 8 && !before.some((line) => line.label === 'Authenticate'); tries++) {
+        await sleep(2000);
+        before = lines(await tv.pageText());
+      }
+      // Never Register, which would make a passkey.
+      const button = before.find((line) => line.label === 'Authenticate') ?? skip('webauthn.io shows no Authenticate');
+      const [x, y, width, height] = button.box;
+      await tv.click(x + width / 2, y + height / 2);
+      // The site answers every request on the page, a refused one with the error's text.
+      let answer: string | undefined;
+      for (let tries = 0; tries < 6 && !answer; tries++) {
+        await sleep(2000);
+        const copies = await tv.copies();
+        expect(copies.length === 1 && copies[0] === pid, 'the app ended');
+        answer = lines(await tv.pageText()).find((line) => /\s/.test(line.label) && !before.some((old) => plain(old.label) === plain(line.label)))?.label;
+      }
+      expect(answer, 'the page did not change after Authenticate, so no request was seen');
+      return `the site says "${answer}"`;
+    },
+  },
+];
+
+// ---- the run -----------------------------------------------------------------------------------
+
+const say = (text: string) => console.log(text);
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+function refuse(why: string): never { console.error(`tv-check: ${why}`); process.exit(2); }
+
+/** Takes the appletv lock without waiting, and returns how to give it back. */
+function lock(): () => void {
+  const devlock = (...args: string[]) => spawnSync('devlock', args, { encoding: 'utf8', env: process.env });
+  if (devlock('status', 'appletv').error) {
+    console.error('tv-check: devlock is not installed: running without the "appletv" lock');
+    return () => {};
+  }
+  process.env.DEVLOCK_TOKEN ||= `tv-check-${process.pid}`;
+  // Somebody who holds the lock already and passes its token keeps it.
+  const held = devlock('status', 'appletv').stdout.includes(`(token ${process.env.DEVLOCK_TOKEN.slice(0, 8)}`);
+  const taken = devlock('acquire', 'appletv', 'tv-check: the scripted check of the browser', '1800');
+  if (taken.status !== 0) refuse(`somebody has the TV:\n${(taken.stdout + taken.stderr).trim()}`);
+  return () => { if (!held) devlock('release', 'appletv'); };
+}
+
+const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
+
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, done));
+  const { port } = server.address() as { port: number };
+  await new Promise((done) => server.close(done));
+  return port;
+}
+
+/** The repository's test pages, on an address the TV reaches. The first run renders the videos. */
+async function servePages(host: string): Promise<{ server: ChildProcess; pages: string }> {
+  const port = await freePort();
+  const server = spawn('/usr/bin/python3', [join(repo, 'scripts/test-server.py'), '--port', String(port), '--https-port', '0'],
+    { stdio: 'ignore', detached: true });
+  for (const end = Date.now() + 240_000; Date.now() < end && server.exitCode === null; await sleep(500)) {
+    const up = await fetch(`http://127.0.0.1:${port}/find`).then((answer) => answer.ok, () => false);
+    if (up) return { server, pages: `http://${await addressToward(host)}:${port}` };
+  }
+  server.kill();
+  throw new Error('the test server did not start');
+}
+
+/** Opens the owner's profile, deletes the check's own for good, ends the app and puts a TV that slept
+ *  back to sleep. What is still not as it was, or nothing. */
+async function putBack(before: Defaults, owner: string, slept: boolean): Promise<string[]> {
+  const tv = new TV(process.env.WB_ATV_UDID!, process.env.WB_ATV_IP!);
+  let wrong: string[] = [];
+  for (let tries = 0; tries < 2; tries++) {
+    try {
+      await tv.wake();
+      // No agent access. The flag deletes the named profile, which is not the open one, each time the app
+      // comes back to the front; a phone's Delete would leave it 30 days under Recently Deleted.
+      await tv.launch(owner, ['-WBTestICloudDelete', OWN], { agent: false });
+      await sleep(3000);
+      await tv.remote('key:home');
+      await sleep(1500);
+      await tv.activate();
+      for (let wait = 0; wait < 8; wait++) {
+        await sleep(1500);
+        wrong = leftovers(before, await tv.defaults(), owner, OWN);
+        if (wrong.length === 0) break;
+      }
+    } catch (error) {
+      wrong = [message(error)];
+    }
+    if (wrong.length === 0) break;
+  }
+  // The flags of a launch last as long as its process: silent, and no question for a profile's PIN.
+  for (const step of [() => tv.remote('key:home,wait:1'), () => tv.terminate(), ...(slept ? [() => tv.remote('sleep')] : [])]) {
+    try { await step(); } catch (error) { wrong.push(message(error)); }
+  }
+  return wrong;
+}
+
+async function main(): Promise<number> {
+  const only = process.argv[2] === '--only' ? process.argv[3] : undefined;
+  if (process.argv.length > 2 && !only) refuse('usage: tv-check [--only <part of a check\'s name>]');
+  const chosen = checks.filter((check) => !only || check.name.includes(only));
+  if (chosen.length === 0) refuse(`no check is named like "${only}"`);
+  const { WB_ATV_UDID: udid, WB_ATV_IP: host } = process.env;
+  if (!udid || !host) refuse('set WB_ATV_UDID and WB_ATV_IP (docs/testing.md, The Apple TV)');
+
+  const unlock = lock();
+  const tv = new TV(udid, host);
+  let stopping = false;
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.on(signal, () => {
+      if (!stopping) say(`\n${signal}: stopping after this step, then putting the TV back (about half a minute)`);
+      stopping = tv.stopped = true;
+    });
+  }
+  // A closed terminal or pipe must not end the cleanup.
+  process.stdout.on('error', () => {});
+
+  let server: ChildProcess | undefined;
+  const results: Result[] = [];
+  try {
+    const note = existsSync(NOTE) ? JSON.parse(readFileSync(NOTE, 'utf8')) as { owner: string; pid: number } : undefined;
+    // The lock lets two runs of one holder in.
+    if (note && alive(note.pid)) { console.error('tv-check: another run is under way'); return 2; }
+    const attention = await tv.attention();
+    if (attention === 'Awake') {
+      console.error('tv-check: the TV is awake, so somebody may be using it or something plays. Run this once it sleeps or shows '
+        + 'its screen saver.');
+      return 2;
+    }
+    const slept = attention === 'Asleep';
+    const before = await tv.defaults();
+    const start = plan(before, OWN, note?.owner);
+    if ('refused' in start) { console.error(`tv-check: ${start.refused}`); return 2; }
+    const crashes = await tv.crashFiles();
+    const pagesUp = await servePages(host);
+    server = pagesUp.server;
+
+    mkdirSync(dirname(NOTE), { recursive: true });
+    writeFileSync(NOTE, JSON.stringify({ owner: start.owner, pid: process.pid }));
+    try {
+      if (slept) await tv.wake();
+      if (before.profiles.some((profile) => profile.id === OWN)) {
+        say('an earlier run was cut off: putting the TV back first');
+        const wrong = await putBack(before, start.owner, false);
+        if (wrong.length > 0) throw new Error(wrong.join('; '));
+      }
+      let end: string | undefined;
+      for (const check of chosen) {
+        const began = Date.now();
+        const result: Result = { name: check.name, verdict: 'PASS', detail: '' };
+        try {
+          if (end) throw new Skip(end);
+          result.detail = await check.run(tv, pagesUp.pages);
+        } catch (error) {
+          if (tv.stopped) end = 'the run was stopped';
+          else if (error instanceof WrongProfile) end = 'an earlier launch opened another profile';
+          result.verdict = tv.stopped || error instanceof Skip ? 'SKIP' : 'FAIL';
+          result.detail = tv.stopped ? end! : message(error);
+        }
+        results.push(result);
+        say(`${result.verdict}  ${result.name} (${result.detail}), ${Math.round((Date.now() - began) / 1000)} s`);
+      }
+    } catch (error) {
+      results.push({ name: 'the run', verdict: 'FAIL', detail: message(error) });
+      say(`FAIL  the run (${message(error)})`);
+    }
+    tv.disconnect();
+
+    const report = (name: string, wrong: string[], detail: string) => {
+      results.push({ name, verdict: wrong.length ? 'FAIL' : 'PASS', detail: wrong.join('; ') || detail });
+      say(`${wrong.length ? 'FAIL' : 'PASS'}  ${name} (${wrong.join('; ') || detail})`);
+    };
+    const wrong = await putBack(before, start.owner, slept);
+    if (wrong.length === 0) rmSync(NOTE, { force: true });
+    if (wrong.length > 0) wrong.push('run tv-check again: it puts the TV back first');
+    report('the TV is as it was', wrong, `the profile in use is back, the check's own is gone${slept ? ', the TV sleeps' : ''}`);
+    const after = new TV(udid, host);
+    const crashed = (await after.crashFiles()).filter((file) => !crashes.includes(file));
+    report('no new crash report', crashed.length ? [...crashed, 'read them with scripts/device/crashes.sh'] : [], `${crashes.length} before and after`);
+  } catch (error) {
+    results.push({ name: 'the run', verdict: 'FAIL', detail: message(error) });
+    say(`FAIL  the run (${message(error)})`);
+  } finally {
+    if (server?.pid) try { process.kill(-server.pid, 'SIGTERM'); } catch {}
+    unlock();
+  }
+  const count = (verdict: string) => results.filter((result) => result.verdict === verdict).length;
+  say(`${count('PASS')} passed, ${count('FAIL')} failed, ${count('SKIP')} SKIPPED${count('SKIP') ? ': what was skipped was not checked' : ''}`);
+  return exitStatus(results);
+}
+
+process.exit(await main());

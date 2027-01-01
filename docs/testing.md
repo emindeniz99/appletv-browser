@@ -1360,6 +1360,57 @@ What the signals did on the owner's TV (tvOS 27.2, 2026-11-08):
   tell when the owner last pressed a button.
 - Installing a build wakes the TV from the screen saver (the launch does).
 
+## The Apple TV check
+
+`mise run tv-check` checks the browser on a real Apple TV by itself and
+prints PASS, FAIL or SKIP per check. Nobody looks at pictures, so it costs
+no agent's time. It tests the build that is on the TV and installs nothing.
+
+```bash
+export WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip>   # and WB_ATV_CREDS, as for atv.py
+mise run tv-check
+mise run tv-check -- --only passkey           # the checks whose name has this text
+```
+
+The exit status is 0 when every check passed, 1 when one failed or the TV
+was not put back, 2 when nothing ran, and 3 when none failed but one was
+skipped.
+
+**When it runs.** Only on a TV nobody uses. It takes the `appletv` lock
+without waiting and stops when somebody has it, the owner's hold included.
+It also stops when the TV is awake, which it cannot tell from somebody
+watching: leave the TV until its screen saver starts, or put it to sleep.
+
+**What it leaves.** Each launch is silent (`-WBMuteMedia YES`) and opens a
+profile of the check's own, `Test 7ec4ec00`. At the end, after a failure and
+after Ctrl-C too, it deletes that profile for good, opens the one that was in
+use, ends the app and puts a TV that slept back to sleep. Then it reads the
+app's own file to see that the profiles are as they were. The app is ended
+because a launch's flags last as long as its process: a later use would be
+muted, and a profile with a PIN would stay open. A run that was killed is
+cleaned up by the next one. Opening the owner's profile loads the page of its
+current tab, as opening the app does.
+
+It does not start when the TV has five profiles, or when its own would push
+one of the owner's out of Recently Deleted for good.
+
+**How it looks.** In this order: the app's state and its screen as text
+([Reading the screen as text](#reading-the-screen-as-text)), the diagnostics
+log, then a picture read with Vision, on the TV for a page (`wb vision`) and
+on the Mac for the app's own screens (`scripts/device/read-text.swift`). The
+presses that a check is about go through pyatv, so the focus moves as it does
+for a person. The pages come from `scripts/test-server.py`; the passkey check
+opens webauthn.io, chooses Authenticate and never Register, and is skipped
+when the site does not open.
+
+**A new check** is one more entry in `checks` in
+`scripts/device/tv-check.mts`.
+
+**Compared with ready-made tools.** Appium drives a real Apple TV through
+XCUITest, which turns Automation Mode on and the physical remote off.
+pyatv alone presses and types but cannot read the app's screen. Agent access
+reads it without either problem, for this app only.
+
 ## Silent by default
 
 The TV stands in someone's home, so every check on it launches with
@@ -2500,6 +2551,8 @@ mise run atv -- steps "sleep"
 # a few minutes later
 mise run atv -- steps "wake"
 ```
+
+`state` prints the same state and changes nothing.
 
 Run them as two commands: whether the TV keeps the Companion connection
 while it sleeps has not been checked. Neither step had been run against the
