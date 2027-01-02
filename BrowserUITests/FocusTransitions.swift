@@ -1247,8 +1247,12 @@ nonisolated final class FocusTransitions: XCTestCase {
         choose(app, "page.find")
         let gone = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: level)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Find on Page left the page menu open")
+        // Menu is the bar's once its field has focus; pressed while the bar still opened it was lost, and
+        // the bar took the next presses.
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: field, timeout: 5), "the find bar did not focus its field")
         XCUIRemote.shared.press(.menu)
-        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Back did not close the find bar")
         openPageMenu(app)
         // Back to Default: the zoom is kept for the test server's host.
         choose(app, "page.zoomReset")
