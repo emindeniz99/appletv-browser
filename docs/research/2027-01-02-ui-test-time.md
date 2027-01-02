@@ -93,5 +93,32 @@ changed, and all five failed with their own message:
 
 ## After
 
-Not measured yet: the minutes by class, and whether a third simulator
-(`WB_UI_SIMS=3`) is stable on a Mac with 16 GB.
+Every class once, in one simulator, with other agents at work on the Mac (load
+mostly 5 to 30), against the run of the night before, which had the Mac to
+itself. Minutes of test time for the 527 tests both runs have:
+
+| | Before | After |
+| --- | ---: | ---: |
+| All | 233.8 | 212.8 |
+| `PlaybackHardening` | 62.1 | 57.3 |
+| `FocusTransitions` | 38.9 | 31.0 |
+| `ProfileTests` | 19.3 | 18.2 |
+| `SmartFocusTests` | 9.1 | 7.8 |
+| `ReaderTests` | 7.2 | 5.9 |
+| `PageIsolationTests` | 7.0 | 7.1 |
+| `SidebarTests` | 6.3 | 6.1 |
+| `SwitchCommandTests` | 5.5 | 5.1 |
+| `FocusAuditTests` | 5.1 | 4.1 |
+| `TabHistoryTests` | 4.7 | 5.1 |
+
+`testSettingsBackGoesBackOnePage` fell from 301 s to 91 s.
+
+That is 9% and not the 13% the log promised. What is left is launches, films
+that play on and the steps of the tests themselves, so the rest has to come
+from simulators side by side. With 8 s for each job's install and start and 8
+minutes for the remote's suites, the queue works out to 118 minutes in two
+simulators, 79 in three and 59 in four, before the 5 minutes of lint, package
+tests and builds.
+
+Not measured: whether three simulators are stable on a Mac with 16 GB, and the
+remote's suites beside UI tests.
