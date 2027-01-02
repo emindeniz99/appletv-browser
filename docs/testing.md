@@ -1395,6 +1395,12 @@ The exit status is 0 when every check passed, 1 when one failed or the TV
 was not put back, 2 when nothing ran, and 3 when none failed but one was
 skipped.
 
+With `--only`, the check's first press can be the first one since the TV woke,
+and the TV loses such a press now and then: the full-screen check, run alone,
+failed 2 of 10 times with pyatv's press and 2 of 10 with ours (2027-01-02).
+The app's log then has no press at all. Run it again before you look for a
+fault in the app; in a whole run other checks press first.
+
 **When it runs.** Only on a TV nobody uses. It takes the `appletv` lock
 without waiting and stops when somebody has it, the owner's hold included.
 It also stops unless the TV says it sleeps or shows its screen saver, since it
@@ -2627,6 +2633,10 @@ is device checklist item 89's 3-second hold. pyatv has no timed hold, so
 same Companion commands pyatv's own hold sends; `mise run atv:deps-check`
 fails if a pyatv upgrade renames them. A hold out of range, or anything
 after `:hold` but a number, is refused before the button goes down.
+A plain press sends down and up together too. pyatv sends up only after the
+TV has answered down: of 270 presses on 2027-01-02 that made 4 last 0.35 s or
+more, long enough to open a row's held menu, and 12 in one row never arrived.
+Together, all of 210 arrived and none took longer than 0.04 s.
 Unlike `XCUIRemote`, it does not put the TV in Automation Mode,
 so focus behaves as it does for a person. `text:<value>` sets the text of the
 field the system keyboard is showing, so the browser's text prompt can be
