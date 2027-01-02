@@ -73,6 +73,21 @@ run with fewer than six looks or a hole of 15 s. The runs it refused were
 done again. The Mac was busy with other work the whole time, which slows the
 pages' loading, not what they hold.
 
+**The TV was short of memory during these runs** (found on 2027-01-02).
+Instruments' service on the TV, `DTServiceHub`, kept what it recorded. tvOS's
+reports have it at 125 MB at 18:13 and 18:31, at its limit of 2,098 MB five times
+between 19:25 and 20:57, where tvOS ended it, and at 1,897 MB from 21:36 on.
+The TV has 3 GB. The runs in the table were taken from 19:05 to 21:27, while
+it filled up again and again, and WebKit gives memory back when the system is short of it, so
+the numbers in the table may be too low, by how much is not known. Which scale a run had was
+mixed, so no scale was favoured on purpose, but the service's size was not
+written down run by run. What does not depend on it: the kernel's own peaks of
+`/grid`, 298 MB at 2 and 101 MB at 1, taken while the service held 125 MB. They
+say the same as the table. The endings on `/grow` do not differ either: 1,041 to
+1,290 MB with 125 MB in the service, 1,163 to 1,441 MB with 1,897 MB.
+How to see and end the service:
+[`testing.md`](../testing.md#the-memory-of-a-page-on-the-tv).
+
 ### Whether the switch took
 
 Each run read `devicePixelRatio` in the page (2, 1.5 and 1) and the scale of

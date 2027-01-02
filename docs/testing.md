@@ -1288,6 +1288,23 @@ the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.
 
+### The memory of a page on the TV
+
+WebKit's own account is empty there, so the memory comes from `xctrace record
+--template 'Activity Monitor' --all-processes` (`footprints.py` in
+[`research/2027-01-02-open-bugs-on-the-tv/`](research/2027-01-02-open-bugs-on-the-tv/))
+or from tvOS's `JetsamEvent` reports. **A recording can leave its service,
+`DTServiceHub`, running on the TV with up to 2 GB**, and it stays after the Mac
+is done (2027-01-02: 1.9 GB since the day before). A page then ends earlier
+than it would, so a result taken with it does not count: read the service's
+column in `footprints.py`, and end the service before and after measuring, while
+nobody else records:
+
+```bash
+xcrun devicectl device info processes --device <udid> | grep DTServiceHub   # its pid
+xcrun devicectl device process terminate --device <udid> --pid <pid> --kill  # it ignores it without --kill
+```
+
 ## Sharing the TV with the owner
 
 When the owner says they are using the TV, the coordinator runs
