@@ -1448,12 +1448,24 @@ holds, is `StartPageShelf` in BrowserCore (tested there):
    it: it opens the menu, as everywhere else on a page.
 2. **Favorites**: site tiles, six to a row, two rows at most. Hold Select on a
    tile for Move and Remove from Start Page ([Move](#move-on-a-grid-of-tiles)).
-3. **Frequently Visited**: site tiles, one row that scrolls.
-4. **Recently Closed**: text cells, three to a row, two rows at most, for the
+3. **From Your Phone**: text cells, three to a row, two rows at most, for the
+   newest six pages a phone sent (`SentPages` in BrowserCore, tested there).
+   `PhoneRemote` marks the tab (`BrowserTab.isSentFromPhone`) for a shared link
+   and for an address from the Type tab; when the page has loaded and history
+   keeps it, `LibraryStore.recordSent` does too. Any other load of the
+   browser's, or a clicked link, ends the mark. So a private tab, Guest, a page
+   Allowed Websites Only refused and a page that never loaded add nothing.
+   While Allowed Websites Only is on, the shelf shows only pages it lets open.
+   Remove from Start Page waits until the held menu has given focus back,
+   moves it to the next cell and then takes the page away: removed at once, the
+   second of two cells kept the focus and nothing on screen had it
+   (`StartPageView.removeSentOnceFocused`).
+4. **Frequently Visited**: site tiles, one row that scrolls.
+5. **Recently Closed**: text cells, three to a row, two rows at most, for the
    tabs closed since launch (`TabManager.recentlyClosed`). Choosing one
    opens it in this tab and takes it off the list.
 
-**Suggested Sites** sits between Favorites and Frequently Visited: the app's
+**Suggested Sites** sits between From Your Phone and Frequently Visited: the app's
 list (`SuggestedSites` in BrowserCore, tested there), less every site that
 is a favourite (the same host without `www.`, any Wikipedia language),
 until `settings.showSuggestedSites` is off. A new profile's library gets
@@ -1471,6 +1483,15 @@ room (`GridCell` in BrowserCore, tested there): site tiles six to four, page
 cards four to three, text cells three to two, here, in Bookmarks, on the search
 screen and in All Tabs. The favourites' limits keep counting the default
 columns.
+
+The profile can change the order (`BrowserSettings.shelfOrder`, Move in Settings >
+Search). `settings.shelfOrder` holds the shelves' names with commas between
+them, and nothing while the order is the one above. A shelf the text does not
+name, one that came with a later version, stands right after the shelf it
+follows above, wherever that one was moved; a name the build does not know is
+passed over (`StartPageShelf.order(stored:)`). A `Form` gives the arrows and
+Back to itself and not to its rows, so `SettingsView.settingsForm` carries the
+row.
 
 A shelf with nothing in it is not drawn, and neither is one turned off in
 Settings > Search (`BrowserSettings.hiddenShelves`; Suggested Sites has its

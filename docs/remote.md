@@ -887,7 +887,7 @@ Phone to TV (`t`), over either transport:
 | `s` | `dx`, `dy` | scrolls what is under the anchor, else the page (times the Scroll Speed setting; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)) |
 | `c` | | a click under the pointer (`detail` 1) |
 | `d` | | the second click of a double click (`detail` 2) |
-| `open` | `text`, `newTab` | an address or a search, in the tab on screen or a new one; the TV's sidebar and toolbar close over it, as for a page chosen on the TV |
+| `open` | `text`, `newTab`, `library` | an address or a search, in the tab on screen or a new one; the TV's sidebar and toolbar close over it, as for a page chosen on the TV. An address is listed on the start page's From Your Phone once it has opened, unless `library` is true: the Library's pages are the TV's own |
 | `open` | `share: true`, `text`, `newTab` (default true) | a link from Open on TV: only an `http` or `https` address; answered with a notice ([Shared links](#shared-links)) |
 | `type` | `text`, `submit` | fills the TV's open text prompt or search screen; `submit` presses its Go button, or Return on the search screen |
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |
@@ -1197,6 +1197,8 @@ names one (`OPEN_ON_TV_SHORTCUT_URL`).
   screen. The native player answers `busy`, as for the Type screen's Open.
 - Every shared link gets one notice: `opened`, `share-rejected`,
   `share-timeout`, `share-invalid` or `busy`.
+- The page is listed on the start page's From Your Phone once it has opened in
+  a normal tab ([`engine.md`](engine.md#the-start-page-launch-and-the-error-screen)).
 - A link that opens without a question shows the toast "Opened a link from
   <phone name>".
 - **Ask Before Opening Shared Links** (Settings > Phone Remote, off by

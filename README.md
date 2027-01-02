@@ -52,8 +52,9 @@ steps; to do them yourself, see [Install](#install).
 ### The start page
 
 A new tab opens on the start page: the video you left in Continue
-Watching, your favourites, Frequently Visited, Save for Later and Recently
-Closed. The app opens on the tab you left.
+Watching, your favourites, the pages you sent from your phone, Frequently
+Visited, Save for Later and Recently Closed. Settings > Search turns each
+shelf off and changes their order. The app opens on the tab you left.
 
 ### The toolbar and the sidebar
 
