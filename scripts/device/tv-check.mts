@@ -280,17 +280,17 @@ const checks: Check[] = [
     async run(tv) {
       await tv.launch(OWN, english);
       await openSettings(tv, 'privacy');
-      const limit = (elements: Element[]) => elements.find((e) => e.id === 'settings.historyLimit')?.label ?? '';
-      const before = limit([await tv.focusOn((e) => e.id === 'settings.historyLimit')]);
+      const row = (elements: Element[]) => elements.find((e) => e.id === 'settings.historyLimit');
+      await tv.focusOn((e) => e.id === 'settings.historyLimit');
       await tv.remote('key:select:hold:0.6');
-      expect(!limit(await tv.screenWhen((all) => !limit(all), 4000)), 'Select held for 0.6 s did not open the list of choices');
-      // The focus opens on the choice in use.
-      await tv.remote('key:up,wait:0.5');
-      const choice = (await tv.focus())?.label;
+      // The focus opens on the choice in use, After One Year in a new profile.
+      const choices = await tv.screenWhen((all) => all.some((e) => e.focused && e.label === 'After One Year'), 4000);
+      expect(!row(choices), 'Select held for 0.6 s did not open the list of choices');
+      await tv.focusOn((e) => e.label === 'After One Month', 'up');
       await tv.remote('key:select:hold:0.6');
-      const after = limit(await tv.screenWhen(limit, 4000));
-      expect(after, `Select held for 0.6 s did not take the choice "${choice}"`);
-      expect(choice && after !== before && after.includes(choice), `the row says "${after}" after "${choice}" was chosen`);
+      const after = row(await tv.screenWhen(row, 4000))?.label;
+      expect(after, 'Select held for 0.6 s did not take the choice');
+      expect(after.includes('After One Month'), `the row says "${after}" after After One Month was chosen`);
       return after;
     },
   },
