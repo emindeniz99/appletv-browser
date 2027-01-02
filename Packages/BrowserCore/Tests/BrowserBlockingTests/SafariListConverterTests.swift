@@ -102,6 +102,26 @@ import Testing
             SafariListConverter.convertNow("||cdn.example/ad.js$script,redirect-rule=noopjs", library: nil).rules == 0)
     }
 
+    /// WebKit counts a frame's page as a document, so without a load context a rule meant for windows
+    /// took embedded frames too. A rule that names frames beside `$popup` keeps them.
+    @Test(
+        "A $popup rule is for windows alone, unless it also names frames or documents",
+        arguments: [
+            ("||ads.example^$popup", ["top-frame"]), ("||ads.example^$popup,third-party", ["top-frame"]),
+            ("*$popup,3p,domain=site.example", ["top-frame"]), ("||ads.example^$popup,script", ["top-frame"]),
+            ("||ads.example^$popup,~subdocument", ["top-frame"]), ("@@||ads.example^$popup", ["top-frame"]),
+            ("||ads.example^$popup,subdocument", nil), ("||ads.example^$frame,xhr,popup", nil),
+            ("||ads.example^$document,popup", nil), ("||ads.example^$document", nil),
+            ("||ads.example^$subdocument", ["child-frame"]), ("||ads.example^", nil),
+        ] as [(String, [String]?)])
+    func popupRules(rule: String, context: [String]?) throws {
+        let converted = try rules(SafariListConverter.convertNow(rule, library: nil).json)
+        #expect(converted.count == 1)
+        let trigger = try #require(converted.first?["trigger"] as? [String: Any])
+        #expect(trigger["load-context"] as? [String] == context)
+        if rule.contains("popup") { #expect(trigger["resource-type"] as? [String] == ["document"]) }
+    }
+
     @Test("The lines that crash the converter are dropped, and the rest still convert")
     func crashLinesDropped() throws {
         let text = "[##.x\nexample.com#%#//scriptlet(\n||ads.example.com^"

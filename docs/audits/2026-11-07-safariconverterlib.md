@@ -150,6 +150,14 @@ Notes, not handled in code:
     149 now reach the scriptlet with other arguments (details in
     [`2026-11-08-scriptlet-backslash.md`](../bugs/2026-11-08-scriptlet-backslash.md)).
 
+17. Found 2027-01-02, from upstream's issue 125: a `$popup` rule also blocks
+    frames. `Compiler/BlockerEntryFactory.swift` limits it to documents and
+    not to the top page, and WebKit counts a frame's page as a document.
+    Unchanged on upstream master (`83db39f`) on 2027-01-02; its pull request
+    127 is open. **Fixed in the vendored files** (the fourth local change);
+    `SafariListConverterTests` fails when an update brings it back
+    ([bug](../bugs/2027-01-02-popup-rules-block-frames.md)).
+
 ## The binary data in swift-psl
 
 `ResourceBuilder` (in the same package) builds the three `.bin` files from a
