@@ -1203,6 +1203,63 @@ Apple TV or on a real site.
 
 Everything else in the check's output is at its newest release.
 
+## 2027-01-02: checked, nothing taken
+
+`deps.py check` at 10:32 UTC on main at `70a2d923` (output:
+[`check-output-2027-01-02.md`](2026-12-08-dependencies/check-output-2027-01-02.md)).
+**Everything that may be taken is taken.** No update is past its seven days
+and free to come in. Nothing was updated, installed or read line by line.
+
+### Waiting for its seven days
+
+Where several releases came out, the first and the last one pass at the times
+given (UTC).
+
+| Dependency | Pinned | Newer | Can come in |
+| --- | --- | --- | --- |
+| mise in CI | 2026.12.18 | 2026.12.19 to 2027.1.1 | 2027-01-02 10:46 to 2027-01-09 08:49 |
+| jdx/mise-action | 5.7.0 | 5.7.1, 5.8.0, 5.9.0, 5.9.1 | 2027-01-02 15:59 to 2027-01-09 03:09 |
+| annotated-types (TV scripts) | 0.8.0 | 0.9.0 | 2027-01-04 01:24 |
+| @adguard/scriptlets | 3.0.1 | 3.0.2 | 2027-01-04 20:32 |
+| lucide-react | 1.96.0 | 1.97.0, 1.98.0 | 2027-01-06 06:18 and 2027-01-07 06:13 |
+| remark-mdx, unist-util-is, vfile, unified (scripts lock) | 3.1.1, 6.0.1, 6.0.3, 11.0.5 | 3.2.0, 6.0.2, 6.0.4, 11.0.6 | 2027-01-06, 12:10 to 15:12 |
+| attrs (TV scripts) | 26.1.0 | 26.2.0 | 2027-01-07 16:03 |
+| pycparser (TV scripts) | 3.12 | 3.13 | 2027-01-08 12:20 |
+
+New since yesterday: mise-action 5.9.1, mise 2027.1.0 and 2027.1.1, and
+pycparser 3.13. mise-action 5.9.1 removes credentials from its `upgrade`
+action, which we do not call. Scriptlets 3.0.2 lets its "Click to load" page
+open http and https links only, and repairs its stand-in for Google's ad
+script. One round on 2027-01-09 takes the whole table.
+
+### Held on purpose, and whether the reason still holds
+
+| Dependency | Pinned | Newer | Reason | Still true on 2027-01-02? |
+| --- | --- | --- | --- | --- |
+| Xcode | 27.2 | 27.3 (2026-12-14) | The owner's call: little in it for us, and a cold compile cache, two new simulator runtimes, a full check and a look on the TV to pay | Yes. It is still the newest release, and CI's image has both versions. The startup disk shows 35 GB free in `df` |
+| AdGuard Extra | 1.1.41 reviewed | 1.1.44 (2026-12-22) | The owner's call: in an ad break on Twitch it can play a recording the channel kept back | Yes. The server's file has the same date and size as the one we read |
+| PunycodeSwift | 3.0.0 | 5.0.0 | swift-psl asks for exactly 3.0.0 | Yes: swift-psl has no newer release than ours |
+| srptools | 1.0.1 | 2.0.0 | Breaks pyatv's pairing | Yes: pyatv has no newer release than ours |
+| undici-types | 8.9.0 | 8.14.1 | `@types/node` asks for `~8.9.0` | Yes: `@types/node` has not moved |
+| citty, format, @types/unist 2 | | | `@google/design.md`'s own ranges | Yes: it has not moved |
+| @napi-rs/canvas | 1.1.0 | 1.2.1 | Optional for PDF.js, never installed | Yes |
+
+### Advisories
+
+None for any pin, by OSV and the repositories' own advisories. GitHub shows no
+open Dependabot alert.
+
+### One to watch: AdGuard's converter
+
+SafariConverterLib has three commits after our 4.3.4 and no release. They
+change which scriptlet and hiding exceptions apply, so the next update needs a
+real read and a merge by hand. Upstream's `ScriptletParser` at `83db39f` still
+turns `\\` into `\`, which our second local change prevents. Our other local
+changes were not compared with it.
+
+It also has an open bug that we share: pop-up rules block frames
+([note](2027-01-01-news-from-other-browsers.md#pop-up-rules-also-block-frames)).
+
 ## How the list was found
 
 Run [`2026-12-08-dependencies/deps.py`](2026-12-08-dependencies/deps.py),
