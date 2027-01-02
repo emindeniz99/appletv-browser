@@ -1284,9 +1284,9 @@ deletes nothing.
 
 **Move changes a shelf's place**, in the held menu of its switch (owner,
 2027-01-02). The row shows arrows, Up and Down carry it, and Select or
-Back drops it where it is; the other rows dim and cannot take focus
-meanwhile. Move Up and Move Down are the row's actions for VoiceOver and
-the phone's screen list. Compared:
+Back drops it where it is; no other row can take focus meanwhile. Move Up
+and Move Down are the row's actions for VoiceOver and the phone's screen
+list. Compared:
 
 - **Hold, move, press**, chosen. The Apple TV Home Screen rearranges apps
   this way, and the app's sidebar, favourites and Bookmarks already do.
@@ -1294,8 +1294,8 @@ the phone's screen list. Compared:
   handle to drag in one list. We take the one list; a handle needs a
   finger on it, and the remote has none.
 - A page of its own with an order to edit is easier to find, but it is a
-  second list of the same seven names. A line under the switches says how
-  to move one instead.
+  second list of the same seven names. The focused switch's line under the
+  page's picture says how to move it instead.
 - On the start page itself a shelf's title takes no focus, and a stop on
   each would cost a press on every way down.
 
