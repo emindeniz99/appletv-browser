@@ -185,6 +185,7 @@ def index(handler, query):
             ("/advanced-css/a", "A page that looks for the block lists' CSS rules (test rules from -WBTestAdvancedRules) in every style sheet it can reach and tries to undo them (?undo=1), leaves (?go=) and comes back"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
+            ("/fixed-bar", "A fixed bar over a tall page; the title says which of the two a click reached"),
             ("/find-busy", "Find on Page over a page that cannot answer for a while (/find-busy/go?for=8)"),
             ("/cert-visit", "Visit This Website Anyway: over the self-signed HTTPS port, reports its host, scheme and a same-origin fetch to /test-state (?next=<https address>: then moves there; ?again=1: opens itself again every 2 s, counting in n)"),
             ("/article", "An article long enough for Reader"),
@@ -3816,6 +3817,23 @@ def cert_visit(handler, query):
         f" + '&scheme=' + location.protocol.replace(':', '') + '&fetch=1&n={count}')"
         ".then(function () { document.getElementById('state').textContent = 'Reported.';"
         f" setTimeout(function () {{ {then} }}, {2000 if 'again' in query else 1000}); }});</script>",
+    )
+
+
+@route("/fixed-bar")
+def fixed_bar(handler, query):
+    # A bar fixed to the top third of the screen over a tall page of text: a click anywhere says in the
+    # title which of the two got it and how many clicks there were. After a click in the text and a
+    # scroll a click on the bar used to go to the page behind it. It has to be text: the click puts a
+    # caret there, and a page of one big button never showed the fault
+    # (docs/bugs/2027-01-01-fixed-elements-missed-after-a-click.md).
+    return page(
+        "Fixed bar",
+        "<div id=behind>" + "<p>A line of the page, long enough to reach under the middle of the screen.</p>" * 80 + "</div>"
+        '<button id=bar style="position:fixed; left:0; top:0; width:100%; height:33vh; background:#533; color:#fff">'
+        "The bar</button>"
+        "<script>var clicks = 0; document.addEventListener('click', function (e) {"
+        "document.title = 'Clicked ' + e.target.closest('[id]').id + ' ' + (++clicks); });</script>",
     )
 
 

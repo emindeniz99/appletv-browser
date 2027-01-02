@@ -54,17 +54,21 @@ import time
 
 import pyatv
 from pyatv.const import InputAction, Protocol, TouchAction
+from pyatv.exceptions import ConnectionFailedError, ConnectionLostError, ProtocolError
 from pyatv.protocols.companion import keyed_archiver
 from pyatv.protocols.companion.api import HidCommand
 from pyatv.protocols.companion.plist_payloads import get_rti_input_text_payload
 from pyatv.storage.file_storage import FileStorage
 
+from atv_connect import connected
 from atv_keys import KEYS, PYATV_HOLD, hold_key, parse_key
 from atv_power import STEPS as POWER_STEPS, power_step
 
 IP = os.environ.get("WB_ATV_IP") or sys.exit("Set WB_ATV_IP to the Apple TV's address")
 CREDS = os.environ.get("WB_ATV_CREDS", os.path.expanduser("~/.config/wb-browser/pyatv.conf"))
 PIN_FILE = os.environ.get("WB_ATV_PIN_FILE")
+# What pyatv raises when the TV does not answer or closes the connection while it is opened.
+CONNECT_ERRORS = (ConnectionFailedError, ConnectionLostError, ProtocolError, TimeoutError)
 TYPE_MS = int(os.environ.get("WB_TYPE_MS", "90"))
 
 
@@ -220,7 +224,8 @@ async def pair(loop, storage):
 
 
 async def run(loop, storage, steps):
-    atv = await pyatv.connect(await find(loop, storage), loop, storage=storage)
+    config = await find(loop, storage)
+    atv = await connected(lambda: pyatv.connect(config, loop, storage=storage), CONNECT_ERRORS)
     try:
         for step in steps:
             name, *args = step.split(":")

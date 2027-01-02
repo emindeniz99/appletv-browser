@@ -32,7 +32,10 @@ class SummaryTests(unittest.TestCase):
         self.assertNotIn("Grace", json.dumps(found))
 
     def test_a_fresh_suite_has_the_default_profile_in_use(self):
-        self.assertEqual(summary({}), {"last": "default", "appLanguage": None, "profiles": [], "deleted": []})
+        # The list is stored with the second profile; before the run there is one all the same, or the
+        # check finds the list changed afterwards (an Apple TV simulator's first run, 2027-01-02).
+        alone = [{"id": "default", "test": False}]
+        self.assertEqual(summary({}), {"last": "default", "appLanguage": None, "profiles": alone, "deleted": []})
 
     def test_a_blob_it_cannot_read_is_an_error_and_not_an_empty_list(self):
         # An empty Recently Deleted would let the check push out a profile the owner keeps.

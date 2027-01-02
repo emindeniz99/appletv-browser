@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { bundleID } from '../bundle-id.mts';
-import { b64url, Channel, findPort, pairingKeys, sleep, type Message, type State } from '../remote/channel.mts';
+import { b64url, Channel, enrol, findPort, pairingKeys, sleep, type Message, type State } from '../remote/channel.mts';
 import { testLaunchArgs } from '../test-launch.mts';
 import { focusOf, linesOf, sinceLastLaunch, type Defaults, type Element } from './tv-check-logic.mts';
 
@@ -32,8 +32,11 @@ export function run(command: string, args: string[], ms = 60_000): Promise<strin
     child.on('error', (error) => { clearTimeout(timer); reject(error); });
     child.on('close', (code) => {
       clearTimeout(timer);
-      if (code === 0) resolve(out);
-      else {
+      if (code === 0) {
+        // atv.py connects again when the TV drops it: said, so that a TV that does it often is seen.
+        for (const note of err.split('\n').filter((line) => line.startsWith('no connection ('))) console.log(`      ${note}`);
+        resolve(out);
+      } else {
         // mise adds lines of its own after the command's.
         const said = `${out}\n${err}`.split('\n').map((line) => line.trim()).filter((line) => line && !/^\[\w+\] ERROR/.test(line));
         reject(new Error(`${command} ${args.find((arg) => !arg.startsWith('-') && arg !== 'run') ?? ''}: ${said.slice(-2).join(' ').slice(0, 300)}`));
@@ -51,9 +54,14 @@ export function addressToward(host: string): Promise<string> {
   });
 }
 
-class Phone extends Channel {
+export class Phone extends Channel {
   state: State | null = null;
   receive(message: Message): void { if (message.t === 'state') this.state = message as State; }
+  /** The state the TV sent once `holds` is true of it, or null after `ms`. */
+  async until(holds: (state: State) => unknown, ms = 10_000): Promise<State | null> {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (this.state && holds(this.state)) return this.state;
+    return null;
+  }
 }
 
 /** The run was stopped (Ctrl-C): every later step throws this, so the check under way ends at its next one. */
@@ -68,7 +76,7 @@ export class TV {
   stopped = false;
   constructor(readonly udid: string, readonly host: string) {}
 
-  private async step(command: string, args: string[], ms?: number): Promise<string> {
+  protected async step(command: string, args: string[], ms?: number): Promise<string> {
     if (this.stopped) throw new Stopped();
     return run(command, args, ms);
   }
@@ -83,9 +91,9 @@ export class TV {
     // then (scripts/sim/relaunch.mts); `--terminate-existing` loses that race now and then.
     if (await this.terminate()) await sleep(2500);
     const secret = new Uint8Array(randomBytes(32));
-    const access = ['-WBPhoneRemoteSecret', b64url(secret), '-WBAgentAccess', 'YES', '-WBPhoneRemoteSessionUnlocked', 'YES'];
-    await this.step('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', this.udid,
-      bundleID, '--', ...testLaunchArgs, '-WBMuteMedia', 'YES', '-settings.showHints', 'NO', '-WBProfile', profile,
+    const access = ['-WBPhoneRemoteSecret', b64url(secret), '-WBAgentAccess', 'YES', '-WBPhoneRemoteSessionUnlocked', 'YES',
+      '-WBLogPresses', 'YES'];
+    await this.start([...testLaunchArgs, '-WBMuteMedia', 'YES', '-settings.showHints', 'NO', '-WBProfile', profile,
       ...(agent ? access : []), ...args]);
     if (!agent) return;
     const { key, token } = pairingKeys(secret);
@@ -98,9 +106,25 @@ export class TV {
     if (state.profile!.id !== profile) throw new WrongProfile('the app did not open the profile it was launched with');
   }
 
+  protected async start(args: string[]): Promise<void> {
+    await this.step('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', this.udid, bundleID, '--', ...args]);
+  }
+
   /** Brings the running copy to the front, as opening it from the Home Screen does. */
   async activate(): Promise<void> {
     await this.step('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', this.udid, bundleID]);
+  }
+
+  /** Pairs a second phone with the one-time code whose secret the app was launched with
+   *  (`-WBPhoneRemoteCode`), as scanning it does: the phone, connected with its own credential. */
+  async pair(code: Uint8Array): Promise<Phone> {
+    if (!this.phone) throw new Error('the app is not connected');
+    const { host, port } = this.phone;
+    const own = await enrol(host, port, code, 'tv-check');
+    if (!own) throw new Error('the code did not pair a phone');
+    const phone = new Phone({ host, port, ...pairingKeys(own) });
+    await phone.open();
+    return phone;
   }
 
   disconnect(): void { this.phone?.close(); this.phone = null; }
@@ -137,6 +161,9 @@ export class TV {
   /** Every element on screen, plain text included. */
   async screen(): Promise<Element[]> { return linesOf((await this.ask({ t: 'ui', all: true })).text); }
   async focus(): Promise<Element | undefined> { return focusOf((await this.ask({ t: 'ui', all: true })).text); }
+
+  /** The screen text's line for the page: its title, address and `(private)`, which the state leaves out. */
+  async pageLine(): Promise<string> { return /^page: .*$/m.exec((await this.ask({ t: 'ui' })).text)?.[0] ?? ''; }
 
   /** The elements on screen once `holds` is true of them, or the last ones after `ms`. */
   async screenWhen(holds: (elements: Element[]) => unknown, ms = 8000): Promise<Element[]> {
@@ -199,6 +226,18 @@ export class TV {
     throw new Error(`the focus did not get there; it is on ${(await this.focus())?.line ?? 'nothing'}`);
   }
 
+  /** Presses an arrow until Smart Focus's highlight is on the page's link, button or field with this name. */
+  async highlight(name: string, key = 'down'): Promise<void> {
+    let on: string | undefined;
+    for (let tries = 0; tries < 8; tries++) {
+      on = (await this.screen()).find((e) => e.id === 'browser.linkRing')?.label;
+      if (on === name) return;
+      await this.remote(`key:${key}`);
+      await sleep(500);
+    }
+    throw new Error(`the highlight did not reach "${name}"; it is on ${on ? `"${on}"` : 'nothing'}`);
+  }
+
   /** Awake, Screensaver or Asleep, as the TV itself says. */
   async attention(): Promise<string> { return (await this.remote('state')).trim().split(' ').at(-1)!; }
 
@@ -213,10 +252,21 @@ export class TV {
   // ---- devicectl -------------------------------------------------------------------------------
 
   /** The process ids of the app's running copies. */
-  async copies(): Promise<number[]> {
+  async copies(): Promise<number[]> { return this.running((path) => path.endsWith('/Browser.app/Browser')); }
+  private async running(named: (path: string) => boolean): Promise<number[]> {
     const json = await this.devicectl(['device', 'info', 'processes', '--json-output', '-']);
     const all = JSON.parse(json).result.runningProcesses as { executable?: string; processIdentifier: number }[];
-    return all.filter((p) => p.executable?.endsWith('/Browser.app/Browser')).map((p) => p.processIdentifier);
+    return all.filter((p) => named(p.executable ?? '')).map((p) => p.processIdentifier);
+  }
+
+  /** Ends the process that holds the page, as tvOS does to one that uses too much memory. Only one that
+   *  started after the app, which is in front: another app's page is not touched. */
+  async endPage(): Promise<void> {
+    const [app] = await this.copies();
+    const pages = (await this.running((path) => path.includes('com.apple.WebKit.WebContent'))).filter((pid) => app && pid > app);
+    if (pages.length === 0) throw new Error('no process holds the page');
+    // WebKit lets SIGTERM pass.
+    for (const pid of pages) await this.devicectl(['device', 'process', 'terminate', '--pid', String(pid), '--kill']);
   }
 
   /** Ends the app; whether a copy ran. */
@@ -234,7 +284,7 @@ export class TV {
   }
 
   /** A file of the app's container, as `read` takes it from a copy that is deleted at once. */
-  private async copied<T>(source: string, read: (path: string) => T | Promise<T>): Promise<T> {
+  protected async copied<T>(source: string, read: (path: string) => T | Promise<T>): Promise<T> {
     const dir = mkdtempSync(join(tmpdir(), 'tv-check-'));
     try {
       const path = join(dir, 'copy');
@@ -257,6 +307,10 @@ export class TV {
       JSON.parse(await run('/usr/bin/python3', ['-I', join(repo, 'scripts/device/app_defaults.py'), path])) as Defaults);
   }
 
+  protected async picture(path: string): Promise<void> {
+    await this.devicectl(['device', 'capture', 'screenshot', '--destination', path]);
+  }
+
   /** The text in a picture of the screen, column by column, read on this Mac with Vision (read-text.swift),
    *  and how far down the picture goes in screen points: on a 3440 x 1440 TV it ends at 720 of 1080, and
    *  lacks the right too. */
@@ -264,7 +318,7 @@ export class TV {
     const dir = mkdtempSync(join(tmpdir(), 'tv-check-'));
     try {
       const path = join(dir, 'screen.png');
-      await this.devicectl(['device', 'capture', 'screenshot', '--destination', path]);
+      await this.picture(path);
       const [height, ...lines] = (await this.step('xcrun',
         ['swift', join(repo, 'scripts/device/read-text.swift'), path, language], 120_000)).split('\n');
       // The Apple TV 4K draws two pixels to a point.

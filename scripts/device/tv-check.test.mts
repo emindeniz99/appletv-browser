@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import {
-  bridgeFaults, buildOf, exitStatus, focusOf, leftovers, linesOf, plain, plan, sinceLastLaunch, type Defaults,
+  bridgeFaults, buildOf, exitStatus, focusOf, keyboardEnter, leftovers, linesOf, plain, plan, sinceLastLaunch, type Defaults,
 } from './tv-check-logic.mts';
 
 const OWN = '7ec4ec00';
@@ -25,6 +25,15 @@ describe('the app\'s text', () => {
       [undefined, 'B, b.example', false],
     ]);
     expect(focusOf(text)).toMatchObject({ id: 'start.first', top: 335, bottom: 467 });
+  });
+  test('typing ends on Next or Done, never on the key that changes the keyboard\'s language', () => {
+    // As the TV, which has two keyboards, and the simulator, which has one, say it.
+    const keyboard = ['* button "Next keyboard" = "Türkçe" @763,628 99x60', '  selected "Lowercase Letters" @960,628 99x60',
+      '  button "next" @900,800 120x59'];
+    expect(keyboardEnter(linesOf(keyboard.join('\n')))?.label).toBe('next');
+    expect(keyboardEnter(linesOf('  element "a" @258,454 70x80\n  button "done" @898,800 125x59'))?.label).toBe('done');
+    // The prompt's own buttons have identifiers: the keyboard is not open yet.
+    expect(keyboardEnter(linesOf('  [pageEntry.primary] button "Sign In" @480,690 294x59'))).toBeUndefined();
   });
   test('a name read from a picture matches through case and Turkish\'s dots, and not when it is cut off', () => {
     expect(plain('Merak Uyandıran Giriş\nveya Selamlama')).toBe(plain('merak uyandiran GİRİŞ veya  selamlama'));
