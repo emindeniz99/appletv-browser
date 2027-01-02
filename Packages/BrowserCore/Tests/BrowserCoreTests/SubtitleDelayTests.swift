@@ -55,12 +55,12 @@ import Testing
         let page = try #require(URL(string: "https://film.example/watch?v=AbC#comments"))
         let signed = try #require(URL(string: "https://cdn1.media.example/v/42.mp4?token=secret-1"))
         let rotated = try #require(URL(string: "https://cdn7.media.example/v/42.mp4?token=secret-2"))
-        let key = try #require(SubtitleDelay.key(pageURL: page, videoURL: signed))
-        #expect(SubtitleDelay.key(pageURL: page, videoURL: rotated) == key)
+        let key = try #require(PlaybackOrigin.page(page).key(for: signed))
+        #expect(PlaybackOrigin.page(page).key(for: rotated) == key)
         #expect(!key.contains("secret"))
         let otherPage = try #require(URL(string: "https://film.example/watch?v=XyZ"))
-        #expect(SubtitleDelay.key(pageURL: otherPage, videoURL: signed) != key)
-        #expect(SubtitleDelay.key(pageURL: nil, videoURL: signed) == nil)
+        #expect(PlaybackOrigin.page(otherPage).key(for: signed) != key)
+        #expect(PlaybackOrigin.page(nil).key(for: signed) == nil)
     }
 
     @Test("The menu names the delay with its sign in the viewer's language")

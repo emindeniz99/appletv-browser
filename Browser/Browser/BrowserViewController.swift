@@ -269,6 +269,9 @@ final class BrowserViewController: UIViewController {
     private var phoneEdgePush = EdgePush()
     /// When the page rests after a scroll (`settleFixedElements`).
     private var scrollSettle = ScrollSettle()
+    /// When the app came to the front, nil while it is away (`tabShownFor`).
+    private var inFrontSince: CFTimeInterval? =
+        UIApplication.shared.applicationState == .active ? CACurrentMediaTime() : nil
     /// Every `observe` running, cancelled when the browser leaves its profile.
     private var observations: [Task<Void, Never>] = []
     /// The app's notifications this browser follows, removed when it leaves its profile: an old
@@ -632,6 +635,7 @@ final class BrowserViewController: UIViewController {
             },
             NotificationObservation(UIApplication.didBecomeActiveNotification) { [weak self] _ in
                 MainActor.assumeIsolated {
+                    self?.inFrontSince = CACurrentMediaTime()
                     self?.restoreFocusIfLost()
                     self?.updateMedia()
                 }
@@ -961,10 +965,12 @@ final class BrowserViewController: UIViewController {
     }
 
     private func applicationDidEnterBackground() {
+        inFrontSince = nil
         cancelGrab()
         updateMedia()
         clearHistoryIfLeaving()
         tabManager.saveSession()
+        tabManager.notePrivateTabs(again: true)
         library.saveNow()
         // The store's blobs wait 1.5 s for quiet, the add-on copy 1 s; the app may not come back.
         BrowserStore.shared.flush()
@@ -5736,7 +5742,10 @@ final class BrowserViewController: UIViewController {
         // A normal tab remembers where each video stopped; a private tab neither reads nor writes it,
         // in Picture in Picture too.
         let playerSession = NativePlayerSession(isPrivate: tab.isPrivate)
-        let resumeKey = playerSession.savesPosition ? PlaybackResume.key(pageURL: pageURL, videoURL: url) : nil
+        // Whose the video is decides what it is kept under, whose choices it takes and who may be asked
+        // for it again (`PlaybackOrigin`).
+        let origin = isFromPhone ? PlaybackOrigin.sent(url) : .page(pageURL)
+        let resumeKey = playerSession.savesPosition ? origin.key(for: url) : nil
         // A stream the viewer chose (Video Streams) may not be what the page's video plays, a film
         // where the page plays its ad: it starts where it stopped before, or at its start.
         let pageStart = chosen == nil ? video?.startTime ?? 0 : 0
@@ -5748,22 +5757,19 @@ final class BrowserViewController: UIViewController {
         // (`PrivateSession`). Looked up for a video without page subtitles too: a file from the
         // phone gives it some.
         let isPrivate = tab.isPrivate
-        let delayKey = SubtitleDelay.key(pageURL: pageURL, videoURL: url)
+        let delayKey = origin.key(for: url)
         let subtitleDelay = delayKey.map {
             isPrivate ? PrivateSession.subtitleDelays.delay(forKey: $0) : BrowserStore.shared.subtitleDelay(forKey: $0)
         }
         let sent = isFromPhone ? CapturedStream.names(for: url) : nil
         let title = sent?.title ?? video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
-        // Continue Watching opens a page, and no page holds a stream the phone sent: its position is
-        // kept for the next time the address comes, without a page to list.
-        let watchedPage = isFromPhone ? nil : pageURL
         // Remembered player choices (`PlayerChoices`): read in a private tab too, written only from
         // a normal one. A track the page shows, or captions its own button shows on, win over a
         // remembered subtitle choice: the viewer turned them on in the page. A track the page shows
         // on begin does not: a remembered Off keeps it off (owner, 2026-12-17;
         // `PageVideo.startingSubtitles`).
         let profileSettings = settings
-        let remembered = profileSettings.playerStart(for: pageURL)
+        let remembered = profileSettings.playerStart(for: origin.choicesURL)
         let rememberedSubtitles = PlayerChoices.subtitleStart(
             remembered: remembered.subtitles, languages: subtitles.map(\.language))
         func initialSubtitles(shownOnBegin: [Bool]?) -> (index: Int?, rule: PageVideo.SubtitleStartRule)? {
@@ -5776,6 +5782,15 @@ final class BrowserViewController: UIViewController {
         // opens, and left it as it closes, as iPhone Safari tells it (`PageFunctions.fullscreenEvent`).
         let likeIPhone = profileSettings.isLikeIPhone(for: pageURL, isPrivate: tab.isPrivate)
         var subtitleStart = initialSubtitles(shownOnBegin: nil)
+        // A video whose page address expired too (signed, short-lived) gets a new one from the
+        // page, as AirSurf does: the video's frame loads again and what it loads is played.
+        var freshLink: NativeVideoPlayer.FreshLink?
+        if origin.canAskPage {
+            freshLink = { [weak self, weak tab] in
+                guard let self, let tab else { return nil }
+                return await self.freshStream(in: tab, frame: frame, checksStreams: checksStreams, userAgent: userAgent)
+            }
+        }
         // Now Playing shows the player's title too; a private tab shows only "Private Tab".
         var source = NativeVideoPlayer.Source(
             url: playURL, title: tab.isPrivate ? String(localized: "Private Tab") : title,
@@ -5790,13 +5805,7 @@ final class BrowserViewController: UIViewController {
             subtitleDelay: subtitleDelay ?? 0,
             subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) },
             audioLanguage: remembered.audio, streamSubtitles: remembered.subtitles, loader: loader,
-            uncheckedSource: uncheckedSource, requestedAt: requestedAt,
-            // A video whose page address expired too (signed, short-lived) gets a new one from the
-            // page, as AirSurf does: the video's frame loads again and what it loads is played.
-            freshLink: { [weak self, weak tab] in
-                guard let self, let tab else { return nil }
-                return await self.freshStream(in: tab, frame: frame, checksStreams: checksStreams, userAgent: userAgent)
-            })
+            uncheckedSource: uncheckedSource, requestedAt: requestedAt, freshLink: freshLink)
         guard tab === currentTab, presentedViewController == nil, nativePlayer?.isInPictureInPicture ?? true else {
             return
         }
@@ -5889,7 +5898,7 @@ final class BrowserViewController: UIViewController {
         if let resumeKey {
             player.onCheckpoint = { position, duration in
                 BrowserStore.shared.setPlaybackPosition(
-                    position, forKey: resumeKey, page: watchedPage, title: title, duration: duration)
+                    position, forKey: resumeKey, page: origin.listedPage, title: title, duration: duration)
             }
         }
         player.onOpenInInfuse = { [weak self] link in self?.openInInfuse(link) }
@@ -5920,12 +5929,13 @@ final class BrowserViewController: UIViewController {
             self?.updateMedia()
             if pageGoesFullscreen { tab?.webView?.exitFullscreen() }
             if let view = tab?.webView { UserscriptHost.playerFullscreen(false, in: view, frame: frame) }
-            if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: watchedPage, title: title) }
+            if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: origin.listedPage, title: title) }
             // What the viewer changed in the player is kept for the next video (`PlayerChoices`);
             // a private tab keeps nothing.
             profileSettings.remember(
                 subtitles: ending.subtitles, audio: ending.audioLanguage,
-                speed: ending.rate.flatMap { $0 != source.rate ? Double($0) : nil }, on: pageURL, isPrivate: isPrivate)
+                speed: ending.rate.flatMap { $0 != source.rate ? Double($0) : nil },
+                on: origin.choicesURL, isPrivate: isPrivate)
             // A page that showed another document since, or closed, has no video to take it.
             guard let tab, let video, ending.handsBack else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
@@ -6330,6 +6340,11 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     func tabIsShown(_ tab: BrowserTab) -> Bool { tab === currentTab }
+
+    func tabShownFor(_ tab: BrowserTab) -> TimeInterval? {
+        guard tab === currentTab, let inFrontSince else { return nil }
+        return CACurrentMediaTime() - inFrontSince
+    }
 
     func tabHasRuleQuestion(_ tab: BrowserTab) {
         scheduleRuleQuestion()

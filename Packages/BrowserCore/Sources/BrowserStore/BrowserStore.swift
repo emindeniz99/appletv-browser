@@ -732,7 +732,7 @@ import Synchronization
 
     // MARK: Subtitle delays
 
-    /// The subtitle delay chosen for the video `key` (`SubtitleDelay.key`), 0 when none was.
+    /// The subtitle delay chosen for the video `key` (`PlaybackOrigin.key`), 0 when none was.
     public func subtitleDelay(forKey key: String) -> Double {
         delays.last { $0.k == key }?.d ?? 0
     }

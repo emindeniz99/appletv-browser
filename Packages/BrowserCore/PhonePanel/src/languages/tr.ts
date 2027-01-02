@@ -192,7 +192,7 @@ const tr: Record<Key, Text> = {
   "libDeleteSite": "{0} için Tümünü Sil",
   "libDeleteSiteText": "{0} ve alt alan adlarının her sayfası TV’nin geçmişinden çıkar.",
   "libSearchWebsites": "Web sitelerinde ara",
-  "libNoWebsites": "Hiçbir web sitesinin kendi ayarı yok. Bunları Web Sitesi Ayarları’de seçin.",
+  "libNoWebsites": "Hiçbir web sitesinin kendi ayarı yok. Bunları Web Sitesi Ayarları’nda seçin.",
   "libSiteFollowsSettings": "Bu site artık Ayarlar’ı izliyor.",
   "libResetSetting": "Sıfırla",
   "libResetSettingLabel": "{0}: Sıfırla",

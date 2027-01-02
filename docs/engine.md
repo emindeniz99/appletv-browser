@@ -180,8 +180,17 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   pictures look softer; a video stays sharp. It lasts for that site in that tab, until the
   tab opens another site or the app starts again, and every other page stays
   sharp. It follows a memory limit and a crash alike: a page that tvOS ends at
-  its limit reaches the app as a crash. On a 1080p TV, which has one pixel a
-  point, nothing changes.
+  its limit reaches the app as a crash. Only an ending of the page on screen
+  counts, with the app in front for three seconds or more: what tvOS ends out
+  of sight it ends to make room for something else
+  ([bug](bugs/2027-01-02-page-comes-back-softer-from-the-background.md)). On a
+  1080p TV, which has one pixel a point, nothing changes.
+
+  A page the viewer chose while the old one was still there goes on loading
+  when the old one's process ends (`ChosenLoad` in BrowserCore): WebKit drops
+  that load, and a reload would bring the old page back
+  ([bug](bugs/2027-01-02-chosen-page-dropped-when-the-old-one-ends.md)). A load
+  the page started itself and a sent form do not go on.
 
   A background tab drops its web view and loads the page again when it is
   next shown; its endings use none of the budget. The log line says
@@ -6518,8 +6527,8 @@ own AVPlayerViewController
   hook for their timing, and the delay does not touch them; drawing them
   through `AVPlayerItemLegibleOutput` would be the way, not built. The
   delay is kept per video under the same key as the resume position
-  (`SubtitleDelay.key` is `PlaybackResume.key`: the page address without
-  its fragment, and the source's site and path without its query, so a
+  (`PlaybackOrigin.key`: the page address without
+  its fragment, or a phone's sent address without its query, and the source's site and path without its query, so a
   signed source address matches and its token is not kept): in the
   profile's store for a normal tab (`SubtitleDelayRecord`, the newest 500,
   a delay of 0 removes the record), in memory for a private tab

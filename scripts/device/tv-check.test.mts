@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import {
-  bridgeFaults, buildOf, exitStatus, focusOf, keyboardEnter, leftovers, linesOf, plain, plan, sinceLastLaunch, type Defaults,
+  bridgeFaults, buildOf, exitStatus, focusOf, hasPrivateTabs, isUnused, keyboardEnter, leftovers, linesOf, plain, plan, sinceLastLaunch, type Defaults,
 } from './tv-check-logic.mts';
 
 const OWN = '7ec4ec00';
@@ -54,12 +54,23 @@ describe('the log', () => {
     expect(bridgeFaults([launch('a'), fault], [])).toEqual([fault]);
     expect(bridgeFaults([launch('a'), fault], ['WKWebView lacks -_foo'])).toEqual([]);
   });
+  test('a private tab that is open stops the run, and one that closed does not', () => {
+    const line = (what: string) => `2027-01-02T13:29:45Z navigation Private tabs: ${what}`;
+    expect(hasPrivateTabs(sinceLastLaunch([launch('a'), line('open')].join('\n')))).toBe(true);
+    expect(hasPrivateTabs([launch('a'), line('open'), line('none open')])).toBe(false);
+    expect(hasPrivateTabs([launch('a'), line('open'), line('none open'), line('open'), 'x engine something else'])).toBe(true);
+    // The app that had it has ended since, or is a build that does not say.
+    expect(hasPrivateTabs(sinceLastLaunch([launch('a'), line('open'), launch('b')].join('\n')))).toBe(false);
+  });
   test('a log without a launch line has no build', () => { expect(buildOf([])).toBeUndefined(); });
 });
 
 describe('before the run', () => {
   const others = (count: number) => [{ id: 'default', test: false },
     ...Array.from({ length: count }, (_, i) => ({ id: `0000000${i}`, test: false }))];
+  test('only a TV that sleeps or shows its screen saver is free; one in doubt is the owner\'s', () => {
+    expect(['Asleep', 'Screensaver', 'Awake', 'Idle', 'Unknown', ''].filter(isUnused)).toEqual(['Asleep', 'Screensaver']);
+  });
   test('the profile in use is the one to put back', () => {
     expect(plan(defaults({ last: 'aaaaaaaa' }), OWN)).toEqual({ owner: 'aaaaaaaa' });
   });

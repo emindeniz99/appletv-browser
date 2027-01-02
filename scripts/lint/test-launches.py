@@ -16,8 +16,9 @@ limits, and the app's back-off starts partway through it. So every launch carrie
 Since 2026-12-17 the arguments also keep the first launch's guide to the remote away
 (`-WBTestNoRemoteGuide YES`): a fresh install opens on it, and it would take a test's first press.
 A script that spelled out only the suggestions flag passed this lint and would meet the guide, so
-a launch that spells them out must name both. The two lists, TestLaunch.swift's and
-test-launch.mts's, must hold both flags too.
+a launch that spells them out must name every one. The two lists, TestLaunch.swift's and
+test-launch.mts's, must hold them all too. The third, since 2027-01-02, keeps the launch out of iCloud
+(`-icloud.sync NO`): a test's settings and profiles went to every Apple TV of the account.
 
     python -I scripts/lint/test-launches.py      (mise run lint:test-launches)
 """
@@ -33,7 +34,7 @@ SKIPPED = ("scripts/lint/", "scripts/device/")
 SUFFIXES = {".mts", ".ts", ".py", ".sh"}
 # A launch carries the arguments when it names the list, or spells out every flag in it.
 LIST = "testLaunchArgs"
-FLAGS = ("-settings.searchSuggestions", "-WBTestNoRemoteGuide")
+FLAGS = ("-settings.searchSuggestions", "-WBTestNoRemoteGuide", "-icloud.sync")
 LISTS = ("BrowserUITests/TestLaunch.swift", "scripts/test-launch.mts")
 SYSTEM_APPS = ("com.apple.", "settingsBundle")
 

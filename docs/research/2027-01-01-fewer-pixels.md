@@ -115,6 +115,8 @@ app starts again. Two things the trial showed shaped it:
 - **The reason does not say memory.** Every ending at tvOS's limit reached
   the app as WebKit's reason 3, a crash, never as its memory limit. So a
   crash counts too; only the CPU limit and an ending by the app do not.
+  Since 2027-01-02 an ending out of sight does not either
+  ([bug](../bugs/2027-01-02-page-comes-back-softer-from-the-background.md)).
 - **The next site must be made sharp early.** Set with the page's answer, as
   the page zoom is, it came too late: WebKit had started the new site's
   process with the old site's scale (`PagePixelsUITests` failed on it). It is

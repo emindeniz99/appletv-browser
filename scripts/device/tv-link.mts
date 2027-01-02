@@ -67,17 +67,26 @@ export class Phone extends Channel {
 /** The run was stopped (Ctrl-C): every later step throws this, so the check under way ends at its next one. */
 export class Stopped extends Error { message = 'the run was stopped'; }
 
-/** A launch that did not open the check's own profile: nothing may be pressed, so the run ends. */
+/** The app is in another profile than the check's own: nothing may be pressed, so the run ends. */
 export class WrongProfile extends Error {}
 
 export class TV {
   private phone: Phone | null = null;
   /** Set to end the run at the next step; the cleanup uses a TV of its own. */
   stopped = false;
+  /** The profile the last launch opened; the app may leave it by itself (one deleted on another TV). */
+  private profile: string | null = null;
   constructor(readonly udid: string, readonly host: string) {}
 
-  protected async step(command: string, args: string[], ms?: number): Promise<string> {
+  /** Before every step: the run was not stopped, and the app is still in the profile it was launched in. */
+  private check(): void {
     if (this.stopped) throw new Stopped();
+    const open = this.state?.profile?.id;
+    if (this.profile && open && open !== this.profile) throw new WrongProfile('the app went to another profile');
+  }
+
+  protected async step(command: string, args: string[], ms?: number): Promise<string> {
+    this.check();
     return run(command, args, ms);
   }
   private devicectl(args: string[], ms?: number): Promise<string> {
@@ -87,6 +96,7 @@ export class TV {
   /** Starts the app anew in `profile`, silent. With agent access it is connected when this returns, and
    *  has said that `profile` is the one open. */
   async launch(profile: string, args: string[] = [], { agent = true } = {}): Promise<void> {
+    this.profile = null;
     // tvOS opens its Home Screen a second or two after an app died, over a copy that is launched by
     // then (scripts/sim/relaunch.mts); `--terminate-existing` loses that race now and then.
     if (await this.terminate()) await sleep(2500);
@@ -104,6 +114,7 @@ export class TV {
     const state = await this.until((s) => s.profile, 10_000);
     if (!state) throw new Error('the app did not say which profile is open');
     if (state.profile!.id !== profile) throw new WrongProfile('the app did not open the profile it was launched with');
+    this.profile = profile;
   }
 
   protected async start(args: string[]): Promise<void> {
@@ -136,20 +147,21 @@ export class TV {
   /** Sends one of the phone remote's commands (docs/remote.md). */
   send(message: Record<string, unknown>): void {
     if (!this.phone) throw new Error('the app is not connected');
+    this.check();
     this.phone.send(message);
   }
 
   /** The app's state once `holds` is true of it, or null after `ms`. */
   async until(holds: (state: State) => unknown, ms = 10_000): Promise<State | null> {
     for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) {
-      if (this.stopped) throw new Stopped();
+      this.check();
       if (this.state && holds(this.state)) return this.state;
     }
     return null;
   }
 
   private async ask(message: Record<string, unknown>, ms = 15_000): Promise<Message> {
-    if (this.stopped) throw new Stopped();
+    this.check();
     if (!this.phone) throw new Error('the app is not connected');
     const answer = this.phone.next((m) => m.t === 'ui', ms);
     this.phone.send(message);
