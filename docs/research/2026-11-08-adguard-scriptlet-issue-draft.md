@@ -72,11 +72,11 @@ expected: /"htlAds\\":\[\\".{1,5}\\".*?\]/
 actual:   /"htlAds\":\[\".{1,5}\".*?\]/
 ```
 
-The rule looks for a backslash in the page's text. After the conversion it no longer does.
+The rule looks for a backslash before each quote in a script's text. After the conversion it no longer does.
 
 AGTree, which the AdGuard browser extension uses, keeps both backslashes.
 
-**How many rules:** 5 of the 11,268 scriptlet rules in today's AdGuard lists for Safari, all in Base.
+**How many rules:** 5 of the 11,268 scriptlet rules in today's Safari builds of AdGuard Base, Tracking Protection, Social Media, Mobile Ads and Annoyances, all in Base.
 
 **Cause:** `ScriptletParser.extractArguments` removes a backslash before another backslash. AGTree removes it only before the quote that surrounds the argument.
 
@@ -104,16 +104,16 @@ expected: [#a, #b]  [2000]
 actual:   ['#a]  [#b']  [2000]
 ```
 
-**How many rules:** 137 of the 10,444 scriptlet rules in today's uBlock filters, compared with uBlock Origin's own parser. One of them is a YouTube ad rule.
+**How many rules:** 137 of the 10,444 scriptlet rules in today's uBlock filters, Badware risks, Privacy, Quick fixes and Unbreak, compared with uBlock Origin's own parser. One of them is a YouTube ad rule.
 
-**Cause:** `RuleConverter.convertUboScriptletRule` splits the text at `", "`. uBlock Origin splits at commas that are not escaped and not inside quotes.
+**Cause:** `RuleConverter.convertUboScriptletRule` splits the text at `", "` (or at `,` when that finds only one piece). uBlock Origin splits at commas that are not escaped and not inside quotes, and reads `\,` as a comma.
 
 ## Suggested fix
 
 1. In `ScriptletParser`, remove a backslash only before the argument's own quote.
 2. In `RuleConverter`, split `+js()` arguments the way uBlock Origin does, then quote each one.
 
-Both changes are needed together, because `wrapInDoubleQuotes` now doubles every backslash and relies on the parser to undo it.
+Change 1 cannot go in alone: `wrapInDoubleQuotes` now doubles every backslash and relies on the parser to undo it, so that quoting has to change with it. Change 2 can go in alone.
 
 We use this fix in our own copy of 4.3.4: [RuleConverter.swift](https://github.com/emindeniz99/appletv-browser/blob/8a6316b1c921d23be0a0ecd8a6ea34e01ee7c2cb/Vendor/SafariConverterLib/Sources/ContentBlockerConverter/Rules/RuleConverter.swift#L142-L234), [ScriptletParser.swift](https://github.com/emindeniz99/appletv-browser/blob/8a6316b1c921d23be0a0ecd8a6ea34e01ee7c2cb/Vendor/SafariConverterLib/Sources/ContentBlockerConverter/Rules/ScriptletParser.swift#L91-L95). On `master`, four existing tests would need new expected values. I can open a pull request if you want one.
 
@@ -137,7 +137,7 @@ for rule in rules {
         .advancedRulesText!
     let content = converted[converted.range(of: "//scriptlet(")!.lowerBound...]
         .trimmingCharacters(in: .whitespacesAndNewlines)
-    print(try ScriptletParser.parse(cosmeticRuleContent: content).args)
+    try ScriptletParser.parse(cosmeticRuleContent: content).args.forEach { print($0) }
 }
 ```
 
