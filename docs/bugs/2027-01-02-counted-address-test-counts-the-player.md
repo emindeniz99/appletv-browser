@@ -1,6 +1,6 @@
 # The counted address test also counts the player's requests
 
-Status: open
+Status: fixed (a04eb8e0)
 
 The fault was in the test only, not in the app.
 Found on 2027-01-02, when the full check for 0.10.0 failed one UI test,
