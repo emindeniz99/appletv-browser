@@ -22,7 +22,9 @@ public enum RemoteCommand: Sendable, Equatable {
     /// The second click of a double click (the page gets `detail` 2).
     case doubleClick
     /// Opens `text` (an address, or words to search for) in the tab on screen or a new tab.
-    case open(text: String, newTab: Bool)
+    /// `isFromLibrary`: a page the TV keeps already, opened from the phone's Library, so the start
+    /// page does not list it as sent from the phone (`SentPages`).
+    case open(text: String, newTab: Bool, isFromLibrary: Bool = false)
     /// A link from Open on TV (`open` with `share: true`), checked, with the phone that shared it.
     case share(SharedLink)
     /// Fills the prompt on the TV with `text`, and submits it when `submit` is true.
@@ -188,7 +190,9 @@ public enum RemoteCommand: Sendable, Equatable {
             self = .share(link)
         case "open":
             guard let text = Self.text(message["text"]), !text.isEmpty else { return nil }
-            self = .open(text: text, newTab: message["newTab"] as? Bool ?? false)
+            self = .open(
+                text: text, newTab: message["newTab"] as? Bool ?? false,
+                isFromLibrary: message["library"] as? Bool ?? false)
         case "type":
             guard let text = Self.text(message["text"]) else { return nil }
             self = .type(text: text, submit: message["submit"] as? Bool ?? false)

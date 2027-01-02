@@ -405,6 +405,13 @@ extension BrowserStore {
     public func updateTitle(_ title: String, for url: URL) -> Bool {
         finishHistory()
         let key = url.normalizedForComparison
+        // A page a phone sent has its own title, which can lack one that history knew from before.
+        if !title.isEmpty, let index = sent.lastIndex(where: { URL(string: $0.a)?.normalizedForComparison == key }),
+            sent[index].t != title
+        {
+            sent[index].t = title
+            changed(.sent)
+        }
         guard !title.isEmpty, let index = visits.lastIndex(where: { $0.key == key }), visits[index].t != title else {
             return false
         }
@@ -417,7 +424,8 @@ extension BrowserStore {
     public func removeVisit(id: UUID) {
         waitForCold("delete")
         guard let index = visits.firstIndex(where: { $0.id == id }) else { return }
-        visits.remove(at: index)
+        let page = visits.remove(at: index).key
+        removeSentPages { $0.normalizedForComparison == page }
         historyRewritten()
         flush()
     }
@@ -440,8 +448,9 @@ extension BrowserStore {
         delays.removeAll()
         subtitleRows.removeAll()
         searches.removeAll()
+        sent.removeAll()
         for list in HotList.allCases { readOnly[list.rawValue] = nil }
-        for list in [ChurnList.history, .positions, .delays, .subtitles, .searches] {
+        for list in [ChurnList.history, .positions, .delays, .subtitles, .searches, .sent] {
             readOnly[list.rawValue] = nil
             changed(list)
         }

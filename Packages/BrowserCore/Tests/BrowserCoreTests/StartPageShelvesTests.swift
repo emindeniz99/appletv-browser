@@ -8,11 +8,13 @@ import Testing
 @Suite struct StartPageShelvesTests {
     private func shelves(
         isPrivate: Bool = false, watching: Int = 0, favorites: Int = 0, suggested: Int = 0, frequent: Int = 0,
-        saved: Int = 0, closed: Int = 0, hidden: Set<StartPageShelf> = []
+        saved: Int = 0, closed: Int = 0, sent: Int = 0, hidden: Set<StartPageShelf> = [],
+        order: [StartPageShelf] = StartPageShelf.allCases
     ) -> [StartPageShelf] {
         StartPageShelf.shelves(
-            isPrivate: isPrivate, continueWatching: watching, favorites: favorites, suggestedSites: suggested,
-            frequentlyVisited: frequent, savedForLater: saved, recentlyClosed: closed, hidden: hidden)
+            isPrivate: isPrivate, continueWatching: watching, favorites: favorites, sentFromPhone: sent,
+            suggestedSites: suggested, frequentlyVisited: frequent, savedForLater: saved, recentlyClosed: closed,
+            hidden: hidden, order: order)
     }
 
     @Test(
@@ -49,6 +51,71 @@ import Testing
         #expect(
             shelves(isPrivate: true, favorites: 2, suggested: 3, frequent: 4, hidden: [.favorites]) == [.suggestedSites]
         )
+    }
+
+    @Test("The profile's order is the one drawn, in a private tab too, which gains no shelf by it")
+    func profileOrder() {
+        let order: [StartPageShelf] = [
+            .recentlyClosed, .suggestedSites, .sentFromPhone, .favorites, .continueWatching, .savedForLater,
+            .frequentlyVisited,
+        ]
+        #expect(
+            shelves(watching: 1, favorites: 1, suggested: 1, frequent: 1, saved: 1, closed: 1, sent: 1, order: order)
+                == order)
+        #expect(
+            shelves(
+                isPrivate: true, watching: 1, favorites: 1, suggested: 1, frequent: 1, saved: 1, closed: 1, sent: 1,
+                order: order) == [.suggestedSites, .favorites])
+    }
+
+    @Test("A saved order reads back as it was, and the starting order is not written down")
+    func storedOrder() {
+        var order = StartPageShelf.allCases
+        order.swapAt(0, 5)
+        #expect(StartPageShelf.order(stored: StartPageShelf.stored(order)) == order)
+        // Nobody who never moved a shelf is held to today's starting order by a later version.
+        #expect(StartPageShelf.stored(StartPageShelf.allCases).isEmpty)
+        #expect(StartPageShelf.order(stored: nil) == StartPageShelf.allCases)
+        #expect(StartPageShelf.order(stored: "") == StartPageShelf.allCases)
+    }
+
+    @Test("A shelf a later version adds stands after the one it follows by default, wherever that was moved")
+    func laterShelf() {
+        // Saved by a version without From Your Phone, with Favorites moved last.
+        let before = "recentlyClosed,continueWatching,suggestedSites,frequentlyVisited,savedForLater,favorites"
+        #expect(
+            StartPageShelf.order(stored: before) == [
+                .recentlyClosed, .continueWatching, .suggestedSites, .frequentlyVisited, .savedForLater, .favorites,
+                .sentFromPhone,
+            ])
+        // The first shelf follows none, so it stays first.
+        #expect(StartPageShelf.order(stored: "favorites,recentlyClosed").first == .continueWatching)
+    }
+
+    @Test("A saved order that is damaged or from a newer version still gives every shelf once")
+    func oddOrders() {
+        for text in ["favorites,favorites", "privacyReport,favorites", ",,", "x", "recentlyClosed,privacyReport"] {
+            let order = StartPageShelf.order(stored: text)
+            #expect(order.count == StartPageShelf.allCases.count, "\(text)")
+            #expect(Set(order) == Set(StartPageShelf.allCases), "\(text)")
+        }
+    }
+
+    @Test("Move carries a shelf one place and stops at both ends")
+    func moving() {
+        let order = StartPageShelf.allCases
+        #expect(StartPageShelf.moving(order[1], by: -1, in: order)?.first == order[1])
+        #expect(StartPageShelf.moving(order[0], by: -1, in: order) == nil)
+        #expect(StartPageShelf.moving(order[order.count - 1], by: 1, in: order) == nil)
+    }
+
+    @Test("An order travels in a backup and to iCloud as the other shelf settings do")
+    func orderIsCarried() throws {
+        let rule = try #require(BackupSettings.rules["settings.shelfOrder"])
+        let longest = StartPageShelf.allCases.reversed().map(\.rawValue).joined(separator: ",")
+        #expect(BackupSettings.value(fromStored: longest, rule) == .text(longest))
+        // Back to the starting order is a change too: the empty text must travel.
+        #expect(BackupSettings.value(fromStored: "", rule) == .text(""))
     }
 
     @Test("A private tab shows Favorites and Suggested Sites only, whatever else is known")

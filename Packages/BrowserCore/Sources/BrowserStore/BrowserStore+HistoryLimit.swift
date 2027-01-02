@@ -6,7 +6,7 @@
 //  older than `historyLimit` leave history, hot and cold; Frequently Visited is counted again from
 //  what is left; video positions, subtitle delays and subtitle files from the phone last saved
 //  before the limit go too (each row's `u`), so Continue Watching and the Top Shelf follow, and
-//  so do Recent Searches made before it.
+//  so do Recent Searches made and pages sent from a phone before it.
 //
 //  It runs when the app sets the limit (at launch, and at once when the setting changes) and
 //  before every hot or churn write: a visit's save, a merge, a restore. It reads cold only when
@@ -23,6 +23,7 @@ extension BrowserStore {
         guard let cutoff = historyLimit.cutoff(now: clock()) else { return }
         pruneVideo(before: cutoff)
         pruneSearches(before: cutoff)
+        pruneSent(before: cutoff)
         pruneHistory(before: cutoff)
     }
 
@@ -33,6 +34,15 @@ extension BrowserStore {
         searches.removeAll { $0.u < cutoff }
         guard searches.count != count else { return }
         changed(.searches)
+        schedule(after: 0)
+    }
+
+    /// Pages a phone sent before `cutoff`, so the start page does not name what history forgot.
+    private func pruneSent(before cutoff: Int) {
+        let count = sent.count
+        sent.removeAll { $0.u < cutoff }
+        guard sent.count != count else { return }
+        changed(.sent)
         schedule(after: 0)
     }
 

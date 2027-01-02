@@ -82,7 +82,7 @@ export function HistoryPage(_: PageProps) {
   }, [history.items]);
 
   const open = (entry: HistoryEntry, newTab: boolean) => {
-    if (send({ t: 'open', text: entry.url, newTab })) toast(t(newTab ? 'openedNewTab' : 'opened'));
+    if (send({ t: 'open', text: entry.url, newTab, library: true })) toast(t(newTab ? 'openedNewTab' : 'opened'));
   };
   const remove = (ids: string[]) => setAsk({
     title: t('libDelete'), text: t('libDeleteHistoryText', ids.length),

@@ -14,6 +14,10 @@ import Testing
         #expect(RemoteCommand(["t": "k"]) == .keepAlive)
         #expect(
             RemoteCommand(["t": "open", "text": "apple.com", "newTab": true]) == .open(text: "apple.com", newTab: true))
+        // A page of the phone's Library is the TV's own, not one the phone sent.
+        #expect(
+            RemoteCommand(["t": "open", "text": "apple.com", "newTab": true, "library": true])
+                == .open(text: "apple.com", newTab: true, isFromLibrary: true))
         #expect(RemoteCommand(["t": "type", "text": "hi", "submit": true]) == .type(text: "hi", submit: true))
         #expect(RemoteCommand(["t": "tab", "op": "new"]) == .newTab)
         #expect(RemoteCommand(["t": "tab", "op": "select", "id": id.uuidString]) == .selectTab(id))
