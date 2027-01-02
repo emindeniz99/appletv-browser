@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { bundleID } from '../bundle-id.mts';
-import { b64url, Channel, findPort, pairingKeys, sleep, type Message, type State } from '../remote/channel.mts';
+import { b64url, Channel, enrol, findPort, pairingKeys, sleep, type Message, type State } from '../remote/channel.mts';
 import { testLaunchArgs } from '../test-launch.mts';
 import { focusOf, linesOf, sinceLastLaunch, type Defaults, type Element } from './tv-check-logic.mts';
 
@@ -51,9 +51,14 @@ export function addressToward(host: string): Promise<string> {
   });
 }
 
-class Phone extends Channel {
+export class Phone extends Channel {
   state: State | null = null;
   receive(message: Message): void { if (message.t === 'state') this.state = message as State; }
+  /** The state the TV sent once `holds` is true of it, or null after `ms`. */
+  async until(holds: (state: State) => unknown, ms = 10_000): Promise<State | null> {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (this.state && holds(this.state)) return this.state;
+    return null;
+  }
 }
 
 /** The run was stopped (Ctrl-C): every later step throws this, so the check under way ends at its next one. */
@@ -68,7 +73,7 @@ export class TV {
   stopped = false;
   constructor(readonly udid: string, readonly host: string) {}
 
-  private async step(command: string, args: string[], ms?: number): Promise<string> {
+  protected async step(command: string, args: string[], ms?: number): Promise<string> {
     if (this.stopped) throw new Stopped();
     return run(command, args, ms);
   }
@@ -84,8 +89,7 @@ export class TV {
     if (await this.terminate()) await sleep(2500);
     const secret = new Uint8Array(randomBytes(32));
     const access = ['-WBPhoneRemoteSecret', b64url(secret), '-WBAgentAccess', 'YES', '-WBPhoneRemoteSessionUnlocked', 'YES'];
-    await this.step('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', this.udid,
-      bundleID, '--', ...testLaunchArgs, '-WBMuteMedia', 'YES', '-settings.showHints', 'NO', '-WBProfile', profile,
+    await this.start([...testLaunchArgs, '-WBMuteMedia', 'YES', '-settings.showHints', 'NO', '-WBProfile', profile,
       ...(agent ? access : []), ...args]);
     if (!agent) return;
     const { key, token } = pairingKeys(secret);
@@ -98,9 +102,25 @@ export class TV {
     if (state.profile!.id !== profile) throw new WrongProfile('the app did not open the profile it was launched with');
   }
 
+  protected async start(args: string[]): Promise<void> {
+    await this.step('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', this.udid, bundleID, '--', ...args]);
+  }
+
   /** Brings the running copy to the front, as opening it from the Home Screen does. */
   async activate(): Promise<void> {
     await this.step('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', this.udid, bundleID]);
+  }
+
+  /** Pairs a second phone with the one-time code whose secret the app was launched with
+   *  (`-WBPhoneRemoteCode`), as scanning it does: the phone, connected with its own credential. */
+  async pair(code: Uint8Array): Promise<Phone> {
+    if (!this.phone) throw new Error('the app is not connected');
+    const { host, port } = this.phone;
+    const own = await enrol(host, port, code, 'tv-check');
+    if (!own) throw new Error('the code did not pair a phone');
+    const phone = new Phone({ host, port, ...pairingKeys(own) });
+    await phone.open();
+    return phone;
   }
 
   disconnect(): void { this.phone?.close(); this.phone = null; }
@@ -137,6 +157,9 @@ export class TV {
   /** Every element on screen, plain text included. */
   async screen(): Promise<Element[]> { return linesOf((await this.ask({ t: 'ui', all: true })).text); }
   async focus(): Promise<Element | undefined> { return focusOf((await this.ask({ t: 'ui', all: true })).text); }
+
+  /** The screen text's line for the page: its title, address and `(private)`, which the state leaves out. */
+  async pageLine(): Promise<string> { return /^page: .*$/m.exec((await this.ask({ t: 'ui' })).text)?.[0] ?? ''; }
 
   /** The elements on screen once `holds` is true of them, or the last ones after `ms`. */
   async screenWhen(holds: (elements: Element[]) => unknown, ms = 8000): Promise<Element[]> {
@@ -199,6 +222,18 @@ export class TV {
     throw new Error(`the focus did not get there; it is on ${(await this.focus())?.line ?? 'nothing'}`);
   }
 
+  /** Presses an arrow until Smart Focus's highlight is on the page's link, button or field with this name. */
+  async highlight(name: string, key = 'down'): Promise<void> {
+    let on: string | undefined;
+    for (let tries = 0; tries < 8; tries++) {
+      on = (await this.screen()).find((e) => e.id === 'browser.linkRing')?.label;
+      if (on === name) return;
+      await this.remote(`key:${key}`);
+      await sleep(500);
+    }
+    throw new Error(`the highlight did not reach "${name}"; it is on ${on ? `"${on}"` : 'nothing'}`);
+  }
+
   /** Awake, Screensaver or Asleep, as the TV itself says. */
   async attention(): Promise<string> { return (await this.remote('state')).trim().split(' ').at(-1)!; }
 
@@ -234,7 +269,7 @@ export class TV {
   }
 
   /** A file of the app's container, as `read` takes it from a copy that is deleted at once. */
-  private async copied<T>(source: string, read: (path: string) => T | Promise<T>): Promise<T> {
+  protected async copied<T>(source: string, read: (path: string) => T | Promise<T>): Promise<T> {
     const dir = mkdtempSync(join(tmpdir(), 'tv-check-'));
     try {
       const path = join(dir, 'copy');
@@ -257,6 +292,10 @@ export class TV {
       JSON.parse(await run('/usr/bin/python3', ['-I', join(repo, 'scripts/device/app_defaults.py'), path])) as Defaults);
   }
 
+  protected async picture(path: string): Promise<void> {
+    await this.devicectl(['device', 'capture', 'screenshot', '--destination', path]);
+  }
+
   /** The text in a picture of the screen, column by column, read on this Mac with Vision (read-text.swift),
    *  and how far down the picture goes in screen points: on a 3440 x 1440 TV it ends at 720 of 1080, and
    *  lacks the right too. */
@@ -264,7 +303,7 @@ export class TV {
     const dir = mkdtempSync(join(tmpdir(), 'tv-check-'));
     try {
       const path = join(dir, 'screen.png');
-      await this.devicectl(['device', 'capture', 'screenshot', '--destination', path]);
+      await this.picture(path);
       const [height, ...lines] = (await this.step('xcrun',
         ['swift', join(repo, 'scripts/device/read-text.swift'), path, language], 120_000)).split('\n');
       // The Apple TV 4K draws two pixels to a point.

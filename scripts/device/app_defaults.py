@@ -53,7 +53,8 @@ def summary(suite: dict) -> dict:
     return {
         "last": suite.get("profiles.last", "default"),
         "appLanguage": suite.get("settings.appLanguage"),
-        "profiles": [profile(row) for row in rows(suite, "profiles.list")],
+        # An app whose first profile is its only one has stored no list yet.
+        "profiles": [profile(row) for row in rows(suite, "profiles.list")] or [{"id": "default", "test": False}],
         "deleted": [profile(row["p"]) for row in rows(suite, "profiles.deleted")],
     }
 

@@ -22,22 +22,24 @@
 // you hold the appletv lock already.
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { sleep } from '../remote/channel.mts';
+import { b64url, sleep, type State } from '../remote/channel.mts';
 import {
   bridgeFaults, buildOf, exitStatus, leftovers, plain, plan, type Defaults, type Element, type Result,
 } from './tv-check-logic.mts';
 import { addressToward, TV, WrongProfile } from './tv-link.mts';
+import { SimTV } from './tv-sim.mts';
 
 const repo = join(dirname(new URL(import.meta.url).pathname), '..', '..');
 /** The check's own profile, which `-WBProfile` makes as "Test 7ec4ec00". */
 const OWN = '7ec4ec00';
 /** The profile the owner had in use, until the TV is put back, and the run that wrote it: what a killed
  *  run leaves for the next. */
-const NOTE = join(homedir(), 'Library/Caches/appletv-browser/tv-check.json');
+const note = (sim?: string) => join(homedir(), 'Library/Caches/appletv-browser', sim ? `tv-check-${sim}.json` : 'tv-check.json');
 /** What the bridge check is known to miss on the current tvOS, as its log line names it. */
 const KNOWN_BRIDGE_FAULTS: string[] = [];
 /** What the app is built from: a build of another commit is this checkout's when none of it differs. */
@@ -67,6 +69,44 @@ async function openSettings(tv: TV, page: string): Promise<void> {
   await tv.press('sidebar.settings');
   await tv.press(`settings.page.${page}`);
   await sleep(1000);
+}
+
+/** What the test server was told by its pages. */
+const told = async (pages: string, path: string): Promise<any> => (await fetch(pages + path)).json();
+
+/** The sidebar over a page, as the remote opens it: Play/Pause for the toolbar, and again. */
+async function openSidebar(tv: TV): Promise<Element[]> {
+  await tv.remote('key:play_pause');
+  expect(has('toolbar.address')(await tv.screenWhen(has('toolbar.address'))), 'Play/Pause did not raise the toolbar');
+  await tv.remote('key:play_pause');
+  const elements = await tv.screenWhen((all) => all.some((e) => e.focused && e.id === 'sidebar.tab'));
+  expect(elements.some((e) => e.focused && e.id === 'sidebar.tab'), 'the sidebar did not open on a tab');
+  return elements;
+}
+
+async function openPageMenu(tv: TV): Promise<void> {
+  await tv.remote('key:play_pause');
+  await tv.press('toolbar.pageMenu');
+}
+
+/** Types into the field whose keyboard is open, and presses the keyboard's own Next or Done. */
+async function typeAndEnter(tv: TV, text: string): Promise<void> {
+  const key = (elements: Element[]) => elements.find((e) => e.line.startsWith('button'));
+  expect(key(await tv.screenWhen(key)), 'the keyboard did not open');
+  await tv.remote(`keys:${text}`);
+  for (let press = 0; press < 6 && !(await tv.focus())?.line.startsWith('button'); press++) await tv.remote('key:down,wait:0.3');
+  await tv.remote('key:select');
+  await sleep(1000);
+}
+
+/** Leaves the native player with Back: the first press may only take its bar away. */
+async function closePlayer(tv: TV): Promise<State> {
+  for (let press = 0; press < 3; press++) {
+    await tv.remote('key:menu');
+    const closed = await tv.until((s) => s.media?.native === false, 4000);
+    if (closed) return closed;
+  }
+  throw new Error('Back did not close the player');
 }
 
 /** The labels on the start page's shelf with this header, or none when it is not there. */
@@ -247,6 +287,293 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a known tracker is blocked, and loads with blocking off for the site',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      // The page's title says what came of Google Analytics' script.
+      await open(tv, `${pages}/my-filters`, 'own=shown script=loaded custom=loaded ga=blocked');
+      await openPageMenu(tv);
+      const row = (await tv.screenWhen(has('page.toggleSiteBlocking'))).find((e) => e.id === 'page.toggleSiteBlocking');
+      const count = Number(/, (\d+) blocked/.exec(row?.label ?? '')?.[1] ?? 0);
+      expect(count > 0, `the page menu counts nothing blocked: ${row?.label}`);
+      await tv.press('page.toggleSiteBlocking');
+      await tv.closePanel();
+      // Without this the first half proves nothing: a network that refuses the address looks the same.
+      if (!await tv.until((s) => s.page?.title.endsWith('ga=loaded'), 20_000)) skip('the tracker does not load with blocking off either');
+      return `${count} counted as blocked`;
+    },
+  },
+  {
+    name: 'page zoom lays the page out anew, and goes back',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      // The title says which of its layouts the page took, and whether it fits the screen's width.
+      await open(tv, `${pages}/reflow`, 'Reflow medium fits');
+      const before = tv.state!.site!.zoom;
+      await openPageMenu(tv);
+      await tv.press('page.zoomIn');
+      const larger = await tv.until((s) => s.page?.title === 'Reflow narrow fits' && s.site!.zoom > before);
+      expect(larger, `after Larger the page says "${tv.state?.page?.title}" at ${tv.state?.site?.zoom}`);
+      const zoom = larger.site!.zoom;
+      await tv.press('page.zoomReset');
+      expect(await tv.until((s) => s.page?.title === 'Reflow medium fits' && s.site!.zoom === before),
+        `after the reset the page says "${tv.state?.page?.title}" at ${tv.state?.site?.zoom}`);
+      return `${before * 100}%, ${zoom * 100}% and back`;
+    },
+  },
+  {
+    name: 'a page goes full screen on Select and comes back with Back',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      await open(tv, `${pages}/page-fullscreen?anyclick=1`, 'Page full screen');
+      expect(has('pill')(await tv.screenWhen(has('pill'))), 'the page shows without the browser\'s pill to begin with');
+      await tv.highlight('Full Screen');
+      await tv.remote('key:select');
+      expect(await tv.until((s) => s.page?.title === 'Full screen: box'), 'the page did not go full screen');
+      expect(!has('pill')(await tv.screenWhen((all) => !has('pill')(all))), 'the browser\'s pill stayed over the full screen');
+      await tv.remote('key:menu');
+      expect(await tv.until((s) => s.page?.title === 'Full screen: none'), 'Back did not end the full screen');
+      return 'the page says so both times';
+    },
+  },
+  {
+    name: 'the sidebar opens on the current tab, and another tab\'s row goes there',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      await open(tv, `${pages}/find`, 'Find on Page');
+      tv.send({ t: 'open', text: `${pages}/reflow`, newTab: true });
+      expect(await tv.until((s) => s.tabs.length === 2 && s.page?.title.startsWith('Reflow')), 'no second tab opened');
+      await openSidebar(tv);
+      expect((await tv.focus())?.label.startsWith('Reflow'), `the focus is on ${(await tv.focus())?.line}`);
+      await tv.focusOn((e) => e.id === 'sidebar.tab' && e.label === 'Find on Page', 'up');
+      await tv.remote('key:select');
+      expect(await tv.until((s) => s.page?.title === 'Find on Page'), 'the other tab did not come on screen');
+      expect(!has('sidebar.settings')(await tv.screenWhen((all) => !has('sidebar.settings')(all))), 'the sidebar stayed');
+      expect((await tv.focus())?.id === 'browser.surface', `the focus is on ${(await tv.focus())?.line}, not the page`);
+      return 'two tabs';
+    },
+  },
+  {
+    name: 'Find on Page finds every match and steps through them',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      // Three times the word; the page says when it was scrolled, which only the last one needs.
+      await open(tv, `${pages}/find-watch`, 'Find watch');
+      await tv.remote('key:play_pause');
+      await tv.press('toolbar.address');
+      await tv.screenWhen((elements) => elements.some((e) => e.line.startsWith('field,search')));
+      await sleep(1000);
+      await tv.remote('keys:wbfindsecret');
+      expect(has('search.find')(await tv.screenWhen(has('search.find'))), 'no Find on This Page row');
+      for (let press = 0; press < 8 && (await tv.focus())?.id !== 'search.find'; press++) await tv.remote('key:down,wait:0.3');
+      expect((await tv.focus())?.id === 'search.find', 'the focus did not reach Find on This Page');
+      await tv.remote('key:select');
+      const at = (place: string) => (elements: Element[]) => elements.some((e) => e.label === place);
+      expect(at('1 of 3')(await tv.screenWhen(at('1 of 3'))), 'the find bar does not say 1 of 3');
+      for (let press = 0; press < 4 && (await tv.focus())?.label !== 'Next Match'; press++) await tv.remote('key:right,wait:0.3');
+      for (const place of ['2 of 3', '3 of 3']) {
+        await tv.remote('key:select');
+        expect(at(place)(await tv.screenWhen(at(place))), `Next Match did not go to ${place}`);
+      }
+      await sleep(1000);
+      const reports = JSON.stringify(await told(pages, '/find-watch/state'));
+      expect(reports.includes('scroll'), 'the page was not scrolled to the last match');
+      await tv.remote('key:menu');
+      expect(!at('3 of 3')(await tv.screenWhen((all) => !at('3 of 3')(all))), 'Back did not close the find bar');
+      return 'three of three, the last far down the page';
+    },
+  },
+  {
+    name: 'a sign-in form is filled in and sent',
+    async run(tv, pages) {
+      // Made up: the page is the test server's own, and takes any name.
+      const [user, password] = ['viewer', 'notasecret'];
+      await tv.launch(OWN, english);
+      await open(tv, `${pages}/signin`, 'Sign-in test');
+      // Either field opens the prompt for both.
+      await tv.highlight('Password');
+      await tv.remote('key:select');
+      const ready = (elements: Element[]) => has('pageEntry.primary')(elements) && elements.some((e) => e.focused && e.line.startsWith('field'));
+      const prompt = await tv.screenWhen(ready);
+      expect(ready(prompt), 'no prompt opened for the field');
+      expect(prompt.some((e) => e.label === `Sign In to ${new URL(pages).hostname}`), 'the prompt does not name the page\'s site');
+      // A Select while the prompt still comes in is lost.
+      await sleep(1000);
+      await tv.remote('key:select');
+      await typeAndEnter(tv, user);
+      await typeAndEnter(tv, password);
+      await tv.focusOn((e) => e.id === 'pageEntry.primary');
+      await tv.remote('key:select');
+      let text = '';
+      for (let tries = 0; tries < 5 && !text.includes(`signed in as ${user}`); tries++) {
+        await sleep(2000);
+        text = plain(await tv.pageText());
+      }
+      expect(text.includes(`signed in as ${user}`), 'the page does not say that it is signed in');
+      expect(!(await tv.log()).some((line) => line.includes(password)), 'the log has the password');
+      return `signed in as ${user}`;
+    },
+  },
+  {
+    name: 'the tab, its cookie and what the site stored are there after the app ended',
+    async run(tv, pages) {
+      // Tabs are restored here, as for a viewer. Only the second address is read at the end: the first writes.
+      await tv.launch(OWN, ['-AppleLanguages', '(en)']);
+      await open(tv, `${pages}/profile-data?set=kept`, 'Profile data');
+      tv.send({ t: 'open', text: `${pages}/profile-data` });
+      expect(await tv.until((s) => s.page?.url.endsWith('/profile-data') && s.page.title === 'Profile data'), 'the page did not open');
+      await sleep(5000);
+      const before = (await told(pages, '/profile-data/last')).at;
+      await tv.launch(OWN, ['-AppleLanguages', '(en)']);
+      expect(await tv.until((s) => s.page?.url === `${pages}/profile-data`, 20_000), 'the tab did not come back');
+      let found = await told(pages, '/profile-data/last');
+      for (let tries = 0; tries < 10 && found.at === before; tries++) { await sleep(1000); found = await told(pages, '/profile-data/last'); }
+      expect(found.at !== before, 'the page did not load again');
+      const lost = Object.entries({ cookie: 'the cookie', ls: 'localStorage', idb: 'IndexedDB' }).filter(([key]) => found[key] !== 'kept');
+      expect(lost.length === 0, `gone: ${lost.map(([, name]) => name).join(', ')}`);
+      return 'cookie, localStorage and IndexedDB';
+    },
+  },
+  {
+    name: 'a sign-in window answers the page that opened it, and closes',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      // `other`: the window is on the server's other name, as a sign-in provider's is.
+      await open(tv, `${pages}/popup-window?other=1`, 'Pop-up window');
+      await tv.highlight('Sign in', 'right');
+      await tv.remote('key:select');
+      const kinds = async () => (await told(pages, '/popup-window/state') as Record<string, string>[]);
+      const has = (all: Record<string, string>[], kind: string) => all.find((entry) => entry.kind === kind);
+      for (let tries = 0; tries < 30 && !has(await kinds(), 'closed'); tries++) await sleep(500);
+      const all = await kinds();
+      expect(has(all, 'opened')?.returned === 'object', 'the page got no window');
+      const message = has(all, 'message');
+      expect(message?.data === 'signed-in' && message.fromWindow === 'true', 'the window\'s answer did not reach the page');
+      expect(has(all, 'closed'), 'the page did not see the window close');
+      expect(await tv.until((s) => s.tabs.length === 1 && s.page?.title === 'Pop-up window'), 'the page that opened it is not back on screen');
+      return 'opened, answered, closed';
+    },
+  },
+  {
+    name: 'a private tab has no cookie of the others and leaves no history',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      await open(tv, `${pages}/profile-data?set=normal`, 'Profile data');
+      await openSidebar(tv);
+      await tv.press('sidebar.side.private');
+      await sleep(500);
+      await tv.press('sidebar.newTab');
+      // The phone hears nothing of a private tab, so what it shows is read from the screen's text.
+      const shows = async (holds: (line: string) => boolean) => {
+        for (let tries = 0; tries < 20; tries++) { if (holds(await tv.pageLine())) return true; await sleep(500); }
+        return false;
+      };
+      expect(await shows((line) => line.includes('private')), 'no private tab opened');
+      const { at } = await told(pages, '/profile-data/last');
+      tv.send({ t: 'open', text: `${pages}/profile-data` });
+      expect(await shows((line) => line.includes('"Profile data"') && line.includes('(private)')), 'the page did not open in the private tab');
+      let found = await told(pages, '/profile-data/last');
+      for (let tries = 0; tries < 10 && found.at === at; tries++) { await sleep(500); found = await told(pages, '/profile-data/last'); }
+      expect(found.at !== at, 'the private tab\'s page did not run');
+      expect(!found.cookie && !found.ls && !found.idb, 'the private tab has what the normal one stored');
+      tv.send({ t: 'open', text: `${pages}/link-actions-target?n=secret` });
+      expect(await shows((line) => line.includes('"Link target secret"')), 'the second private page did not open');
+      expect(!JSON.stringify(tv.state).includes('Link target'), 'the phone was told the private page\'s title');
+      await openSidebar(tv);
+      await tv.press('sidebar.history');
+      const rows = (await tv.screenWhen((all) => all.some((e) => e.label.startsWith('Profile data,')))).filter((e) => e.line.includes('button'));
+      expect(rows.some((e) => e.label.startsWith('Profile data,')), 'History does not list the normal page');
+      expect(!rows.some((e) => e.label.startsWith('Link target')), 'History lists the private page');
+      expect(!(await tv.log()).some((line) => line.includes('link-actions-target')), 'the log names the private page');
+      return 'History has the normal page only';
+    },
+  },
+  {
+    name: 'a film pauses, seeks, shows its subtitles and plays on from Continue Watching',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      await open(tv, `${pages}/video?run=${Date.now()}`, 'Video with subtitles');
+      await tv.remote('key:play_pause:hold');
+      expect(await tv.until((s) => s.media?.native && s.media.playing, 15_000), 'the native player did not start');
+      expect((await tv.log()).some((line) => line.includes('Mute flag: muted the native player')), 'the player is not muted');
+      const line = (elements: Element[]) => elements.find((e) => e.id === 'player.subtitle')?.label;
+      expect(line(await tv.screenWhen(line)) === 'First subtitle line', 'the first subtitle line does not show');
+      await tv.remote('key:select');
+      expect(await tv.until((s) => s.media?.playing === false), 'Select did not pause it');
+      tv.send({ t: 'media', op: 'seek', to: 15 });
+      expect(await tv.until((s) => Math.abs((s.media?.time ?? 0) - 15) < 1), `the seek to 15 s left it at ${tv.state?.media?.time}`);
+      const left = (await closePlayer(tv)).media!.time;
+      expect(Math.abs(left - 15) < 1, `the page's own video is at ${left} s after the player closed at 15 s`);
+      tv.send({ t: 'btn', b: 'home' });
+      const shelves = await tv.screenWhen((all) => shelf(all, 'Continue Watching').length > 0);
+      expect(shelf(shelves, 'Continue Watching')[0]?.startsWith('Video with subtitles'), 'Continue Watching does not have it first');
+      // The shelf is the page's first, so the focus is on its first tile.
+      await tv.focusOn((e) => e.id === 'start.first');
+      await tv.remote('key:select');
+      const again = await tv.until((s) => s.media?.native && s.media.playing, 20_000);
+      expect(again, 'the film did not start again from its tile');
+      expect(again.media!.time >= 14 && again.media!.time < 20, `it starts again at ${again.media!.time} s, not at 15 s`);
+      return `left at ${left.toFixed(0)} s, on again at ${again.media!.time.toFixed(1)} s`;
+    },
+  },
+  {
+    name: 'after a click and a scroll, a fixed bar takes the click that is on it',
+    async run(tv, pages) {
+      await tv.launch(OWN, english);
+      await open(tv, `${pages}/fixed-bar`, 'Fixed bar');
+      // The fault needs a click by WebKit, then a scroll that comes in one step.
+      await tv.click(960, 800);
+      expect(await tv.until((s) => s.page?.title === 'Clicked behind 1'), `the first click gave "${tv.state?.page?.title}"`);
+      for (const dy of [500, 500]) { tv.send({ t: 's', dx: 0, dy }); await sleep(1500); }
+      await tv.click(960, 250);
+      expect(await tv.until((s) => s.page?.title.startsWith('Clicked') && s.page.title.endsWith(' 2')), 'the second click reached nothing');
+      expect(tv.state!.page!.title === 'Clicked bar 2', 'the click on the bar went to the page behind it');
+      return 'the bar got it';
+    },
+  },
+  {
+    name: 'a page whose process ended comes back and takes a click',
+    async run(tv, pages) {
+      // The flag ends the process of the launch's first page, as tvOS does to one that uses too much memory.
+      await tv.launch(OWN, [...english, '-WBTestEndPage', '12']);
+      await open(tv, `${pages}/fixed-bar`, 'Fixed bar');
+      await tv.click(960, 800);
+      expect(await tv.until((s) => s.page?.title === 'Clicked behind 1'), 'the page did not take a click to begin with');
+      expect(await tv.until((s) => s.page?.title === 'Fixed bar', 20_000), 'the page did not load again');
+      expect((await tv.log()).some((line) => line.includes('Web content process ended on') && line.includes('; reloading')),
+        'the log does not say that the page\'s process ended');
+      await sleep(1000);
+      await tv.click(960, 800);
+      expect(await tv.until((s) => s.page?.title === 'Clicked behind 1'), 'the page that came back did not take a click');
+      return 'loaded again, and clicked';
+    },
+  },
+  {
+    name: 'a phone pairs with the code, and its Open, Menu and Back work',
+    async run(tv, pages) {
+      const code = new Uint8Array(randomBytes(32));
+      await tv.launch(OWN, [...english, '-WBPhoneRemoteCode', b64url(code)]);
+      await open(tv, `${pages}/find`, 'Find on Page');
+      const phone = await tv.pair(code);
+      try {
+        expect(await phone.until((s) => s.page?.title === 'Find on Page'), 'the phone is not told what the TV shows');
+        phone.send({ t: 'open', text: `${pages}/link-actions-target?n=phone` });
+        expect(await phone.until((s) => s.page?.title === 'Link target phone', 20_000), 'its Open did not open the page');
+        phone.send({ t: 'btn', b: 'menu' });
+        const listed = (s: State) => s.screen?.sections.flatMap((section) => section.controls).some((control) => control.f) ?? false;
+        expect(await phone.until(listed), 'its Menu did not bring the toolbar, or the phone is not sent its buttons');
+        expect(has('toolbar.address')(await tv.screen()), 'the toolbar is not on the TV');
+        phone.send({ t: 'btn', b: 'back' });
+        expect(!has('toolbar.address')(await tv.screenWhen((all) => !has('toolbar.address')(all))), 'its Back did not lower the toolbar');
+        phone.send({ t: 'btn', b: 'back' });
+        expect(await phone.until((s) => s.page?.title === 'Find on Page'), 'its Back did not go back a page');
+      } finally {
+        phone.close();
+      }
+      return 'paired, opened a page and went back';
+    },
+  },
+  {
     name: 'a passkey request does not end the app',
     async run(tv) {
       await tv.launch(OWN, fresh);
@@ -324,8 +651,7 @@ async function servePages(host: string): Promise<{ server: ChildProcess; pages: 
 
 /** Opens the owner's profile, deletes the check's own for good, ends the app and puts a TV that slept
  *  back to sleep. What is still not as it was, or nothing. */
-async function putBack(before: Defaults, owner: string, slept: boolean): Promise<string[]> {
-  const tv = new TV(process.env.WB_ATV_UDID!, process.env.WB_ATV_IP!);
+async function putBack(tv: TV, before: Defaults, owner: string, slept: boolean): Promise<string[]> {
   let wrong: string[] = [];
   for (let tries = 0; tries < 2; tries++) {
     try {
@@ -355,15 +681,20 @@ async function putBack(before: Defaults, owner: string, slept: boolean): Promise
 }
 
 async function main(): Promise<number> {
-  const only = process.argv[2] === '--only' ? process.argv[3] : undefined;
-  if (process.argv.length > 2 && !only) refuse('usage: tv-check [--only <part of a check\'s name>]');
+  const args = process.argv.slice(2);
+  const option = (name: string): string | undefined => args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : undefined;
+  const [only, sim] = [option('--only'), option('--sim')];
+  if (args.length > 0) refuse('usage: tv-check [--only <part of a check\'s name>] [--sim <simulator udid>]');
   const chosen = checks.filter((check) => !only || check.name.includes(only));
   if (chosen.length === 0) refuse(`no check is named like "${only}"`);
   const { WB_ATV_UDID: udid, WB_ATV_IP: host } = process.env;
-  if (!udid || !host) refuse('set WB_ATV_UDID and WB_ATV_IP (docs/testing.md, The Apple TV)');
+  if (!sim && (!udid || !host)) refuse('set WB_ATV_UDID and WB_ATV_IP (docs/testing.md, The Apple TV)');
+  const connect = () => (sim ? new SimTV(sim) : new TV(udid!, host!));
 
-  const unlock = lock();
-  const tv = new TV(udid, host);
+  // A simulator has its own lock, which whoever passes its UDID holds.
+  const unlock = sim ? () => {} : lock();
+  const tv = connect();
+  const file = note(sim);
   let stopping = false;
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     process.on(signal, () => {
@@ -377,9 +708,9 @@ async function main(): Promise<number> {
   let server: ChildProcess | undefined;
   const results: Result[] = [];
   try {
-    const note = existsSync(NOTE) ? JSON.parse(readFileSync(NOTE, 'utf8')) as { owner: string; pid: number } : undefined;
+    const left = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as { owner: string; pid: number } : undefined;
     // The lock lets two runs of one holder in.
-    if (note && alive(note.pid)) { console.error('tv-check: another run is under way'); return 2; }
+    if (left && alive(left.pid)) { console.error('tv-check: another run is under way'); return 2; }
     const attention = await tv.attention();
     if (attention === 'Awake') {
       console.error('tv-check: the TV is awake, so somebody may be using it or something plays. Run this once it sleeps or shows '
@@ -388,19 +719,19 @@ async function main(): Promise<number> {
     }
     const slept = attention === 'Asleep';
     const before = await tv.defaults();
-    const start = plan(before, OWN, note?.owner);
+    const start = plan(before, OWN, left?.owner);
     if ('refused' in start) { console.error(`tv-check: ${start.refused}`); return 2; }
     const crashes = await tv.crashFiles();
-    const pagesUp = await servePages(host);
+    const pagesUp = await servePages(tv.host);
     server = pagesUp.server;
 
-    mkdirSync(dirname(NOTE), { recursive: true });
-    writeFileSync(NOTE, JSON.stringify({ owner: start.owner, pid: process.pid }));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ owner: start.owner, pid: process.pid }));
     try {
       if (slept) await tv.wake();
       if (before.profiles.some((profile) => profile.id === OWN)) {
         say('an earlier run was cut off: putting the TV back first');
-        const wrong = await putBack(before, start.owner, false);
+        const wrong = await putBack(connect(), before, start.owner, false);
         if (wrong.length > 0) throw new Error(wrong.join('; '));
       }
       let end: string | undefined;
@@ -429,12 +760,11 @@ async function main(): Promise<number> {
       results.push({ name, verdict: wrong.length ? 'FAIL' : 'PASS', detail: wrong.join('; ') || detail });
       say(`${wrong.length ? 'FAIL' : 'PASS'}  ${name} (${wrong.join('; ') || detail})`);
     };
-    const wrong = await putBack(before, start.owner, slept);
-    if (wrong.length === 0) rmSync(NOTE, { force: true });
+    const wrong = await putBack(connect(), before, start.owner, slept);
+    if (wrong.length === 0) rmSync(file, { force: true });
     if (wrong.length > 0) wrong.push('run tv-check again: it puts the TV back first');
     report('the TV is as it was', wrong, `the profile in use is back, the check's own is gone${slept ? ', the TV sleeps' : ''}`);
-    const after = new TV(udid, host);
-    const crashed = (await after.crashFiles()).filter((file) => !crashes.includes(file));
+    const crashed = (await connect().crashFiles()).filter((file) => !crashes.includes(file));
     report('no new crash report', crashed.length ? [...crashed, 'read them with scripts/device/crashes.sh'] : [], `${crashes.length} before and after`);
   } catch (error) {
     results.push({ name: 'the run', verdict: 'FAIL', detail: message(error) });
