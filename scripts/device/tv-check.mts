@@ -276,6 +276,25 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a slow Select on a row of a list is a press',
+    async run(tv) {
+      await tv.launch(OWN, english);
+      await openSettings(tv, 'privacy');
+      const limit = (elements: Element[]) => elements.find((e) => e.id === 'settings.historyLimit')?.label ?? '';
+      const before = limit([await tv.focusOn((e) => e.id === 'settings.historyLimit')]);
+      await tv.remote('key:select:hold:0.6');
+      expect(!limit(await tv.screenWhen((all) => !limit(all), 4000)), 'Select held for 0.6 s did not open the list of choices');
+      // The focus opens on the choice in use.
+      await tv.remote('key:up,wait:0.5');
+      const choice = (await tv.focus())?.label;
+      await tv.remote('key:select:hold:0.6');
+      const after = limit(await tv.screenWhen(limit, 4000));
+      expect(after, `Select held for 0.6 s did not take the choice "${choice}"`);
+      expect(choice && after !== before && after.includes(choice), `the row says "${after}" after "${choice}" was chosen`);
+      return after;
+    },
+  },
+  {
     name: 'a video plays in the native player, without sound',
     async run(tv, pages) {
       await tv.launch(OWN, fresh);
