@@ -8,13 +8,13 @@
 #   1. mise run lint
 #   2. every BrowserCore package test (mise run test)
 #   3. the distribution build and its binary check (mise run lint:distribution)
-#   4. a Release build of the app and the UI tests, then on that build, in two pool simulators at
+#   4. a Release build of the app and the UI tests, then on that build, in three pool simulators at
 #      the same time, every UI test class but Monkey, RemotePresses and ReadmeScreenshots, each on a
 #      fresh install (scripts/ui/only.sh --release), and the phone remote's full suites, e2e and
 #      e2e-secure. They are jobs, the longest first, and a simulator that is done with one takes the
 #      next; the classes are read from BrowserUITests/ (scripts/ui/classes.py), so a new class joins
 #      the check by itself
-# WB_UI_SIMS=<n> runs step 4 in n simulators: 1 for a Mac short of memory.
+# WB_UI_SIMS=<n> runs step 4 in n simulators: 2 or 1 for a Mac short of memory.
 # The simulators come from the pool (mise run sim) and are released at the end. The monkey test,
 # RemotePresses (the Apple TV's presses) and ReadmeScreenshots (mise run screenshots) are not part
 # of it. Logs: $WB_WORK_ROOT/full-check/<checkout folder>/<step>.log, written again by every run; a
@@ -85,7 +85,7 @@ step lint mise run lint
 step package-tests package_tests
 step distribution mise run lint:distribution
 
-parts=${WB_UI_SIMS:-2}
+parts=${WB_UI_SIMS:-3}
 sims=()
 release_sims() {
     local i

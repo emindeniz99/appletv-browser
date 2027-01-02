@@ -551,8 +551,8 @@ test, the distribution build and its binary check (`lint:distribution`,
 every UI test class but `Monkey`, `RemotePresses` and `ReadmeScreenshots`,
 each on a fresh install (`ui:only`, below), and the phone remote's full `e2e`
 and `e2e-secure` on that build. The UI classes and the remote's suites run in
-two pool simulators at the same time (`WB_UI_SIMS=1` for one, on a Mac short
-of memory; three are not measured yet). They are jobs, the longest
+three pool simulators at the same time (`WB_UI_SIMS=2` or `1` on a Mac short
+of memory). They are jobs, the longest
 first: a simulator that is done with one takes the next, and a class longer
 than 10 minutes is several jobs (`scripts/ui/classes.py jobs`, with the
 seconds of each class in `scripts/ui/seconds.txt`). The script reads the classes from
@@ -611,7 +611,9 @@ bound of 2700 s a class ended `PlaybackHardening` with 28 of its 124 tests
 never run. So the bound now follows the number of tests, a run it ends says
 so in the summary, and the classes were split over two simulators, as many
 tests in each. On 2027-01-02 that took 2 h 6 min, and one simulator worked
-9 minutes longer than the other.
+9 minutes longer than the other. As jobs in three simulators it took 90
+minutes the same evening
+([the Mac's load and memory](research/2027-01-02-ui-test-time.md#three-simulators)).
 
 #### Where the UI tests' time goes
 
@@ -630,7 +632,11 @@ with the script that reads it from a log. Three rules came out of it:
   pressed again after three seconds, or sooner when a button of the
   browser's own took focus: only that says that the player is gone.
 - **A fixed pause is for what must not happen** (no second request, no alert),
-  or for a film that has to play on. For what should happen, wait for it.
+  or for a film that has to play on. For what should happen, wait for it. That
+  goes for the app's log too: `waitForAppLog`, not one read after a wait that
+  now ends at once. `testOwnTrackAfterTheFetchedFileTakesItsPlace` read it
+  before the app had the page's track, and failed the first full check with
+  the new waits.
 
 ### The fresh-clone check
 
