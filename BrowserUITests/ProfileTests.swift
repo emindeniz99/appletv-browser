@@ -433,7 +433,8 @@ nonisolated final class ProfileTests: XCTestCase {
         Thread.sleep(forTimeInterval: 4)
         app.activate()
         expectFocus(app, on: "profiles.card.\(Self.beta)", "the locked picker, on the profile's own card", timeout: 10)
-        XCUIRemote.shared.press(.select)
+        // A slow press: the card's menu, empty while locked, took it (docs/bugs/2027-01-02-slow-select-ignored.md).
+        XCUIRemote.shared.press(.select, forDuration: 0.6)
         typePIN(app, "0000")
         XCTAssertTrue(app.descendants(matching: .any)["pin.message"].waitForExistence(timeout: 5), "no Wrong PIN")
         XCTAssertFalse(app.descendants(matching: .any)[Self.surface].isHittable, "the page shows after a wrong PIN")

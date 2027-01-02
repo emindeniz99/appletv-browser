@@ -40,6 +40,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         window.makeKeyAndVisible()
         PressLog.start(in: window)
+        SlowSelect.start(in: window)
         TapToClickInput.start(in: window)
         RemoteVisualizerWindow.start(in: window)
         // The update check, once the window shows: its notice waits for the browser.

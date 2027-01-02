@@ -169,7 +169,7 @@ struct ProfilePickerView: View {
     }
 
     private func card(_ profile: Profile) -> some View {
-        Button {
+        let button = Button {
             choose(profile)
         } label: {
             ProfileCardLabel(name: profile.name, hasPIN: profile.hasPIN) {
@@ -178,10 +178,16 @@ struct ProfilePickerView: View {
         }
         .buttonStyle(AvatarButtonStyle())
         .focused($focused, equals: profile.id)
-        .contextMenu {
-            if !isLocked {
-                Button(String(localized: "profiles.edit", defaultValue: "Edit Profile")) {
-                    editing = .existing(profile.id)
+        // No menu at all rather than an empty one, which takes a slow Select and does nothing with it
+        // (docs/bugs/2027-01-02-slow-select-ignored.md). `mode` never changes while the picker shows.
+        return Group {
+            if isLocked {
+                button
+            } else {
+                button.contextMenu {
+                    Button(String(localized: "profiles.edit", defaultValue: "Edit Profile")) {
+                        editing = .existing(profile.id)
+                    }
                 }
             }
         }
