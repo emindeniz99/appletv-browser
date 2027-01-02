@@ -1640,9 +1640,6 @@ Moved here by the owner on 2026-11-08, after the phone remote in React:
   banner, This phone > Add Open on TV Shortcut). Left: the owner makes the
   Shortcut, puts its iCloud link in `OPEN_ON_TV_SHORTCUT_URL`, and checks
   it on the iPhone.
-- **Userscripts on the TV.** Run the 30 popular userscripts of the
-  compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
-  the Apple TV, not only in the simulator.
 
 iCloud sync of the keep data (settings, bookmarks and favourites, website
 settings, block lists, add-on records) through the iCloud key-value store:

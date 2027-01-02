@@ -44,6 +44,29 @@ export const bridgeFaults = (log: string[], known: readonly string[]): string[] 
 export const plain = (text: string): string => text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[Iı]/g, 'i')
   .toLowerCase().replace(/\s+/g, ' ').trim();
 
+// ---- userscripts ------------------------------------------------------------------------------
+
+/** What a userscript did: works, partly (it ran), or no. */
+export type Level = 'works' | 'partly' | 'no';
+const LEVELS: Level[] = ['no', 'partly', 'works'];
+
+/** Whether the TV is not behind what the simulator showed. */
+export const verdictOf = (seen: Level, expected: Level): boolean => LEVELS.indexOf(seen) >= LEVELS.indexOf(expected);
+
+/** What a page answered to `-WBPageProbe`: its address `u`, and what was asked. */
+export type Probe = Record<string, any>;
+
+/** Every page's answer, in the order they came. */
+export const userscriptProbes = (log: string[]): Probe[] => log.flatMap((line) => {
+  const answer = / Probe on [^:]*: (\{.*\})$/.exec(line)?.[1];
+  return answer ? [JSON.parse(answer) as Probe] : [];
+});
+
+/** What the log says about userscripts after their install, without the time. */
+export const scriptLines = (log: string[]): string[] => [...new Set(log.flatMap((line) =>
+  / engine (?:\[[^\]]*\] )?Userscript (?!update check)(.*)$/.exec(line)?.[1] ?? []).filter((line) => !/ installed \(\d+ bytes\)$/.test(line)))];
+export const scriptErrors = (log: string[]): string[] => scriptLines(log).filter((line) => line.includes(' stopped with an error'));
+
 // ---- before and after --------------------------------------------------------------------------
 
 /** From app_defaults.py. */

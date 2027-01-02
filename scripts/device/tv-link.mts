@@ -70,6 +70,12 @@ export class Stopped extends Error { message = 'the run was stopped'; }
 /** The app is in another profile than the check's own: nothing may be pressed, so the run ends. */
 export class WrongProfile extends Error {}
 
+/** Something outside the app is missing, so this check says nothing. */
+export class Skip extends Error {}
+
+/** One check of a run (tv-check.mts): what it saw, or a throw. `pages` is where the test server answers. */
+export interface Check { name: string; run(tv: TV, pages: string): Promise<string> }
+
 export class TV {
   private phone: Phone | null = null;
   /** Set to end the run at the next step; the cleanup uses a TV of its own. */
@@ -160,10 +166,11 @@ export class TV {
     return null;
   }
 
-  private async ask(message: Record<string, unknown>, ms = 15_000): Promise<Message> {
+  /** Sends a command and returns the app's answer to it: the first message that `answers` is true of. */
+  async ask(message: Record<string, unknown>, ms = 15_000, answers = (m: Message): boolean => m.t === 'ui'): Promise<Message> {
     this.check();
     if (!this.phone) throw new Error('the app is not connected');
-    const answer = this.phone.next((m) => m.t === 'ui', ms);
+    const answer = this.phone.next(answers, ms);
     this.phone.send(message);
     const reply = await answer;
     if (!reply) throw new Error(`the app did not answer "${message.t}" in ${ms / 1000} s`);
@@ -185,10 +192,10 @@ export class TV {
     }
   }
 
-  /** Activates the element with this identifier, which appears within 8 s. */
-  async press(id: string): Promise<void> {
+  /** Activates the element with this identifier, or this label, which appears within 8 s. */
+  async press(id: string, by: 'id' | 'label' = 'id'): Promise<void> {
     for (const end = Date.now() + 8000; ; await sleep(300)) {
-      const reply = await this.ask({ t: 'press', id, settle: 0 });
+      const reply = await this.ask({ t: 'press', [by]: id, settle: 0 });
       if (!reply.error) return;
       if (Date.now() > end) throw new Error(`could not press ${id}: ${reply.error}`);
     }
@@ -204,8 +211,8 @@ export class TV {
     return String(reply.result);
   }
 
-  /** Puts the page's pointer at a point of the screen and clicks. */
-  async click(x: number, y: number): Promise<void> {
+  /** Puts the page's pointer at a point of the screen. */
+  async point(x: number, y: number): Promise<void> {
     for (let step = 0; step < 12; step++) {
       const at = /pointer (-?\d+),(-?\d+)/.exec((await this.ask({ t: 'ui' })).text);
       if (!at) throw new Error('no pointer on this screen');
@@ -214,6 +221,11 @@ export class TV {
       this.send({ t: 'm', dx: Math.max(-500, Math.min(500, dx)), dy: Math.max(-500, Math.min(500, dy)) });
       await sleep(150);
     }
+  }
+
+  /** Puts the page's pointer at a point of the screen and clicks. */
+  async click(x: number, y: number): Promise<void> {
+    await this.point(x, y);
     this.send({ t: 'c' });
   }
 

@@ -4,6 +4,7 @@
 //
 //   WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip> mise run tv-check [-- --only <text>]
 //   mise run tv-check -- --sim <simulator udid> [--only <text>]     in a simulator (tv-sim.mts), to write a check
+//   mise run tv-check -- --userscripts [--only <text>]     the popular userscripts instead (tv-userscripts.mts)
 //
 // It reads the app's screen as text over agent access, presses the remote's real buttons through
 // pyatv, and reads pictures with Vision where there is no text. It installs nothing: it checks the build
@@ -32,8 +33,9 @@ import { b64url, sleep, type State } from '../remote/channel.mts';
 import {
   bridgeFaults, buildOf, exitStatus, hasPrivateTabs, isUnused, keyboardEnter, leftovers, plain, plan, type Defaults, type Element, type Result,
 } from './tv-check-logic.mts';
-import { addressToward, TV, WrongProfile } from './tv-link.mts';
+import { addressToward, Skip, TV, WrongProfile, type Check } from './tv-link.mts';
 import { SimTV } from './tv-sim.mts';
+import { userscriptChecks } from './tv-userscripts.mts';
 
 const repo = join(dirname(new URL(import.meta.url).pathname), '..', '..');
 /** The check's own profile, which `-WBProfile` makes as "Test 7ec4ec00". */
@@ -46,14 +48,11 @@ const KNOWN_BRIDGE_FAULTS: string[] = [];
 /** What the app is built from: a build of another commit is this checkout's when none of it differs. */
 const APP_SOURCES = ['Browser', 'TopShelf', 'Packages', 'Vendor', 'Config', 'Browser.xcodeproj'];
 
-class Skip extends Error {}
 const skip = (why: string): never => { throw new Skip(why); };
 const fail = (why: string): never => { throw new Error(why); };
 function expect(holds: unknown, otherwise: string): asserts holds { if (!holds) throw new Error(otherwise); }
 
 // ---- the checks --------------------------------------------------------------------------------
-
-interface Check { name: string; run(tv: TV, pages: string): Promise<string> }
 
 const fresh = ['-settings.restoreTabs', 'NO'];
 const english = [...fresh, '-AppleLanguages', '(en)'];
@@ -646,7 +645,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 function refuse(why: string): never { console.error(`tv-check: ${why}`); process.exit(2); }
 
 /** Takes the appletv lock without waiting, and returns how to give it back. */
-function lock(): () => void {
+function lock(seconds: number): () => void {
   const devlock = (...args: string[]) => spawnSync('devlock', args, { encoding: 'utf8', env: process.env });
   if (devlock('status', 'appletv').error) {
     console.error('tv-check: devlock is not installed: running without the "appletv" lock');
@@ -655,7 +654,7 @@ function lock(): () => void {
   process.env.DEVLOCK_TOKEN ||= `tv-check-${process.pid}`;
   // Somebody who holds the lock already and passes its token keeps it.
   const held = devlock('status', 'appletv').stdout.includes(`(token ${process.env.DEVLOCK_TOKEN.slice(0, 8)}`);
-  const taken = devlock('acquire', 'appletv', 'tv-check: the scripted check of the browser', '1800');
+  const taken = devlock('acquire', 'appletv', 'tv-check: the scripted check of the browser', String(seconds));
   if (taken.status !== 0) refuse(`somebody has the TV:\n${(taken.stdout + taken.stderr).trim()}`);
   return () => { if (!held) devlock('release', 'appletv'); };
 }
@@ -730,15 +729,16 @@ async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const option = (name: string): string | undefined => args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : undefined;
   const [only, sim] = [option('--only'), option('--sim')];
-  if (args.length > 0) refuse('usage: tv-check [--only <part of a check\'s name>] [--sim <simulator udid>]');
-  const chosen = checks.filter((check) => !only || check.name.includes(only));
+  const userscripts = args.includes('--userscripts') && args.splice(args.indexOf('--userscripts'), 1).length > 0;
+  if (args.length > 0) refuse('usage: tv-check [--userscripts] [--only <part of a check\'s name>] [--sim <simulator udid>]');
+  const chosen = (userscripts ? userscriptChecks : checks).filter((check) => !only || check.name.includes(only));
   if (chosen.length === 0) refuse(`no check is named like "${only}"`);
   const { WB_ATV_UDID: udid, WB_ATV_IP: host } = process.env;
   if (!sim && (!udid || !host)) refuse('set WB_ATV_UDID and WB_ATV_IP (docs/testing.md, The Apple TV)');
   const connect = () => (sim ? new SimTV(sim) : new TV(udid!, host!));
 
   // A simulator has its own lock, which whoever passes its UDID holds.
-  const unlock = sim ? () => {} : lock();
+  const unlock = sim ? () => {} : lock(userscripts ? 3600 : 1800);
   const tv = connect();
   const file = note(sim);
   let stopping = false;
