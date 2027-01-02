@@ -44,9 +44,9 @@ break, so a wrapped paragraph would show cut sentences.
 ---
 
 ```text
-Title: [iOS] position: fixed elements are hit-tested in the wrong place after setContentOffset, when something is selected
+Title: [iOS] position: fixed elements are hit-tested in the wrong place after a non-animated setContentOffset, when something is selected
 
-When some text in the page is selected and the app scrolls the web view without an animation, a `position: fixed` bar is still drawn in the right place, but the page thinks it is somewhere else. Hit testing on the bar finds the text behind it.
+When some text in the page is selected and the app scrolls the web view without an animation, a `position: fixed` bar is still drawn in the right place, but the page thinks it is somewhere else. document.elementFromPoint() at a point on the bar returns the text behind it.
 
 STEPS TO REPRODUCE
 
@@ -60,7 +60,7 @@ The attached app does this with public API only:
     ./build.sh <simulator-udid>
     xcrun simctl launch --console-pty <simulator-udid> dev.example.fixedelements -start range
 
-Use `-start none` to see it work without a selection.
+`-start range` selects a word by script, `-start touch` waits for your long press, and `-start none` shows it working without a selection.
 
 EXPECTED
 
@@ -68,7 +68,7 @@ elementFromPoint returns the bar. visualViewport.offsetTop is 0.
 
 ACTUAL
 
-elementFromPoint returns the text behind the bar. visualViewport.offsetTop is 600, and the bar's getBoundingClientRect().top is -600. It stays wrong until the page scrolls itself, for example with scrollTo(scrollX, scrollY).
+elementFromPoint returns the text behind the bar. visualViewport.offsetTop is 600, and the bar's getBoundingClientRect().top is -600. It stays wrong while the page rests there; scrollTo(scrollX, scrollY) in the page puts it right.
 
 HOW OFTEN
 
@@ -96,7 +96,7 @@ Checking the selection after applyScrollUpdate() may be enough. We have not buil
 
 It may date from 281074@main (bug 276529), which removed a second update of the layout viewport that would have hidden this.
 
-Possibly related: bug 257119.
+Possibly related: bug 257119 (the same symptom without a selection, from 2023).
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
