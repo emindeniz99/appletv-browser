@@ -6953,7 +6953,8 @@ own AVPlayerViewController
     removes none, so the Referer and the cookie went on to another host.
     `MediaRequest.redirected` now removes each dropped field by name.
     `PlaybackHardening.testCountedAddressIsNotSpentBeforePlayback`
-    (`/hostile-range?mode=token&uses=3`) and
+    (`/hostile-range?mode=token&uses=100`, which counts the browser's own
+    requests in the server's list) and
     `testShortLivedRedirectTargetIsFetchedAfresh` (`mode=redirect&ttl=5`, a
     target that serves slowly so the player asks after it expired, from the
     start and from 100 s).

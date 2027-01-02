@@ -1824,11 +1824,30 @@ def signin_race(handler, query):
     )
 
 
+HELD = {}
+HELD_LOCK = threading.Lock()
+
+
+def hold(address, seconds):
+    """Waits until `seconds` after `address` was first asked for. Asked again meanwhile, it still
+    answers then: when the Mac's network changes, Apple's network code drops a request that waits and
+    sends it again, and a wait that began anew each time outlasted a test
+    (docs/bugs/2027-01-02-slow-page-starts-over.md)."""
+    with HELD_LOCK:
+        until, waiting = HELD.get(address, (time.monotonic() + seconds, 0))
+        HELD[address] = (until, waiting + 1)
+    time.sleep(max(0, until - time.monotonic()))
+    with HELD_LOCK:
+        until, waiting = HELD.pop(address)
+        if waiting > 1:
+            HELD[address] = (until, waiting - 1)
+
+
 @route("/hang")
 def hang(handler, query):
-    # Waits up to 60 s before answering. The page it returns sets the state the browser's fill
+    # Waits up to 60 s before answering (`hold`). The page it returns sets the state the browser's fill
     # script would read if it ran in the page's world, and reports anything written into it.
-    time.sleep(min(60, max(0, int(query.get("s", ["25"])[0] or 0))))
+    hold(handler.path, min(60, max(0, int(query.get("s", ["25"])[0] or 0))))
     return page(
         "Slow page",
         "<input id=u autocomplete=username><input id=p type=password>"
@@ -2936,7 +2955,7 @@ def advanced_css_b(handler, query):
 def advanced_css_hang(handler, query):
     # Answers after ?wait= seconds (8 by default) with the same probes, so a page that leaves for
     # it stays on screen that long, and the probes then show what this other path gets.
-    time.sleep(min(30, int(query.get("wait", ["8"])[0])))
+    hold(handler.path, min(30, int(query.get("wait", ["8"])[0])))
     return advanced_css(handler, query, "hang")
 
 
@@ -3370,7 +3389,7 @@ def reader_attack(handler, query):
 @route("/picker-attack/hang")
 def picker_attack_hang(handler, query):
     # Answers after 25 s, so the load /picker-attack?nav=1 starts stays undecided that long.
-    time.sleep(25)
+    hold(handler.path, 25)
     return page("Picker attack: the other site", "<main id=plain>The page the attack went to.</main>")
 
 

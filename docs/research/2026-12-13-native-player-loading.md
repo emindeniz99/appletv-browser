@@ -231,7 +231,7 @@ ready to port:
 | `/hostile-range?mode=gzip` | gzip when offered, 200, compressed length | items 2, 5 |
 | `/hostile-range?mode=drop` | closes halfway through the promised length | item 8 |
 | `/hostile-range?mode=changing` | another total on each request | item 6 |
-| `/hostile-range?mode=token&uses=3` | the address works three times, then 404 | item 14 |
+| `/hostile-range?mode=token&uses=3` | the address works three times, then 404 (the test counts the browser's requests instead since 2027-01-02: [bug](../bugs/2027-01-02-counted-address-test-counts-the-player.md)) | item 14 |
 | `/hostile-range?mode=redirect&ttl=5` | 302 to a signed target valid 5 s | item 15 |
 | `/hostile-range?mode=parallel` | 429 with `Retry-After` while another request runs | item 20 |
 | `/hostile-range?mode=slow` | 1 KB every 0.5 s | timeouts |
