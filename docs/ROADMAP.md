@@ -1451,9 +1451,6 @@ Open:
   Python packages followed on 2026-12-05
   ([audit](audits/2026-12-05-tv-script-deps.md)): ten of eleven, with
   srptools held below 2, which breaks pyatv's pairing.
-- **A film source stalls after a long seek**, with Check Video Streams on
-  and off, so not the loader
-  ([`film-source-stalls-after-seek`](bugs/2026-12-05-film-source-stalls-after-seek.md)).
 - **Device checklist 83's press steps** (clickpad seeks, scrubbing, the
   subtitle menu, Picture in Picture, Match Content for 83b) and item 80
   (sound after a profile switch) wait for the owner or for pyatv being
