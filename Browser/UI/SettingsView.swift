@@ -28,6 +28,8 @@ struct SettingsView: View {
     @State private var status: String?
     @State private var phoneStatus: String?
     @State private var homeStatus: String?
+    /// The start page shelf being carried on the Search page (`StartPageShelvesSection`).
+    @State private var movingShelf: StartPageShelf?
     @State private var confirmClearAll = false
     @State private var confirmClearCache = false
     @State private var confirmForgetPhones = false
@@ -262,16 +264,28 @@ struct SettingsView: View {
         .environment(\.drawsPanelPages, true)
     }
 
-    /// A page's form: Left and Right step the focused choice row (`ChoiceStepper`).
+    /// A page's form: Left and Right step the focused choice row (`ChoiceStepper`), and while a start
+    /// page shelf is carried (`StartPageShelvesSection`) Up and Down move it and Back drops it. A row
+    /// of a `Form` gets neither command itself.
     private func settingsForm<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         Form { content() }
             .onMoveCommand { direction in
                 switch direction {
                 case .left: choiceStepper.step?(-1)
                 case .right: choiceStepper.step?(1)
+                case .up: carryShelf(by: -1)
+                case .down: carryShelf(by: 1)
                 default: break
                 }
             }
+            .onExitCommand(perform: movingShelf == nil ? nil : { movingShelf = nil })
+            // The phone's Back leaves the page with the shelf still carried.
+            .onDisappear { movingShelf = nil }
+    }
+
+    private func carryShelf(by delta: Int) {
+        guard let movingShelf else { return }
+        StartPageShelvesSection.step(movingShelf, by: delta, in: settings)
     }
 
     /// The short value a page's row shows, where one says something at a glance.
@@ -516,6 +530,12 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var searchPage: some View {
+        // While a shelf is carried, its row is the only one focus can be on.
+        searchSections.disabled(movingShelf != nil)
+        StartPageShelvesSection(settings: settings, moving: $movingShelf)
+    }
+
+    @ViewBuilder private var searchSections: some View {
         Section {
             ChoiceRow(
                 "Search Engine", selection: $settings.searchEngine,
@@ -568,24 +588,6 @@ struct SettingsView: View {
                     Text("A private tab's page can't be the home page: its address would be saved.")
                 }
             }
-        }
-        // The start page's shelves, in the order it draws them (`StartPageShelf`).
-        Section {
-            Toggle("Continue Watching on Start Page", isOn: $settings.showContinueWatching)
-                .accessibilityIdentifier("settings.showContinueWatching")
-            Toggle("Favorites on Start Page", isOn: $settings.showFavorites)
-                .accessibilityIdentifier("settings.showFavorites")
-            // Brings Suggested Sites back after a held Select hid them.
-            Toggle("Suggested Sites on Start Page", isOn: $settings.showSuggestedSites)
-                .accessibilityIdentifier("settings.showSuggestedSites")
-            Toggle("Frequently Visited on Start Page", isOn: $settings.showFrequentlyVisited)
-                .accessibilityIdentifier("settings.showFrequentlyVisited")
-            Toggle("Save for Later on Start Page", isOn: $settings.showSavedForLater)
-                .accessibilityIdentifier("settings.showSavedForLater")
-            Toggle("Recently Closed on Start Page", isOn: $settings.showRecentlyClosed)
-                .accessibilityIdentifier("settings.showRecentlyClosed")
-        } footer: {
-            FormNote { Text("Turning one off only hides it. Nothing is deleted.") }
         }
     }
 

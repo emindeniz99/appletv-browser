@@ -69,6 +69,26 @@ import Testing
         #expect(read(old, place: 1, anyPIN: true)[0].message == "(address hidden)")
     }
 
+    /// A script made for one site names that site, and its error can quote the page: the phone of a child's
+    /// profile read which ones a parent's profile runs
+    /// (docs/bugs/2027-01-02-log-names-another-profiles-add-ons.md).
+    @Test("A line about a userscript or an extension is its own profile's only")
+    func addOnLinesAreHidden() {
+        let script =
+            DiagnosticsLog.addOn(.userscript, "Dating Helper", isPrivate: false)
+            + " stopped with an error: no card for Alex"
+        let extensionLine = DiagnosticsLog.addOn(.addOnExtension, "Bank Tools", isPrivate: false) + ": popup opened"
+        let lines = [line(.engine, script, profile: 2), line(.engine, extensionLine, profile: 2)]
+        #expect(read(lines, place: 2, anyPIN: true).map(\.message) == [script, extensionLine])
+        for entries in [read(lines, place: 1), read(lines, place: 0, guest: true)] {
+            #expect(entries.map(\.message) == ["(another profile)", "(another profile)"])
+            #expect(!entries.map(\.line).joined().contains("Dating"))
+        }
+        // A private tab's line has no name to hide.
+        let nameless = DiagnosticsLog.addOn(.userscript, "Dating Helper", isPrivate: true) + " stopped with an error"
+        #expect(read([line(.engine, nameless, profile: 2)], place: 1)[0].message == nameless)
+    }
+
     @Test("Lines from before the tags show only while no profile has a PIN")
     func untaggedLinesFollowThePINs() {
         let old = "2026-11-01T10:00:00Z navigation Load failed on http://10.0.0.2:8000/admin: NSURLErrorDomain -1001\n"

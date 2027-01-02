@@ -62,6 +62,11 @@ highest in brackets.
 - **Where a page ends:** 1,041 to 1,290 MB, on a page that took memory until
   tvOS ended it. Our pages are far below it. What counts for a page near it is
   the difference in MB: 53 to 142 on these five pages.
+  Corrected on 2027-01-02: that page came over `http`, and tvOS's reports name
+  its process `com.apple.WebKit.WebContent.Enhanced…`. A real `https` page, in the
+  ordinary `com.apple.WebKit.WebContent`, ended at 844 and 850 MB, both for
+  `highwater` ([the bug](../bugs/2026-11-07-page-process-keeps-ending.md)). So
+  the room for an ordinary page is smaller than this said.
 
 ### How the memory was read
 
@@ -72,6 +77,21 @@ process, but lost the TV after a second in nearly every recording, so
 run with fewer than six looks or a hole of 15 s. The runs it refused were
 done again. The Mac was busy with other work the whole time, which slows the
 pages' loading, not what they hold.
+
+**The TV was short of memory during these runs** (found on 2027-01-02).
+Instruments' service on the TV, `DTServiceHub`, kept what it recorded. tvOS's
+reports have it at 125 MB at 18:13 and 18:31, at its limit of 2,098 MB five times
+between 19:25 and 20:57, where tvOS ended it, and at 1,897 MB from 21:36 on.
+The TV has 3 GB. The runs in the table were taken from 19:05 to 21:27, while
+it filled up again and again, and WebKit gives memory back when the system is short of it, so
+the numbers in the table may be too low, by how much is not known. Which scale a run had was
+mixed, so no scale was favoured on purpose, but the service's size was not
+written down run by run. What does not depend on it: the kernel's own peaks of
+`/grid`, 298 MB at 2 and 101 MB at 1, taken while the service held 125 MB. They
+say the same as the table. The endings on `/grow` do not differ either: 1,041 to
+1,290 MB with 125 MB in the service, 1,163 to 1,441 MB with 1,897 MB.
+How to see and end the service:
+[`testing.md`](../testing.md#the-memory-of-a-page-on-the-tv).
 
 ### Whether the switch took
 
@@ -115,6 +135,8 @@ app starts again. Two things the trial showed shaped it:
 - **The reason does not say memory.** Every ending at tvOS's limit reached
   the app as WebKit's reason 3, a crash, never as its memory limit. So a
   crash counts too; only the CPU limit and an ending by the app do not.
+  Since 2027-01-02 an ending out of sight does not either
+  ([bug](../bugs/2027-01-02-page-comes-back-softer-from-the-background.md)).
 - **The next site must be made sharp early.** Set with the page's answer, as
   the page zoom is, it came too late: WebKit had started the new site's
   process with the old site's scale (`PagePixelsUITests` failed on it). It is

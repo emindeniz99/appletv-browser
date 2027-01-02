@@ -74,6 +74,8 @@ final class LibraryStore {
     private(set) var topSites: [HistoryEntry] = []
     /// Recent Searches, newest first: the search screen's list before anything is typed.
     private(set) var recentSearches: [RecentSearch] = []
+    /// The pages a phone sent, newest first: the start page's From Your Phone.
+    private(set) var sentPages: [SentPage] = []
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let store: BrowserStore
@@ -104,6 +106,7 @@ final class LibraryStore {
         savedPages = defaults.storedSavedPages() ?? SavedPages()
         storedSaved = savedPages
         recentSearches = store.recentSearches()
+        sentPages = store.sentPages()
         // History loads in the background; the start page shows Frequently Visited once it has.
         if store.isHistoryLoaded { topSites = store.topSites(limit: Self.topSiteCount) }
         store.whenHistoryLoaded { [weak self] in self?.historyChanged() }
@@ -410,6 +413,8 @@ final class LibraryStore {
 
     func updateTitle(_ title: String, for url: URL) {
         if store.updateTitle(title, for: url) { historyChanged() }
+        let sent = store.sentPages()
+        if sent != sentPages { sentPages = sent }
     }
 
     func remove(_ entry: HistoryEntry) {
@@ -434,6 +439,21 @@ final class LibraryStore {
             pages += (BookmarkRows.decode(rows) ?? []).map(\.url)
         }
         return pages
+    }
+
+    // MARK: Pages sent from a phone
+
+    /// The page a phone sent has opened in a normal tab: right after `recordVisit` keeps it.
+    func recordSent(title: String, url: URL) {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
+        store.recordSent(title: title, url: url)
+        sentPages = store.sentPages()
+    }
+
+    /// Takes `page` off From Your Phone, or every page (nil). They stay in history.
+    func removeSent(_ page: SentPage? = nil) {
+        store.removeSent(page)
+        sentPages = store.sentPages()
     }
 
     // MARK: Recent Searches
@@ -505,9 +525,11 @@ final class LibraryStore {
     private func historyChanged() {
         historyRevision += 1
         // Clear History, Clear History On Exit and removing the history since a time take Recent
-        // Searches too.
+        // Searches and the pages sent from a phone too.
         let searches = store.recentSearches()
         if searches != recentSearches { recentSearches = searches }
+        let sent = store.sentPages()
+        if sent != sentPages { sentPages = sent }
         let sites = store.topSites(limit: Self.topSiteCount)
         if sites != topSites { topSites = sites }
     }

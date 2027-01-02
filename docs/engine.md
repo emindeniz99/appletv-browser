@@ -180,8 +180,17 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   pictures look softer; a video stays sharp. It lasts for that site in that tab, until the
   tab opens another site or the app starts again, and every other page stays
   sharp. It follows a memory limit and a crash alike: a page that tvOS ends at
-  its limit reaches the app as a crash. On a 1080p TV, which has one pixel a
-  point, nothing changes.
+  its limit reaches the app as a crash. Only an ending of the page on screen
+  counts, with the app in front for three seconds or more: what tvOS ends out
+  of sight it ends to make room for something else
+  ([bug](bugs/2027-01-02-page-comes-back-softer-from-the-background.md)). On a
+  1080p TV, which has one pixel a point, nothing changes.
+
+  A page the viewer chose while the old one was still there goes on loading
+  when the old one's process ends (`ChosenLoad` in BrowserCore): WebKit drops
+  that load, and a reload would bring the old page back
+  ([bug](bugs/2027-01-02-chosen-page-dropped-when-the-old-one-ends.md)). A load
+  the page started itself and a sent form do not go on.
 
   A background tab drops its web view and loads the page again when it is
   next shown; its endings use none of the budget. The log line says
@@ -1448,12 +1457,24 @@ holds, is `StartPageShelf` in BrowserCore (tested there):
    it: it opens the menu, as everywhere else on a page.
 2. **Favorites**: site tiles, six to a row, two rows at most. Hold Select on a
    tile for Move and Remove from Start Page ([Move](#move-on-a-grid-of-tiles)).
-3. **Frequently Visited**: site tiles, one row that scrolls.
-4. **Recently Closed**: text cells, three to a row, two rows at most, for the
+3. **From Your Phone**: text cells, three to a row, two rows at most, for the
+   newest six pages a phone sent (`SentPages` in BrowserCore, tested there).
+   `PhoneRemote` marks the tab (`BrowserTab.isSentFromPhone`) for a shared link
+   and for an address from the Type tab; when the page has loaded and history
+   keeps it, `LibraryStore.recordSent` does too. Any other load of the
+   browser's, or a clicked link, ends the mark. So a private tab, Guest, a page
+   Allowed Websites Only refused and a page that never loaded add nothing.
+   While Allowed Websites Only is on, the shelf shows only pages it lets open.
+   Remove from Start Page waits until the held menu has given focus back,
+   moves it to the next cell and then takes the page away: removed at once, the
+   second of two cells kept the focus and nothing on screen had it
+   (`StartPageView.removeSentOnceFocused`).
+4. **Frequently Visited**: site tiles, one row that scrolls.
+5. **Recently Closed**: text cells, three to a row, two rows at most, for the
    tabs closed since launch (`TabManager.recentlyClosed`). Choosing one
    opens it in this tab and takes it off the list.
 
-**Suggested Sites** sits between Favorites and Frequently Visited: the app's
+**Suggested Sites** sits between From Your Phone and Frequently Visited: the app's
 list (`SuggestedSites` in BrowserCore, tested there), less every site that
 is a favourite (the same host without `www.`, any Wikipedia language),
 until `settings.showSuggestedSites` is off. A new profile's library gets
@@ -1471,6 +1492,15 @@ room (`GridCell` in BrowserCore, tested there): site tiles six to four, page
 cards four to three, text cells three to two, here, in Bookmarks, on the search
 screen and in All Tabs. The favourites' limits keep counting the default
 columns.
+
+The profile can change the order (`BrowserSettings.shelfOrder`, Move in Settings >
+Search). `settings.shelfOrder` holds the shelves' names with commas between
+them, and nothing while the order is the one above. A shelf the text does not
+name, one that came with a later version, stands right after the shelf it
+follows above, wherever that one was moved; a name the build does not know is
+passed over (`StartPageShelf.order(stored:)`). A `Form` gives the arrows and
+Back to itself and not to its rows, so `SettingsView.settingsForm` carries the
+row.
 
 A shelf with nothing in it is not drawn, and neither is one turned off in
 Settings > Search (`BrowserSettings.hiddenShelves`; Suggested Sites has its
@@ -6518,8 +6548,8 @@ own AVPlayerViewController
   hook for their timing, and the delay does not touch them; drawing them
   through `AVPlayerItemLegibleOutput` would be the way, not built. The
   delay is kept per video under the same key as the resume position
-  (`SubtitleDelay.key` is `PlaybackResume.key`: the page address without
-  its fragment, and the source's site and path without its query, so a
+  (`PlaybackOrigin.key`: the page address without
+  its fragment, or a phone's sent address without its query, and the source's site and path without its query, so a
   signed source address matches and its token is not kept): in the
   profile's store for a normal tab (`SubtitleDelayRecord`, the newest 500,
   a delay of 0 removes the record), in memory for a private tab
@@ -8095,9 +8125,9 @@ actions and already gets the hardware button, so the app's publisher is
 gone; the system UI then saw "Playing" from WebKit's player alone. For a
 private tab WebKit publishes an empty title (checked in the log with
 `-WBTestPrivate YES`), so no page title leaves the tab; before, the app
-showed "Private Tab". What the TV's Control Center shows is still
-unchecked on the device (it showed no tile for either publisher on
-2026-11-07).
+showed "Private Tab". The TV's Control Center shows no card for either
+publisher, nor for a bare app with only Apple's player
+([bug](bugs/2026-11-08-control-center-no-audio.md)).
 
 On the Apple TV the media reports arrive (the diagnostics log reads "Page
 media playing" for `/audio?autoplay=1`; before 2026-11-07, "Now
@@ -8632,6 +8662,10 @@ is not on screen in full (`ReaderScript.mark`).
   whether it was chosen or Best Available, and the speed. With no voice for
   the language it does not read and says "This Apple TV has no voice for
   Turkish": an English voice reads Turkish as noise.
+- **The system's list** takes an Apple TV about 120 ms, so it is asked once and
+  kept (`ReadAloudVoices.installed`). It is asked again after the system says
+  that the voices changed, after a change of region, and when the app comes
+  back to the front.
 - **Settings > Reading > Read Aloud** (`ReadAloudVoicesView`,
   `SettingsView.readAloudSection`): Voices, a choice row per language the
   Apple TV has voices for, its own language first, each Best Available or

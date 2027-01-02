@@ -86,8 +86,22 @@ final class PhoneSettings {
         }
     }
 
-    /// The number the state carries: a hash of the description, which changes with it.
+    /// The number the state carries: a hash of the description, which changes with it. It is asked for
+    /// twice a second while a phone is connected, and making it holds up every page's animation
+    /// (docs/bugs/2027-01-02-phone-tick-rebuilds-settings.md), so it is made again only after something in
+    /// it changed: a setting, the block lists, the favorites, a profile, the voices.
     static func revision() -> Int {
+        // Which profile's settings and library `.shared` means is not observable.
+        if revisionContext !== ProfileContext.current {
+            revisionContext = .current
+            keptRevision.forget()
+        }
+        return keptRevision.value
+    }
+    private static let keptRevision = KeptValue(makeRevision)
+    private static weak var revisionContext: ProfileContext?
+
+    private static func makeRevision() -> Int {
         let object = description(.shared, guest: Profiles.shared.isGuest)
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return 0 }
         // FNV-1a, so the number is the same for the same description within a run and across them.

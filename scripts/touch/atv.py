@@ -61,7 +61,7 @@ from pyatv.protocols.companion.plist_payloads import get_rti_input_text_payload
 from pyatv.storage.file_storage import FileStorage
 
 from atv_connect import connected
-from atv_keys import KEYS, PYATV_HOLD, hold_key, parse_key
+from atv_keys import KEYS, PYATV_HOLD, hold_key, parse_key, press_key
 from atv_power import STEPS as POWER_STEPS, power_step
 
 IP = os.environ.get("WB_ATV_IP") or sys.exit("Set WB_ATV_IP to the Apple TV's address")
@@ -249,20 +249,16 @@ async def run(loop, storage, steps):
                     key, hold = parse_key(args)
                 except ValueError as error:
                     sys.exit(str(error))
-                press = getattr(atv.remote_control, key)
+                companion = atv.remote_control.main_instance
                 if isinstance(hold, float):
                     # A timed hold: no public pyatv API has one (atv_keys.py, pyatv 0.18.0).
-                    companion = atv.remote_control.main_instance
                     await hold_key(companion.api, HidCommand[KEYS[key]], hold)
-                elif key == "play_pause" and hold:
+                elif hold == PYATV_HOLD:
                     # pyatv's public API has no hold for Play/Pause; the Companion remote's own
-                    # button press holds it down for a second, as for the other buttons.
-                    companion = atv.remote_control.main_instance
-                    await companion._press_button(HidCommand.PlayPause, InputAction.Hold)
-                elif key == "play_pause":
-                    await press()
+                    # button press holds every button down for a second.
+                    await companion._press_button(HidCommand[KEYS[key]], InputAction.Hold)
                 else:
-                    await press(action=InputAction.Hold if hold == PYATV_HOLD else InputAction.SingleTap)
+                    await press_key(companion.api, HidCommand[KEYS[key]])
             elif name == "text":
                 # Replaces the text of the focused text field (the system keyboard must show).
                 await atv.keyboard.text_set(step.split(":", 1)[1])

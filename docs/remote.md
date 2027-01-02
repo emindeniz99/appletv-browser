@@ -887,7 +887,7 @@ Phone to TV (`t`), over either transport:
 | `s` | `dx`, `dy` | scrolls what is under the anchor, else the page (times the Scroll Speed setting; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)) |
 | `c` | | a click under the pointer (`detail` 1) |
 | `d` | | the second click of a double click (`detail` 2) |
-| `open` | `text`, `newTab` | an address or a search, in the tab on screen or a new one; the TV's sidebar and toolbar close over it, as for a page chosen on the TV |
+| `open` | `text`, `newTab`, `library` | an address or a search, in the tab on screen or a new one; the TV's sidebar and toolbar close over it, as for a page chosen on the TV. An address is listed on the start page's From Your Phone once it has opened, unless `library` is true: the Library's pages are the TV's own |
 | `open` | `share: true`, `text`, `newTab` (default true) | a link from Open on TV: only an `http` or `https` address; answered with a notice ([Shared links](#shared-links)) |
 | `type` | `text`, `submit` | fills the TV's open text prompt or search screen; `submit` presses its Go button, or Return on the search screen |
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |
@@ -1197,6 +1197,8 @@ names one (`OPEN_ON_TV_SHORTCUT_URL`).
   screen. The native player answers `busy`, as for the Type screen's Open.
 - Every shared link gets one notice: `opened`, `share-rejected`,
   `share-timeout`, `share-invalid` or `busy`.
+- The page is listed on the start page's From Your Phone once it has opened in
+  a normal tab ([`engine.md`](engine.md#the-start-page-launch-and-the-error-screen)).
 - A link that opens without a question shows the toast "Opened a link from
   <phone name>".
 - **Ask Before Opening Shared Links** (Settings > Phone Remote, off by
@@ -1570,7 +1572,13 @@ and Block Malware & Phishing Sites through `BlocklistLibrary.setBlocksUnsafeSite
 description (FNV-1a over its JSON, sorted keys): any change on the TV, from
 the screen, another phone or the Siri Remote's shortcuts (Dark Pages,
 Pointer Mode), changes it and an open page asks again, as the Library's
-pages do. It is absent while the profile is locked.
+pages do. It is absent while the profile is locked. The TV looks at the
+state twice a second, so it keeps the number and makes it again only after
+something it was made from changed (`KeptValue`, by Observation): making it
+took an Apple TV 140 ms, and every page's animation stood still meanwhile
+([bug](bugs/2027-01-02-phone-tick-rebuilds-settings.md)). What a description
+reads must be observable, or call for the number another way, as the voices do
+(`InstalledVoices`).
 
 **Search Engines** is a row of Search that opens its own page: every
 engine with its keyword, the default ticked, and in each row's menu Make
@@ -1882,7 +1890,12 @@ Video Streams' loader when that is on (`playStreamAddress`, then
 and the phone cannot make the TV send one site's cookies to another. The
 player shows the address's own file name and host, not the page's title
 and site, and Continue Watching does not list it, since no page holds it
-([bug](bugs/2026-12-24-sent-stream-named-after-the-page.md)). It
+([bug](bugs/2026-12-24-sent-stream-named-after-the-page.md)). Nothing else
+of it is the page's either (`PlaybackOrigin` in BrowserCore): the speed is
+remembered for the address's own site, its position is found again whatever
+page is on the TV, and an address that fails ends in the alert, without
+loading the page again for another one
+([bug](bugs/2027-01-02-dead-sent-address-plays-the-pages-film.md)). It
 opens only with nothing covering the browser and no player open; the
 phone hears `busy` otherwise.
 
@@ -1979,9 +1992,12 @@ the TV, `DiagnosticsReader` replaces each address a phone may not see:
 
 - another profile's line: "(another profile)";
 - a line that tells the site without an address (`DiagnosticsReader.tellsSite`:
-  SponsorBlock's and those about the YouTube app) carries the tag too, and
-  the whole message is replaced, since a skip's times name the video
-  ([bug](bugs/2026-12-24-log-tells-another-profiles-video.md));
+  SponsorBlock's, those about the YouTube app, and those about a userscript or
+  an extension) carries the tag too, and the whole message is replaced, since
+  a skip's times name the video
+  ([bug](bugs/2026-12-24-log-tells-another-profiles-video.md)) and an add-on's
+  name often names its site
+  ([bug](bugs/2027-01-02-log-names-another-profiles-add-ons.md));
 - a line from before the tags: shown when no profile has a PIN, else
   "(address hidden)";
 - Guest: every address, its own lines' included;

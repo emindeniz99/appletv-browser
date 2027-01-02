@@ -31,6 +31,11 @@ export function sinceLastLaunch(log: string): string[] {
 /** The commit in the log's launch line, `-dirty` included; undefined without one. */
 export const buildOf = (log: string[]): string | undefined => / launch Launch [^,]*, (\S+) /.exec(log[0] ?? '')?.[1];
 
+/** Whether the running app has a private tab with a page, as its log last said (`TabManager.notePrivateTabs`):
+ *  such a tab is in memory only and goes when the app ends. A build from before 2027-01-02 says nothing. */
+export const hasPrivateTabs = (log: string[]): boolean =>
+  / Private tabs: open$/.test(log.findLast((line) => / Private tabs: /.test(line)) ?? '');
+
 /** What the log says WebKit lacks (`BridgeCheck`), less what `known` already names. */
 export const bridgeFaults = (log: string[], known: readonly string[]): string[] =>
   log.filter((line) => line.includes('WebKit bridge (') && !known.some((name) => line.includes(name)));
@@ -38,6 +43,29 @@ export const bridgeFaults = (log: string[], known: readonly string[]): string[] 
 /** Text as one line, without case or the dots of Turkish's i, which a reading of a picture mixes up. */
 export const plain = (text: string): string => text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[Iı]/g, 'i')
   .toLowerCase().replace(/\s+/g, ' ').trim();
+
+// ---- userscripts ------------------------------------------------------------------------------
+
+/** What a userscript did: works, partly (it ran), or no. */
+export type Level = 'works' | 'partly' | 'no';
+const LEVELS: Level[] = ['no', 'partly', 'works'];
+
+/** Whether the TV is not behind what the simulator showed. */
+export const verdictOf = (seen: Level, expected: Level): boolean => LEVELS.indexOf(seen) >= LEVELS.indexOf(expected);
+
+/** What a page answered to `-WBPageProbe`: its address `u`, and what was asked. */
+export type Probe = Record<string, any>;
+
+/** Every page's answer, in the order they came. */
+export const userscriptProbes = (log: string[]): Probe[] => log.flatMap((line) => {
+  const answer = / Probe on [^:]*: (\{.*\})$/.exec(line)?.[1];
+  return answer ? [JSON.parse(answer) as Probe] : [];
+});
+
+/** What the log says about userscripts after their install, without the time. */
+export const scriptLines = (log: string[]): string[] => [...new Set(log.flatMap((line) =>
+  / engine (?:\[[^\]]*\] )?Userscript (?!update check)(.*)$/.exec(line)?.[1] ?? []).filter((line) => !/ installed \(\d+ bytes\)$/.test(line)))];
+export const scriptErrors = (log: string[]): string[] => scriptLines(log).filter((line) => line.includes(' stopped with an error'));
 
 // ---- before and after --------------------------------------------------------------------------
 
@@ -51,6 +79,10 @@ export interface Defaults {
 
 /** The profiles the app holds besides the default one (`ProfileList.maxOthers`), deleted ones included. */
 const MAX_OTHERS = 4;
+
+/** Whether nobody uses a TV that says `attention`. pyatv names two states it has not verified, Idle and
+ *  Unknown: in doubt the TV is the owner's, as for `owner-hold.py`. */
+export const isUnused = (attention: string): boolean => attention === 'Asleep' || attention === 'Screensaver';
 
 /** Which profile the owner had in use, or why a run may not start. `noted` is what an earlier run wrote
  *  down and never took back, because it was killed: its own profile may still be the one in use. */

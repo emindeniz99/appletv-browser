@@ -143,6 +143,7 @@ final class BrowserSettings {
     /// on a family TV they tell the room what was opened. Off hides the shelf and deletes nothing.
     var showContinueWatching: Bool { didSet { defaults.set(showContinueWatching, forKey: Keys.showContinueWatching) } }
     var showFavorites: Bool { didSet { defaults.set(showFavorites, forKey: Keys.showFavorites) } }
+    var showSentFromPhone: Bool { didSet { defaults.set(showSentFromPhone, forKey: Keys.showSentFromPhone) } }
     var showFrequentlyVisited: Bool {
         didSet { defaults.set(showFrequentlyVisited, forKey: Keys.showFrequentlyVisited) }
     }
@@ -153,10 +154,16 @@ final class BrowserSettings {
         var hidden: Set<StartPageShelf> = []
         if !showContinueWatching { hidden.insert(.continueWatching) }
         if !showFavorites { hidden.insert(.favorites) }
+        if !showSentFromPhone { hidden.insert(.sentFromPhone) }
         if !showFrequentlyVisited { hidden.insert(.frequentlyVisited) }
         if !showSavedForLater { hidden.insert(.savedForLater) }
         if !showRecentlyClosed { hidden.insert(.recentlyClosed) }
         return hidden
+    }
+    /// Every shelf in the order the start page draws them, which Move in Settings > Search changes
+    /// (owner, 2027-01-02); stored as their names (`StartPageShelf.stored`).
+    var shelfOrder: [StartPageShelf] {
+        didSet { defaults.set(StartPageShelf.stored(shelfOrder), forKey: Keys.shelfOrder) }
     }
     /// Off, On or Automatic (`DarkPages`); stored as the choice's name. A switch stored by a build
     /// before Automatic reads as On or Off.
@@ -403,6 +410,8 @@ final class BrowserSettings {
         static let showSuggestedSites = "settings.showSuggestedSites"
         static let showContinueWatching = "settings.showContinueWatching"
         static let showFavorites = "settings.showFavorites"
+        static let showSentFromPhone = "settings.showSentFromPhone"
+        static let shelfOrder = "settings.shelfOrder"
         static let showFrequentlyVisited = "settings.showFrequentlyVisited"
         static let showSavedForLater = "settings.showSavedForLater"
         static let showRecentlyClosed = "settings.showRecentlyClosed"
@@ -499,6 +508,7 @@ final class BrowserSettings {
             Keys.showSuggestedSites: true,
             Keys.showContinueWatching: true,
             Keys.showFavorites: true,
+            Keys.showSentFromPhone: true,
             Keys.showFrequentlyVisited: true,
             Keys.showSavedForLater: true,
             Keys.showRecentlyClosed: true,
@@ -578,6 +588,8 @@ final class BrowserSettings {
         showSuggestedSites = defaults.bool(forKey: Keys.showSuggestedSites)
         showContinueWatching = defaults.bool(forKey: Keys.showContinueWatching)
         showFavorites = defaults.bool(forKey: Keys.showFavorites)
+        showSentFromPhone = defaults.bool(forKey: Keys.showSentFromPhone)
+        shelfOrder = StartPageShelf.order(stored: defaults.string(forKey: Keys.shelfOrder))
         showFrequentlyVisited = defaults.bool(forKey: Keys.showFrequentlyVisited)
         showSavedForLater = defaults.bool(forKey: Keys.showSavedForLater)
         showRecentlyClosed = defaults.bool(forKey: Keys.showRecentlyClosed)
@@ -702,6 +714,8 @@ final class BrowserSettings {
         take(\.showSuggestedSites)
         take(\.showContinueWatching)
         take(\.showFavorites)
+        take(\.showSentFromPhone)
+        take(\.shelfOrder)
         take(\.showFrequentlyVisited)
         take(\.showSavedForLater)
         take(\.showRecentlyClosed)

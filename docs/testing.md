@@ -1174,7 +1174,8 @@ serves the zip, unchanged, behind an empty CRX3 header at
 symbols), so install from a deep link instead.
 
 Userscript and extension errors go to the diagnostics log
-(`Userscript <name> stopped with an error`, `Extension <name>: …`), and
+(`Userscript <name> stopped with an error`, `Extension <name>: …`; not those
+of a script with `@grant none`, which has no way to the app), and
 every install, background start and stop is logged, with the first call of
 each API an extension lacks (`Extension <name> called <api>, …`).
 
@@ -1313,6 +1314,24 @@ the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.
 
+### The memory of a page on the TV
+
+WebKit's own account is empty there, so the memory comes from `xctrace record
+--template 'Activity Monitor' --all-processes` (`footprints.py` in
+[`research/2027-01-02-open-bugs-on-the-tv/`](research/2027-01-02-open-bugs-on-the-tv/))
+or from tvOS's `JetsamEvent` reports. **A recording can leave its service,
+`DTServiceHub`, running on the TV with up to 2 GB**, and it stays after the Mac
+is done (2027-01-02: 1.9 GB since the day before). That is most of the TV's
+memory, taken from the owner's other apps too, so a result taken with it does not
+count (one page's process ended at 844 MB with it and at 850 MB without, so there
+it made no difference). Read the service's column in `footprints.py`, and end the
+service before and after measuring, while nobody else records:
+
+```bash
+xcrun devicectl device info processes --device <udid> | grep DTServiceHub   # its pid
+xcrun devicectl device process terminate --device <udid> --pid <pid> --kill  # it ignores it without --kill
+```
+
 ## Sharing the TV with the owner
 
 When the owner says they are using the TV, the coordinator runs
@@ -1401,10 +1420,22 @@ The exit status is 0 when every check passed, 1 when one failed or the TV
 was not put back, 2 when nothing ran, and 3 when none failed but one was
 skipped.
 
+With `--only`, the check's first press can be the first one since the TV woke,
+and the TV loses such a press now and then: the full-screen check, run alone,
+failed 2 of 10 times with pyatv's press and 2 of 10 with ours (2027-01-02).
+The app's log then has no press at all. Run it again before you look for a
+fault in the app; in a whole run other checks press first.
+
 **When it runs.** Only on a TV nobody uses. It takes the `appletv` lock
 without waiting and stops when somebody has it, the owner's hold included.
-It also stops when the TV is awake, which it cannot tell from somebody
-watching: leave the TV until its screen saver starts, or put it to sleep.
+It also stops unless the TV says it sleeps or shows its screen saver, since it
+cannot tell an awake TV from somebody watching: leave the TV until its screen
+saver starts, or put it to sleep.
+
+It stops as well while private tabs are open in the browser on the TV: they
+are in memory only, and the first launch would end them. The app says so in
+its log (`Private tabs: open`), without the page. A build from before
+2027-01-02 says nothing, so there the check ends them.
 
 **What it leaves.** Each launch is silent (`-WBMuteMedia YES`) and opens a
 profile of the check's own, `Test 7ec4ec00`. At the end, after a failure and
@@ -1460,6 +1491,20 @@ when the build holds changes that are not committed. A pass there says
 nothing about the TV. A check of a fixed bug must fail on a build without the
 fix: the first version of the fixed bar's passed there, because its page was a
 button and the bug needs a click in text (2027-01-02).
+
+**The popular userscripts** are an opt-in run of their own, for a new tvOS
+or a change to userscripts: `mise run tv-check -- --userscripts` (also with
+`--only` and `--sim`; `scripts/device/tv-userscripts.mts`). It installs each of
+the 30 scripts of [`userscript-compat.md`](userscript-compat.md) from Greasy
+Fork, opens the script's page once, reads what the script left there
+(`-WBPageProbe`) and in the log, and deletes it. Up and Select go through
+pyatv, because only the remote answers the install sheet. It takes about 15
+minutes and fails where a script does less than the table says for the
+simulator. It loads other people's sites, so don't run it in a loop.
+
+A script's error is in the log only when the script has a way to the app. One
+with `@grant none` has none, so for those the run reads a mark in the page
+instead; "no error" says nothing about them.
 
 **What it leaves out**, and why:
 
@@ -1530,9 +1575,23 @@ The flag covers this app only. The Home Screen's navigation clicks and other
 apps (YouTube, Infuse) keep their sound. The TV's volume keys are no way
 round it: they change the owner's volume.
 
-Leave a check to the owner when muting changes what it measures: Now
-Playing, Control Center, the audio session, or anything judged by ear. A
-muted page may not count as playing to tvOS.
+**The TV's volume is no guard.** On 2027-01-02 a script asked for it over
+Companion, got 0, left the mute out and played a tone that the owner heard.
+An app's audio session there names an AirPlay output, so that 0 was probably not
+the speaker's. So no run may be audible at any volume, and no script asks for the volume or
+changes it.
+
+Where muting changes what a check measures (Now Playing, Control Center, the
+audio session: a muted page may not count as playing to tvOS), play a track that
+is real and not muted but too quiet to hear, a tone at about -80 dB, and
+measure it before it goes to the TV:
+
+```bash
+ffmpeg -f lavfi -i "sine=frequency=440:duration=120" -af volume=-62dB -sample_fmt s32p -c:a alac quiet.m4a
+ffmpeg -hide_banner -i quiet.m4a -af volumedetect -vn -f null - 2>&1 | grep max_volume   # -78.3 dB
+```
+
+Anything judged by ear is the owner's.
 
 ## After every device run: crashes
 
@@ -1595,7 +1654,10 @@ network or on Google's rate limits, and the app's back-off
 (`BrowserUITests/TestLaunch.swift`); the scripts take `testLaunchArgs`
 from `scripts/test-launch.mts`, and `scripts/sim/relaunch.mts` adds it to
 every simulator relaunch (e2e, e2e-secure, wb). `mise run
-lint:test-launches` fails on a UI test or script launch without it. No
+lint:test-launches` fails on a UI test or script launch without it. They
+also turn Sync with iCloud off for the launch (`-icloud.sync NO`, which the
+app reads and never writes), so a test's settings and profiles stay on that
+device ([bug](bugs/2027-01-02-tv-check-syncs-its-profile.md)). No
 test is about suggestions; one that is turns them on itself and says it
 reaches the engine, since only the built-in engines have a suggestion
 endpoint and the test server cannot stand in for one.
@@ -2596,6 +2658,10 @@ is device checklist item 89's 3-second hold. pyatv has no timed hold, so
 same Companion commands pyatv's own hold sends; `mise run atv:deps-check`
 fails if a pyatv upgrade renames them. A hold out of range, or anything
 after `:hold` but a number, is refused before the button goes down.
+A plain press sends down and up together too. pyatv sends up only after the
+TV has answered down: of 270 presses on 2027-01-02 that made 4 last 0.35 s or
+more, long enough to open a row's held menu, and 12 in one row never arrived.
+Together, all of 210 arrived and none took longer than 0.04 s.
 Unlike `XCUIRemote`, it does not put the TV in Automation Mode,
 so focus behaves as it does for a person. `text:<value>` sets the text of the
 field the system keyboard is showing, so the browser's text prompt can be

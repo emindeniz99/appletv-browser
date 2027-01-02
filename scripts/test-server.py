@@ -618,7 +618,7 @@ def keys_frame(handler, query):
 # "small-targets-log", with the page's own events: `ev=pageshow` (with `persisted`, 1 when the page
 # came back from the back-forward cache), `ev=resize` and `ev=pagehide`, each with `w`, `h` and `t`
 # (Date.now()). ?next=<address> puts a link to it over the middle of the screen, where the pointer
-# starts (CrossSiteZoomTests). /small-targets/redirect?to=<address> answers 302 to the address.
+# starts (CrossSiteZoomTests). ?wait=<seconds> answers that late. /small-targets/redirect?to=<address> answers 302 to the address.
 @route("/small-targets")
 def small_targets(handler, query):
     def vw(points):
@@ -630,6 +630,7 @@ def small_targets(handler, query):
         f'background:{"#1a7f37" if k == 0 else "#c33"}"></button>'
         for k in range(-5, 6)
     )
+    hold(handler.path, min(30, int(query.get("wait", ["0"])[0] or 0)))
     following = query.get("next", [""])[0]
     if following:
         buttons += (

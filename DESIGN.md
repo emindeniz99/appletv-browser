@@ -1262,22 +1262,44 @@ address. Top to bottom:
 
 ### The start page
 
-What an empty or new tab shows: the toolbar, expanded, over shelves.
+What an empty or new tab shows: the toolbar, expanded, over shelves. A
+profile starts with this order:
 
 1. Continue Watching, first when it holds anything (page cards with a
    progress bar; never in a private tab)
 2. Favorites (site tiles, up to two rows)
-3. Suggested Sites (site tiles, up to three rows: the app's own list less
+3. From Your Phone (text cells, up to two rows: the pages a phone sent,
+   newest first; never in a private tab)
+4. Suggested Sites (site tiles, up to three rows: the app's own list less
    the profile's favourites, until hidden)
-4. Frequently Visited (site tiles, one row)
-5. Save for Later (text cells, up to two rows: the unread pages, newest
+5. Frequently Visited (site tiles, one row)
+6. Save for Later (text cells, up to two rows: the unread pages, newest
    saved first; never in a private tab)
-6. Recently Closed (text cells)
+7. Recently Closed (text cells)
 
 Each shelf has a switch in Settings > Search, on by default (owner,
 2027-01-01): on a family TV, Continue Watching, Frequently Visited and
 Recently Closed tell the room what you opened. Off hides the shelf and
-deletes nothing. The order is fixed.
+deletes nothing.
+
+**Move changes a shelf's place**, in the held menu of its switch (owner,
+2027-01-02). The row shows arrows, Up and Down carry it, and Select or
+Back drops it where it is; no other row can take focus meanwhile. Move Up
+and Move Down are the row's actions for VoiceOver and the phone's screen
+list. Compared:
+
+- **Hold, move, press**, chosen. The Apple TV Home Screen rearranges apps
+  this way, and the app's sidebar, favourites and Bookmarks already do.
+- Safari's start page (iPhone) lists the sections with a switch and a
+  handle to drag in one list. We take the one list; a handle needs a
+  finger on it, and the remote has none.
+- A page of its own with an order to edit is easier to find, but it is a
+  second list of the same seven names. The focused switch's line under the
+  page's picture says how to move it instead.
+- On the start page itself a shelf's title takes no focus, and a stop on
+  each would cost a press on every way down.
+
+We found no list that tvOS's own Settings lets people reorder.
 
 Privacy Report is not on the start page (owner, 2026-11-12); it waits in
 ROADMAP's Later list.
@@ -1349,6 +1371,17 @@ ROADMAP's Later list.
   Favorites (dimmed in Guest) and Hide Suggested Sites. Settings > Search
   > Suggested Sites on Start Page brings the shelf back. Its tiles fetch
   their sites' icons as favourites do (a private tab fetches none).
+- **From Your Phone** (owner, 2027-01-02) lists the pages sent with Open
+  on TV or typed on the phone as an address; not a search, and not a page
+  opened from the phone's Library, which the TV has already. The name says
+  "phone", as the app does everywhere: it may be an Android one. A page
+  is listed once it has opened, so a link that redirects is listed as
+  the page it led to. It keeps the newest six, which is what it shows; a
+  page sent again moves to the front. Opening one leaves it there: it was
+  seen once when it was sent, and the shelf is the way back to it. It has
+  no time limit of its own; Remove History Items ends it with the page's
+  history. Hold Select for Remove from Start Page and Remove All, which
+  asks nothing: the pages stay in History.
 - **Save for Later sits where Safari's start page puts its Reading
   List**, after Frequently Visited and before Recently Closed. It shows
   what is left to read: Select opens the page and marks it read, so it

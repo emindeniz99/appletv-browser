@@ -46,8 +46,7 @@ Browser/Browser/BrowserTab.swift | && settings.clicksThrough(for: webView.url, i
 # --- Logs, the crash budget and the error screen: no choice of a site.
 
 Browser/Browser/BrowserTab.swift | "Load failed on \(DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)): \(nsError.domain) \(nsError.code)" | a log line (none for a private tab)
-Browser/Browser/BrowserTab.swift | isVisible: delegate?.tabIsShown(self) ?? false, page: webView.url ?? url, at: Date()) | the crash budget's count of reloads after the page's process ended
-Browser/Browser/BrowserTab.swift | DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate) | a log line (none for a private tab)
+Browser/Browser/BrowserTab.swift | let ended = committedPage ?? webView.url ?? url | the page whose process ended, for the log and the count of reloads; the load that waits only before the first page
 Browser/Browser/BrowserTab.swift | failure = .stopped(address: webView.url ?? url) | the stopped screen's Reload address
 
 # --- Page messages whose choice gives the page nothing.

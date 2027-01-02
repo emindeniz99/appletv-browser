@@ -1,0 +1,33 @@
+PASS  userscript 14178: AC-baidu (27.28: works; {"u":"https://www.bing.com/search?q=apple+tv","styles":1,"columns":"438px 438px"}; AC-baidu-重定向优化百度搜狗谷歌必应搜索_favicon_双列: HEAD ac-baidu.90dao.com answered 200), 33 s
+PASS  userscript 28497: Remove web limits (4.4.8: works; {"u":"http://<test-server>/reader","mark":1}; nothing logged), 31 s
+PASS  userscript 381682: h5player (4.3.5: partly; {"u":"https://www.w3schools.com/html/html5_video.asp","shadow":"function","listener":"function"}; nothing logged), 31 s
+FAIL  userscript 30545: HTML5 video tool (2.0.2: no; {"u":"https://v.qq.com/"}; HTML5视频播放工具 stopped with an error: Process the main page only; in the simulator: partly), 33 s
+PASS  userscript 372673: Timer speed-up (1.0.62: works; {"u":"http://<test-server>/reader","control":1}; nothing logged), 31 s
+PASS  userscript 412245: Github Enhancement (2.6.41: works; {"u":"https://github.com/mozilla/pdf.js","style":1}; nothing logged), 30 s
+PASS  userscript 419215: AutoPager (6.6.75: works; {"u":"https://gitea.com/explore/repos","button":1}; 1 alert answered; AutoPager: GET userscript.h233.eu.org answered 403), 32 s
+PASS  userscript 438684: Pagetual (1.9.37.134: works; {"u":"https://news.ycombinator.com/","marks":10}; Pagetual: GET hoothin.github.io answered 200), 32 s
+PASS  userscript 431691: Bypass All Shortlinks (96.8: partly; {"u":"http://<test-server>/reader"}; nothing logged), 30 s
+PASS  userscript 4881: AdsBypasser (5.73.0: works; {"u":"https://adsbypasser.github.io/configure.html","inputs":6,"text":"Configuration Updated\nAlign Center\nAlign image to the center if possible. (defau"}; AdsBypasser: run among the page's scripts on), 47 s
+PASS  userscript 24204: Picviewer CE+ (2026.9.29.1: works; {"u":"https://en.wikipedia.org/wiki/Mount_Fuji","bar":1}; nothing logged), 35 s
+PASS  userscript 445274: SearchJumper (1.9.33: works; {"u":"https://www.bing.com/search?q=apple+tv","bar":1}; nothing logged), 35 s
+PASS  userscript 406540: Undiscord (5.2.6: partly; {"u":"https://discord.com/login","button":0,"panel":1}; nothing logged), 32 s
+PASS  userscript 4870: Maximize Video (12.0: works; {"u":"https://www.w3schools.com/html/html5_video.asp","button":"visible"}; nothing logged), 30 s
+PASS  userscript 426377: Dark Mode (1.5.8: works; {"u":"http://<test-server>/reader","style":1}; nothing logged), 31 s
+PASS  userscript 19993: RU AdList JS Fixes (20240625.1: works; {"u":"http://<test-server>/reader","videojs":"function"}; RU AdList JS Fixes: run among the page's scripts on), 46 s
+PASS  userscript 436115: Return YouTube Dislike (3.2.2: no; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&pp=0gcJCWcCo7VqN5tD&ra=m","bar":0}; nothing logged), 35 s
+PASS  userscript 459541: youtube-adb (6.21: partly; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m","style":1}; nothing logged), 32 s
+PASS  userscript 519077: Simple YouTube Age Restriction Bypass (2.5.9: no; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m","hook":"undefined"}; nothing logged), 33 s
+PASS  userscript 560869: SponsorBlock Lite (1.2.1: partly; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m","bar":0}; SponsorBlock Lite: GET sponsor.ajay.app answered 200), 32 s
+PASS  userscript 453320: Simple Sponsor Skipper (2026.03: works; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m"}; Simple Sponsor Skipper: GET sponsor.ajay.app answered 200), 38 s
+PASS  userscript 431573: YouTube CPU Tamer (2026.10.05.0: no; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m","flag":"undefined"}; nothing logged), 32 s
+PASS  userscript 9165: Auto Close YouTube Ads (1.4.8: partly; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m"}; nothing logged), 33 s
+PASS  userscript 38182: Hide youtube google ad (2.6.0: no; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m","style":0}; Hide youtube google ad stopped with an error: TypeError: undefined is not an object (evaluating 'head.appendChild') @ closeAd@user-script:57:704:13), 31 s
+PASS  userscript 439993: Youtube shorts redirect (0.3: works; {"u":"https://m.youtube.com/watch?v=Cpu37OcZkDs&ra=m"}; nothing logged), 33 s
+PASS  userscript 537017: YouTube + (3.1.2: partly; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m","settings":1,"styles":0}; YouTube +: GET raw.githubusercontent.com answered 200; YouTube +: GET returnyoutubedislikeapi.com answered 200), 32 s
+SKIP  userscript 943: YouTube Center (not installed: Install Userscript COULDN'T READ THE USERSCRIPT update.greasyfork.org answered 404. https://update.greasyfork.org/scripts/943/script.user.js), 10 s
+PASS  userscript 23329: Disable YouTube 60 FPS (1.9.1: no; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m","patched":false}; nothing logged), 32 s
+PASS  userscript 397070: Anti-AdBlocker Fuckoff (1.68: works; {"u":"http://<test-server>/reader","wall":"gone"}; nothing logged), 28 s
+PASS  userscript 34613: YouTube Ultimate Downloader (13.4 GA: works; {"u":"https://m.youtube.com/watch?v=0e3GPea1Tyg&ra=m","button":1}; nothing logged), 32 s
+PASS  the TV is as it was (the profile in use is back, the check's own is gone, the TV sleeps)
+PASS  no new crash report (0 before and after)
+30 passed, 1 failed, 1 SKIPPED: what was skipped was not checked

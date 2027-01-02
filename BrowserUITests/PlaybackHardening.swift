@@ -760,12 +760,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
         let app = launch(
             page: "/dash?via=none",
             arguments: ["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)] + PhoneClient.portArguments)
-        var connected: PhoneClient?
-        for _ in 0..<20 where connected == nil {
-            connected = await PhoneClient.connect(pairing)
-            if connected == nil { try await Task.sleep(for: .milliseconds(500)) }
-        }
-        let phone = try XCTUnwrap(connected, "no phone could connect")
+        let phone = try await connectedPhone(pairing)
         await phone.send(["t": "media", "op": "play", "url": server + "/schemes/dash/number.mpd"])
         var media: [String: Any]?
         for _ in 0..<40 where media?["native"] as? Bool != true {
@@ -775,6 +770,31 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(media?["title"] as? String, "number.mpd", "the stream took the page's title")
         phone.close()
         pressMenu(app, until: [Self.surface])
+    }
+
+    /// A sent address the server refuses ends in the alert. The player used to ask the page on screen
+    /// for a fresh one, as for a video of that page: the page loaded again and its own film played under
+    /// the sent name (docs/bugs/2027-01-02-dead-sent-address-plays-the-pages-film.md).
+    @MainActor
+    func testADeadAddressFromThePhoneDoesNotPlayThePagesFilm() async throws {
+        let pairing = RemotePairing.generate()
+        let app = launch(
+            page: "/video",
+            arguments: ["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)] + PhoneClient.portArguments)
+        let phone = try await connectedPhone(pairing)
+        await phone.send(["t": "media", "op": "play", "url": server + "/evening-film.mp4"])
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 30), "no Can't Play This Video")
+        phone.close()
+        app.terminate()
+    }
+
+    @MainActor
+    private func connectedPhone(_ pairing: RemotePairing) async throws -> PhoneClient {
+        for _ in 0..<20 {
+            if let phone = await PhoneClient.connect(pairing) { return phone }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        return try XCTUnwrap(nil as PhoneClient?, "no phone could connect")
     }
 
     /// What the browser cannot convert stays with the site, with the reason on screen and no player

@@ -3,7 +3,8 @@
 
 import { describe, expect, test } from 'bun:test';
 import {
-  bridgeFaults, buildOf, exitStatus, focusOf, keyboardEnter, leftovers, linesOf, plain, plan, sinceLastLaunch, type Defaults,
+  bridgeFaults, buildOf, exitStatus, focusOf, hasPrivateTabs, isUnused, keyboardEnter, leftovers, linesOf, plain, plan, scriptErrors, scriptLines, sinceLastLaunch,
+  userscriptProbes, verdictOf, type Defaults,
 } from './tv-check-logic.mts';
 
 const OWN = '7ec4ec00';
@@ -54,12 +55,46 @@ describe('the log', () => {
     expect(bridgeFaults([launch('a'), fault], [])).toEqual([fault]);
     expect(bridgeFaults([launch('a'), fault], ['WKWebView lacks -_foo'])).toEqual([]);
   });
+  test('a private tab that is open stops the run, and one that closed does not', () => {
+    const line = (what: string) => `2027-01-02T13:29:45Z navigation Private tabs: ${what}`;
+    expect(hasPrivateTabs(sinceLastLaunch([launch('a'), line('open')].join('\n')))).toBe(true);
+    expect(hasPrivateTabs([launch('a'), line('open'), line('none open')])).toBe(false);
+    expect(hasPrivateTabs([launch('a'), line('open'), line('none open'), line('open'), 'x engine something else'])).toBe(true);
+    // The app that had it has ended since, or is a build that does not say.
+    expect(hasPrivateTabs(sinceLastLaunch([launch('a'), line('open'), launch('b')].join('\n')))).toBe(false);
+  });
   test('a log without a launch line has no build', () => { expect(buildOf([])).toBeUndefined(); });
+});
+
+describe('userscripts', () => {
+  const log = [
+    '2027-01-02T12:50:30Z engine [profile 2] Userscript A 1.2 installed (561810 bytes)',
+    '2027-01-02T12:50:39Z engine [profile 2] Userscript A: HEAD a.example answered 200',
+    '2027-01-02T12:50:40Z navigation [profile 2] Probe on 127.0.0.1: {"u":"http://127.0.0.1/find"}',
+    '2027-01-02T12:50:41Z engine Userscript A stopped with an error: TypeError: null',
+    '2027-01-02T12:50:51Z engine [profile 2] Userscript update check: 0 of 1 have a newer version',
+    '2027-01-02T12:50:52Z navigation [profile 2] Probe on a.example: no value',
+    '2027-01-02T12:50:53Z navigation [profile 2] Probe on a.example: {"u":"https://a.example/","mark":1}',
+  ];
+  test('an error and a request are read in a profile too, whose number the line carries', () => {
+    expect(scriptLines(log)).toEqual(['A: HEAD a.example answered 200', 'A stopped with an error: TypeError: null']);
+    expect(scriptErrors(log)).toHaveLength(1);
+  });
+  test('a page\'s answers come in order, one without a value left out', () => {
+    expect(userscriptProbes(log)).toEqual([{ u: 'http://127.0.0.1/find' }, { u: 'https://a.example/', mark: 1 }]);
+  });
+  test('the TV may do better than the simulator, not worse', () => {
+    expect([verdictOf('works', 'partly'), verdictOf('no', 'no'), verdictOf('partly', 'works'), verdictOf('no', 'partly')])
+      .toEqual([true, true, false, false]);
+  });
 });
 
 describe('before the run', () => {
   const others = (count: number) => [{ id: 'default', test: false },
     ...Array.from({ length: count }, (_, i) => ({ id: `0000000${i}`, test: false }))];
+  test('only a TV that sleeps or shows its screen saver is free; one in doubt is the owner\'s', () => {
+    expect(['Asleep', 'Screensaver', 'Awake', 'Idle', 'Unknown', ''].filter(isUnused)).toEqual(['Asleep', 'Screensaver']);
+  });
   test('the profile in use is the one to put back', () => {
     expect(plan(defaults({ last: 'aaaaaaaa' }), OWN)).toEqual({ owner: 'aaaaaaaa' });
   });

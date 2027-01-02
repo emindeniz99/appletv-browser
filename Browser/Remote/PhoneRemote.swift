@@ -841,11 +841,13 @@ final class PhoneRemote {
             }
             let current = browser.currentTab
             if link.newTab || current == nil {
-                _ = browser.tabManager.newTab(
+                browser.tabManager.newTab(
                     url: link.url, select: true, after: current,
-                    isPrivate: browser.tabManager.opensPrivate(.outside, from: current))
+                    isPrivate: browser.tabManager.opensPrivate(.outside, from: current)
+                ).isSentFromPhone = true
             } else {
                 current?.load(link.url)
+                current?.isSentFromPhone = true
             }
             for client in clients { self?.notice(ShareNotice.opened, to: client) }
             if let name {
@@ -957,16 +959,17 @@ final class PhoneRemote {
             browser.performClick(detail: command == .click ? 1 : 2)
         case .share:
             break
-        case .open(let text, let newTab):
+        case .open(let text, let newTab, let isFromLibrary):
+            let isSent = !isFromLibrary && SentPages.isPage(text, engines: settings.searchEngines)
             whenFree(browser, client) { browser in
-                if newTab {
-                    let shown = browser.currentTab
-                    browser.tabManager.newTab(
-                        select: true, after: shown, isPrivate: browser.tabManager.opensPrivate(.newTab, from: shown)
-                    ).load(input: text)
-                } else {
-                    browser.currentTab?.load(input: text)
-                }
+                let shown = browser.currentTab
+                let tab =
+                    newTab
+                    ? browser.tabManager.newTab(
+                        select: true, after: shown, isPrivate: browser.tabManager.opensPrivate(.newTab, from: shown))
+                    : shown
+                tab?.load(input: text)
+                tab?.isSentFromPhone = isSent
                 // The page the phone opened is what the viewer looks at now: the sidebar and the
                 // toolbar close over it, as for a page chosen on the TV. The sidebar stayed open
                 // over the new page (first-time walkthrough, 2026-12-16).

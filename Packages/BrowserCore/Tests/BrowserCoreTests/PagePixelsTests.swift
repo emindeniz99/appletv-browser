@@ -9,9 +9,9 @@ import Testing
     private let page = URL(string: "https://www.news.example/story")!
     private let other = URL(string: "https://shop.example/")!
 
-    private func pixels(after reason: Int?) -> PagePixels {
+    private func pixels(after reason: Int?, shownFor: TimeInterval? = 60) -> PagePixels {
         var pixels = PagePixels()
-        pixels.ended(on: page, reason: reason)
+        pixels.ended(on: page, reason: reason, shownFor: shownFor)
         return pixels
     }
 
@@ -32,6 +32,21 @@ import Testing
     func otherEndings() {
         #expect(pixels(after: CrashRecovery.Reason.exceededCPULimit.rawValue).perPoint(of: page) == nil)
         #expect(pixels(after: CrashRecovery.Reason.requestedByClient.rawValue).perPoint(of: page) == nil)
+    }
+
+    /// tvOS ends the pages of an app that is away, and of its hidden tabs, to give their memory to
+    /// something else. The page came back softer for it
+    /// (docs/bugs/2027-01-02-page-comes-back-softer-from-the-background.md).
+    @Test("An ending where nobody saw the page, or heard of as the app returns, is not the page's memory")
+    func endingsOutOfSight() {
+        let crash = CrashRecovery.Reason.crash.rawValue
+        #expect(pixels(after: crash, shownFor: nil).perPoint(of: page) == nil)
+        #expect(pixels(after: crash, shownFor: 0.5).perPoint(of: page) == nil)
+        #expect(pixels(after: crash, shownFor: PagePixels.returnGrace).perPoint(of: page) == 1)
+        // A page that is light already stays so.
+        var light = pixels(after: crash)
+        light.ended(on: page, reason: crash, shownFor: nil)
+        #expect(light.perPoint(of: page) == 1)
     }
 
     @Test("The site's other pages stay light; another site's page is sharp, and so is the first site after it")

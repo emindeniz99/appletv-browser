@@ -1,11 +1,10 @@
 # The film site's source B stops after a long seek in the native player
 
-Status: open
+Status: closed
 
-The loader now refuses a request loop and logs it once (`RequestRepeats`,
-[The guard](#the-guard)); the stall itself did not happen in the
-simulator, so its cause is still open. TV check pending: device checklist
-95.
+Closed on 2027-01-02 ([why](#closed-2027-01-02)): the stream that froze is
+gone, its shape does not freeze from our own server, and a player that
+freezes now opens again by itself. The cause was never found.
 
 Found by device checklist 83d on the owner's Apple TV (tvOS 27.2.1, build
 `6702a985`, v0.2.0, 2026-12-05), in a private tab in Guest. Seeks came from
@@ -148,3 +147,25 @@ on five hosts, with no `.urlset`. The old shape does not freeze on the TV
 from our own server either, so what froze was that stream on its own server,
 and it is gone. Nothing is left to measure here unless a freeze comes back;
 the guard and the stall watchdog stay.
+
+## Closed, 2027-01-02
+
+Read again against the three open questions:
+
+- What made AVFoundation loop cannot be measured any more. Our copy of the
+  stream's shape played on after every seek, in the simulator and on the TV,
+  so what froze needed that stream on its own server, and the site has used
+  another one since 2026-12-18.
+- The same goes for the freeze with Check Video Streams off, and for a
+  comparison with Safari: there is no stream left that freezes.
+
+What a viewer had to do by hand then, close the player and open it again,
+the player does now. `PlaybackWatchdog` sees a clock that stands still for
+20 s while the film should play, and the recovery ladder opens the stream
+again at its place (built on 2026-12-13, after this freeze,
+[research](../research/2026-12-13-player-error-recovery.md)). It reads the
+clock, not the loader, so it covers the freeze with the setting off too. That
+path ran on test pages in the simulator, never on a freeze of this kind.
+
+If it comes back, the log says so: a `the same segment` line, or the
+recovery's own lines. Open a new note then, with that stream.

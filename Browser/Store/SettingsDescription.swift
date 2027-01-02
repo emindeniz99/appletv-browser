@@ -138,6 +138,8 @@ enum SettingsDescription {
             return toggle(id, String(localized: "Continue Watching on Start Page"), s, \.showContinueWatching)
         case .showFavorites:
             return toggle(id, String(localized: "Favorites on Start Page"), s, \.showFavorites)
+        case .showSentFromPhone:
+            return toggle(id, String(localized: "From Your Phone on Start Page"), s, \.showSentFromPhone)
         case .showFrequentlyVisited:
             return toggle(id, String(localized: "Frequently Visited on Start Page"), s, \.showFrequentlyVisited)
         case .showSavedForLater:

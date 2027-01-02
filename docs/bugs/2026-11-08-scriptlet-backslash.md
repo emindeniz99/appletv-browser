@@ -17,7 +17,8 @@ converter's rewrite of uBO rules split on `", "` and put each piece in
 double quotes as it was; uBO splits on unescaped commas, reads `\,` as a
 comma and keeps every other backslash. Upstream still has both in 4.3.4 and on
 `master`, though 4.3.4 repaired the rules that were dropped over a quote
-([checked 2027-01-02](../research/2027-01-02-upstream-reports.md)).
+([checked 2027-01-02](../research/2027-01-02-upstream-reports.md),
+[reported as issue 128](https://github.com/AdguardTeam/SafariConverterLib/issues/128)).
 
 Fixed in the commit that adds `ScriptletArgumentTests`: the parser keeps
 `\\`, and the uBO rewrite reads arguments as uBO does and quotes them for

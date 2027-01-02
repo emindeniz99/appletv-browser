@@ -1,0 +1,51 @@
+Output of measure.mts, 2027-01-02. TICK: each part's median, 90th percentile and longest time over 20 ticks, in milliseconds.
+
+== Apple TV 4K (2nd generation), tvOS 27.3.1, Release, before
+a phone is connected: {"frames":737,"seconds":20,"longest":[175,174,174,174,174,173,173,173],"over25":44,"over50":40}
+  TICK median/p90/max ms: filters 0.12/0.13/0.20, library 0.01/0.01/0.08, media 0.06/0.08/0.09, publish 137.24/154.81/156.46, screen 0.01/0.01/0.01, settings 136.27/153.88/271.97, total 137.34/154.89/156.52, voices 118.83/133.20/243.93
+  TICK median/p90/max ms: filters 0.12/0.12/0.13, library 0.01/0.02/0.02, media 0.06/0.08/0.10, publish 145.76/156.06/156.25, screen 0.01/0.01/0.01, settings 144.87/155.05/155.13, total 145.83/156.16/156.33, voices 124.97/135.35/135.49
+  TICK median/p90/max ms: filters 0.12/0.12/0.12, library 0.01/0.02/0.09, media 0.07/0.08/0.12, publish 140.20/155.18/156.60, screen 0.01/0.01/0.01, settings 139.13/154.21/155.43, total 140.28/155.24/156.69, voices 119.41/134.25/135.06
+no phone: {"frames":1009,"seconds":20,"longest":[25,25,24,24,24,23,23,23],"over25":0,"over50":0}
+a phone is connected: {"frames":750,"seconds":20,"longest":[176,176,176,175,175,175,173,173],"over25":47,"over50":40}
+  TICK median/p90/max ms: filters 0.12/0.13/0.19, library 0.01/0.02/0.06, media 0.06/0.07/0.07, publish 134.43/155.60/156.94, screen 0.01/0.01/0.01, settings 133.58/153.73/155.99, total 134.51/155.68/157.02, voices 115.79/133.60/135.59
+  TICK median/p90/max ms: filters 0.12/0.12/0.12, library 0.01/0.02/0.02, media 0.06/0.07/0.07, publish 140.22/156.42/156.43, screen 0.01/0.01/0.01, settings 139.25/155.42/155.44, total 140.28/156.50/156.50, voices 119.18/135.79/135.81
+  TICK median/p90/max ms: filters 0.12/0.13/0.13, library 0.01/0.03/0.12, media 0.05/0.07/0.10, publish 152.83/156.07/157.51, screen 0.01/0.01/0.46, settings 151.88/155.04/156.37, total 152.89/156.13/157.63, voices 132.51/134.98/136.90
+no phone: {"frames":1003,"seconds":20,"longest":[27,26,25,24,24,24,24,24],"over25":2,"over50":0}
+load { 30.35 15.02 18.18 }
+
+== the same, with the fix
+a phone is connected: {"frames":1004,"seconds":20,"longest":[27,27,26,26,25,25,24,24],"over25":4,"over50":0}
+  TICK median/p90/max ms: filters 0.57/0.89/1.18, library 0.01/0.02/0.07, media 0.06/0.08/0.09, publish 1.61/2.50/3.17, screen 0.01/0.01/0.01, settings 0.01/0.02/155.16, total 1.70/2.59/3.25, voices 134.74/134.74/134.74
+  TICK median/p90/max ms: filters 0.61/0.86/1.23, library 0.02/0.02/0.02, media 0.05/0.10/0.11, publish 1.56/2.26/2.34, screen 0.01/0.01/0.12, settings 0.01/0.01/0.01, total 1.63/2.32/2.40
+  TICK median/p90/max ms: filters 0.59/1.03/1.45, library 0.02/0.02/0.02, media 0.06/0.08/0.08, publish 1.65/2.76/2.85, screen 0.01/0.01/0.02, settings 0.01/0.01/0.02, total 1.72/2.83/2.92
+no phone: {"frames":1008,"seconds":20,"longest":[26,26,25,25,24,24,24,23],"over25":2,"over50":0}
+a phone is connected: {"frames":1002,"seconds":20,"longest":[26,26,25,25,24,24,24,24],"over25":2,"over50":0}
+  TICK median/p90/max ms: filters 0.55/0.63/0.78, library 0.01/0.01/0.08, media 0.05/0.07/0.08, publish 1.38/1.63/1.64, screen 0.01/0.01/0.03, settings 0.01/0.01/138.00, total 1.46/1.70/1.75, voices 122.24/122.24/122.24
+  TICK median/p90/max ms: filters 0.57/0.84/1.09, library 0.01/0.02/0.04, media 0.06/0.09/0.10, publish 1.41/2.05/2.07, screen 0.01/0.01/0.01, settings 0.01/0.01/0.01, total 1.49/2.13/2.15
+  TICK median/p90/max ms: filters 0.62/0.92/1.55, library 0.01/0.02/0.07, media 0.06/0.09/0.09, publish 1.59/2.06/2.43, screen 0.01/0.01/0.01, settings 0.01/0.01/0.02, total 1.68/2.16/2.48
+no phone: {"frames":1003,"seconds":20,"longest":[28,26,24,24,24,23,22,22],"over25":2,"over50":0}
+load { 6.89 10.04 12.67 }
+
+== Simulator (tvOS 27.2), Release, before
+a phone is connected: {"frames":1167,"seconds":20,"longest":[249,171,36,35,34,34,34,34],"over25":56,"over50":2}
+  TICK median/p90/max ms: filters 0.06/0.07/0.08, library 0.00/0.00/0.04, media 0.01/0.01/0.01, publish 19.22/20.37/22.99, screen 0.00/0.00/0.01, settings 19.04/20.14/131.55, total 19.24/20.39/23.01, voices 14.59/15.44/109.62
+  TICK median/p90/max ms: filters 0.07/0.07/0.07, library 0.00/0.01/0.01, media 0.02/0.04/0.11, publish 19.99/24.82/25.32, screen 0.00/0.00/0.00, settings 19.69/24.46/24.87, total 20.01/24.85/25.47, voices 15.12/17.75/17.77
+  TICK median/p90/max ms: filters 0.07/0.09/0.10, library 0.01/0.01/0.02, media 0.03/0.07/0.07, publish 25.02/28.91/31.07, screen 0.00/0.01/0.01, settings 24.59/28.17/30.31, total 25.07/28.99/31.16, voices 17.64/20.23/21.67
+no phone: {"frames":1207,"seconds":20,"longest":[26,19,19,19,19,19,19,19],"over25":1,"over50":0}
+a phone is connected: {"frames":1141,"seconds":20,"longest":[50,50,50,50,50,49,49,49],"over25":73,"over50":0}
+  TICK median/p90/max ms: filters 0.10/0.11/0.13, library 0.01/0.02/0.05, media 0.04/0.07/0.08, publish 33.64/38.47/38.81, screen 0.00/0.01/0.01, settings 33.14/37.84/137.45, total 33.70/38.53/38.93, voices 25.42/28.57/113.78
+  TICK median/p90/max ms: filters 0.10/0.14/0.16, library 0.01/0.01/0.02, media 0.04/0.09/0.25, publish 33.47/39.10/39.99, screen 0.00/0.01/0.01, settings 33.05/38.01/38.26, total 33.51/39.19/40.32, voices 25.37/28.72/29.31
+  TICK median/p90/max ms: filters 0.11/0.11/0.12, library 0.01/0.02/0.02, media 0.05/0.09/0.09, publish 37.30/39.55/40.10, screen 0.01/0.01/0.01, settings 36.71/38.70/39.37, total 37.40/39.65/40.19, voices 27.99/29.89/30.01
+no phone: {"frames":1208,"seconds":20,"longest":[20,19,19,19,19,19,19,19],"over25":0,"over50":0}
+load { 8.32 27.67 25.68 }
+
+== the same, with the fix
+a phone is connected: {"frames":1197,"seconds":20,"longest":[61,40,39,35,33,22,22,19],"over25":5,"over50":1}
+  TICK median/p90/max ms: filters 0.13/0.18/0.20, library 0.01/0.02/0.04, media 0.03/0.07/0.11, publish 0.58/0.78/1.03, screen 0.00/0.01/0.02, settings 0.01/0.02/148.33, total 0.63/0.84/1.16, voices 130.38/130.38/130.38
+  TICK median/p90/max ms: filters 0.14/0.23/0.24, library 0.01/0.02/0.02, media 0.03/0.07/0.08, publish 0.53/0.90/0.96, screen 0.00/0.01/0.01, settings 0.01/0.01/0.02, total 0.57/0.94/1.07
+  TICK median/p90/max ms: filters 0.14/0.18/3.00, library 0.01/0.01/0.03, media 0.03/0.05/2.20, publish 0.50/0.71/10.57, screen 0.00/0.00/0.01, settings 0.00/0.01/0.02, total 0.54/0.77/12.78
+no phone: {"frames":1202,"seconds":20,"longest":[24,23,21,20,19,19,19,19],"over25":0,"over50":0}
+a phone is connected: {"frames":1209,"seconds":20,"longest":[23,23,23,22,20,20,20,20],"over25":0,"over50":0}
+  TICK median/p90/max ms: filters 0.14/0.20/0.25, library 0.01/0.02/0.05, media 0.05/0.10/0.11, publish 0.82/1.07/2.71, screen 0.01/0.01/0.02, settings 0.01/0.01/153.41, total 0.90/1.17/2.72, voices 122.86/122.86/122.86
+  TICK median/p90/max ms: filters 0.18/0.40/1.24, library 0.01/0.02/0.02, media 0.08/0.09/0.10, publish 0.87/1.55/1.96, screen 0.01/0.01/0.02, settings 0.01/0.01/0.01, total 0.96/1.67/2.05
+  TICK median/p90/max ms: filters 0.17/0.33/0.78, library 0.01/0.01/0.06, media 0.05/0.08/0.09, publish 0.74/1.07/1.59, screen 0.01/0.01/0.05, settings 0.01/0.01/0.01, total 0.82/1.16/1.70
