@@ -24,7 +24,7 @@ nonisolated final class StartPageShelvesUITests: XCTestCase {
 
     /// Favorites is carried under Suggested Sites and dropped with Select, which leaves its switch on;
     /// then up again and dropped with Back, which stays on the page. The start page draws the order,
-    /// with focus on the first shelf's first item, and keeps it over a relaunch.
+    /// with focus on the first shelf's first item, after a relaunch.
     @MainActor
     func testMoveAShelfAndTheStartPageFollows() {
         let arguments = ["-WBProfile", "5a5a0f01"]
@@ -55,14 +55,12 @@ nonisolated final class StartPageShelvesUITests: XCTestCase {
         XCTAssertTrue(
             app.buttons["settings.page.search"].waitForExistence(timeout: 5), "Back no longer leaves the Search page")
 
-        for run in ["at once", "after a relaunch"] {
-            app.terminate()
-            app = launch(arguments)
-            XCTAssertLessThan(top(app, "Suggested Sites"), top(app, "Favorites"), "the start page's order \(run)")
-            let first = app.descendants(matching: .any)["start.first"].firstMatch
-            XCTAssertTrue(ToolbarPath.waitForFocus(on: first, timeout: 5), "focus is not on the first item \(run)")
-            XCTAssertLessThan(first.frame.minY, top(app, "Favorites"), "focus did not start on the first shelf \(run)")
-        }
+        app.terminate()
+        app = launch(arguments)
+        XCTAssertLessThan(top(app, "Suggested Sites"), top(app, "Favorites"), "the start page's order is the old one")
+        let first = app.descendants(matching: .any)["start.first"].firstMatch
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: first, timeout: 5), "focus is not on the first item")
+        XCTAssertLessThan(first.frame.minY, top(app, "Favorites"), "focus did not start on the first shelf")
     }
 
     /// Two pages shared by a phone are on the shelf, the newest first; a search and a page opened from

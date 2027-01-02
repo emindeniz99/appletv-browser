@@ -22,14 +22,12 @@ struct StartPageShelvesSection: View {
         Section {
             ForEach(settings.shelfOrder, id: \.self) { shelf in row(shelf) }
         } footer: {
-            FormNote {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Turning one off only hides it. Nothing is deleted.")
-                    Text("Hold Select on one to move it up or down.")
-                }
-            }
+            FormNote { Text("Turning one off only hides it. Nothing is deleted.") }
         }
     }
+
+    /// Under the page's picture while a row has focus: the footer is below the fold from the first rows.
+    private static let about: LocalizedStringKey = "Hold Select to move it up or down."
 
     @ViewBuilder private func row(_ shelf: StartPageShelf) -> some View {
         switch shelf {
@@ -68,12 +66,13 @@ struct StartPageShelvesSection: View {
                 set: { if isLifted { moving = nil } else { isShown.wrappedValue = $0 } })
         ) {
             HStack(spacing: 14) {
-                Text(title)
+                RowTitle(title: title, about: Self.about)
                 if isLifted {
                     Image(systemName: "arrow.up.arrow.down").font(.callout).accessibilityHidden(true)
                 }
             }
         }
+        .aboutHint(Self.about)
         .disabled(moving != nil && !isLifted)
         .focused($focused, equals: shelf)
         // The carried row keeps focus wherever it goes.

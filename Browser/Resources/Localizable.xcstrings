@@ -32944,73 +32944,73 @@
         }
       }
     },
-    "Hold Select on one to move it up or down." : {
-      "comment" : "Settings, under the switches of the start page's shelves; one is a shelf",
+    "Hold Select to move it up or down." : {
+      "comment" : "Settings > Search, under the page's picture while the switch of a start page shelf has focus",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Halte „Auswählen“ auf einer gedrückt, um sie nach oben oder unten zu bewegen."
+            "value" : "Halte „Auswählen“ gedrückt, um die Reihe nach oben oder unten zu bewegen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén pulsado “Seleccionar” sobre una para moverla hacia arriba o hacia abajo."
+            "value" : "Mantén pulsado “Seleccionar” para mover la fila hacia arriba o hacia abajo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenez le clickpad enfoncé sur une rangée pour la déplacer vers le haut ou le bas."
+            "value" : "Maintenez le clickpad enfoncé pour déplacer la rangée vers le haut ou le bas."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tieni premuto il clickpad su una per spostarla su o giù."
+            "value" : "Tieni premuto il clickpad per spostare la riga su o giù."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上下に移動するには、項目の上で“選択”を長押しします。"
+            "value" : "上下に移動するには“選択”を長押しします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "항목을 위나 아래로 이동하려면 해당 항목에서 ‘선택’을 길게 누르십시오."
+            "value" : "위나 아래로 이동하려면 ‘선택’을 길게 누르십시오."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Houd het clickpad ingedrukt op een rij om die omhoog of omlaag te verplaatsen."
+            "value" : "Houd het clickpad ingedrukt om de rij omhoog of omlaag te verplaatsen."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantenha o clickpad pressionado em uma delas para movê-la para cima ou para baixo."
+            "value" : "Mantenha o clickpad pressionado para mover a fileira para cima ou para baixo."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Чтобы переместить ряд вверх или вниз, нажмите и удерживайте его."
+            "value" : "Чтобы переместить ряд вверх или вниз, нажмите и удерживайте."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yukarı veya aşağı taşımak için birinin üzerinde Seç’i basılı tutun."
+            "value" : "Yukarı veya aşağı taşımak için Seç’i basılı tutun."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在某一项上按住点按板可将其上移或下移。"
+            "value" : "按住点按板可将其上移或下移。"
           }
         }
       }
