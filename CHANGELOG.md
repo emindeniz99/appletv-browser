@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.11.0](https://github.com/emindeniz99/appletv-browser/compare/v0.10.0...v0.11.0) (2027-01-02)
+
+
+### Features
+
+* **settings:** say how to move a shelf beside its switch ([3fc44cf](https://github.com/emindeniz99/appletv-browser/commit/3fc44cfa67268d25a8fcb1637b304663b070fe39))
+* **start-page:** order the shelves, and list pages sent from a phone ([706ce2d](https://github.com/emindeniz99/appletv-browser/commit/706ce2d248ffb500aa484ab33c470eadf58d11fc))
+
+
+### Bug Fixes
+
+* **atv:** connect again when the TV drops a new connection ([263e0a3](https://github.com/emindeniz99/appletv-browser/commit/263e0a3d19181c414965006546d3889be7ba72f4))
+* **blocking:** keep a list's pop-up rules off embedded frames ([e45092e](https://github.com/emindeniz99/appletv-browser/commit/e45092ef3f6534d96ec3d019eabe8577549062ec))
+* **engine:** go on to the chosen page when the old one's process ends ([6cf0589](https://github.com/emindeniz99/appletv-browser/commit/6cf058963b8a4d66ea5c1df9dda56f2dfead69a1))
+* **panel:** correct a Turkish ending in the phone panel's hint ([67f4978](https://github.com/emindeniz99/appletv-browser/commit/67f4978900e68b649b55817c4d6fcf208c25afc5))
+* **profiles:** let nothing of a test launch outlive it ([22721be](https://github.com/emindeniz99/appletv-browser/commit/22721be14b32f50822fe3bc35cd2c123dc2a0757))
+* **reading:** hear of changed voices without assuming the thread ([d443971](https://github.com/emindeniz99/appletv-browser/commit/d4439711729dc60c676ac64faad755e706b18821))
+* **remote:** hide another profile's add-on lines from a phone ([19851f7](https://github.com/emindeniz99/appletv-browser/commit/19851f7a520f32016cd6bce0a665a9f0d738b8d8))
+* **remote:** keep the settings' number between a phone's ticks ([2bae311](https://github.com/emindeniz99/appletv-browser/commit/2bae311f5285633f6a3126dbde2bde032ddf5a57))
+* **remote:** take a slow Select on a row of a list as a press ([8569b50](https://github.com/emindeniz99/appletv-browser/commit/8569b502516364db226e329b3e0109f0e7f6e579))
+* **start-page:** reach the address with quick Ups, not Sidebar ([80262e9](https://github.com/emindeniz99/appletv-browser/commit/80262e9e805bd3dce0a44d736842ab453d05456b))
+* **ui-tests:** wait for the log line of late subtitles ([7e30850](https://github.com/emindeniz99/appletv-browser/commit/7e308502df4a84c6eeb48b3860edc88f21f8a303))
+* **video:** take nothing of the page for a stream the phone sent ([d95da6f](https://github.com/emindeniz99/appletv-browser/commit/d95da6f60b73874f6ff38a96035a6e38c7479517))
+
 ## [0.10.0](https://github.com/emindeniz99/appletv-browser/compare/v0.9.1...v0.10.0) (2027-01-02)
 
 
