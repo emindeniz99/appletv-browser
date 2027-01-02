@@ -1,0 +1,69 @@
+diff --git a/Browser/Remote/PhoneRemote.swift b/Browser/Remote/PhoneRemote.swift
+index 59319513..daa2e932 100644
+--- a/Browser/Remote/PhoneRemote.swift
++++ b/Browser/Remote/PhoneRemote.swift
+@@ -1490,9 +1490,12 @@ final class PhoneRemote {
+         checkCodeSchedule()
+         checkShares()
+         guard phones > 0, let browser else { return }
+-        readPageMedia(browser)
+-        screen.checkTop()
+-        publish()
++        TickCost.timed("total") {
++            TickCost.timed("media") { readPageMedia(browser) }
++            TickCost.timed("screen") { screen.checkTop() }
++            TickCost.timed("publish") { publish() }
++        }
++        TickCost.ended()
+     }
+ 
+     private func publish() {
+@@ -1524,9 +1527,9 @@ final class PhoneRemote {
+             pin: Self.pinPad, locked: ProfileLockState.isLocked)
+         state.network = network.rawValue
+         if !ProfileLockState.isLocked {
+-            state.library = PhoneLibrary.revisions()
+-            state.settings = PhoneSettings.revision()
+-            state.filters = PhoneFilters.revision()
++            state.library = TickCost.timed("library") { PhoneLibrary.revisions() }
++            state.settings = TickCost.timed("settings") { PhoneSettings.revision() }
++            state.filters = TickCost.timed("filters") { PhoneFilters.revision() }
+         }
+         let now = ProcessInfo.processInfo.systemUptime
+         var withoutMedia = state
+@@ -1687,3 +1690,22 @@ private enum PairingKeychain {
+         write(Data(String(base).utf8), "port")
+     }
+ }
++
++/// Measuring only: what a tick costs the main thread, by part, logged every 20 ticks in milliseconds.
++enum TickCost {
++    private static var parts: [String: [Double]] = [:]
++    static func timed<T>(_ name: String, _ work: () -> T) -> T {
++        let start = DispatchTime.now().uptimeNanoseconds
++        defer { parts[name, default: []].append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6) }
++        return work()
++    }
++    static func ended() {
++        guard parts["total"]?.count == 20 else { return }
++        let text = parts.sorted { $0.key < $1.key }.map { name, all in
++            let sorted = all.sorted()
++            return String(format: "%@ %.2f/%.2f/%.2f", name, sorted[sorted.count / 2], sorted[sorted.count * 9 / 10], sorted.last!)
++        }
++        parts = [:]
++        Diagnostics.log(.remote, "TICK median/p90/max ms: " + text.joined(separator: ", "))
++    }
++}
+diff --git a/Browser/Store/SettingsDescription.swift b/Browser/Store/SettingsDescription.swift
+index a93fe261..2f862786 100644
+--- a/Browser/Store/SettingsDescription.swift
++++ b/Browser/Store/SettingsDescription.swift
+@@ -508,7 +508,7 @@ enum SettingsDescription {
+     /// Settings > Reading > Voices: a choice per language the Apple TV has voices for, as the TV
+     /// lists them (`ReadAloudVoicesView`), "" being Best Available.
+     private static func readAloudVoiceSection(_ settings: BrowserSettings) -> Section {
+-        let items = ReadAloudVoices.languages(ReadAloudVoices.installed()).map { key, voices in
++        let items = ReadAloudVoices.languages(TickCost.timed("voices") { ReadAloudVoices.installed() }).map { key, voices in
+             let regionShown = ReadAloudVoice.needsRegion(voices)
+             let chosen = settings.readAloudVoices[key] ?? ""
+             return Item(

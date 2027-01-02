@@ -10,7 +10,7 @@ import type { Message, State } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
 import { click as panelClick, defineLive, typeInto as panelType } from './e2e-panel.mts';
 
-interface Item { id: string; kind: string; value: boolean | string; choices?: { v: string }[]; hidden?: boolean }
+interface Item { id: string; kind: string; value: boolean | string; choices?: { v: string }[]; hidden?: boolean; enabled?: boolean }
 interface Engine { id: string; name: string; keyword?: string; url?: string; builtIn: boolean }
 interface Description { sections: { id: string; items: Item[] }[]; engines: { list: Engine[]; default: string } }
 
@@ -84,6 +84,39 @@ export async function checkSettings({ page, watcher, check, origin }: {
   watcher.send({ t: 'set', op: 'set', id: 'boldText', value: bold });
   const followed = await page.until(`$live('[data-setting=boldText] input').checked === ${bold}`, 8000);
   check('a change made elsewhere reaches the open page (the state\'s settings number)', followed !== null);
+
+  // The TV makes that number again only when Observation says that something in the description changed
+  // (`PhoneSettings.revision`), so a setting it does not see would leave the phone with the old value. Each
+  // is changed once and put back. Not these: a PIN may guard the allowed websites, a list's switch converts
+  // block lists, and of the voices' 39 languages the first does for all.
+  // The same description has the same number, so a setting that is back brings the first one back: a later
+  // number of the setting before is not taken for this one's.
+  const number = watcher.state?.settings;
+  const timeUntil = async (id: string, value: boolean | string, changed: boolean): Promise<number> => {
+    const sent = Date.now();
+    watcher.send({ t: 'set', op: 'set', id, value });
+    return await watcher.until((s: State) => (s.settings !== number) === changed, 3000) ? Date.now() - sent : Infinity;
+  };
+  const voice = (entry: Item) => entry.id.startsWith('readAloudVoice.');
+  const unseen: string[] = [];
+  const took: number[] = [];
+  const left = ['allowedSitesOnly', 'allowedSites', 'blockUnsafeSites'];
+  const settable = (await read())?.sections.flatMap((section) => section.items)
+    .filter((entry) => !entry.hidden && entry.enabled !== false && !left.includes(entry.id) && !entry.id.startsWith('blocklist.'))
+    .filter((entry, index, all) => !voice(entry) || index === all.findIndex(voice)) ?? [];
+  for (const entry of settable) {
+    const other = typeof entry.value === 'boolean' ? !entry.value
+      : entry.kind === 'text' ? 'https://number.example/' : entry.choices?.find((choice) => choice.v !== entry.value)?.v;
+    if (other === undefined) continue;
+    const times = [await timeUntil(entry.id, other, true), await timeUntil(entry.id, entry.value, false)];
+    took.push(...times);
+    if (times.includes(Infinity)) unseen.push(entry.id);
+    // Each costs 3 s, and a few say it.
+    if (unseen.length === 5) break;
+  }
+  check('a change of any setting reaches the phones within a second (the state\'s settings number)',
+    unseen.length === 0 && took.length > 80 && Math.max(...took) < 1000,
+    unseen.length ? unseen.join(', ') : `${took.length} changes, the slowest after ${Math.max(...took)} ms`);
 
   // Dark Pages is a choice of three since Automatic (2026-11-15).
   const darkBefore = await valueOf('darkPages');

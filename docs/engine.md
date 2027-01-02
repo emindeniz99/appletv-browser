@@ -8662,6 +8662,10 @@ is not on screen in full (`ReaderScript.mark`).
   whether it was chosen or Best Available, and the speed. With no voice for
   the language it does not read and says "This Apple TV has no voice for
   Turkish": an English voice reads Turkish as noise.
+- **The system's list** takes an Apple TV about 120 ms, so it is asked once and
+  kept (`ReadAloudVoices.installed`). It is asked again after the system says
+  that the voices changed, after a change of region, and when the app comes
+  back to the front.
 - **Settings > Reading > Read Aloud** (`ReadAloudVoicesView`,
   `SettingsView.readAloudSection`): Voices, a choice row per language the
   Apple TV has voices for, its own language first, each Best Available or
