@@ -3,7 +3,7 @@
 import asyncio
 import unittest
 
-from atv_keys import HOLD_MAX_S, HOLD_MIN_S, PYATV_HOLD, hold_key, parse_key
+from atv_keys import HOLD_MAX_S, HOLD_MIN_S, PYATV_HOLD, hold_key, parse_key, press_key
 
 
 class ParseKeyTests(unittest.TestCase):
@@ -62,6 +62,23 @@ class FakeAPI:
 
     async def sleep(self, seconds):
         self.log.append(("wait", seconds))
+
+
+class PressKeyTests(unittest.TestCase):
+    def test_up_does_not_wait_for_the_answer_to_down(self):
+        # On a slow network the wait made the press long enough for a held menu. This TV answers
+        # nothing until it has both.
+        log, both = [], asyncio.Event()
+
+        class SlowAPI:
+            async def hid_command(self, down, command):
+                log.append(("down" if down else "up", command))
+                if len(log) == 2:
+                    both.set()
+                await both.wait()
+
+        asyncio.run(asyncio.wait_for(press_key(SlowAPI(), "Select"), 1))
+        self.assertEqual(log, [("down", "Select"), ("up", "Select")])
 
 
 class HoldKeyTests(unittest.TestCase):

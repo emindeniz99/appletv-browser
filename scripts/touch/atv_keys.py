@@ -1,4 +1,4 @@
-"""The key step of atv.py: its grammar and the timed hold, kept apart from it so they are tested
+"""The key step of atv.py: its grammar, the press and the timed hold, kept apart from it so they are tested
 without pyatv or a TV (mise run test:scripts).
 
     key:<button>             one press
@@ -10,6 +10,10 @@ and the other buttons hold for the fixed second of the Companion remote's `_pres
 (`delay=1`). A timed hold sends that method's two HID commands itself, the button down and,
 after the wait, up, through `CompanionAPI.hid_command`. That method has no underscore but is
 not in pyatv's documented interface either, so check it again after a pyatv upgrade.
+
+A press sends them itself too. pyatv's own waits for the TV's answer to "down" before it sends
+"up", so a slow moment of the network became a longer press: 0.42 s on 2027-01-02, which opened
+a row's held menu where the script meant Select.
 """
 
 import asyncio
@@ -60,6 +64,12 @@ def parse_key(args):
             f"key:{':'.join(args)}: hold for {HOLD_MIN_S:g} to {HOLD_MAX_S:g} seconds, such as :hold:3"
         )
     return key, seconds
+
+
+async def press_key(api, command):
+    """Presses a button once (`api` and `command` as in `hold_key`): down and up leave together, in
+    this order, so how long the TV takes to answer is no part of the press."""
+    await asyncio.gather(api.hid_command(True, command), api.hid_command(False, command))
 
 
 async def hold_key(api, command, seconds, sleep=asyncio.sleep):
