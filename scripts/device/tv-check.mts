@@ -86,6 +86,13 @@ async function openSidebar(tv: TV): Promise<Element[]> {
   return elements;
 }
 
+/** /fixed-bar, drawn. The title comes before the picture, and a click right behind it was lost now and then
+ *  after a cold start (simulator, 2027-01-02); nobody clicks what is not on the screen yet. */
+async function openFixedBar(tv: TV, pages: string): Promise<void> {
+  await open(tv, `${pages}/fixed-bar`, 'Fixed bar');
+  await sleep(1000);
+}
+
 async function openPageMenu(tv: TV): Promise<void> {
   await tv.remote('key:play_pause');
   await tv.press('toolbar.pageMenu');
@@ -522,11 +529,13 @@ const checks: Check[] = [
     name: 'after a click and a scroll, a fixed bar takes the click that is on it',
     async run(tv, pages) {
       await tv.launch(OWN, english);
-      await open(tv, `${pages}/fixed-bar`, 'Fixed bar');
-      // The fault needs a click by WebKit, then a scroll that comes in one step.
+      await openFixedBar(tv, pages);
+      // The fault needs a click by WebKit in text, then scrolls that come in one step each. The third is the
+      // one that showed it every time without the fix, and two did not (simulator, 2027-01-02).
       await tv.click(960, 800);
       expect(await tv.until((s) => s.page?.title === 'Clicked behind 1'), `the first click gave "${tv.state?.page?.title}"`);
-      for (const dy of [500, 500]) { tv.send({ t: 's', dx: 0, dy }); await sleep(1500); }
+      await sleep(1000);
+      for (let scroll = 0; scroll < 3; scroll++) { tv.send({ t: 's', dx: 0, dy: 500 }); await sleep(1300); }
       await tv.click(960, 250);
       expect(await tv.until((s) => s.page?.title.startsWith('Clicked') && s.page.title.endsWith(' 2')), 'the second click reached nothing');
       expect(tv.state!.page!.title === 'Clicked bar 2', 'the click on the bar went to the page behind it');
@@ -537,7 +546,7 @@ const checks: Check[] = [
     name: 'a page whose process ended comes back and takes a click',
     async run(tv, pages) {
       await tv.launch(OWN, english);
-      await open(tv, `${pages}/fixed-bar`, 'Fixed bar');
+      await openFixedBar(tv, pages);
       await tv.click(960, 800);
       expect(await tv.until((s) => s.page?.title === 'Clicked behind 1'), `the first click gave "${tv.state?.page?.title}"; ${await tv.pageLine()}`);
       await tv.endPage();

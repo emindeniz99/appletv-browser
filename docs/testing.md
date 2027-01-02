@@ -1420,7 +1420,9 @@ install`, then run `--sim <sim-udid> --only <name>`. `tv-sim.mts` stands in
 for the TV there: simctl for launches and files, `scripts/sim/press.sh` for
 the remote's buttons. The check that compares the build fails in a simulator
 when the build holds changes that are not committed. A pass there says
-nothing about the TV.
+nothing about the TV. A check of a fixed bug must fail on a build without the
+fix: the first version of the fixed bar's passed there, because its page was a
+button and the bug needs a click in text (2027-01-02).
 
 **What it leaves out**, and why:
 

@@ -3822,17 +3822,18 @@ def cert_visit(handler, query):
 
 @route("/fixed-bar")
 def fixed_bar(handler, query):
-    # A bar fixed to the top third of the screen over a tall page, and a button fills each: a click
-    # anywhere says in the title which of the two got it and how many clicks there were. After a
-    # click and a scroll a click on the bar used to go to the page behind it
+    # A bar fixed to the top third of the screen over a tall page of text: a click anywhere says in the
+    # title which of the two got it and how many clicks there were. After a click in the text and a
+    # scroll a click on the bar used to go to the page behind it. It has to be text: the click puts a
+    # caret there, and a page of one big button never showed the fault
     # (docs/bugs/2027-01-01-fixed-elements-missed-after-a-click.md).
     return page(
         "Fixed bar",
-        '<button id=behind style="position:absolute; left:0; top:0; width:100%; height:6000px">The page</button>'
+        "<div id=behind>" + "<p>A line of the page, long enough to reach under the middle of the screen.</p>" * 80 + "</div>"
         '<button id=bar style="position:fixed; left:0; top:0; width:100%; height:33vh; background:#533; color:#fff">'
         "The bar</button>"
         "<script>var clicks = 0; document.addEventListener('click', function (e) {"
-        "document.title = 'Clicked ' + e.target.id + ' ' + (++clicks); });</script>",
+        "document.title = 'Clicked ' + e.target.closest('[id]').id + ' ' + (++clicks); });</script>",
     )
 
 
