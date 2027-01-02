@@ -1,6 +1,6 @@
 # After a profile switch the old profile's audio played for a moment
 
-Status: open
+Status: fixed (f3550e25, ca60646d, 14acf256)
 
 On the owner's Apple TV (build `87c47ac`), sound from the profile being
 left played for a moment after a switch, as if the old profile's pages had
@@ -746,11 +746,40 @@ passes `ProfileTests/testPickerSwitchesProfiles` and the two switch tests
 of `ClosedPagesTests`, and `e2e:quick` passed 85 of 85. No run reached a
 timed-out wait outside the stand-ins.
 
-## What is left
+## On the TV, by script, 2027-01-02
 
-- The Apple TV, run on 2026-12-22: silent under the picker and after the switch by the page's position; after media the GPU process outlived the switch; since 2026-12-23 the leave ends it itself ([bug](2026-12-22-gpu-process-outlives-switch-after-media.md)). By ear and on Control Center still open:
-  [`device-checklist.md`](../device-checklist.md) item 80,
-  now with the Now Playing tile, the shader timing and how long the
-  switch waits for the GPU process.
-- The known limits above: the shader cache within one profile, and a
-  WebKit that cannot end its processes.
+Device checklist item 80 on the Apple TV (tvOS 27.3.1, main `94eff752`),
+between Guest and a test profile that was made for it and removed. The page
+(`/audio?report=`) sends every play and pause at once and its position four
+times a second, with requests that outlive the page, so a sound of a quarter of a
+second after the switch would show.
+
+| Switch | Under the picker | Last report after the choice | GPU process ended after | The same WebGL program, before and after |
+| --- | --- | --- | ---: | --- |
+| Guest to the other, picker | stood at 5.75 s for 5 s | none | 114 ms | 204 ms, 72 ms |
+| The other to Guest, picker | stood at 5.74 s for 5 s | none | 115 ms | 69 ms, 72 ms |
+| Guest to the other, phone | | its `pause`, 0.05 s | 111 ms | 70 ms, 70 ms |
+| The other to Guest, phone | | its `pause`, 0.10 s | 110 ms | 74 ms, 71 ms |
+
+- **No sound of the old page.** No `play` and no position came after any choice. The
+  old page processes and the GPU process were gone from the TV's own list of
+  processes, and the log counted 0 web views left 2 s later.
+- **No compiled program left.** A program out of the cache takes 4 ms there
+  ([measured](2026-12-22-gpu-process-outlives-switch-after-media.md)); each was
+  compiled anew.
+- **The next profile's page plays,** in a new GPU process.
+- **A link that comes during a switch** (`-WBTestSlowSwitch 2`) opened in Guest,
+  and was not among the other profile's tabs at its next launch.
+- **Control Center** showed no card before or after a switch, and neither "Secret
+  Song" nor "Secret Artist". It shows none for any page
+  ([why](2026-11-08-control-center-no-audio.md)), so this says little. What Now
+  Playing holds cannot be read on the TV by script; in the simulator it is empty after a
+  switch (`testNowPlayingIsClearAfterASwitch`). Two more switches, with the page not
+  muted, were made for this, and ended like the four above.
+
+Not checked: by ear, and the iPhone's remote. The owner can do both any time, and
+neither keeps this open. Script: `profile-switch.mts`
+([scripts](../research/2027-01-02-open-bugs-on-the-tv/)).
+
+What stays as a known limit ([`ROADMAP.md`](../ROADMAP.md#known-limits)): the
+shader cache within one profile, and a WebKit that cannot end its processes.

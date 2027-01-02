@@ -2,7 +2,7 @@
 
 Status: fixed (14acf256)
 
-Fixed in the simulator; the TV check at the end is still to run.
+Fixed, and seen on the TV on 2027-01-02 ([below](#on-the-tv-2027-01-02)).
 
 Found on the Apple TV (4K 2nd generation, tvOS 27.2.1) with device checklist
 item 80 on 2026-12-22, main `70ccaf23` plus the mute flag (`-WBMuteMedia
@@ -106,18 +106,12 @@ process, which could clear nothing itself (its log, simulator, 2026-12-23).
 The test server's reader did not know that line, so two later tests failed
 on the ended process until it did.
 
-## To check on the TV
+## On the TV, 2027-01-02
 
-Not yet run there. About three minutes, silent, in Guest and a throwaway test
-profile, with `-WBMuteMedia YES`:
-
-1. In Guest open `/shader-cache?mark=<new>` and note the total.
-2. In the same tab open `/audio?autoplay=1` and wait 5 s.
-3. Switch to the test profile from the picker.
-4. The log must say `WebKit's GPU process ended within N ms`. `still ran`
-   means the call did not work there; `WKContextTerminateGPUProcess is
-   missing` means the TV's WebKit does not have it.
-5. Open the same `/shader-cache` address. The total must be near step 1's,
-   not a tenth of it.
-6. Open `/audio?autoplay=1` in the test profile: its position must move, so
-   the new GPU process plays media.
+tvOS 27.3.1, main `94eff752`, six switches between Guest and a test profile,
+each after a WebGL program and a page that played: the GPU process ended
+100 to 117 ms after the old profile's pages, also in the TV's own list of
+processes, and the next profile compiled the same program in 69 to 74 ms, as
+long as the first time (67 to 74 ms, once 204). Before the fix it took 4 ms. The
+next profile's page played. Table and script:
+[`2026-12-01-profile-switch-old-audio.md`](2026-12-01-profile-switch-old-audio.md#on-the-tv-by-script-2027-01-02).

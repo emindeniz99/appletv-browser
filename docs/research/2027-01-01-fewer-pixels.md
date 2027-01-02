@@ -62,6 +62,11 @@ highest in brackets.
 - **Where a page ends:** 1,041 to 1,290 MB, on a page that took memory until
   tvOS ended it. Our pages are far below it. What counts for a page near it is
   the difference in MB: 53 to 142 on these five pages.
+  Corrected on 2027-01-02: that page came over `http`, and tvOS's reports name
+  its process `com.apple.WebKit.WebContent.Enhanced…`. A real `https` page, in the
+  ordinary `com.apple.WebKit.WebContent`, ended at 844 and 850 MB, both for
+  `highwater` ([the bug](../bugs/2026-11-07-page-process-keeps-ending.md)). So
+  the room for an ordinary page is smaller than this said.
 
 ### How the memory was read
 
