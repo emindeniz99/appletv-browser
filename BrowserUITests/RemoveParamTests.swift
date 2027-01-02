@@ -92,7 +92,7 @@ nonisolated final class RemoveParamTests: XCTestCase {
         select(app, "toolbar.pageMenu", moving: .left)
         select(app, "page.toggleSiteBlocking", moving: .down)
         let row = app.buttons["page.toggleSiteBlocking"].firstMatch
-        let state = XCTNSPredicateExpectation(
+        let state = PredicateExpectation(
             predicate: NSPredicate(format: "isSelected == %@", NSNumber(value: on)), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [state], timeout: 5), .completed, "the site's blocking did not change")
         XCUIRemote.shared.press(.menu)

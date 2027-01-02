@@ -35,7 +35,7 @@ nonisolated final class HeldMenuTests: XCTestCase {
         XCTAssertTrue(ToolbarPath.waitForFocus(on: card, timeout: 5), "focus did not open on the card")
         openAndCloseHeldMenu(app, backOn: card)
         XCUIRemote.shared.press(.select)
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: card)
+        let closed = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: card)
         XCTAssertEqual(
             XCTWaiter().wait(for: [closed], timeout: 4), .completed,
             "the first Select after the card's menu closed did not open the tab")
@@ -50,7 +50,7 @@ nonisolated final class HeldMenuTests: XCTestCase {
         let newTab = app.buttons["sidebar.newTab"]
         openAndCloseHeldMenu(app, backOn: nil)
         XCUIRemote.shared.press(.select)
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: newTab)
+        let closed = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: newTab)
         XCTAssertEqual(
             XCTWaiter().wait(for: [closed], timeout: 4), .completed,
             "the first Select after the row's menu closed did not open the tab")
@@ -148,7 +148,7 @@ nonisolated final class HeldMenuTests: XCTestCase {
         let closeTab = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", row)).firstMatch
         XCTAssertTrue(closeTab.waitForExistence(timeout: 5), "holding Select opened no menu", file: file, line: line)
         XCUIRemote.shared.press(.menu, forDuration: 0.15)
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: closeTab)
+        let gone = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: closeTab)
         XCTAssertEqual(
             XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Back did not close the menu", file: file, line: line
         )

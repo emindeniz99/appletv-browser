@@ -52,6 +52,79 @@ enum FocusLook {
                 .matching(NSPredicate(format: "hasFocus == true AND identifier BEGINSWITH 'sidebar.side.'")))
     }
 
+    /// Presses `button`, at most `presses` times, until something that matches `predicate` exists
+    /// (it says `hasFocus == true`). Ends at the list's end too: two presses in a row that left the
+    /// focused list row where it was. The walks go Up to a row and then Down to it, and twelve
+    /// presses against the top of Settings took 10 s each time. With no list row focused, it
+    /// presses on as it always did.
+    @MainActor
+    static func walk(
+        _ button: XCUIRemote.Button, _ app: XCUIApplication, until predicate: NSPredicate, presses: Int
+    ) -> Bool {
+        let match = app.descendants(matching: .any).matching(predicate).firstMatch
+        var row = focusedRow(app)
+        var still = 0
+        for _ in 0..<presses {
+            if match.exists { return true }
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = focusedRow(app)
+            still = now != nil && now == row ? still + 1 : 0
+            row = now
+            if still == 2 { break }
+        }
+        return match.exists
+    }
+
+    /// The focused list row: what it says and where it is, as a list that scrolls under the focus
+    /// changes only the first, and equal rows differ only in the second. Nil for a row that says
+    /// nothing, as such rows cannot be told apart in a list that scrolls.
+    @MainActor
+    private static func focusedRow(_ app: XCUIApplication) -> String? {
+        guard let cell = focusedCell(app), !cell.label.isEmpty else { return nil }
+        return "\(cell.label)|\(cell.frame.integral)"
+    }
+
+    /// Presses Menu, at most six times, until one of `identifiers` holds focus. The first Menu over
+    /// the native player often only hides its controls, the next closes it onto the toolbar it was
+    /// opened from, and one more leaves the toolbar. Each press waits for its result, so that no
+    /// extra one reaches the screen underneath: what has focus changed and then stayed for half a
+    /// second, or, when nothing changed, three seconds.
+    @MainActor
+    static func pressMenu(
+        _ app: XCUIApplication, until identifiers: Set<String>, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        for _ in 0..<6 {
+            let before = holder(app)
+            XCUIRemote.shared.press(.menu)
+            let deadline = Date().addingTimeInterval(3)
+            var last = before
+            var since = Date()
+            repeat {
+                let now = focused(app)
+                if let id = now?.identifier, identifiers.contains(id) { return }
+                let held = holder(now)
+                if held != last {
+                    last = held
+                    since = Date()
+                }
+                if held != nil, held != before, Date().timeIntervalSince(since) >= 0.5 { break }
+                Thread.sleep(forTimeInterval: Waits.interval)
+            } while Date() < deadline
+        }
+        wait(app, "after Menu", timeout: 0.5, file: file, line: line) { identifiers.contains($0) }
+    }
+
+    /// What holds focus, for `pressMenu`. AVKit's player has no identifiers: with its controls on
+    /// screen they are inside the focused element, and without them it is empty.
+    @MainActor
+    private static func holder(_ app: XCUIApplication) -> String? { holder(focused(app)) }
+
+    @MainActor
+    private static func holder(_ focused: (any XCUIElementSnapshot)?) -> String? {
+        focused.map { "\($0.identifier)|\($0.label)|\($0.children.isEmpty)" }
+    }
+
     /// Looks every 0.25 s, for up to `timeout`, until the identifier `identifier` reads is one
     /// `accepts` takes, and returns "identifier|label" (the label of the first focused element).
     /// The default reads the first focused element's identifier; a read of nil (nothing focused)

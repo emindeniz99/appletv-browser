@@ -36,7 +36,7 @@ nonisolated final class ExtensionPagesTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertEqual(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
                 timeout: 15), .completed, "the install sheet did not close")
         Thread.sleep(forTimeInterval: 1)
 
@@ -56,7 +56,7 @@ nonisolated final class ExtensionPagesTests: XCTestCase {
             XCUIRemote.shared.press(.menu)
             XCTAssertEqual(
                 XCTWaiter().wait(
-                    for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: title)],
+                    for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: title)],
                     timeout: 5), .completed, "Menu did not close the \(page) page")
             Thread.sleep(forTimeInterval: 1)
         }

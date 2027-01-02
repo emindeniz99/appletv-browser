@@ -403,13 +403,7 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
     private func press(_ button: XCUIRemote.Button, _ app: XCUIApplication, until predicate: NSPredicate, presses: Int)
         -> Bool
     {
-        let match = app.descendants(matching: .any).matching(predicate).firstMatch
-        for _ in 0..<presses {
-            if match.exists { return true }
-            XCUIRemote.shared.press(button)
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        return match.exists
+        FocusLook.walk(button, app, until: predicate, presses: presses)
     }
 
     /// What `/cert-visit` reported, or nil.
@@ -564,15 +558,7 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
     /// player may first hide its controls).
     @MainActor
     private func pressMenu(_ app: XCUIApplication, until identifiers: Set<String>) {
-        for _ in 0..<6 {
-            XCUIRemote.shared.press(.menu)
-            let deadline = Date().addingTimeInterval(3)
-            repeat {
-                if let id = FocusLook.focused(app)?.identifier, identifiers.contains(id) { return }
-                Thread.sleep(forTimeInterval: 0.25)
-            } while Date() < deadline
-        }
-        expectFocus(app, on: identifiers.first ?? "", "after Menu", timeout: 0.5)
+        FocusLook.pressMenu(app, until: identifiers)
     }
 
     @MainActor

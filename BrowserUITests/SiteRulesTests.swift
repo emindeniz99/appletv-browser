@@ -210,7 +210,7 @@ extension ProfileTests {
         XCTAssertTrue(fence.waitForExistence(timeout: 5), "the pad did not go back to Privacy")
         XCTAssertTrue(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: fence)],
+                for: [PredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: fence)],
                 timeout: 5) == .completed, "the owner's PIN did not turn Allowed Websites Only off")
         app.terminate()
     }

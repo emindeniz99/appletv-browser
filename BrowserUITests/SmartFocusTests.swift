@@ -450,7 +450,7 @@ nonisolated final class SmartFocusTests: XCTestCase {
         XCTAssertTrue(press(.right, app, until: ["Show page two"]), "Right did not reach the button")
         XCUIRemote.shared.press(.select)
         let ring = app.descendants(matching: .any)["browser.linkRing"]
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: ring)
+        let gone = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: ring)
         XCTAssertEqual(
             XCTWaiter().wait(for: [gone], timeout: 3), .completed,
             "a new path is another page, yet the ring stayed on '\(ringLabel(app))'")
@@ -471,7 +471,7 @@ nonisolated final class SmartFocusTests: XCTestCase {
         let address = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH '/link-actions-target?n=one'"))
         XCTAssertTrue(address.firstMatch.exists, "the menu does not show where the link goes")
         XCTAssertTrue(app.buttons["Open in New Private Tab"].exists, "a normal tab's link menu has no private tab")
-        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: open)
+        let focused = PredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: open)
         XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 3), .completed, "focus did not start on the first row")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
@@ -486,7 +486,7 @@ nonisolated final class SmartFocusTests: XCTestCase {
         XCTAssertTrue(press(.down, app, until: ["Script link"]), "Down never reached the script link")
         XCUIRemote.shared.press(.select, forDuration: 0.7)
         let surface = app.descendants(matching: .any)["browser.surface"]
-        let pointer = XCTNSPredicateExpectation(
+        let pointer = PredicateExpectation(
             predicate: NSPredicate(format: "label CONTAINS 'Pointer mode'"), object: surface)
         XCTAssertEqual(
             XCTWaiter().wait(for: [pointer], timeout: 5), .completed, "the hold did not switch to the pointer")
@@ -544,7 +544,7 @@ nonisolated final class SmartFocusTests: XCTestCase {
         let open = app.buttons["Open in New Tab"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 5), "holding Select on a link opened no link menu")
         XCUIRemote.shared.press(.menu, forDuration: 0.15)
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: open)
+        let gone = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: open)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Back did not close the link menu")
         expectPageFocus(app)
         expectRing(app, "Target one", "the ring is still on the link after the menu")
@@ -583,7 +583,7 @@ nonisolated final class SmartFocusTests: XCTestCase {
     @MainActor
     private func expectPageFocus(_ app: XCUIApplication) {
         let surface = app.descendants(matching: .any)["browser.surface"]
-        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: surface)
+        let focused = PredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: surface)
         XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "the page did not get focus back")
         Thread.sleep(forTimeInterval: 0.5)
     }
@@ -662,7 +662,7 @@ nonisolated final class SmartFocusTests: XCTestCase {
         file: StaticString = #filePath, line: UInt = #line
     ) {
         let ring = app.descendants(matching: .any)["browser.linkRing"]
-        let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: ring)
+        let match = PredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: ring)
         let result = XCTWaiter().wait(for: [match], timeout: timeout)
         XCTAssertEqual(
             result, .completed, "\(what): the ring is on '\(ringLabel(app))', not '\(label)'", file: file, line: line)
@@ -674,7 +674,7 @@ nonisolated final class SmartFocusTests: XCTestCase {
         line: UInt = #line
     ) {
         let ring = app.descendants(matching: .any)["browser.linkRing"]
-        let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label IN %@", labels), object: ring)
+        let match = PredicateExpectation(predicate: NSPredicate(format: "label IN %@", labels), object: ring)
         let result = XCTWaiter().wait(for: [match], timeout: 3)
         XCTAssertEqual(
             result, .completed, "\(what): the ring is on '\(ringLabel(app))', not one of \(labels)", file: file,

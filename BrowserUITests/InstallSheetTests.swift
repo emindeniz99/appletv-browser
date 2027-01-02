@@ -26,7 +26,7 @@ nonisolated final class InstallSheetTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
                 timeout: 15) == .completed, "Select did not close the sheet")
         app.terminate()
 
@@ -66,7 +66,7 @@ nonisolated final class InstallSheetTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
                 timeout: 15) == .completed, "the sheet did not close")
         Thread.sleep(forTimeInterval: 2)
         sheet.terminate()
@@ -110,7 +110,7 @@ nonisolated final class InstallSheetTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: pageWorld)],
+                for: [PredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: pageWorld)],
                 timeout: 5) == .completed, "Select did not turn the switch on: focus was not on it")
         Thread.sleep(forTimeInterval: 1.5)
         // The safe area: 60 pt at the top and the bottom (DESIGN.md, Layout).

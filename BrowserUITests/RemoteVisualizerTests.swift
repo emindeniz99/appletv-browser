@@ -100,7 +100,7 @@ nonisolated final class RemoteVisualizerTests: XCTestCase {
     @MainActor
     private func waitForValue(_ element: XCUIElement, _ value: String) -> Bool {
         let match = NSPredicate(format: "value == %@", value)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: match, object: element)], timeout: 4)
+        return XCTWaiter().wait(for: [PredicateExpectation(predicate: match, object: element)], timeout: 4)
             == .completed
     }
 }

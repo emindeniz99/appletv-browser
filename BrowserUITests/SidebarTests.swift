@@ -291,7 +291,7 @@ nonisolated final class SidebarTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
         XCUIRemote.shared.press(.select)
         let rows = app.buttons.matching(identifier: "sidebar.tab")
-        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count < 2"), object: rows)], timeout: 5)
+        wait(for: [PredicateExpectation(predicate: NSPredicate(format: "count < 2"), object: rows)], timeout: 5)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(app.buttons["sidebar.newTab"].exists, "Close Tab on the current row closed the sidebar")
         XCTAssertEqual(rows.count, 1, "Close Tab closed more than the one tab")
@@ -359,7 +359,7 @@ nonisolated final class SidebarTests: XCTestCase {
         }
         _ = focusPath(app, "the sidebar after Left from a lower tile") { $0.hasPrefix("sidebar.") }
         XCUIRemote.shared.press(.right)
-        let gone = XCTNSPredicateExpectation(
+        let gone = PredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: app.buttons["sidebar.newTab"])
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Right did not close the sidebar")
         Thread.sleep(forTimeInterval: 1)
@@ -376,7 +376,7 @@ nonisolated final class SidebarTests: XCTestCase {
         XCUIRemote.shared.press(.left)
         _ = focusPath(app, "the sidebar after Left from the lower tile again") { $0.hasPrefix("sidebar.") }
         XCUIRemote.shared.press(.menu)
-        let closed = XCTNSPredicateExpectation(
+        let closed = PredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: app.buttons["sidebar.newTab"])
         XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 5), .completed, "Back did not close the sidebar")
         Thread.sleep(forTimeInterval: 1)
@@ -534,7 +534,7 @@ nonisolated final class SidebarTests: XCTestCase {
         let privateSide = app.buttons["sidebar.side.private"]
         choose(app, "sidebar.side.private")
         let rows = app.buttons.matching(identifier: "sidebar.tab")
-        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: rows)], timeout: 5)
+        wait(for: [PredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: rows)], timeout: 5)
         XCTAssertTrue(privateSide.isSelected, "the Private segment is not the chosen one")
         let newTab = app.buttons["sidebar.newTab"]
         XCTAssertEqual(newTab.label, "New Private Tab")

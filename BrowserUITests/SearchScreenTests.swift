@@ -58,7 +58,7 @@ nonisolated final class SearchScreenTests: XCTestCase {
         let field = typing(app)
         XCTAssertTrue(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: field)],
+                for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: field)],
                 timeout: 5) == .completed, "the search screen did not close")
         openSearch(app)
         let first = app.descendants(matching: .any).matching(identifier: "search.recentSearch").firstMatch
@@ -117,7 +117,7 @@ nonisolated final class SearchScreenTests: XCTestCase {
         XCTAssertTrue(ToolbarPath.waitForFocus(on: edit, timeout: 5), "Edit Address is not the first row")
         XCUIRemote.shared.press(.select)
         let field = app.searchFields.firstMatch
-        let filled = XCTNSPredicateExpectation(
+        let filled = PredicateExpectation(
             predicate: NSPredicate(format: "value CONTAINS %@", server + "/find"), object: field)
         XCTAssertEqual(XCTWaiter().wait(for: [filled], timeout: 5), .completed, "the field holds \(field.value ?? "")")
         XCTAssertFalse(edit.exists, "the screen still shows the rows for an empty field")

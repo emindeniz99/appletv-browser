@@ -70,7 +70,7 @@ extension ProfileTests {
         let gone = NSPredicate(format: "exists == false")
         let card = app.descendants(matching: .any)["profiles.card.\(Self.beta)"]
         XCTAssertEqual(
-            XCTWaiter.wait(for: [expectation(for: gone, evaluatedWith: card)], timeout: 10), .completed,
+            XCTWaiter.wait(for: [PredicateExpectation(predicate: gone, object: card)], timeout: 10), .completed,
             "the locked picker stays after the right pattern")
         XCTAssertFalse(app.descendants(matching: .any)["pattern.area"].exists, "the pad stays after the right pattern")
         app.terminate()

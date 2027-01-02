@@ -48,7 +48,7 @@ description = "The simulator pool: claim tv|ios \"<reason>\", release <udid>, st
 run = "bun scripts/sim/pool.mts"
 
 [tasks.full-check]
-description = "The milestone check: lint, every package test, the UI test classes, e2e and e2e-secure in a pool simulator (scripts/full-check.sh)"
+description = "The milestone check: lint, every package test, the UI test classes, e2e and e2e-secure in two pool simulators (scripts/full-check.sh)"
 run = "scripts/full-check.sh"
 
 [tasks.fresh-clone-check]
@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:wall-time", "lint:test-continuations", "lint:observer-tokens", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:private-log", "lint:player-assets", "lint:editable", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:wall-time", "lint:ui-waits", "lint:test-continuations", "lint:observer-tokens", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:private-log", "lint:player-assets", "lint:editable", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -90,6 +90,10 @@ run = "python -I scripts/lint/setting-values.py"
 [tasks."lint:test-launches"]
 description = "Every test launch of the app (UI tests, scripts) turns search suggestions off, so no test reaches a real search engine (scripts/lint/test-launches.py)"
 run = "python -I scripts/lint/test-launches.py"
+
+[tasks."lint:ui-waits"]
+description = "No UI test waits with XCTNSPredicateExpectation, which looks for the first time after a second (scripts/lint/ui-waits.py, BrowserUITests/Waits.swift)"
+run = "python -I scripts/lint/ui-waits.py"
 
 [tasks."lint:wall-time"]
 description = "No package test asserts elapsed wall time, which a starved parallel run stretches past any bound; judge by a signal, threadCPUTime or a budget only a hang reaches (scripts/lint/wall-time.py, docs/testing.md)"

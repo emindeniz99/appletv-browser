@@ -346,7 +346,7 @@ nonisolated final class ReadmeScreenshots: XCTestCase {
     @MainActor
     private func waitForLabel(_ element: XCUIElement, _ label: String) -> Bool {
         let match = NSPredicate(format: "label == %@", label)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: match, object: element)], timeout: 6)
+        return XCTWaiter().wait(for: [PredicateExpectation(predicate: match, object: element)], timeout: 6)
             == .completed
     }
 

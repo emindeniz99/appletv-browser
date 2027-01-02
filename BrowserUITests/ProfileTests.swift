@@ -142,7 +142,7 @@ nonisolated final class ProfileTests: XCTestCase {
         let gone = NSPredicate(format: "exists == false")
         XCTAssertEqual(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: gone, object: app.buttons[identifier])], timeout: 10),
+                for: [PredicateExpectation(predicate: gone, object: app.buttons[identifier])], timeout: 10),
             .completed, "the deleted profile is still listed")
         XCTAssertTrue(add.exists)
 
@@ -222,12 +222,12 @@ nonisolated final class ProfileTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let gone = NSPredicate(format: "exists == false")
         XCTAssertEqual(
-            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: listed)], timeout: 10),
+            XCTWaiter().wait(for: [PredicateExpectation(predicate: gone, object: listed)], timeout: 10),
             .completed, "the deleted profile is still listed")
         closeSettingsToSidebar(app)
         if !hadRow {
             XCTAssertEqual(
-                XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: profileRow)], timeout: 5),
+                XCTWaiter().wait(for: [PredicateExpectation(predicate: gone, object: profileRow)], timeout: 5),
                 .completed, "the sidebar keeps a profile row with one profile left")
         }
         app.terminate()
@@ -319,7 +319,7 @@ nonisolated final class ProfileTests: XCTestCase {
             XCUIRemote.shared.press(.select)
             let selected = NSPredicate(format: "isSelected == true")
             XCTAssertEqual(
-                XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: 3),
+                XCTWaiter().wait(for: [PredicateExpectation(predicate: selected, object: button)], timeout: 3),
                 .completed, "Select on \(identifier) did not choose it")
         }
     }
@@ -712,26 +712,15 @@ nonisolated final class ProfileTests: XCTestCase {
 
     @MainActor
     func pressDown(_ app: XCUIApplication, until predicate: NSPredicate, presses: Int) -> Bool {
-        let match = app.descendants(matching: .any).matching(predicate).firstMatch
-        for _ in 0..<presses {
-            if match.exists { return true }
-            XCUIRemote.shared.press(.down)
-            Thread.sleep(forTimeInterval: 0.3)
-        }
-        if !match.exists { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
-        return match.exists
+        let found = FocusLook.walk(.down, app, until: predicate, presses: presses)
+        if !found { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
+        return found
     }
 
     /// Presses `button`, at most 12 times, until an element matching `predicate` has focus.
     @MainActor
     func press(_ button: XCUIRemote.Button, _ app: XCUIApplication, until predicate: NSPredicate) -> Bool {
-        let match = app.descendants(matching: .any).matching(predicate).firstMatch
-        for _ in 0..<12 {
-            if match.exists { return true }
-            XCUIRemote.shared.press(button)
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        return match.exists
+        FocusLook.walk(button, app, until: predicate, presses: 12)
     }
 
     /// Right, Left, Down, then Up, until `identifier` has focus in an alert or a dialog.

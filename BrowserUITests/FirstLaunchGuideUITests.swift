@@ -109,12 +109,6 @@ nonisolated final class FirstLaunchGuideUITests: XCTestCase {
 
     @MainActor
     private func press(_ button: XCUIRemote.Button, _ app: XCUIApplication, until predicate: NSPredicate) -> Bool {
-        let match = app.descendants(matching: .any).matching(predicate).firstMatch
-        for _ in 0..<14 {
-            if match.exists { return true }
-            XCUIRemote.shared.press(button)
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        return match.exists
+        FocusLook.walk(button, app, until: predicate, presses: 14)
     }
 }

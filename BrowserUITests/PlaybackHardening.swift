@@ -2381,7 +2381,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(off.waitForExistence(timeout: 3), "no Off in the Subtitles menu")
         moveFocus(app, to: off)
         XCUIRemote.shared.press(.select)
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: line)
+        let gone = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: line)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Off left the Turkish subtitles on")
         pressMenu(app, until: [Self.surface])
         let end = waitForIPhoneReport { $0["event"] == "webkitendfullscreen" }
@@ -3156,15 +3156,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
     /// player may first hide its controls).
     @MainActor
     private func pressMenu(_ app: XCUIApplication, until identifiers: Set<String>) {
-        for _ in 0..<6 {
-            XCUIRemote.shared.press(.menu)
-            let deadline = Date().addingTimeInterval(3)
-            repeat {
-                if let id = FocusLook.focused(app)?.identifier, identifiers.contains(id) { return }
-                Thread.sleep(forTimeInterval: 0.25)
-            } while Date() < deadline
-        }
-        expectFocus(app, on: identifiers.first ?? "", "after Menu", timeout: 0.5)
+        FocusLook.pressMenu(app, until: identifiers)
     }
 
     @MainActor
