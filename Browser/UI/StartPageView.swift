@@ -3,8 +3,7 @@
 //  Browser
 //
 //  What a new tab shows (DESIGN.md, The start page): shelves on the grid over a solid backdrop,
-//  Continue Watching first, then Favorites, Frequently Visited, Save for Later and Recently Closed.
-//  A shelf with
+//  in the profile's order (`BrowserSettings.shelfOrder`). A shelf with
 //  nothing in it is not drawn (`StartPageShelf`). The toolbar stands over it, expanded, in its own
 //  hosting controller (`ToolbarView`); the shelves start under it.
 //
@@ -93,6 +92,8 @@ struct StartPageView: View {
     /// (focus audit, 2026-11-16: Down from the address landed on the item nearest its middle).
     @FocusState private var focusedItem: String?
     @State private var lastItem: String?
+    /// The page Remove from Start Page was chosen for, while its held menu closes.
+    @State private var removingSent: SentPage?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -116,6 +117,12 @@ struct StartPageView: View {
         isPrivate ? [] : Array(library.savedPages.unread.prefix(StartPageShelf.savedForLater.limit))
     }
 
+    /// The pages a phone sent, newest first; never in a private tab, and under Allowed Websites Only
+    /// those it lets open: a cell that only says no helps nobody.
+    private var sentFromPhone: [SentPage] {
+        isPrivate ? [] : library.sentPages.filter { settings.navigationRules.admission(of: $0.url) == .allowed }
+    }
+
     /// The suggested sites that are not favourites, until the profile hides them (`SuggestedSites`).
     private var suggestedSites: [SuggestedSites.Site] {
         let sites = SuggestedSites.shelf(
@@ -127,9 +134,10 @@ struct StartPageView: View {
     private var shelves: [StartPageShelf] {
         StartPageShelf.shelves(
             isPrivate: isPrivate, continueWatching: watching.count, favorites: library.favorites.count,
-            suggestedSites: suggestedSites.count, frequentlyVisited: frequentlyVisited.count,
+            sentFromPhone: sentFromPhone.count, suggestedSites: suggestedSites.count,
+            frequentlyVisited: frequentlyVisited.count,
             savedForLater: savedForLater.count, recentlyClosed: recentlyClosed.count,
-            hidden: settings.hiddenShelves)
+            hidden: settings.hiddenShelves, order: settings.shelfOrder)
     }
 
     var body: some View {
@@ -153,6 +161,7 @@ struct StartPageView: View {
                             switch shelf {
                             case .continueWatching: continueWatchingShelf
                             case .favorites: favoritesShelf
+                            case .sentFromPhone: sentFromPhoneShelf
                             case .suggestedSites: suggestedSitesShelf
                             case .frequentlyVisited: frequentlyVisitedShelf
                             case .savedForLater: savedForLaterShelf
@@ -164,6 +173,7 @@ struct StartPageView: View {
                     .defaultFocus($focusedItem, lastItem, priority: .userInitiated)
                     .onChange(of: focusedItem) { _, item in
                         if let item { lastItem = item }
+                        if let page = removingSent, item == Self.itemKey(.sentFromPhone, page.id) { removeSent(page) }
                     }
                 }
             }
@@ -424,6 +434,71 @@ struct StartPageView: View {
                 }
             }
         }
+    }
+
+    /// The pages a phone sent (`SentPages`), newest first: text cells, as Save for Later's. Holding
+    /// Select offers Remove from Start Page for one and Remove All, which VoiceOver and the phone get
+    /// as actions; the pages stay in history.
+    private var sentFromPhoneShelf: some View {
+        shelf("From Your Phone") {
+            LazyVGrid(
+                columns: StartPageGrid.columns(.textCell, typeSize), alignment: .leading,
+                spacing: StartPageGrid.gutter
+            ) {
+                ForEach(sentFromPhone) { page in
+                    TextCell(
+                        title: page.title.isEmpty ? URLResolver.displayHost(page.url) : page.title,
+                        detail: URLResolver.displayHost(page.url),
+                        // No `firstBinding`: a cell with it takes no focus through `focusedItem`, which
+                        // `removeSent` needs. The page's focus starts on its first cell without it.
+                        identifier: shelves.first == .sentFromPhone && page.id == sentFromPhone.first?.id
+                            ? "start.first" : "start.sent"
+                    ) {
+                        onOpen(page.url)
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) {
+                            removeSentOnceFocused(page)
+                        } label: {
+                            Label("Remove from Start Page", systemImage: "xmark")
+                        }
+                        Button(role: .destructive) {
+                            library.removeSent()
+                        } label: {
+                            Label("Remove All", systemImage: "trash")
+                        }
+                    }
+                    .accessibilityAction(named: Text("Remove All")) { library.removeSent() }
+                    .accessibilityAction(named: Text("Remove from Start Page")) { removeSent(page) }
+                    .focused($focusedItem, equals: Self.itemKey(.sentFromPhone, page.id))
+                }
+            }
+            .padding(.vertical, StartPageGrid.titleGap)
+            .padding(.horizontal, StartPageGrid.safeSide)
+        }
+    }
+
+    /// Remove from Start Page in the held menu. The menu has focus until it has closed, then gives it
+    /// back to this cell, and only then can it move on (`removeSent`); a cell that is gone by then got
+    /// it all the same, and nothing on screen had focus until the next press (simulator and UI test,
+    /// 2027-01-02).
+    private func removeSentOnceFocused(_ page: SentPage) {
+        removingSent = page
+        // Should focus go elsewhere, the page still goes.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            if removingSent == page { removeSent(page) }
+        }
+    }
+
+    /// Takes `page` off the shelf. Focus on it first goes to the cell after it, or to the one before.
+    private func removeSent(_ page: SentPage) {
+        removingSent = nil
+        let pages = sentFromPhone
+        guard focusedItem == Self.itemKey(.sentFromPhone, page.id), pages.count > 1,
+            let index = pages.firstIndex(where: { $0.id == page.id })
+        else { return library.removeSent(page) }
+        focusedItem = Self.itemKey(.sentFromPhone, pages[index + 1 < pages.count ? index + 1 : index - 1].id)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { library.removeSent(page) }
     }
 
     /// What is left to read, as Safari's start page shows its Reading List: text cells, two rows.

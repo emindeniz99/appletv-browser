@@ -72,7 +72,7 @@ extension BrowserStore {
     }
 
     /// Every page last visited at `start` or later, and the video positions, subtitle delays,
-    /// subtitle files and Recent Searches saved since then. Returns how many pages went.
+    /// subtitle files, Recent Searches and pages sent from a phone saved since then. Returns how many pages went.
     @discardableResult
     public func removeVisits(since start: Date) -> Int {
         waitForCold("delete")
@@ -81,15 +81,17 @@ extension BrowserStore {
         visits.removeAll { since($0.d) }
         let removed = before - visits.count
         if removed > 0 { historyRewritten() }
-        let counts = (positions.count, delays.count, subtitleRows.count, searches.count)
+        let counts = (positions.count, delays.count, subtitleRows.count, searches.count, sent.count)
         positions.removeAll { since($0.u) }
         delays.removeAll { since($0.u) }
         subtitleRows.removeAll { since($0.u) }
         searches.removeAll { since($0.u) }
+        sent.removeAll { since($0.u) }
         if positions.count != counts.0 { changed(.positions) }
         if delays.count != counts.1 { changed(.delays) }
         if subtitleRows.count != counts.2 { changed(.subtitles) }
         if searches.count != counts.3 { changed(.searches) }
+        if sent.count != counts.4 { changed(.sent) }
         flush()
         return removed
     }
@@ -105,7 +107,7 @@ extension BrowserStore {
     }
 
     /// Deletes the video positions, subtitle delays and subtitle files whose page (`watchedPage`,
-    /// the first line of `PlaybackResume.key`) `matches`.
+    /// the first line of `PlaybackResume.key`) `matches`, and that page from those a phone sent.
     private func removeWatched(_ matches: (String) -> Bool) {
         func page(_ key: String) -> String { String(key.prefix { $0 != "\n" }) }
         let counts = (positions.count, delays.count, subtitleRows.count)
@@ -115,5 +117,6 @@ extension BrowserStore {
         if positions.count != counts.0 { changed(.positions) }
         if delays.count != counts.1 { changed(.delays) }
         if subtitleRows.count != counts.2 { changed(.subtitles) }
+        removeSentPages { matches(Self.watchedPage($0)) }
     }
 }

@@ -94,9 +94,12 @@ public enum BackupSettings {
         "settings.defaultZoom": .number(ZoomSteps.levels),
         "settings.fitNarrowPages": .flag,
         "settings.showHints": .flag,
+        // The names of the seven shelves, and room for a later version's.
+        "settings.shelfOrder": .text(300),
         "settings.showSuggestedSites": .flag,
         "settings.showContinueWatching": .flag,
         "settings.showFavorites": .flag,
+        "settings.showSentFromPhone": .flag,
         "settings.showFrequentlyVisited": .flag,
         "settings.showSavedForLater": .flag,
         "settings.showRecentlyClosed": .flag,

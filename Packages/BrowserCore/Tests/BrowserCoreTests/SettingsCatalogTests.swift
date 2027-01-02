@@ -30,7 +30,8 @@ import Testing
         let row = try Regex(#"accessibilityIdentifier\("settings\.([A-Za-z]+)"#)
         var rows = Set<String>()
         for file in [
-            "UI/SettingsView.swift", "UI/AdBlockingView.swift", "Profiles/ProfilesSection.swift",
+            "UI/SettingsView.swift", "UI/StartPageShelvesSection.swift", "UI/AdBlockingView.swift",
+            "Profiles/ProfilesSection.swift",
             "UI/ICloudSection.swift", "UI/AllowedSitesView.swift",
         ] {
             rows.formUnion(try source(file).matches(of: row).compactMap { $0.output[1].substring.map(String.init) })
@@ -115,7 +116,8 @@ import Testing
             SettingsCatalog.ids(in: .search, guest: false)
                 == [
                     .searchEngine, .searchSuggestions, .homePage, .showContinueWatching, .showFavorites,
-                    .showSuggestedSites, .showFrequentlyVisited, .showSavedForLater, .showRecentlyClosed,
+                    .showSentFromPhone, .showSuggestedSites, .showFrequentlyVisited, .showSavedForLater,
+                    .showRecentlyClosed,
                 ])
         #expect(
             SettingsCatalog.ids(in: .reading, guest: true) == [.minimumFontSize, .textSize, .boldText, .hideStickyBars])

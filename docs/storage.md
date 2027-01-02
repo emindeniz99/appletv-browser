@@ -141,6 +141,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Save for Later, up to 500 pages: address, title, when saved and when read ([Save for Later](#save-for-later)) | keep, `library.savedPages`, rows (`SavedPageRows`), 24 KB share as stored |
 | History, at most 5,000 pages, the page visited longest ago going first | churn, `history` (cold), and hot, `hot` and `top` ([History: hot and cold](#history-hot-and-cold)) |
 | Recent Searches, the newest 5 searched from a normal tab's search screen | churn, `searches` ([The churn suite](#the-churn-suite)) |
+| From Your Phone, the newest 6 pages a phone sent: address, title and when it opened | churn, `sent` ([The churn suite](#the-churn-suite)) |
 | The full tab session, every normal tab, with its Back and Forward list, session storage and Tab History tree while the session's blob stays in its share | churn, `tabs` |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | churn, `positions` |
 | The subtitle delay chosen for each video, the newest 500, other than 0 | churn, `delays` |
@@ -216,7 +217,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, per-site lists, add-on records, the fallback tabs | `Library/Preferences/<bundle id>.p.<profile id>.keep.plist` (the keep suite) | no |
 | The keep suite's last good copy | `Library/Caches/Profiles/<id>/keep-copy.plist` | yes |
-| History (cold), Recent Searches, the full tab session, video positions, subtitle delays and files from the phone | `Library/Preferences/<bundle id>.p.<profile id>.churn.plist` (the churn suite) | no |
+| History (cold), Recent Searches, the pages a phone sent, the full tab session, video positions, subtitle delays and files from the phone | `Library/Preferences/<bundle id>.p.<profile id>.churn.plist` (the churn suite) | no |
 | History (hot: the pages visited since the last merge and the newest 50), Frequently Visited as of the last merge | `Library/Preferences/<bundle id>.p.<profile id>.hot.plist` (the hot suite) | no |
 | What add-ons store | `Library/Preferences/<bundle id>.p.<profile id>.addondata.plist` (the add-on data suite) | no |
 | The copy of the add-on code | `Library/Preferences/<bundle id>.p.<profile id>.addons0.plist` to `.addons9.plist` | no |
@@ -1048,10 +1049,12 @@ a fixed share of the suite's 450 KB:
 | Subtitle delays | `delays` | 12 KB | the newest 500 | the oldest go |
 | Subtitle files | `subtitles` | 48 KB | in memory the newest 20, at most 8 MB | only the newest that fit are written; the others last the run |
 | Recent Searches | `searches` | 2 KB | the newest 5, each at most 200 characters, with when it was searched | the oldest go |
+| Pages a phone sent | `sent` | 4 KB | the newest 6, with the address, the title and when it opened | the oldest go |
 
-Together 434 KB, with 16 KB left for the plist's own bytes. The shares come
+Together 438 KB, with 12 KB left for the plist's own bytes. The shares come
 from [Measured](#measured); Recent Searches' 2 KB came out of the 18 KB
-that was left (2026-12-05), as five rows of at most 200 characters.
+that was left (2026-12-05), as five rows of at most 200 characters, and the
+sent pages' 4 KB out of the 16 KB left after that (2027-01-02).
 
 - **Recent Searches.** A new list (2026-12-05), so no migration: a build
   without it never wrote the key, and an older build ignores the key. They
@@ -1061,6 +1064,15 @@ that was left (2026-12-05), as five rows of at most 200 characters.
   them with history; Clear Recent Searches on the search screen
   takes only them. They go in a backup's History section, never into
   iCloud ([`engine.md`](engine.md#the-search-screen)).
+- **Pages a phone sent** (the start page's From Your Phone). A new list
+  (2027-01-02), so no migration. Each was a page of history when it was
+  kept, and whatever takes the page out of history takes it here: deleting
+  the page, its site or everything since a moment, Remove History Items (by
+  when it was sent), Clear History, Clear History On Exit, Clear History &
+  Website Data, and a restore that replaces history. Remove from Start Page
+  and Remove All take only these rows. Not in a backup, whose History
+  section has the pages themselves, and never in iCloud
+  ([`engine.md`](engine.md#the-start-page-launch-and-the-error-screen)).
 
 - **History.** One row per page (`URL.normalizedForComparison`): its
   address, title, last visit (shown, and used to delete what was visited

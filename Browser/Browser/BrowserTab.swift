@@ -767,6 +767,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     // MARK: Navigation
 
+    /// A phone sent the page this tab is opening (`PhoneRemote`): once it has loaded, the start page's
+    /// From Your Phone lists it. Any other load of the browser's ends it, and so does a clicked link.
+    var isSentFromPhone = false
+
     /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
         load(url, byBrowser: true)
@@ -790,6 +794,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         typedInput = nil
         lastError = nil
         failure = nil
+        isSentFromPhone = false
         if byBrowser {
             address = addressRule.asked(for: url, committed: webView?.committedURL)
             if address == .blank { askedURL = url }
@@ -1102,7 +1107,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func retryAfterFailure() {
         guard let failed = failure else { return reload() }
         if failed.isStopped { return reload() }
+        // Still the page the phone sent, when it was.
+        let isSent = isSentFromPhone
         if let address = failed.address { load(address) } else { reload() }
+        isSentFromPhone = isSent
     }
 
     /// Whether the engine still holds a page the error screen covers, so Back can show it again.
@@ -2262,6 +2270,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             }
             return false
         }
+        // A link clicked before the sent page had loaded: the page that loads now is not the one sent.
+        if destination == .mainFrame, kind == .linkActivated { isSentFromPhone = false }
         // A link the user clicked opens without its tracking parameters. Only clicks: a redirect
         // or a script that put them back would otherwise go round in a loop. A script can click
         // too, and WebKit calls that a click, so `cleanedClicks` ends that loop.
@@ -2436,6 +2446,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if !isReaderActive { offerReaderAfterLoad(in: webView) }
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)
+            if isSentFromPhone { library.recordSent(title: title, url: url) }
+            isSentFromPhone = false
             fetchSiteIcon(for: url)
             // The page may have signed the user in; keep the Keychain copy current.
             CookieVault.scheduleBackup()

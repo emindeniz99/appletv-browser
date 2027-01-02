@@ -14,11 +14,12 @@ import Foundation
 
 /// The lists of the churn suite: each one's key and share of the suite's cap.
 public enum ChurnList: String, CaseIterable, Sendable {
-    case history, tabs, positions, delays, subtitles, searches
+    case history, tabs, positions, delays, subtitles, searches, sent
 
-    /// The bytes the list may take as stored, compressed: together 434 KB of the suite's 450 KB,
+    /// The bytes the list may take as stored, compressed: together 438 KB of the suite's 450 KB,
     /// the rest for the plist's own bytes (docs/storage.md, The churn suite, from its Measured).
-    /// Recent Searches took 2 KB of that rest: five searches of at most 200 characters.
+    /// Recent Searches took 2 KB of that rest, five searches of at most 200 characters, and the pages
+    /// sent from a phone 4 KB: six addresses, which are seldom long.
     public var share: Int {
         switch self {
         case .history: 220 * 1024
@@ -27,6 +28,7 @@ public enum ChurnList: String, CaseIterable, Sendable {
         case .delays: 12 * 1024
         case .subtitles: 48 * 1024
         case .searches: 2 * 1024
+        case .sent: 4 * 1024
         }
     }
 
@@ -222,6 +224,13 @@ struct DelayRow: Codable, Sendable, Equatable {
 
 /// One of Recent Searches (`RecentSearch`): what was searched and when.
 struct RecentSearchRow: Codable, Sendable, Equatable {
+    var t: String
+    var u: Int
+}
+
+/// One page a phone sent (`SentPage`): its address, its title and when it opened.
+struct SentRow: Codable, Sendable, Equatable {
+    var a: String
     var t: String
     var u: Int
 }
