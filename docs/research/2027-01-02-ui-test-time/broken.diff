@@ -1,0 +1,71 @@
+diff --git a/Browser/Browser/BrowserViewController.swift b/Browser/Browser/BrowserViewController.swift
+index e42020e0..d60386cb 100644
+--- a/Browser/Browser/BrowserViewController.swift
++++ b/Browser/Browser/BrowserViewController.swift
+@@ -1830,7 +1830,7 @@ final class BrowserViewController: UIViewController {
+ 
+     /// Closes the guide back onto the screen it was opened over.
+     private func closeControlsGuide() {
+-        controlsGuide?.presentingViewController?.dismiss(animated: true)
++        _ = controlsGuide
+     }
+ 
+     /// "Press Play/Pause for the toolbar", once per profile, when the first web page has loaded with
+diff --git a/Browser/UI/SettingsView.swift b/Browser/UI/SettingsView.swift
+index 3c199968..85ef0a50 100644
+--- a/Browser/UI/SettingsView.swift
++++ b/Browser/UI/SettingsView.swift
+@@ -767,14 +767,6 @@ struct SettingsView: View {
+                     "The pointer fades after 5 seconds without a move. A move brings it back; so does the next press of Select, which then clicks nothing."
+             )
+             .accessibilityIdentifier("settings.hideIdlePointer")
+-            SettingToggle(
+-                "Tap to Click", isOn: $settings.tapToClick,
+-                about:
+-                    "A light tap on the clickpad does what a press does: on a page, in the toolbar, menus and panels, and on the PIN pad. While a page's video or audio plays, only a press clicks the page. A tap right after a swipe, a press or another tap does nothing."
+-            )
+-            .accessibilityIdentifier("settings.tapToClick")
+-            // Screens made from now on take taps (`TapToClickInput`).
+-            .onChange(of: settings.tapToClick) { _, on in if on { AgentInspector.startAccessibility() } }
+             if WebKitRuntime.hoverInteraction != nil {
+                 SettingToggle(
+                     "Hover", isOn: $settings.pageHover,
+diff --git a/Browser/UI/SidebarView.swift b/Browser/UI/SidebarView.swift
+index 9650bc3f..7b83c469 100644
+--- a/Browser/UI/SidebarView.swift
++++ b/Browser/UI/SidebarView.swift
+@@ -116,7 +116,7 @@ struct SidebarView: View {
+         .ignoresSafeArea()
+         // Play/Pause is the browser's: the cycle's last step returns to the page, and a row being
+         // carried stays where it was carried to.
+-        .onExitCommand(perform: back)
++        .onExitCommand {}
+         .onMoveCommand(perform: carry)
+         .onAppear {
+             // A tab row takes focus once the list has scrolled to it (`tabList`).
+diff --git a/Browser/UI/ToolbarView.swift b/Browser/UI/ToolbarView.swift
+index 2444840f..1f3caf10 100644
+--- a/Browser/UI/ToolbarView.swift
++++ b/Browser/UI/ToolbarView.swift
+@@ -260,7 +260,7 @@ struct ToolbarView: View {
+     @ViewBuilder private var offerButton: some View {
+         switch model.context.offer {
+         case .playVideo?: button(.pageOffer, "play.fill", size: ToolbarGeometry.inner)
+-        case .sendEnter?: button(.pageOffer, "return", size: ToolbarGeometry.inner)
++        case .sendEnter?: EmptyView()
+         case .undoSkip?: button(.pageOffer, "arrow.uturn.backward", size: ToolbarGeometry.inner)
+         case nil: Color.clear.frame(width: ToolbarGeometry.offerWidth, height: ToolbarGeometry.inner)
+         }
+diff --git a/Browser/Video/NativeVideoPlayer.swift b/Browser/Video/NativeVideoPlayer.swift
+index 391c09e2..f31b5755 100644
+--- a/Browser/Video/NativeVideoPlayer.swift
++++ b/Browser/Video/NativeVideoPlayer.swift
+@@ -1875,6 +1875,8 @@ extension NativeVideoPlayer {
+ extension NativeVideoPlayer: AVPlayerViewControllerDelegate {
+     /// Menu dismisses the player. While Picture in Picture runs, the dismissal is only the
+     /// full-screen view going away; the session ends when the small window closes.
++    func playerViewControllerShouldDismiss(_ playerViewController: AVPlayerViewController) -> Bool { false }
++
+     func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
+         if session.playerDismissed() { finish() }
+     }

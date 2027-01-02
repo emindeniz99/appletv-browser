@@ -626,9 +626,9 @@ with the script that reads it from a log. Three rules came out of it:
   second: none of them ends sooner than that after one, because tvOS drops a
   press that comes while the screen still moves.
 - **Walk a list with `FocusLook.walk`, close the native player with
-  `FocusLook.pressMenu`.** The walk stops at the list's end, and Menu is
-  pressed again when what has focus changed, not after three seconds each
-  time.
+  `FocusLook.pressMenu`.** The walk stops at the list's end. Menu is
+  pressed again after three seconds, or sooner when a button of the
+  browser's own took focus: only that says that the player is gone.
 - **A fixed pause is for what must not happen** (no second request, no alert),
   or for a film that has to play on. For what should happen, wait for it.
 

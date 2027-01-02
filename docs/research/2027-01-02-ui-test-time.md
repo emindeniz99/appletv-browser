@@ -51,9 +51,14 @@ A press or a look counts with the pause after it, so 38 minutes of looks in
   second after a press. The first version had no such limit, and
   `testControlsGuideBackReturnsToSiriRemote` failed: the guide was there for
   XCUITest 0.2 s after Select, and the Menu pressed then was lost.
-- `FocusLook.pressMenu` presses again once what has focus changed and stayed
-  for half a second, and after 3 s as before when nothing did.
-- `FocusLook.walk` ends at the list's end.
+- `FocusLook.pressMenu` presses again after 3 s as before, or once one of the
+  browser's own buttons has had focus for a second. The first version went by
+  any change of focus. Its extra presses reached the page as Back
+  (`testStartedVideoOpensTheNativePlayerOnItsSite` failed), most likely as the
+  controls also hide by themselves: a press then closes the player, and the
+  helper took it for the one that hides them.
+- `FocusLook.walk` ends at the list's end, and `FocusLook.find` goes Down
+  before Up: Settings opens on its first row.
 - The classes are jobs that the simulators take one after another, long
   classes in several, and `e2e` and `e2e-secure` are one more job.
 
@@ -71,6 +76,20 @@ From the log, the first three would bring 234 minutes to about 203.
 - **A launch for each test.** A test that went on in the app of the one before
   would also fail with it.
 - **XCTest's wait for an idle app after a launch.** Only private API skips it.
+
+## Do they still fail?
+
+Five tests ran on an app broken on purpose
+([`broken.diff`](2027-01-02-ui-test-time/broken.diff)), one for each thing that
+changed, and all five failed with their own message:
+
+| Broken | Changed | Test that failed |
+| --- | --- | --- |
+| The toolbar offers no Send Enter | `waitForExistence` | `testPageOfferSendsEnter` |
+| The Remote Controls Guide never closes | `waitForNonExistence` | `testPlayPauseOnTheControlsGuideClosesIt` |
+| Back leaves the sidebar open | `PredicateExpectation` | `testRightReturnsToTheTileThatOpenedTheSidebar` |
+| Settings has no Tap to Click | `walk`, `find` | `testTapToClickIsOffByDefault` |
+| The native player never closes | `pressMenu` | `testPlaylistNamedAsATextFilePlays` |
 
 ## After
 
