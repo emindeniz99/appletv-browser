@@ -1413,6 +1413,12 @@ for its script once with blocking off, since a network that refuses the
 address would look like blocking; it is skipped when the script does not load
 then either.
 
+**Several checks in a row fail at "the page's title is"** when the Mac is
+too busy to serve the pages. On 2027-01-02 another build took its load to 40,
+macOS's firewall needed seconds for each connection, and for 85 seconds no
+request of the TV reached the test server; three checks failed and the next
+passed. The message names the load. Run it again on a quiet Mac.
+
 **A new check** is one more entry in `checks` in
 `scripts/device/tv-check.mts`. Write it against a simulator first: claim one,
 `mise run build:sim -- <sim-udid>`, install the app with `xcrun simctl

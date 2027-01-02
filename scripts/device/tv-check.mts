@@ -26,7 +26,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { homedir } from 'node:os';
+import { homedir, loadavg } from 'node:os';
 import { dirname, join } from 'node:path';
 import { b64url, sleep, type State } from '../remote/channel.mts';
 import {
@@ -63,7 +63,7 @@ async function open(tv: TV, address: string, title: string): Promise<void> {
   tv.send({ t: 'open', text: address });
   const state = await tv.until((s) => s.page?.title === title, 20_000);
   expect(state, `the page's title is "${tv.state?.page?.title ?? ''}", not "${title}" (a Mac that waits for an answer `
-    + 'about incoming connections to Python looks like this too)');
+    + `about incoming connections to Python looks like this too, and so does a busy one: its load is ${loadavg()[0]!.toFixed(0)})`);
 }
 
 async function openSettings(tv: TV, page: string): Promise<void> {
