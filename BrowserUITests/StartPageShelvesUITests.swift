@@ -129,6 +129,48 @@ nonisolated final class StartPageShelvesUITests: XCTestCase {
             ToolbarPath.focusedControl(shelf).waitForExistence(timeout: 5), "focus was lost with the last shelf")
     }
 
+    /// Up from the shelves reaches the address, also pressed while the page still scrolls back to its top.
+    /// With a shelf of wide tiles first, the first tile was then beside the strip that leads to the address
+    /// (`BrowserViewController.shelvesToAddress`), and Up took the button straight above: Sidebar.
+    @MainActor
+    func testQuickUpsFromTheLastShelfReachTheAddress() {
+        let profile = ["-WBProfile", "5a5a0f03"]
+        // A video left after more than 5 s makes the Continue Watching shelf.
+        let video = XCUIApplication()
+        video.launchArguments =
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-WBOpenURL", server + "/video"] + profile
+        video.launchEnvironment = Monkey.appEnvironment()
+        video.launch()
+        XCTAssertTrue(video.webViews.firstMatch.waitForExistence(timeout: 15), "the video's page did not open")
+        Thread.sleep(forTimeInterval: 3)
+        XCUIRemote.shared.press(.playPause, forDuration: 1.2)
+        Thread.sleep(forTimeInterval: 9)
+        for _ in 0..<4 where FocusLook.focused(video)?.identifier != "browser.surface" {
+            press(.menu)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        video.terminate()
+
+        let app = launch(profile)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].exists, "no Continue Watching shelf")
+        var found: [String] = []
+        for round in 0..<12 {
+            for _ in 0..<4 {
+                XCUIRemote.shared.press(.down)
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+            for _ in 0..<5 {
+                XCUIRemote.shared.press(.up)
+                Thread.sleep(forTimeInterval: Double(round % 6) * 0.06)
+            }
+            // tvOS drops some presses that come this quickly.
+            Thread.sleep(forTimeInterval: 0.8)
+            if FocusLook.focused(app)?.identifier.hasPrefix("start.") == true { press(.up) }
+            found.append(FocusLook.focused(app)?.identifier ?? "nothing")
+        }
+        XCTAssertEqual(Set(found), ["toolbar.address"], "\(found)")
+    }
+
     // MARK: Helpers
 
     private var server: String {
