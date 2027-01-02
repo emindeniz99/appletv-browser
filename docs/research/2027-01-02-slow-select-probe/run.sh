@@ -12,6 +12,7 @@ log=$(mktemp)
 xcrun simctl launch --console-pty --terminate-running-process "$udid" dev.example.slowselectprobe $arguments >"$log" 2>&1 &
 for _ in $(seq 60); do grep -q READY "$log" && break; sleep 0.5; done
 sleep 1
+grep -q READY "$log" || { echo "$arguments: the probe did not start"; exit 1; }
 line="$arguments |"
 for hold in "$@"; do
   before=$(grep -c ACTION "$log")
