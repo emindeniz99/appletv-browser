@@ -6511,8 +6511,8 @@ own AVPlayerViewController
   hook for their timing, and the delay does not touch them; drawing them
   through `AVPlayerItemLegibleOutput` would be the way, not built. The
   delay is kept per video under the same key as the resume position
-  (`SubtitleDelay.key` is `PlaybackResume.key`: the page address without
-  its fragment, and the source's site and path without its query, so a
+  (`PlaybackOrigin.key`: the page address without
+  its fragment, or a phone's sent address without its query, and the source's site and path without its query, so a
   signed source address matches and its token is not kept): in the
   profile's store for a normal tab (`SubtitleDelayRecord`, the newest 500,
   a delay of 0 removes the record), in memory for a private tab
