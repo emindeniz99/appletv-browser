@@ -28,14 +28,34 @@ parts of these items by itself. The rest of each still needs a person:
 
 - 1: the app starts and a page renders; the log names no missing part of
   WebKit.
-- 11: page 1 (`/video`) opens in the native player and plays. Not the other
-  pages, the start time or the hand-back.
+- 2: a known tracker is blocked and counted, and loads with blocking off for
+  the site. Not the compile after an install.
+- 3: a private tab has no cookie, `localStorage` or IndexedDB of the normal
+  tabs, and leaves no history. Not a second private tab, or a new one after
+  all were closed.
+- 4: a page whose process ended loads again and takes a click. The Mac ends
+  the process; nothing fills the TV's memory.
+- 6, 10 and 10a: the tab, its cookie, `localStorage` and IndexedDB are there
+  after the app was ended. By the Mac, not from the app switcher.
+- 11: page 1 (`/video`) opens in the native player and plays, and closing the
+  player hands the time back. Not the other pages.
+- 19: text typed from outside reaches the keyboard of page 8's prompt. Not the
+  iPhone itself, or dictation.
 - 24: the names of five segments under Skip Sponsored Segments, in Turkish.
+- 30: a film goes on from its tile in Continue Watching, at the time it was
+  left. Not the tile's progress bar.
 - 75: the focus after a choice in App Language. Not what the two languages do
   after Quit Now.
+- 76: Find on Page counts three matches, steps through them and scrolls to the
+  last. Not the dimming or the ring.
+- 90: page 10d's window on the other name answers its opener and closes (a,
+  first half). Not a real provider.
 
-It also checks three things that have no item here: Switch to Tab on the
-search screen, the switch of the Favorites shelf, and a passkey request.
+It also checks things that have no item here: Switch to Tab on the search
+screen, the switch of the Favorites shelf, a passkey request, page zoom, a
+page's own full screen, a tab's row in the sidebar, a sign-in form filled in
+and sent, a click on a fixed bar after a scroll, and a phone that pairs with
+the code and opens a page.
 
 ## Engine
 

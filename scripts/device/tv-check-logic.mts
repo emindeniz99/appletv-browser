@@ -17,6 +17,11 @@ export function linesOf(text: string): Element[] {
 
 export const focusOf = (text: string): Element | undefined => linesOf(text).find((element) => element.focused);
 
+/** The button of tvOS's keyboard that ends the typing, Next or Done: the lowest one. With a second
+ *  keyboard language there is a button above it, Next Keyboard, which changes the TV's own choice. */
+export const keyboardEnter = (elements: Element[]): Element | undefined =>
+  elements.filter((e) => e.line.startsWith('button')).sort((a, b) => b.top - a.top)[0];
+
 /** The log's lines from the last launch on. */
 export function sinceLastLaunch(log: string): string[] {
   const lines = log.split('\n').filter(Boolean);

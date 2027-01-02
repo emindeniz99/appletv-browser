@@ -3,6 +3,7 @@
 // with nobody looking at pictures (docs/testing.md#the-apple-tv-check).
 //
 //   WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip> mise run tv-check [-- --only <text>]
+//   mise run tv-check -- --sim <simulator udid> [--only <text>]     in a simulator (tv-sim.mts), to write a check
 //
 // It reads the app's screen as text over agent access, presses the remote's real buttons through
 // pyatv, and reads pictures with Vision where there is no text. It installs nothing: it checks the build
@@ -29,7 +30,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { b64url, sleep, type State } from '../remote/channel.mts';
 import {
-  bridgeFaults, buildOf, exitStatus, leftovers, plain, plan, type Defaults, type Element, type Result,
+  bridgeFaults, buildOf, exitStatus, keyboardEnter, leftovers, plain, plan, type Defaults, type Element, type Result,
 } from './tv-check-logic.mts';
 import { addressToward, TV, WrongProfile } from './tv-link.mts';
 import { SimTV } from './tv-sim.mts';
@@ -47,6 +48,7 @@ const APP_SOURCES = ['Browser', 'TopShelf', 'Packages', 'Vendor', 'Config', 'Bro
 
 class Skip extends Error {}
 const skip = (why: string): never => { throw new Skip(why); };
+const fail = (why: string): never => { throw new Error(why); };
 function expect(holds: unknown, otherwise: string): asserts holds { if (!holds) throw new Error(otherwise); }
 
 // ---- the checks --------------------------------------------------------------------------------
@@ -91,10 +93,10 @@ async function openPageMenu(tv: TV): Promise<void> {
 
 /** Types into the field whose keyboard is open, and presses the keyboard's own Next or Done. */
 async function typeAndEnter(tv: TV, text: string): Promise<void> {
-  const key = (elements: Element[]) => elements.find((e) => e.line.startsWith('button'));
-  expect(key(await tv.screenWhen(key)), 'the keyboard did not open');
+  const enter = keyboardEnter(await tv.screenWhen(keyboardEnter)) ?? fail('the keyboard did not open');
   await tv.remote(`keys:${text}`);
-  for (let press = 0; press < 6 && !(await tv.focus())?.line.startsWith('button'); press++) await tv.remote('key:down,wait:0.3');
+  for (let press = 0; press < 6 && (await tv.focus())?.label !== enter.label; press++) await tv.remote('key:down,wait:0.3');
+  expect((await tv.focus())?.label === enter.label, `the focus did not reach the keyboard's "${enter.label}"`);
   await tv.remote('key:select');
   await sleep(1000);
 }
@@ -534,11 +536,11 @@ const checks: Check[] = [
   {
     name: 'a page whose process ended comes back and takes a click',
     async run(tv, pages) {
-      // The flag ends the process of the launch's first page, as tvOS does to one that uses too much memory.
-      await tv.launch(OWN, [...english, '-WBTestEndPage', '12']);
+      await tv.launch(OWN, english);
       await open(tv, `${pages}/fixed-bar`, 'Fixed bar');
       await tv.click(960, 800);
-      expect(await tv.until((s) => s.page?.title === 'Clicked behind 1'), 'the page did not take a click to begin with');
+      expect(await tv.until((s) => s.page?.title === 'Clicked behind 1'), `the first click gave "${tv.state?.page?.title}"; ${await tv.pageLine()}`);
+      await tv.endPage();
       expect(await tv.until((s) => s.page?.title === 'Fixed bar', 20_000), 'the page did not load again');
       expect((await tv.log()).some((line) => line.includes('Web content process ended on') && line.includes('; reloading')),
         'the log does not say that the page\'s process ended');

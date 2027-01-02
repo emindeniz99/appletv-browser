@@ -248,10 +248,21 @@ export class TV {
   // ---- devicectl -------------------------------------------------------------------------------
 
   /** The process ids of the app's running copies. */
-  async copies(): Promise<number[]> {
+  async copies(): Promise<number[]> { return this.running((path) => path.endsWith('/Browser.app/Browser')); }
+  private async running(named: (path: string) => boolean): Promise<number[]> {
     const json = await this.devicectl(['device', 'info', 'processes', '--json-output', '-']);
     const all = JSON.parse(json).result.runningProcesses as { executable?: string; processIdentifier: number }[];
-    return all.filter((p) => p.executable?.endsWith('/Browser.app/Browser')).map((p) => p.processIdentifier);
+    return all.filter((p) => named(p.executable ?? '')).map((p) => p.processIdentifier);
+  }
+
+  /** Ends the process that holds the page, as tvOS does to one that uses too much memory. Only one that
+   *  started after the app, which is in front: another app's page is not touched. */
+  async endPage(): Promise<void> {
+    const [app] = await this.copies();
+    const pages = (await this.running((path) => path.includes('com.apple.WebKit.WebContent'))).filter((pid) => app && pid > app);
+    if (pages.length === 0) throw new Error('no process holds the page');
+    // WebKit lets SIGTERM pass.
+    for (const pid of pages) await this.devicectl(['device', 'process', 'terminate', '--pid', String(pid), '--kill']);
   }
 
   /** Ends the app; whether a copy ran. */

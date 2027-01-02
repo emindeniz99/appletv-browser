@@ -1362,13 +1362,14 @@ What the signals did on the owner's TV (tvOS 27.2, 2026-11-08):
 
 `mise run tv-check` checks the browser on a real Apple TV by itself and
 prints PASS, FAIL or SKIP per check. Nobody looks at pictures, so it costs
-no agent's time. A run takes about three minutes. It tests the build that is
+no agent's time. A run takes about seven minutes. It tests the build that is
 on the TV and installs nothing.
 
 ```bash
 export WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip>   # and WB_ATV_CREDS, as for atv.py
 mise run tv-check
 mise run tv-check -- --only passkey           # the checks whose name has this text
+mise run tv-check -- --sim <sim-udid>         # the same checks in a simulator, no TV needed
 ```
 
 The exit status is 0 when every check passed, 1 when one failed or the TV
@@ -1404,8 +1405,33 @@ when the site does not open. On a 3440 x 1440 TV a picture lacks the bottom
 and the right, so the lowest of the five Turkish names is judged by its label
 there; the check says so.
 
+The test pages say what reached them: in their title, which the app's state
+carries, or to the test server, which the script asks (`/popup-window/state`,
+`/profile-data/last`, `/find-watch/state`). The sign-in check types a made-up
+name into the test server's own form. The tracker check asks Google Analytics
+for its script once with blocking off, since a network that refuses the
+address would look like blocking; it is skipped when the script does not load
+then either.
+
 **A new check** is one more entry in `checks` in
-`scripts/device/tv-check.mts`.
+`scripts/device/tv-check.mts`. Write it against a simulator first: claim one,
+`mise run build:sim -- <sim-udid>`, install the app with `xcrun simctl
+install`, then run `--sim <sim-udid> --only <name>`. `tv-sim.mts` stands in
+for the TV there: simctl for launches and files, `scripts/sim/press.sh` for
+the remote's buttons. The check that compares the build fails in a simulator
+when the build holds changes that are not committed. A pass there says
+nothing about the TV.
+
+**What it leaves out**, and why:
+
+- A link from X through `t.co`: the browser lets only the real `t.co` send
+  the tab on, and the check opens no account or post there. Unit tests hold it
+  (`AutomaticRedirectsTests`).
+- Anything judged by eye or ear: sizes from the couch, glass, sound, Now
+  Playing, Siri, AutoFill, VoiceOver, touch on the clickpad.
+- Anything that changes the TV: its language, Match Content, a purge, the
+  Wi-Fi going away.
+- Sites the owner uses, and a sign-in with a real account.
 
 **Compared with ready-made tools.** Appium drives a real Apple TV through
 XCUITest, which turns Automation Mode on and the physical remote off.
@@ -1564,7 +1590,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBTestDeleteLink <address>` | when a profile's deletion is asked for, opens the address one turn of the main queue later, as a Top Shelf tile does: where what a phone sent right behind its Delete runs too (`SwitchCommandTests`) |
 | `-WBTestICloudDelete YES`, `<profile id>` | each return to the front acts as if iCloud said that another Apple TV deleted the open profile, or that one (`SwitchCommandTests`). It deletes that profile for good, so never in a real one |
 | `-WBTestSlowDeletion <seconds>` | deleting a profile for good waits that long before WebKit removes its website data, so a UI test can choose the profile meanwhile (`SwitchCommandTests`) |
-| `-WBTestEndPage <seconds>` | the process of the launch's first page ends that long after its web view was made, as one that ran out of memory does on the TV; a simulator has no memory limit (`PagePixelsUITests`, [`engine.md`](engine.md#browserwebview)) |
+| `-WBTestEndPage <seconds>` | the process of the launch's first page ends that long after its web view was made, as one that ran out of memory does on the TV; a simulator has no memory limit (`PagePixelsUITests`, [`engine.md`](engine.md#browserwebview)). Simulator only: on an Apple TV the process goes on (tvOS 27.3.1, 2027-01-02), so `tv-check` ends it with `devicectl device process terminate --kill` |
 | `-WBTestDownAsSwipe YES` | the Down press over the raised toolbar goes to the focus engine, as a touch-surface swipe down does, so a UI test reaches the strip under the toolbar (`ToolbarDownCatcher`; `testSwipeDownLeavesTheToolbar`) |
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
 | `-WBLogPresses YES` | logs every remote press the window sees (button, began, ended or cancelled, and how long it was down), the Siri Remote's Play/Pause and Select as GameController reports them, and what the browser did with Play/Pause (tap, hold, menu opened), as `input` lines; buttons and times only ([`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md)) |
