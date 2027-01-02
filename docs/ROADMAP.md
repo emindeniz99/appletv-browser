@@ -1676,13 +1676,19 @@ PIN never sync. Not yet tried on two real TVs.
 [`Vendor/SafariConverterLib/README.md`](../Vendor/SafariConverterLib/README.md)):
 `ScriptletParser` turns `\\` into `\`, and the uBO `+js()` rewrite copies
 arguments without uBO's comma and backslash rules. The report needs a
-rule from a public list as the example (not the site's), the six cases of
-`ScriptletArgumentTests` and the 149-of-776 count. Once upstream fixes
-them, drop our patch and update the vendored copy.
-Drafted 2026-11-08, not posted: the issue text and a patch with tests are
-in [`research/2026-11-08-adguard-scriptlet-issue-draft.md`](research/2026-11-08-adguard-scriptlet-issue-draft.md)
-and the `.diff` next to it. The owner opens it later (their decision, same
-day); recheck upstream `master` first, the draft was made against `1cfdcaf`.
+rule from a public list as the example (not the site's). Once upstream
+fixes them, drop our patch and update the vendored copy.
+Drafted 2026-11-08 against 4.3.1 and rewritten 2027-01-02 against 4.3.4
+and `master` (`83db39f`), not posted: upstream's 4.3.4 fixed the dropped
+rules, and the other two faults are still there (5 AdGuard-syntax rules
+and 137 uBO rules of today's lists get other arguments than AGTree and
+uBO give). The text to post is in
+[`research/2026-11-08-adguard-scriptlet-issue-draft.md`](research/2026-11-08-adguard-scriptlet-issue-draft.md),
+the check behind it in
+[`research/2027-01-02-upstream-reports.md`](research/2027-01-02-upstream-reports.md).
+No patch goes with it: the November one was for 4.3.1 and is deleted. The
+owner opens the issue (their decision); recheck `master` again if that is
+weeks later.
 
 **Phone remote without trusting the home network** (owner, 2026-11-08;
 the risk is in [`remote.md`](remote.md), "Accepted for a home LAN"). The
