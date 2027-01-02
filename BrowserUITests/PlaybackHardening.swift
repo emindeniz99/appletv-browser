@@ -1597,17 +1597,24 @@ nonisolated final class PlaybackHardening: XCTestCase {
 
     // MARK: The hand-off's own requests
 
-    /// A counted token: the address works three times, then answers 404. WebKit's own `<video>`
-    /// spends its opening, first range and tail. Before the fix the browser spent one on a
-    /// first-hop check and one on the sniff before AVFoundation asked anything, so the film failed
-    /// at open. With Check Video Streams on, the loader follows the redirects itself and the
-    /// browser makes no check of its own (docs/research/2026-12-13-native-player-loading.md, gap 2).
+    /// A counted token works a few times, then answers 404, so the browser must not spend it before
+    /// AVFoundation asks. Before the fix it spent two, a first-hop check and the sniff. With Check
+    /// Video Streams on, the loader follows the redirects itself and the sniff is the browser's only
+    /// request (docs/research/2026-12-13-native-player-loading.md, gap 2). The test reads that from
+    /// the server's list and leaves the address working: how many requests AVFoundation opens a film
+    /// with varies with timing (docs/bugs/2027-01-02-counted-address-test-counts-the-player.md).
     @MainActor
     func testCountedAddressIsNotSpentBeforePlayback() throws {
-        let app = launch(page: "/hostile-range?mode=token&uses=3")
+        let app = launch(page: "/hostile-range?mode=token&uses=100")
         resetState()
         openNativePlayer(app)
         Thread.sleep(forTimeInterval: 12)
+        // The loader answers AVFoundation's own first bytes from the sniff, so a range from the
+        // file's start with an end is the browser's.
+        let ranges = (state()?["media"] as? [[String: Any]] ?? []).map { $0["range"] as? String ?? "" }
+        XCTAssertEqual(
+            ranges.filter { $0.hasPrefix("bytes=0-") }, ["bytes=0-1023"],
+            "the browser asked for more than the sniff: \(ranges)")
         XCTAssertFalse(
             app.buttons["OK"].exists, "Can't Play This Video for a counted address: \(state()?["media"] ?? "")")
         pressMenu(app, until: [Self.surface])
