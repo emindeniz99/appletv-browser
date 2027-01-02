@@ -130,7 +130,7 @@ function BookmarkList({ favorites }: { favorites: boolean }) {
   });
 
   const open = (bookmark: LibraryBookmark, newTab: boolean) => {
-    if (send({ t: 'open', text: bookmark.url, newTab })) toast(t(newTab ? 'openedNewTab' : 'opened'));
+    if (send({ t: 'open', text: bookmark.url, newTab, library: true })) toast(t(newTab ? 'openedNewTab' : 'opened'));
   };
   const remove = (ids: string[]) => setAsk({
     title: t('libDelete'),

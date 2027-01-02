@@ -37,7 +37,7 @@ export function SavedPage(_: PageProps) {
   }, [saved]);
 
   const open = (page: Saved, newTab: boolean) => {
-    if (!send({ t: 'open', text: page.url, newTab })) return;
+    if (!send({ t: 'open', text: page.url, newTab, library: true })) return;
     toast(t(newTab ? 'openedNewTab' : 'opened'));
     if (!page.read) send({ t: 'saved', op: 'read', ids: [page.id], on: true });
   };

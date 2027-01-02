@@ -138,6 +138,8 @@ import Synchronization
     var subtitleRows: [SubtitleRow] = []
     /// Recent Searches, oldest first like the lists above (`RecentSearches`).
     var searches: [RecentSearchRow] = []
+    /// The pages a phone sent, oldest first like the lists above (`SentPages`).
+    var sent: [SentRow] = []
     /// Owner to key to JSON text, for the owners read so far.
     var addOnValues: [String: [String: String]] = [:]
     /// Owners' blobs not yet read (an owner is read at its first use).
@@ -265,6 +267,7 @@ import Synchronization
             case .delays: delays = read(blob, list, DelayRow.self, merge: { Self.newestByKey($0, \.k) })
             case .subtitles: subtitleRows = read(blob, list, SubtitleRow.self, merge: { Self.newestByKey($0, \.k) })
             case .searches: searches = read(blob, list, RecentSearchRow.self, merge: { $0 })
+            case .sent: sent = read(blob, list, SentRow.self, merge: { $0 })
             }
             loadLines.append(Self.line(list.rawValue, rows: count(list), bytes: blob.count, since: start))
         }
@@ -279,6 +282,7 @@ import Synchronization
         case .delays: delays.count
         case .subtitles: subtitleRows.count
         case .searches: searches.count
+        case .sent: sent.count
         }
     }
 
@@ -511,6 +515,9 @@ import Synchronization
         case .searches:
             count = Self.share(of: searches.count, excess: excess, bytes: storedBytes)
             searches.removeFirst(count)
+        case .sent:
+            count = Self.share(of: sent.count, excess: excess, bytes: storedBytes)
+            sent.removeFirst(count)
         case .tabs, .subtitles:
             // Their encoders leave out what does not fit; they are never past their share.
             return
@@ -536,6 +543,7 @@ import Synchronization
         case .positions: return Self.rowsJob(key, generation, share, positions)
         case .delays: return Self.rowsJob(key, generation, share, delays)
         case .searches: return Self.rowsJob(key, generation, share, searches)
+        case .sent: return Self.rowsJob(key, generation, share, sent)
         case .tabs:
             let rows = tabRows
             return StoreWriter.Job(key: key, generation: generation) { .blob(try Self.sessionBlob(rows, share: share)) }
@@ -728,6 +736,37 @@ import Synchronization
         guard rows != searches else { return }
         searches = rows
         changed(.searches)
+    }
+
+    // MARK: Pages sent from a phone
+
+    /// The pages a phone sent, newest first.
+    public func sentPages() -> [SentPage] {
+        sent.reversed().compactMap { row in
+            URL(string: row.a).map { SentPage(title: row.t, url: $0, sent: StoredTime.date(row.u)) }
+        }
+    }
+
+    /// Keeps the page a phone sent, which has just opened in a normal tab (`SentPages.adding`).
+    public func recordSent(title: String, url: URL, at date: Date = Date()) {
+        let list = SentPages.adding(SentPage(title: title, url: url, sent: date), to: sentPages())
+        sent = list.reversed().map {
+            SentRow(a: $0.url.absoluteString, t: $0.title, u: StoredTime.seconds($0.sent))
+        }
+        changed(.sent)
+    }
+
+    /// Remove from Start Page on one, or Remove All (`page` nil). The pages stay in history.
+    public func removeSent(_ page: SentPage? = nil) {
+        removeSentPages { page == nil || $0.normalizedForComparison == page?.id }
+        flush()
+    }
+
+    /// Drops the sent pages whose address `matches`: a page deleted from history leaves the shelf too.
+    func removeSentPages(_ matches: (URL) -> Bool) {
+        let count = sent.count
+        sent.removeAll { URL(string: $0.a).map(matches) ?? true }
+        if sent.count != count { changed(.sent) }
     }
 
     // MARK: Subtitle delays

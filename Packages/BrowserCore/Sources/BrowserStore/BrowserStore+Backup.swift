@@ -30,7 +30,10 @@ extension BrowserStore {
     /// and the whole history is numbered again from 1.
     public func restoreHistory(_ write: StoreWrite<BackupVisit>) {
         waitForCold("restore")
-        if write.clear { visits.removeAll() }
+        if write.clear {
+            visits.removeAll()
+            removeSentPages { _ in true }
+        }
         var keys = Set(visits.map(\.key))
         var added: [VisitRow] = []
         for visit in write.add {

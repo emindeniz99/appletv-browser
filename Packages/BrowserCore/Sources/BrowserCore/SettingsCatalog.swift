@@ -37,8 +37,8 @@ public enum SettingSection: String, Sendable, CaseIterable {
 /// its key in the profile's defaults, for each one `isStored` says `BrowserSettings` keeps.
 public enum SettingID: String, Sendable, CaseIterable {
     case searchEngine, searchSuggestions, homePage
-    case showContinueWatching, showFavorites, showSuggestedSites, showFrequentlyVisited, showSavedForLater
-    case showRecentlyClosed
+    case showContinueWatching, showFavorites, showSentFromPhone, showSuggestedSites, showFrequentlyVisited
+    case showSavedForLater, showRecentlyClosed
     case accentTheme, topShelf
     case minimumFontSize, textSize, boldText, hideStickyBars, textViewer, readAloudSpeed
     case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer, videoStart
@@ -76,7 +76,8 @@ public enum SettingID: String, Sendable, CaseIterable {
     public var section: SettingSection {
         switch self {
         case .searchEngine, .searchSuggestions, .homePage, .showContinueWatching, .showFavorites,
-            .showSuggestedSites, .showFrequentlyVisited, .showSavedForLater, .showRecentlyClosed:
+            .showSentFromPhone, .showSuggestedSites, .showFrequentlyVisited, .showSavedForLater,
+            .showRecentlyClosed:
             .search
         case .accentTheme, .topShelf: .appearance
         case .minimumFontSize, .textSize, .boldText, .hideStickyBars, .textViewer, .readAloudSpeed: .reading
@@ -148,6 +149,8 @@ public enum SettingsCatalog {
             "Settings > Advanced, the native player's safety switch: turned off only to try a site whose video breaks. TV only.",
         "settings.showRemotePresses":
             "Settings > Advanced, a drawing of the remote for screen recordings made on the TV. TV only.",
+        "settings.shelfOrder":
+            "The order of the start page's shelves: a phone moves them with Move Up and Move Down on the TV's Settings screen (the screen list).",
         "settings.showHints": "Not on the Settings screen: the one-time hints (UI tests turn them off).",
         "settings.launchApp":
             "On Launch's app (C32): the phone sets it through On Launch's choices (`restoreTabs`), one per app favourite.",
