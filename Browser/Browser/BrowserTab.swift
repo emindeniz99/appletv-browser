@@ -255,6 +255,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var probeBudget = FrameProbe.Budget()
     /// The page's process endings and the reloads they got (`CrashRecovery.Budget`).
     @ObservationIgnored private var crashBudget = CrashRecovery.Budget()
+    /// Draws the site whose page ran out of memory with fewer pixels from then on (`PagePixels`).
+    @ObservationIgnored private var pagePixels = PagePixels()
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
     /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
     @ObservationIgnored private var httpFallback: URL?
@@ -448,6 +450,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             zoom = ZoomSteps.clamped(settings.zoom(for: pendingURL ?? url, isPrivate: isPrivate))
             view.viewScale = zoom
         }
+        view.pixelsPerPoint = pagePixels.perPoint(of: pendingURL ?? url)
         webView = view
         keepsNoHistory = false
         if !mediaSuspensions.isEmpty { view.setMediaSuspended(true) }
@@ -2269,6 +2272,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if destination == .newWindow { return true }
         let isMainFrame = destination == .mainFrame
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
+            // Another site's page is sharp from its first picture on. WebKit gives it a process of its
+            // own as soon as this is allowed, drawn as the view says now: set with the page's answer,
+            // as the zoom is, it came too late (`PagePixelsUITests`).
+            if pagePixels.perPoint(of: target) == nil { webView.pixelsPerPoint = nil }
             let wanted = userAgent(for: target)
             switch SiteUserAgent.decide(
                 current: webView.customUserAgent, wanted: wanted, kind: kind, httpMethod: request.httpMethod)
@@ -2444,6 +2451,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // A load that took the next page's zoom with its answer and never committed: the page on
         // screen gets its own back. After a commit `zoom` is already the page's.
         if webView.zoomStyle == .reflow { webView.viewScale = zoom }
+        webView.pixelsPerPoint = pagePixels.perPoint(of: webView.committedURL)
         redirectGuard.loadEnded()
         popupGuard.loadEnded()
         syncFromEngine()
@@ -2763,9 +2771,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let page =
             DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)
             + (reason.map { " (\(CrashRecovery.Reason.describe($0)))" } ?? "")
+        // Before the reload, which draws with it from its first picture on.
+        pagePixels.ended(on: committedPage, reason: reason)
+        webView.pixelsPerPoint = pagePixels.perPoint(of: committedPage)
         switch action {
         case .reload:
-            Diagnostics.log(.engine, "Web content process ended on \(page); reloading")
+            Diagnostics.log(
+                .engine,
+                "Web content process ended on \(page); reloading"
+                    + (webView.pixelsPerPoint == nil ? "" : ", drawn with fewer pixels"))
             rememberScroll()
             addressRule.browserStarts(.history)
             webView.reload()
@@ -3046,6 +3060,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
             webView.viewScale = zoom
         }
+        pagePixels.opened(webView.url)
+        webView.pixelsPerPoint = pagePixels.perPoint(of: webView.url)
         pagePointer = nil
         gamepadOwner.reset()
         gamepadFrames = [:]

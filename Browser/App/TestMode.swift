@@ -329,6 +329,10 @@ enum TestMode {
         LaunchArguments.current.values(name).first
     }
 
+    /// `-WBTestEndPage <seconds>`: the process of the launch's first page ends that long after its web
+    /// view was made, as one that ran out of memory does (`PagePixels`, `PagePixelsUITests`).
+    static let endPageAfter = LaunchArguments.current.double("WBTestEndPage")
+
     /// `-WBFrameProbe YES`: every frame of a normal tab (and, with `-WBTestPrivate`, of a
     /// private one) reports what it does with media to the diagnostics log (`FrameProbe` in
     /// BrowserCore), for diagnosing a site whose player will not start.

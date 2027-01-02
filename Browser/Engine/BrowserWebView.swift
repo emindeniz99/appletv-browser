@@ -625,6 +625,16 @@ final class BrowserWebView: UIView {
         }
     }
 
+    /// How many pixels WebKit draws a point of the page with, in place of the screen's own (nil). Stays
+    /// on the view across loads and its process's end.
+    var pixelsPerPoint: Double? {
+        get { WebKitRuntime.pixelsPerPoint(of: engine) }
+        set {
+            guard newValue != pixelsPerPoint else { return }
+            WebKitRuntime.setPixelsPerPoint(newValue, of: engine)
+        }
+    }
+
     /// The colour shown around and behind the page, e.g. white or, for Dark Pages, black.
     var pageBackgroundColor: UIColor? {
         get { scrollView.backgroundColor }

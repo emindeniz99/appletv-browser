@@ -204,6 +204,12 @@ enum WebKitRuntime {
             className: "WKWebView", proto: WebKitWebViewViewScale.self, isRequired: false,
             feature: "page zoom that reflows the page (CSS zoom on the root instead)"),
         .init(
+            className: "WKWebView", proto: WebKitWebViewDeviceScale.self, isRequired: false,
+            feature: "a page that ran out of memory coming back with fewer pixels (it comes back as before)"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewKill.self, isRequired: false,
+            feature: "ending a page in a test"),
+        .init(
             className: "WKWebView", proto: WebKitWebViewBackForward.self, isRequired: false,
             feature: "Tab History"),
         .init(
@@ -309,6 +315,7 @@ enum WebKitRuntime {
         WebKitProcesses.willMakeWebView(for: owner)
         let made = webView.init(frame: frame, configuration: configuration)
         if TestMode.muteMedia { mutePage(of: made, for: owner) }
+        if TestMode.endPageAfter > 0 { endPage(of: made) }
         WebKitProcesses.didMakeWebView(made)
         return made
     }
@@ -324,6 +331,30 @@ enum WebKitRuntime {
         page.setPageMuted(1)
         Diagnostics.log(.video, "Mute flag: muted \(owner) (WebKit's state \(page.mediaMutedState))")
     }
+
+    /// The pixels `webView` draws a point with, when not the screen's own.
+    static func pixelsPerPoint(of webView: WebKitWebView) -> Double? {
+        guard passes("WKWebView", WebKitWebViewDeviceScale.self),
+            let scale = ((webView as AnyObject) as? WebKitWebViewDeviceScale)?.overrideDeviceScaleFactor, scale > 0
+        else { return nil }
+        return Double(scale)
+    }
+
+    static func setPixelsPerPoint(_ pixels: Double?, of webView: WebKitWebView) {
+        guard passes("WKWebView", WebKitWebViewDeviceScale.self) else { return }
+        ((webView as AnyObject) as? WebKitWebViewDeviceScale)?.setOverrideDeviceScaleFactor(CGFloat(pixels ?? 0))
+    }
+
+    /// `-WBTestEndPage <seconds>`: ends the page's process once, that long after the web view was made.
+    private static func endPage(of made: WebKitWebView) {
+        guard !didEndPage, passes("WKWebView", WebKitWebViewKill.self) else { return }
+        didEndPage = true
+        Task { [weak made] in
+            try? await Task.sleep(for: .seconds(TestMode.endPageAfter))
+            ((made as AnyObject) as? WebKitWebViewKill)?.killWebContentProcess()
+        }
+    }
+    private static var didEndPage = false
 
     static var configuration: WebKitWebViewConfiguration.Type? {
         webKitClass("WKWebViewConfiguration", adopting: WebKitWebViewConfiguration.self)
@@ -923,6 +954,18 @@ enum WebKitRuntime {
 @objc protocol WebKitWebViewPageMute: NSObjectProtocol {
     @objc(_setPageMuted:) func setPageMuted(_ state: UInt)
     @objc(_mediaMutedState) var mediaMutedState: UInt { get }
+}
+
+/// `WKWebView`'s device scale, private WebKit API (WKWebViewPrivate.h): how many pixels a point of the
+/// page is drawn with, in place of the screen's own; 0 is the screen's.
+@objc protocol WebKitWebViewDeviceScale: NSObjectProtocol {
+    @objc(_setOverrideDeviceScaleFactor:) func setOverrideDeviceScaleFactor(_ scale: CGFloat)
+    @objc(_overrideDeviceScaleFactor) var overrideDeviceScaleFactor: CGFloat { get }
+}
+
+/// `-[WKWebView _killWebContentProcess]` (WKWebViewPrivate.h), a stand-in for a page that runs out of memory.
+@objc protocol WebKitWebViewKill: NSObjectProtocol {
+    @objc(_killWebContentProcess) func killWebContentProcess()
 }
 
 /// `WKWebView`'s back and forward list (WKWebView.h, iOS 8), for Tab History.
