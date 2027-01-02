@@ -12,16 +12,13 @@
 import AVFoundation
 import BrowserCore
 import Foundation
+import Observation
+import UIKit
 
 enum ReadAloudVoices {
-    /// Every voice the system offers apps.
-    static func installed() -> [ReadAloudVoice.Voice] {
-        AVSpeechSynthesisVoice.speechVoices().map {
-            ReadAloudVoice.Voice(
-                identifier: $0.identifier, name: $0.name, language: $0.language, quality: $0.quality.rawValue,
-                isNovelty: $0.voiceTraits.contains(.isNoveltyVoice))
-        }
-    }
+    /// Every voice the system offers apps. Observable: what reads it follows the voices the system adds
+    /// or removes.
+    static func installed() -> [ReadAloudVoice.Voice] { InstalledVoices.shared.voices }
 
     /// The voice to read `language` with: the one chosen for it in Settings while the Apple TV
     /// still has it, else the best (`ReadAloudVoice.choose`).
@@ -83,5 +80,49 @@ enum ReadAloudVoices {
         }
         let language = Locale(identifier: key).localizedString(forLanguageCode: key) ?? key
         return "\(language). \(voice.name)."
+    }
+}
+
+/// The system's list of voices, which takes an Apple TV 120 ms to answer: asked once, and again after
+/// the system says that it changed, or the app comes back from where it may have changed. Its voices are
+/// named and sorted by the Apple TV's region and language, so a change of those counts too.
+@Observable private final class InstalledVoices {
+    static let shared = InstalledVoices()
+
+    private var changes = 0
+    @ObservationIgnored private var kept: [ReadAloudVoice.Voice]?
+
+    private init() {
+        Self.observe([
+            AVSpeechSynthesizer.availableVoicesDidChangeNotification, UIApplication.willEnterForegroundNotification,
+            NSLocale.currentLocaleDidChangeNotification,
+        ])
+    }
+
+    /// Notification Center calls back outside the main actor as far as Swift knows, so the closure is
+    /// made in a `nonisolated` function.
+    nonisolated private static func observe(_ names: [Notification.Name]) {
+        for name in names {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                Task { @MainActor in shared.changed() }
+            }
+        }
+    }
+
+    private func changed() {
+        kept = nil
+        changes += 1
+    }
+
+    var voices: [ReadAloudVoice.Voice] {
+        _ = changes
+        if let kept { return kept }
+        let voices = AVSpeechSynthesisVoice.speechVoices().map {
+            ReadAloudVoice.Voice(
+                identifier: $0.identifier, name: $0.name, language: $0.language, quality: $0.quality.rawValue,
+                isNovelty: $0.voiceTraits.contains(.isNoveltyVoice))
+        }
+        kept = voices
+        return voices
     }
 }

@@ -15,3 +15,4 @@ Browser/Store/ICloudService.swift | KeepDefaults.didSave | ICloudService.shared.
 Browser/Remote/PhoneRemote.swift | UIApplication.didEnterBackgroundNotification | PhoneRemote.shared, on the first browser it attaches to only (a switch returns before it)
 Browser/Remote/PhoneRemote.swift | UIApplication.willEnterForegroundNotification | PhoneRemote.shared, on the first browser it attaches to only (a switch returns before it)
 Browser/UI/TVQuestions.swift | BlocklistLibrary.trustedRulesDidChange | TVQuestions.shared, run once by its observing flag
+Browser/Browser/ReadAloudVoices.swift | name | InstalledVoices.shared, made once, keeps the list for the life of the app

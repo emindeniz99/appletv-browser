@@ -1572,7 +1572,13 @@ and Block Malware & Phishing Sites through `BlocklistLibrary.setBlocksUnsafeSite
 description (FNV-1a over its JSON, sorted keys): any change on the TV, from
 the screen, another phone or the Siri Remote's shortcuts (Dark Pages,
 Pointer Mode), changes it and an open page asks again, as the Library's
-pages do. It is absent while the profile is locked.
+pages do. It is absent while the profile is locked. The TV looks at the
+state twice a second, so it keeps the number and makes it again only after
+something it was made from changed (`KeptValue`, by Observation): making it
+took an Apple TV 140 ms, and every page's animation stood still meanwhile
+([bug](bugs/2027-01-02-phone-tick-rebuilds-settings.md)). What a description
+reads must be observable, or call for the number another way, as the voices do
+(`InstalledVoices`).
 
 **Search Engines** is a row of Search that opens its own page: every
 engine with its keyword, the default ticked, and in each row's menu Make

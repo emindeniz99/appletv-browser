@@ -18,7 +18,6 @@ struct ReadAloudVoicesView: View {
     /// Plays a sample in a language (its `ReadAloudVoice.key`); false when there is no voice.
     let onSample: (String) -> Bool
 
-    @State private var voices = ReadAloudVoices.installed()
     @Environment(ChoiceStepper.self) private var stepper
     /// The language whose row has focus, for Play/Pause.
     @FocusState private var focusedLanguage: String?
@@ -26,7 +25,7 @@ struct ReadAloudVoicesView: View {
     var body: some View {
         Form {
             Section {
-                ForEach(ReadAloudVoices.languages(voices), id: \.key) { language in
+                ForEach(ReadAloudVoices.languages(ReadAloudVoices.installed()), id: \.key) { language in
                     row(language.key, voices: language.voices)
                 }
             } footer: {
@@ -49,10 +48,6 @@ struct ReadAloudVoicesView: View {
             }
         }
         .panelPage("Voices", picture: .symbol(SettingsPage.reading.symbol))
-        .onReceive(NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification))
-        { _ in
-            voices = ReadAloudVoices.installed()
-        }
     }
 
     private func row(_ key: String, voices: [ReadAloudVoice.Voice]) -> some View {
