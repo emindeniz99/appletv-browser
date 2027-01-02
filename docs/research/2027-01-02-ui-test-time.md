@@ -120,5 +120,25 @@ minutes for the remote's suites, the queue works out to 118 minutes in two
 simulators, 79 in three and 59 in four, before the 5 minutes of lint, package
 tests and builds.
 
-Not measured: whether three simulators are stable on a Mac with 16 GB, and the
-remote's suites beside UI tests.
+## Three simulators
+
+The full check of the same evening, on `56082499`, ran its jobs in three
+simulators (slim, as the pool makes them) on the Mac with 16 GB, with the
+remote's suites as one of the jobs. Load, memory and swap were read once a
+minute.
+
+| | |
+| --- | --- |
+| The whole check | 90 min |
+| Build, UI tests and the remote's suites | 84 min |
+| Free memory, lowest | 24% |
+| Swap | 5.5 to 8.4 GB |
+| Load over one minute | mostly 6 to 15; up to 91 in the last 5 minutes |
+| UI tests | 538 passed, 1 failed |
+
+The load rises at the end, where the jobs are classes of a few seconds and
+each starts an xcodebuild and an install. Nothing failed there. The one
+failure came 20 minutes in and was the test's own: it read the app's log once,
+straight after a wait that used to take a second
+(`testOwnTrackAfterTheFetchedFileTakesItsPlace`). So three simulators are the
+default. Four are not measured.
