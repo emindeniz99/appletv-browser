@@ -1,0 +1,34 @@
+# checks.mts, Apple TV simulator of the pool (tvOS 27.2), Debug build of 7d58f449 (its app code is 70a2d923's),
+# 2027-01-02. The Mac's load was about 30. Lines of the playback loader and the audio session left out.
+
+pin
+  a plain launch after it:
+    10:42:30Z storage Profile 2 opened without its PIN: unlocked within Lock After
+
+stream
+  the player: {"duration":30,"native":true,"playing":false,"rate":1,"time":8.787464883,"title":"evening-film.mp4"}
+    10:42:45Z video [profile 2] Native player asked (userRequest); app memory 59 MB. Captured streams: 1, newest first element http://127.0.0.1:8971/test.mp4
+    10:42:45Z video Playing a progressive address chosen for the player
+    10:42:46Z video Native player: the server answered 404 for a request
+    10:42:46Z video Native player: failure (notFound); next step reloadFromRoot
+    10:42:46Z video Native player: the server answered 404 for a request
+    10:42:46Z video Native player: failure (notFound); next step freshLink
+    10:42:46Z video Native player: asking the page for a fresh address (page reload)
+    10:42:46Z video Native player: a fresh address from the page after 264 ms
+    10:42:46Z video Native player: playing on from 0 s with the page's fresh address
+    10:42:47Z video Native player: first picture after 1081 ms, loaded through the browser
+
+leave
+  ended 1 of 3 page processes, 1 of them older than the load
+  the page on screen: {"title":"Fixed bar","url":"http://127.0.0.1:8971/fixed-bar"}
+    10:44:11Z engine [profile 2] Web content process ended on http://127.0.0.1:8971/fixed-bar (crash); reloading, drawn with fewer pixels
+    10:44:19Z engine [profile 2] Web content process ended on http://localhost:8971/hang (crash); reloading, drawn with fewer pixels
+
+away
+    10:43:34Z engine [profile 2] Web content process ended on http://127.0.0.1:8971/small-targets (crash); reloading, drawn with fewer pixels
+
+# other-profiles-log.swift, on the Mac
+written: engine Userscript Example Dating Helper stopped with an error: no profile card for Alex
+written: video [profile 2] SponsorBlock: skipped sponsor from 61 s to 95 s
+read:    engine Userscript Example Dating Helper stopped with an error: no profile card for Alex
+read:    video [profile 2] (another profile)

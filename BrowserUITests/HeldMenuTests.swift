@@ -8,7 +8,10 @@
 //  was lost and only the one after it opened the tab. The link menu's own check is in
 //  `SmartFocusTests.testSelectAfterTheLinkMenuClosesFollowsTheLink`.
 //
-//  Each test waits until the menu is gone and focus is back on the row or card before it presses
+//  A slow press is the other side: on a row without a held menu it is a press
+//  (docs/bugs/2027-01-02-slow-select-ignored.md).
+//
+//  Each menu test waits until the menu is gone and focus is back on the row or card before it presses
 //  Select, so a press lost to the menu's closing animation is not what it measures.
 //
 //  XCUIRemote's long press does open these menus (tvOS 27.2 simulator, 2026-11-16). Their items
@@ -101,6 +104,35 @@ nonisolated final class HeldMenuTests: XCTestCase {
         XCTAssertTrue(
             privateStart.firstMatch.waitForExistence(timeout: 5),
             "Select on the menu's first row did not open a private tab")
+    }
+
+    /// A slow press, 0.6 s, on rows without a held menu is a press, once: it opens a Settings row's
+    /// list of choices, and takes the choice there. Both ignored every press from 0.4 s on
+    /// (docs/bugs/2027-01-02-slow-select-ignored.md). In the same kind of list a row with a menu keeps
+    /// its hold (`testSelectAfterASidebarRowMenuOpensTheTab`).
+    @MainActor
+    func testASlowSelectIsAPressOnRowsWithoutAMenu() {
+        let app = XCUIApplication()
+        app.launchArguments = TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"]
+        app.launchEnvironment = Monkey.appEnvironment()
+        app.launch()
+        ToolbarPath.openSettings(app)
+        ToolbarPath.moveFocus(app, to: app.buttons["settings.page.privacy"])
+        XCUIRemote.shared.press(.select)
+        let row = app.descendants(matching: .any)["settings.historyLimit"].firstMatch
+        ToolbarPath.moveFocus(app, to: row)
+        XCUIRemote.shared.press(.select, forDuration: 0.6)
+        let choice = app.buttons["After One Month"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 4), "a slow Select on the row did not open its list")
+        ToolbarPath.moveFocus(app, to: choice)
+        XCUIRemote.shared.press(.select, forDuration: 0.6)
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: choice)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [closed], timeout: 4), .completed, "a slow Select on a choice did not take it")
+        // A press taken twice would open the list again from the row that has the focus now.
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(choice.exists, "one slow Select acted twice")
+        XCTAssertTrue(row.label.contains("After One Month"), "the choice was not kept: \(row.label)")
     }
 
     // MARK: Helpers

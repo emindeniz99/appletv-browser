@@ -148,6 +148,7 @@ def main():
     subprocess.run(
         # Suggestions off and no first-launch guide, as every test launch (scripts/test-launch.mts).
         ["xcrun", "simctl", "launch", args.udid, BUNDLE, "-settings.searchSuggestions", "NO", "-WBTestNoRemoteGuide", "YES",
+         "-icloud.sync", "NO",
          "-settings.showHints", "NO",
          "-settings.restoreTabs", "NO"] + page, check=True, capture_output=True)
     time.sleep(5)

@@ -11,7 +11,9 @@ import Observation
 @Observable
 final class TabManager {
 
-    private(set) var tabs: [BrowserTab] = []
+    private(set) var tabs: [BrowserTab] = [] {
+        didSet { notePrivateTabs() }
+    }
     private(set) var selectedID: UUID?
     /// Most recent first; kept for this session only, and never for private tabs.
     private(set) var recentlyClosed: [ClosedTab] = []
@@ -472,6 +474,7 @@ final class TabManager {
 
     /// `tab` loaded a page: a New Tab no longer returns to the tab it was opened from.
     func tabLoadedPage(_ tab: BrowserTab) {
+        notePrivateTabs()
         openers.loadedPage(tab.id)
     }
 
@@ -579,6 +582,20 @@ final class TabManager {
             let alive = held.filter { $0() }.count
             Diagnostics.log(.memory, "\(what): \(alive) of \(held.count) web views still in memory 2 s later")
         }
+    }
+
+    /// Whether the log's last word was that a private tab holds a page.
+    @ObservationIgnored private var notedPrivateTabs = false
+
+    /// A line when the first private tab holds a page and when none does any more, for who would end the
+    /// app: they are in memory only and go with it (`mise run tv-check`, docs/testing.md). It says
+    /// nothing else of them. `again`: as the app leaves the front, so a log that has started anew
+    /// since still says it.
+    func notePrivateTabs(again: Bool = false) {
+        let open = tabs.contains { $0.isPrivate && !$0.isStartPage }
+        guard open != notedPrivateTabs || (open && again) else { return }
+        notedPrivateTabs = open
+        Diagnostics.log(.navigation, open ? "Private tabs: open" : "Private tabs: none open")
     }
 
     /// After the last private tab closes, its cookies and storage go with it, and so do the

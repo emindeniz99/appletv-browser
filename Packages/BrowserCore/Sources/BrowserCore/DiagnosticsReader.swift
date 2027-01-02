@@ -224,9 +224,13 @@ public enum DiagnosticsReader {
 
     /// Whether `message` tells the site with no address in it. Only YouTube has SponsorBlock's
     /// segments, and their times name the video, since that database is public; the app's other lines
-    /// about YouTube name it (docs/bugs/2026-12-24-log-tells-another-profiles-video.md).
+    /// about YouTube name it (docs/bugs/2026-12-24-log-tells-another-profiles-video.md). A line about a
+    /// userscript or an extension begins with its name (`DiagnosticsLog.addOn`), which names the site of
+    /// one made for a site, and can quote the page in an error
+    /// (docs/bugs/2027-01-02-log-names-another-profiles-add-ons.md).
     public static func tellsSite(_ message: String) -> Bool {
-        ["SponsorBlock", "YouTube"].contains { message.range(of: $0, options: .caseInsensitive) != nil }
+        ["Userscript ", "Extension "].contains(where: message.hasPrefix)
+            || ["SponsorBlock", "YouTube"].contains { message.range(of: $0, options: .caseInsensitive) != nil }
     }
 
     /// Whether `message` names an address: a URL (`scheme://…`), a host name (two or more labels,

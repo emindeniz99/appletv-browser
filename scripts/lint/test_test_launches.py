@@ -59,7 +59,7 @@ class TestLaunchesTests(unittest.TestCase):
                 "const launchArgs = [\n  ...testLaunchArgs, '-WBLocalOnly', 'YES',\n];\n"
                 "execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...launchArgs]);\n"
             ),
-            "scripts/c.sh": 'xcrun simctl launch "$SIM" "$BUNDLE" -settings.searchSuggestions NO -WBTestNoRemoteGuide YES\n',
+            "scripts/c.sh": 'xcrun simctl launch "$SIM" "$BUNDLE" -settings.searchSuggestions NO -WBTestNoRemoteGuide YES -icloud.sync NO\n',
             "scripts/d.mts": "execFileSync('xcrun', ['simctl', 'launch', simulator, 'com.apple.TVSettings']);\n",
             "scripts/e.mts": "execFileSync('xcrun', ['simctl', 'spawn', sim, 'launchctl', 'list']);\n",
             "scripts/device/install.sh": 'xcrun devicectl device process launch --device "$udid" "$bundle"\n',
@@ -73,13 +73,20 @@ class TestLaunchesTests(unittest.TestCase):
         found = test_launches.findings(checkout(files))
         self.assertEqual([line.split(":")[0] for line in found], ["scripts/a.sh"])
 
-    def test_a_list_without_the_guide_flag_fails(self):
+    def test_a_list_without_one_of_the_flags_fails(self):
         files = {
-            "BrowserUITests/TestLaunch.swift": 'static let arguments = ["-settings.searchSuggestions", "NO"]\n',
+            "BrowserUITests/TestLaunch.swift": 'static let arguments = ["-settings.searchSuggestions", "NO", "-icloud.sync", "NO"]\n',
             "scripts/test-launch.mts": "export const testLaunchArgs = ['-settings.searchSuggestions', 'NO', '-WBTestNoRemoteGuide', 'YES'];\n",
         }
         found = test_launches.findings(checkout(files))
-        self.assertEqual(found, ["BrowserUITests/TestLaunch.swift: the test launch arguments lack -WBTestNoRemoteGuide"])
+        self.assertEqual(
+            found,
+            [
+                "BrowserUITests/TestLaunch.swift: the test launch arguments lack -WBTestNoRemoteGuide",
+                # A launch that syncs puts the test's settings and profiles on every Apple TV of the account.
+                "scripts/test-launch.mts: the test launch arguments lack -icloud.sync",
+            ],
+        )
 
 
 if __name__ == "__main__":

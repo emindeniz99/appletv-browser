@@ -106,20 +106,18 @@ These are choices or platform limits, not planned work:
 ## In progress
 
 The latest release is
+[0.10.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.10.0)
+(2027-01-02, `9d10c4fd`), after
+[0.9.1](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.9.1)
+(2027-01-01) and
 [0.9.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.9.0)
-(2026-12-23, `24505b35`), after
-[0.8.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.8.0)
-(2026-12-18) and
-[0.7.0](https://github.com/emindeniz99/appletv-browser/releases/tag/v0.7.0)
-(2026-12-17); each release's notes list what it brought. From 0.9.0 on, a
+(2026-12-23); each release's notes list what it brought. Since 0.9.0, a
 release needs a green `mise run full-check` of the same code
 ([Releases](../CONTRIBUTING.md#releases)).
 
-Merged since, for the next one: a page opened in the moment the open profile
-is deleted stays out of it
-([bug](bugs/2026-12-23-command-during-a-switch-opens-in-the-old-profile.md)),
-and Dark Pages styles a light page once
-([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md)).
+Merged since, for 0.10.1: a page whose process ended comes back with fewer
+pixels ([done](roadmap/done/2027-01-01-fewer-pixels-after-a-memory-ending.md)),
+and `mise run tv-check` checks thirteen more things on the Apple TV.
 
 **The round of 2026-12-22** (owner: "list everything and do it all"),
 released in 0.9.0, each with its done entry under
@@ -143,28 +141,23 @@ released in 0.9.0, each with its done entry under
   [dependency round](research/2026-12-08-dependencies.md).
 - An Apple TV round, recorded in [`device-checklist.md`](device-checklist.md).
 
-Left from it:
+Left from it, checked against the repository on 2027-01-02:
 
-- **On the Apple TV:** device checklist 80 (now with media before the
-  switch), 121 to 126, and the owner's part of the 2026-12-22 round, which
-  the checklist lists.
+- **On the Apple TV:** device checklist 24b (whether the second that Dark
+  Pages added to a heavy page is gone; fixed in 0.9.1), 80 (now with media
+  before the switch), 121 to 126, and the owner's part of the 2026-12-22
+  round, which the checklist lists. `mise run tv-check` covers none of them.
 - **For the owner to decide:** whether iCloud carries Allowed Websites Only,
-  whether Add Profile and Play Stream Address respect it, and which of
-  Translating pages, the start page items, C54, C56, C57 and Arabic and
-  Hebrew come next.
-- **Dark Pages** no longer styles a light page more than once
-  ([bug](bugs/2026-12-23-dark-pages-longest-frame-on-a-heavy-page.md)). It
-  added a second to a heavy page's longest frame on the TV; device checklist
-  24b says whether that second is gone.
-- **Xcode 27.3** (released 2026-12-14) waits for the owner, and so does
-  **AdGuard Extra 1.1.44**: it was read on 2027-01-01 and not taken
-  ([audit](audits/2027-01-01-adguard-extra-1.1.44.md)).
-- **Dependencies, 2027-01-01**
-  ([note](research/2026-12-08-dependencies.md#2027-01-01-updates-taken)):
-  Bun 1.5.0, uv 0.14.0, Python 3.14.11, autoconsent 19.6.0, AdGuard Popup
-  Blocker 2.5.120, swift-psl 1.1.226, ClearURLs `0024e16`, lucide-react
-  1.96.0, protobuf 7.37.1, tinytag 2.3.4, jdx/mise-action 5.7.0,
-  release-please-action 5.0.4 and mise 2026.12.18 in CI.
+  and whether Add Profile and Play Stream Address respect it.
+- **Chosen since:** Switch to Tab and the start page's shelf switches are
+  built and in 0.10.0. The owner passed on page translation, C57
+  (fingerprinting protection) and Save for Later from the phone. C54
+  (passkeys), C56 (bookmarks behind a PIN) and Arabic and Hebrew stay
+  [not recommended](design/2026-12-23-next-features.md).
+- **Held:** Xcode 27.3 waits for the owner, and so does AdGuard Extra 1.1.44
+  ([audit](audits/2027-01-01-adguard-extra-1.1.44.md)). Every other
+  dependency is current or inside its seven days
+  ([note](research/2026-12-08-dependencies.md#2027-01-02-checked-nothing-taken)).
 
 Earlier:
 
@@ -1679,13 +1672,19 @@ PIN never sync. Not yet tried on two real TVs.
 [`Vendor/SafariConverterLib/README.md`](../Vendor/SafariConverterLib/README.md)):
 `ScriptletParser` turns `\\` into `\`, and the uBO `+js()` rewrite copies
 arguments without uBO's comma and backslash rules. The report needs a
-rule from a public list as the example (not the site's), the six cases of
-`ScriptletArgumentTests` and the 149-of-776 count. Once upstream fixes
-them, drop our patch and update the vendored copy.
-Drafted 2026-11-08, not posted: the issue text and a patch with tests are
-in [`research/2026-11-08-adguard-scriptlet-issue-draft.md`](research/2026-11-08-adguard-scriptlet-issue-draft.md)
-and the `.diff` next to it. The owner opens it later (their decision, same
-day); recheck upstream `master` first, the draft was made against `1cfdcaf`.
+rule from a public list as the example (not the site's). Once upstream
+fixes them, drop our patch and update the vendored copy.
+Drafted 2026-11-08 against 4.3.1 and rewritten 2027-01-02 against 4.3.4
+and `master` (`83db39f`), and posted that day as
+[issue 128](https://github.com/AdguardTeam/SafariConverterLib/issues/128): upstream's 4.3.4 fixed the dropped
+rules, and the other two faults are still there (5 AdGuard-syntax rules
+and 137 uBO rules of today's lists get other arguments than AGTree and
+uBO give). The text is in
+[`research/2026-11-08-adguard-scriptlet-issue-draft.md`](research/2026-11-08-adguard-scriptlet-issue-draft.md),
+the check behind it in
+[`research/2027-01-02-upstream-reports.md`](research/2027-01-02-upstream-reports.md).
+No patch went with it: the November one was for 4.3.1 and is deleted. Any
+answer there goes to the owner first.
 
 **Phone remote without trusting the home network** (owner, 2026-11-08;
 the risk is in [`remote.md`](remote.md), "Accepted for a home LAN"). The

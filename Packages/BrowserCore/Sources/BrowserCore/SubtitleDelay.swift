@@ -39,13 +39,6 @@ public enum SubtitleDelay {
         playbackTime - clamped(delay)
     }
 
-    /// The video a delay belongs to: the same identity as the remembered position
-    /// (`PlaybackResume.key`), so a source address with a signed or rotating query, or another
-    /// host of the same site, still finds it, and no token in the source's query is kept.
-    public static func key(pageURL: URL?, videoURL: URL) -> String? {
-        PlaybackResume.key(pageURL: pageURL, videoURL: videoURL)
-    }
-
     /// The delay as the menu shows it in `locale`: "+1.5 sec", "-2.0 sec", "0.0 sec", or
     /// "+1,5 sn." in Turkish.
     public static func name(of delay: Double, locale: Locale = .current) -> String {

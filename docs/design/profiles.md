@@ -287,7 +287,9 @@ app in the background, and before this every launch asked for the PIN, even
 a minute after it was typed. Now the PIN's Keychain item keeps the last
 moment the profile was open and unlocked: when the right PIN opens or
 unlocks it, and when the app leaves the front with it unlocked. It is
-removed when the profile locks or is left for another one. At launch
+removed when the profile locks or is left for another one. A profile that
+only a test launch's `-WBProfile` opened is not written down until its PIN is
+typed ([bug](../bugs/2027-01-02-test-launch-leaves-a-profile-unlocked.md)). At launch
 (`ProfileRelaunch` in BrowserCore) the profile opens without the PIN only
 when all of these hold:
 

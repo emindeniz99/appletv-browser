@@ -1,191 +1,149 @@
-# Draft: upstream issue for SafariConverterLib's scriptlet argument escapes
+# Draft: upstream issue for SafariConverterLib's scriptlet arguments
 
-Draft, 2026-11-08. Not posted. The owner reads the exact text below and says
-"send" before anyone opens the issue or the pull request. It reports the two
-bugs we fixed in our vendored copy
-([`2026-11-08-scriptlet-backslash.md`](../bugs/2026-11-08-scriptlet-backslash.md),
-[`../../Vendor/SafariConverterLib/README.md`](../../Vendor/SafariConverterLib/README.md)),
-for the ROADMAP item "Report the two scriptlet escape bugs to AdGuard's
-SafariConverterLib".
+**For the owner** (rewritten 2027-01-02 after a second check; **posted**
+that day, word for word, as
+[issue 128](https://github.com/AdguardTeam/SafariConverterLib/issues/128)):
 
-Checked on 2026-11-08:
+- **Where:** a new issue at
+  <https://github.com/AdguardTeam/SafariConverterLib/issues/new>, from your
+  GitHub account. The project has no issue template and no contributing
+  file; recent issues use the headings below.
+- **What becomes public:** the text, under your GitHub login, with two
+  links to our vendored fix in this repository.
+- **Recommendation: do not send the November text. Send the one below.**
+  The November text was written against 4.3.1. Since then 4.3.4
+  (2026-12-10, `4b9f0c2`) fixed its loudest symptom, rules that vanished
+  over a `"` in a uBO argument. Of its four examples one comes out right
+  today and one fails in another way, its patch no longer applies, and
+  its first fix alone would now break what 4.3.4 added.
+- **How sure:**
+  - *High* that both faults are in 4.3.4 and in `master` (`83db39f`): run
+    on 2027-01-02, through `WebExtension.lookup` too.
+  - *High* on the expected values: uBlock Origin's own `ArglistParser`
+    and AdGuard's own AGTree were both run on the same rules. They agree
+    with each other on 10,434 of 10,444 uBO rules in today's lists.
+  - *Medium* that AdGuard calls part 1 a bug. Issue #93 and 4.3.4 made
+    `\\` an escape on purpose. Our case is that AGTree, which AdGuard's
+    browser extension uses, reads the same rule text the other way, and
+    that five rules in AdGuard's own Base filter only make sense that way.
+  - Part 2 matters to AdGuard only for uBO lists a user adds: AdGuard's
+    own Safari lists hold no `+js()` rule, their compiler rewrites them
+    first. 4.3.4 was made for such a list, so they do care.
+- **One issue, not two:** the two fixes depend on each other (see
+  "Suggested fix").
+- **No pull request yet.** The GitHub repository is a mirror of an
+  internal one (`.github/workflows/mirror.yml`), and the one open outside
+  pull request (#127, 2026-12-24) has no answer. A port of our fix to
+  `master` builds and gives the right arguments for every rule measured,
+  but 16 assertions in four of their tests fail, because those tests fix
+  the text form 4.3.4 chose. That is their design to change, so the issue
+  offers a pull request and does not bring one. The old
+  `2026-11-08-adguard-scriptlet-escapes.diff` is deleted: it was for 4.3.1.
+- **Last line of the text:** the `Co-Authored-By` line is your rule for
+  AI-drafted text on GitHub. It names the model that wrote this version.
 
-- Upstream `master` is `1cfdcaf` (tag v4.3.1), the commit we vendor. Both
-  bugs are in it: `ScriptletParser.swift` line 91 and
-  `RuleConverter.convertUboScriptletRule`, lines 142-155.
-- No open or closed issue or pull request reports either bug. Searches for
-  backslash, escape, quote, comma, `+js`, ubo and ScriptletParser found one
-  related issue: #93, closed by `6a9d5e9` (2025-07-11), which added the
-  `\\` to `\` step while fixing escaped quotes.
-- The expected values come from the readers the two syntaxes belong to:
-  AGTree's `QuoteUtils.removeQuotesAndUnescape` (tsurlfilter `0bca5b2`,
-  `packages/agtree/src/utils/quotes.ts`) and uBO's `ArglistParser`
-  (uBlock `f3e5e5e`, `src/js/arglist-parser.js`, which
-  `static-filtering-parser.js` uses for `+js()`).
-- The "actual" values come from running the repro below against upstream
-  `master`, and the "expected" ones from the same repro with the patch.
+How it was checked, the scripts, and what was not checked:
+[`2027-01-02-upstream-reports.md`](2027-01-02-upstream-reports.md).
 
-The patch is
-[`2026-11-08-adguard-scriptlet-escapes.diff`](2026-11-08-adguard-scriptlet-escapes.diff),
-made against upstream `master` with `git format-patch`; it applies with
-`git am`. It carries our vendored fix with upstream-style comments, adds
-`ScriptletParserTests.testParseBackslashes` and
-`RuleConverterTests.testScriptletUboRuleEscapes`, and changes one existing
-case (see the issue text). Checks on this Mac (Swift 6.4.2):
+Everything below the line is the text to post.
 
-- `git apply --check` passes on upstream `master` (`1cfdcaf`).
-- `swift test` with the patch: 330 of 331 test cases passed (one of them
-  is the repro below, which the patch does not include). The one failure is
-  `WebExtensionTests.testSharedSingletonReturnsSameInstance`. It failed
-  with "You don't have permission to save the file .webext" while creating
-  a folder under `~/Library/Group Containers/`. That test does not touch
-  scriptlets. We did not rerun it on unpatched `master`, so it is not
-  confirmed as an environment failure.
-- `swift format lint --strict` passes on the four files the patch touches.
-  SwiftLint and periphery are not installed here, so neither ran.
-- The patch header carries the owner's Git name and email, from the local
-  Git config.
-
-The repro rules come from AdGuard Base filter, uBlock filters and uBlock
-filters – Quick fixes, as served on 2026-11-08. One domain list is shortened.
+Posted wrapped as it stood here, it showed cut sentences, because GitHub keeps
+every line break in an issue. The line breaks were taken out the same day. The owner
+then chose the shorter text below, which replaced the first one in the issue.
 
 ---
 
-**Title:** Scriptlet arguments lose backslashes: `\\` becomes `\`, and uBO
-`+js()` arguments are split on `", "`
+**Title:** Scriptlet arguments change during conversion: `\\` becomes `\`, and commas in `+js()` rules are split differently
 
-### Environment
+Some scriptlet rules reach the scriptlet with different arguments than the rule says. I found two cases, both in 4.3.4 and in the current `master` (`83db39f`).
 
-- SafariConverterLib v4.3.1 (`1cfdcaf`), the current `master`
-- Swift 6.4.2, macOS 27.2; `safariVersion: .safari16_4`,
-  `advancedBlocking: true`
+## 1. AdGuard rules: two backslashes become one
 
-### Bug 1: `ScriptletParser` turns `\\` into `\`
+This rule is in AdGuard Base filter:
 
-Inside a quoted argument, `ScriptletParser.extractArguments` drops the
-backslash before a quote of the argument's own kind (correct) and also the
-first of two backslashes. AGTree's `removeQuotesAndUnescape` only does the
-first, so `\\` stays two backslashes. A scriptlet argument that holds a
-regular expression then gets a different expression: `/\\"/` matches a
-backslash followed by a quote, and `/\"/` matches the quote alone.
+```adblock
+giphy.com#%#//scriptlet('trusted-replace-node-text', 'script', 'banner_image', '/"htlAds\\":\[\\".{1,5}\\".*?\]/', '"htlAds\":[]')
+```
 
-uBO rules hit this too, since the converter rewrites them into AdGuard syntax
-and the same parser reads them.
+The pattern the scriptlet gets:
 
-### Bug 2: the `+js()` rewrite does not read arguments as uBO does
+```text
+expected: /"htlAds\\":\[\\".{1,5}\\".*?\]/
+actual:   /"htlAds\":\[\".{1,5}\".*?\]/
+```
 
-`RuleConverter.convertUboScriptletRule` splits on `", "` (or on `,` when that
-gives one piece) and wraps each piece in double quotes, escaping inner quotes
-only when the whole piece is quoted. uBO's `ArglistParser` splits on
-unescaped commas, reads `\,` as a comma, accepts an argument quoted with `'`,
-`"` or `` ` `` (and removes the backslash before that quote only), and keeps
-every other backslash. So:
+The rule looks for a backslash before each quote in a script's text. After the conversion it no longer does.
 
-- `\,` reaches the scriptlet as `\,`.
-- An unquoted argument that contains `"` ends the quoted string early. The
-  converter reports no error, and the rule disappears when the engine is
-  built.
+AGTree, which the AdGuard browser extension uses, keeps both backslashes.
 
-### Steps to reproduce
+**How many rules:** 5 of the 11,268 scriptlet rules in today's Safari builds of AdGuard Base, Tracking Protection, Social Media, Mobile Ads and Annoyances, all in Base.
+
+**Cause:** `ScriptletParser.extractArguments` removes a backslash before another backslash. AGTree removes it only before the quote that surrounds the argument.
+
+## 2. uBlock Origin rules: commas are handled differently
+
+An escaped comma keeps its backslash:
+
+```adblock
+9gag.com##+js(rmnt, script, void 0||window\,)
+```
+
+```text
+expected last argument: void 0||window,
+actual last argument:   void 0||window\,
+```
+
+A comma inside quotes splits the argument in two:
+
+```adblock
+example.org##+js(trusted-click-element, '#a, #b', 2000)
+```
+
+```text
+expected: [#a, #b]  [2000]
+actual:   ['#a]  [#b']  [2000]
+```
+
+**How many rules:** 137 of the 10,444 scriptlet rules in today's uBlock filters, Badware risks, Privacy, Quick fixes and Unbreak, compared with uBlock Origin's own parser. One of them is a YouTube ad rule.
+
+**Cause:** `RuleConverter.convertUboScriptletRule` splits the text at `", "` (or at `,` when that finds only one piece). uBlock Origin splits at commas that are not escaped and not inside quotes, and reads `\,` as a comma.
+
+## Suggested fix
+
+1. In `ScriptletParser`, remove a backslash only before the argument's own quote.
+2. In `RuleConverter`, split `+js()` arguments the way uBlock Origin does, then quote each one.
+
+Change 1 cannot go in alone: `wrapInDoubleQuotes` now doubles every backslash and relies on the parser to undo it, so that quoting has to change with it. Change 2 can go in alone.
+
+We use this fix in our own copy of 4.3.4: [RuleConverter.swift](https://github.com/emindeniz99/appletv-browser/blob/8a6316b1c921d23be0a0ecd8a6ea34e01ee7c2cb/Vendor/SafariConverterLib/Sources/ContentBlockerConverter/Rules/RuleConverter.swift#L142-L234), [ScriptletParser.swift](https://github.com/emindeniz99/appletv-browser/blob/8a6316b1c921d23be0a0ecd8a6ea34e01ee7c2cb/Vendor/SafariConverterLib/Sources/ContentBlockerConverter/Rules/ScriptletParser.swift#L91-L95). On `master`, four existing tests would need new expected values. I can open a pull request if you want one.
+
+Related: #93
+
+<details>
+<summary>Code to reproduce</summary>
 
 ```swift
 import ContentBlockerConverter
-import FilterEngine
-import Foundation
 
-let cases = [
-    // AdGuard Base filter
-    (#"giphy.com#%#//scriptlet('trusted-replace-node-text', 'script', 'banner_image', '/"htlAds\\":\[\\".{1,5}\\".*?\]/', '"htlAds\":[]')"#,
-     "https://giphy.com/"),
-    // uBlock filters
-    (#"followfollow.com,sporcle.com,tapology.com,wsj.com##+js(rmnt, script, admiral, excludes, '/,\\"|self\.__next|pageProps/')"#,
-     "https://www.wsj.com/"),
-    // uBlock filters – Quick fixes
-    (#"www.youtube.com##+js(rmnt, script, window\,"fetch")"#,
-     "https://www.youtube.com/"),
-    // uBlock filters (domain list shortened)
-    (#"9gag.com##+js(rmnt, script, void 0||window\,)"#,
-     "https://9gag.com/"),
+let rules = [
+    #"giphy.com#%#//scriptlet('trusted-replace-node-text', 'script', 'banner_image', '/"htlAds\\":\[\\".{1,5}\\".*?\]/', '"htlAds\":[]')"#,
+    #"9gag.com##+js(rmnt, script, void 0||window\,)"#,
+    #"example.org##+js(trusted-click-element, '#a, #b', 2000)"#,
 ]
 
-for (rule, page) in cases {
-    let dir = FileManager.default.temporaryDirectory
-        .appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let result = ContentBlockerConverter().convertArray(
-        rules: [rule],
-        safariVersion: .safari16_4,
-        advancedBlocking: true
-    )
-    let webExtension = try WebExtension(containerURL: dir, version: .safari16_4)
-    _ = try webExtension.buildFilterEngine(rules: result.advancedRulesText ?? "")
-    let conf = webExtension.lookup(pageUrl: URL(string: page)!, topUrl: nil)
-    print(result.errorsCount, conf?.scriptlets ?? [])
+for rule in rules {
+    let converted = ContentBlockerConverter()
+        .convertArray(rules: [rule], safariVersion: .safari16_4, advancedBlocking: true)
+        .advancedRulesText!
+    let content = converted[converted.range(of: "//scriptlet(")!.lowerBound...]
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    try ScriptletParser.parse(cosmeticRuleContent: content).args.forEach { print($0) }
 }
 ```
 
-### Expected and actual arguments
+Swift 6.4.2, macOS 27.3. Compared with AGTree in tsurlfilter `6962396` and `src/js/arglist-parser.js` in uBlock `826b4d2`. Lists as served on 2027-01-02.
 
-The arguments `WebExtension.lookup` returns after the scriptlet name, each in
-a code span exactly as the scriptlet receives it:
+</details>
 
-1. `giphy.com#%#//scriptlet('trusted-replace-node-text', …)` (bug 1)
-   - Expected: `script`, `banner_image`, `/"htlAds\\":\[\\".{1,5}\\".*?\]/`,
-     `"htlAds\":[]`
-   - Actual: `script`, `banner_image`, `/"htlAds\":\[\".{1,5}\".*?\]/`,
-     `"htlAds\":[]`. The pattern no longer requires a backslash before the
-     quotes.
-2. `wsj.com##+js(rmnt, script, admiral, excludes, '/,\\"|…/')` (bug 1
-   through the uBO rewrite)
-   - Expected: `script`, `admiral`, `excludes`,
-     `/,\\"|self\.__next|pageProps/`
-   - Actual: `script`, `admiral`, `excludes`, `/,\"|self\.__next|pageProps/`,
-     which excludes every script with `,"` instead of `,\"`.
-3. `www.youtube.com##+js(rmnt, script, window\,"fetch")` (bug 2)
-   - Expected: `script`, `window,"fetch"`
-   - Actual: no scriptlet. The converter emits
-     `#%#//scriptlet("ubo-rmnt", "script", "window\,"fetch"")` with
-     `errorsCount` 0, and `ScriptletParser` rejects it when the engine is
-     built.
-4. `9gag.com##+js(rmnt, script, void 0||window\,)` (bug 2)
-   - Expected: `script`, `void 0||window,`
-   - Actual: `script`, `void 0||window\,`, a needle no script contains.
-
-### Impact
-
-We ship lists from AdGuard, uBlock Origin, EasyList and others through this
-converter. In those lists 776 scriptlet rules have a backslash in an argument
-(382 in uBO syntax, 394 in AdGuard syntax). With both fixes, 149 of them reach
-the scriptlet with different arguments than before:
-
-- 73 uBO rules were dropped entirely (a `"` inside an argument) and now apply.
-- 17 keep a double backslash (12 uBO, 5 AdGuard syntax).
-- 51 uBO rules with `\,` now get a comma.
-- 8 others, such as `/x/g,_`, which uBO splits into two arguments, and `\"`
-  in an unquoted uBO argument, which keeps its backslash.
-
-### Proposed fix
-
-We run this fix in our copy and can open a pull request with it:
-
-1. `ScriptletParser.extractArguments`: drop a backslash only when the next
-   character is the argument's own quote (`if next == quoteChar`), as AGTree
-   does.
-2. `RuleConverter.convertUboScriptletRule`: split the arguments the way uBO's
-   `ArglistParser` does, then quote each one for `ScriptletParser`: double
-   quotes, or single quotes when the argument has double quotes and no single
-   ones, with each quote of that kind escaped. `ScriptletParser` (after fix 1)
-   removes exactly those backslashes.
-
-Tests: `ScriptletParserTests.testParseBackslashes` and
-`RuleConverterTests.testScriptletUboRuleEscapes` cover `\\`, `\"`, `\'`,
-`\/` and `\,` in both syntaxes, with the rules above. One existing case
-changes: `testScriptletUboRuleCommas` expects
-`si.com##+js(aeld, scroll, function(e){u(n(e,1,a))})` to keep
-`function(e){u(n(e,1,a))}` as one argument, and uBO splits it at each comma.
-The pull request writes that case with `\,`, which gives the same argument
-under both readers.
-
-Related: #93.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>

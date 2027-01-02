@@ -7,6 +7,9 @@ What is new since the last rounds ([2026-12-04](2026-12-04-tracked-sources.md),
 WebKit and in tvOS, and what we should do about it. Compared with main at
 `e14e66f6`.
 
+**Newer:** [what changed by 2027-01-02, which rows are done, and every project
+in one table](#2027-01-02-what-changed-since-and-the-whole-picture).
+
 Nothing was built, run or installed, and no Apple TV was touched. Code was
 read on GitHub only. Most of these projects have no licence or a GPL one:
 they give ideas, never code. Library and list versions belong to the
@@ -289,3 +292,117 @@ release 0.9.2 and an update of two GitHub actions.
   refused the request; Reddit and other forums beyond one search.
 - **Left alone:** the table in [`SOURCES.md`](../SOURCES.md) still shows the
   heads of 2026-12-17. The heads above are what to write there.
+
+## 2027-01-02: what changed since, and the whole picture
+
+Checked from 10:30 UTC against main at `70a2d923`. As before, code was read on
+GitHub only; nothing was built or run, and no Apple TV was used.
+
+**In short:** one day brought little. jvanakker added three commits, wBlock
+eight small ones. No new browser to follow appeared. One find matters to us,
+in AdGuard's converter: [pop-up rules also block frames](#pop-up-rules-also-block-frames).
+
+### Yesterday's rows
+
+| Row | State on main |
+| --- | --- |
+| 1. Look at the app on tvOS 27.3.1 | **Mostly done.** The TV runs 27.3.1, and `mise run tv-check` was written and run there (player, full screen, blocking, sign-in form). Left: a look for the Adaptive Dark Mode switch and `RTCPeerConnection` |
+| 2. Links from X stop at t.co | **Done** (`6a0ad838`), in 0.10.0 |
+| 3. A passkey request may stop the app | **Has a check** in `tv-check` (`efe9c162`): the app must live on and the site must answer. The repository records no result of its run on the TV. Passkeys are still on |
+| 4. Draw pages with fewer pixels | **Done** (`6c4a74df`), only after a page's process ended; after 0.10.0. Measured: 32 to 60 % less memory on three pages |
+| 5. Two cookie lists reload a page for ever | **Left.** Only for people who turn both lists on |
+| 6. Open a blocked pop-up with a second click | **Left** |
+| 7. An app file without a Mac | **Left**, filed as [C63](../roadmap/candidates/c63-app-file-in-releases.md); the owner put it off until the signing tools are trusted |
+| 8. tvOS 27.4 and incomplete certificates | Nothing to do. No newer beta than 2026-12-22 |
+| 9. Webby | Nothing new |
+
+Also left from yesterday's text, each a few minutes on the TV: Cloudflare's
+"Verify you are human" with our blocking on, and whether Back in the keyboard
+loses typed text.
+
+### Every project we follow
+
+"Since" means since 2026-12-17.
+
+| Project | Last change | What they built since | We |
+| --- | --- | --- | --- |
+| Webby (our base) | 2026-10-30 | Nothing | Have all of it |
+| jvanakker/tvOSBrowser | 2027-01-01 | Runs on tvOS 27, full screen in the page, a control strip on videos. New: the pointer fades while a video plays, Left and Right skip 10 s, the page's colour behind the toolbar | Have it. Our arrows skip in full screen and in the player; theirs skip for any playing video on screen |
+| Lantern | 2026-12-25 | A blocked pop-up opens on a second click; the keyboard waits while you pause in dictation, and Back keeps the text | **Lack** the first; the second is not checked |
+| wBlock (Safari blocker) | 4.0.3 on 2026-12-31, code 2027-01-01 | Fix This Site with an hour to undo, lists off for one site, the t.co and reload fixes, a YouTube sleep timer | Have Reset This Site, without Undo. Lack lists for one site. tvOS has its own sleep timer |
+| Orbrisa | 2026-11-06 | No commits; ten open proposals, two of them useful: clicks into Cloudflare's box, and sign-in text kept on Back | Have clicks into frames; the other two need a look on the TV |
+| sofa-tv-browser (Android) | 1.3.3 on 2026-12-17 | Refuses cookie banners, off by default | Have it, on by default |
+| tvOSofaBrowse | 2026-12-19 | Search while typing, a user agent for each site | Have it |
+| Arrowz-Browser (Android) | 2026-12-27 | The D-pad also stops at text and pictures | Do it another way: the page scrolls |
+| HSBTVBrowser (closed app) | 2026-12-29, docs | Names a second app with its own engine | Lack an engine of our own, on purpose |
+| HSBRemoteBrowserTV | 2026-12-25 | Its phone remote reconnects sooner | Have a phone remote; speed not compared |
+| shishiv30's fork | 2027-01-01 | A new user agent | Have our own |
+| LiteBrowse | 2027-01-01, new | Pointer, tabs, a phone page, a ready-made app file | Have it but for the file |
+| TV Browser Pro | 2026-12-18, new | The same kind of app | Have it |
+| ATVBrowser (Apple TV 3) | 0.4.0 on 2026-12-30 | For a jailbroken old model | Not for us |
+| TV Bro (Android) | 2026-12-12 | Nothing | – |
+| eugenezimin, dennisek-lab, AirSurf, timi2506, luna-atv, Casiopea, tv-akhi, WishyBrowser, mrowser, AeroTV, tvbro, pano, Navegador-TVOS, Leo9481, irchriscott, leehao178, jacknjill1689, merttmugras0 | Before 2026-12-17 | Nothing | – |
+| Nebula | Gone since 2026-12-08 | – | – |
+
+**Forks.** Fourteen with a push since 2026-12-17 were compared with their
+origin by commit list. None adds a feature: they add workflows that build an
+app file, credits or the tvOS 27 start. One of ours (`liuxiao1125`) has such a
+workflow and nothing else. Some carry branches with open proposals, counted
+above.
+
+**New browsers.** A dozen GitHub searches and one web search found none beyond
+LiteBrowse and TV Browser Pro. `kappavi/aperture` (2026-12-17) calls itself a
+SwiftUI browser for Apple TV and holds only its first, near-empty commit.
+`topasis/tvOSBrowser` (2026-12-15) is a copy of jvanakker's line.
+A browser on GitHub that uses none of the searched words would be missed.
+
+**Apple.** No newer tvOS or Xcode than in yesterday's note.
+
+### Pop-up rules also block frames
+
+**We have this bug, by reading.** A block list's `$popup` rule is meant for
+windows. AdGuard's converter writes it as a rule for a "document", and WebKit
+counts the page in a frame as a document too. So an embedded frame from such
+an address is blocked as well. A list author reported it on 2026-12-15
+([issue 125](https://github.com/AdguardTeam/SafariConverterLib/issues/125)),
+with sites that find the blocker this way and refuse to show the page. A fix
+is proposed since 2026-12-24 and not reviewed
+([pull request 127](https://github.com/AdguardTeam/SafariConverterLib/pull/127)).
+
+Our vendored converter has the same lines
+(`BlockerEntryFactory.addResourceType` and `addLoadContext`). In the bundled
+lists of 2026-12-23, 3,530 block rules in the ads group are for a document
+with no limit to the top page
+([`popup-rules.py`](2027-01-02-news-checks/popup-rules.py)). EasyList alone has
+about 2,600 `$popup` rules, so most of them come from there. The count cannot
+tell those from real `$document` rules.
+
+**Not known:** how many sites it breaks here. Many of these addresses serve
+ads only, and then a blocked frame is no loss. First a test page with a frame
+from a `$popup` address, which must load; then `top-frame` on these rules as a
+fourth local change, or wait for AdGuard's release.
+
+### Worth building, at most five
+
+| | What | Who has it | What you would notice | Size |
+| --- | --- | --- | --- | --- |
+| 1 | Pop-up rules stop blocking frames | Proposed at AdGuard, released by nobody | Some embedded content comes back, and fewer "turn off your ad blocker" pages. How often is not measured | 1 to 2 h |
+| 2 | Press again to open a blocked pop-up | Lantern | "Blocked a pop-up" stops being a dead end, for example at a sign-in or payment window | 1 to 2 h |
+| 3 | Back in the keyboard keeps what you typed | Lantern; proposed for Orbrisa | You do not type a password twice. Only if the TV shows that we lose it | 10 min on the TV, then 1 to 2 h |
+| 4 | Fix This Site, with Undo | wBlock | One button for a broken page in place of several switches, and a way back | 2 to 4 h |
+| 5 | An app file in releases (C63) | LiteBrowse, and many forks | Others can install without a Mac; nothing changes for you | 3 to 5 h, after the decision on trust |
+
+Order: 1, 2, the look for 3, then 4. Sizes are estimates without the merge
+gate. Left out: the cookie lists (row 5 above), because nobody meets it with
+our own lists.
+
+### How far this looked
+
+- **Read:** the whole patch of jvanakker's three commits; wBlock's 4.0.3 notes
+  and later titles; the text of Orbrisa's proposals 13 and 14; pull request 127's
+  diff; the converter's changelog. Heads, releases and open issues of every row
+  in [`SOURCES.md`](../SOURCES.md#watching-for-new-commits), whose table now
+  has these heads.
+- **Not read:** wBlock's code of the last days, the converter's three commits
+  line by line, the source of the new browsers.
+- **Only reported by others:** everything about their behaviour on an Apple TV.

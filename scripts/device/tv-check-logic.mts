@@ -31,6 +31,11 @@ export function sinceLastLaunch(log: string): string[] {
 /** The commit in the log's launch line, `-dirty` included; undefined without one. */
 export const buildOf = (log: string[]): string | undefined => / launch Launch [^,]*, (\S+) /.exec(log[0] ?? '')?.[1];
 
+/** Whether the running app has a private tab with a page, as its log last said (`TabManager.notePrivateTabs`):
+ *  such a tab is in memory only and goes when the app ends. A build from before 2027-01-02 says nothing. */
+export const hasPrivateTabs = (log: string[]): boolean =>
+  / Private tabs: open$/.test(log.findLast((line) => / Private tabs: /.test(line)) ?? '');
+
 /** What the log says WebKit lacks (`BridgeCheck`), less what `known` already names. */
 export const bridgeFaults = (log: string[], known: readonly string[]): string[] =>
   log.filter((line) => line.includes('WebKit bridge (') && !known.some((name) => line.includes(name)));
@@ -51,6 +56,10 @@ export interface Defaults {
 
 /** The profiles the app holds besides the default one (`ProfileList.maxOthers`), deleted ones included. */
 const MAX_OTHERS = 4;
+
+/** Whether nobody uses a TV that says `attention`. pyatv names two states it has not verified, Idle and
+ *  Unknown: in doubt the TV is the owner's, as for `owner-hold.py`. */
+export const isUnused = (attention: string): boolean => attention === 'Asleep' || attention === 'Screensaver';
 
 /** Which profile the owner had in use, or why a run may not start. `noted` is what an earlier run wrote
  *  down and never took back, because it was killed: its own profile may still be the one in use. */

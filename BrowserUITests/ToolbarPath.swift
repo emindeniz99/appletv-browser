@@ -65,7 +65,16 @@ enum ToolbarPath {
     static func chooseInSidebar(
         _ app: XCUIApplication, _ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line
     ) {
-        XCTAssertTrue(target.waitForExistence(timeout: 3), "\(target) is not in the sidebar", file: file, line: line)
+        moveFocus(app, to: target, file: file, line: line)
+        XCUIRemote.shared.press(.select)
+    }
+
+    /// Moves focus to `target`, a row of the sidebar or of another list on screen.
+    @MainActor
+    static func moveFocus(
+        _ app: XCUIApplication, to target: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertTrue(target.waitForExistence(timeout: 3), "\(target) is not in the list", file: file, line: line)
         for _ in 0..<24 {
             if hasFocus(app, target) { break }
             // The "N Tabs | Private N" switch lies between New Tab and the profile row and is no list
@@ -75,7 +84,6 @@ enum ToolbarPath {
             Thread.sleep(forTimeInterval: 0.3)
         }
         XCTAssertTrue(hasFocus(app, target), "could not move focus to \(target)", file: file, line: line)
-        XCUIRemote.shared.press(.select)
     }
 
     /// Settings, from the sidebar's pinned row.

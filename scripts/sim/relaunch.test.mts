@@ -82,6 +82,7 @@ describe('test launch arguments', () => {
     expect(launched).toEqual(['simctl', 'launch', 'UDID', 'app', ...testLaunchArgs, '-a', '1']);
     expect(testLaunchArgs).toEqual([
       '-settings.searchSuggestions', 'NO', '-WBTestNoRemoteGuide', 'YES', '-settings.hideIdlePointer', 'NO',
+      '-icloud.sync', 'NO',
     ]);
   });
 });
