@@ -48,25 +48,87 @@ How it was checked, the scripts, and what was not checked:
 Everything below the line is the text to post.
 
 Posted wrapped as it stood here, it showed cut sentences, because GitHub keeps
-every line break in an issue. The line breaks were taken out the same day.
+every line break in an issue. The line breaks were taken out the same day. The owner
+then chose the shorter text below, which replaced the first one in the issue.
 
 ---
 
-**Title:** Scriptlet arguments differ from AGTree and uBO: `\\` is read as `\`, and `+js()` arguments are split on `", "`
+**Title:** Scriptlet arguments change during conversion: `\\` becomes `\`, and commas in `+js()` rules are split differently
 
-SafariConverterLib 4.3.4 and `master` (`83db39f`) give some scriptlets other arguments than AGTree (as tsurlfilter uses it) and uBlock Origin give them for the same rule. 4.3.4 fixed the rules that were dropped over a quote in an argument; these two are left.
+Some scriptlet rules reach the scriptlet with different arguments than the rule says. I found two cases, both in 4.3.4 and in the current `master` (`83db39f`).
 
-### Steps to reproduce
+## 1. AdGuard rules: two backslashes become one
+
+This rule is in AdGuard Base filter:
+
+```adblock
+giphy.com#%#//scriptlet('trusted-replace-node-text', 'script', 'banner_image', '/"htlAds\\":\[\\".{1,5}\\".*?\]/', '"htlAds\":[]')
+```
+
+The pattern the scriptlet gets:
+
+```text
+expected: /"htlAds\\":\[\\".{1,5}\\".*?\]/
+actual:   /"htlAds\":\[\".{1,5}\".*?\]/
+```
+
+The rule looks for a backslash in the page's text. After the conversion it no longer does.
+
+AGTree, which the AdGuard browser extension uses, keeps both backslashes.
+
+**How many rules:** 5 of the 11,268 scriptlet rules in today's AdGuard lists for Safari, all in Base.
+
+**Cause:** `ScriptletParser.extractArguments` removes a backslash before another backslash. AGTree removes it only before the quote that surrounds the argument.
+
+## 2. uBlock Origin rules: commas are handled differently
+
+An escaped comma keeps its backslash:
+
+```adblock
+9gag.com##+js(rmnt, script, void 0||window\,)
+```
+
+```text
+expected last argument: void 0||window,
+actual last argument:   void 0||window\,
+```
+
+A comma inside quotes splits the argument in two:
+
+```adblock
+example.org##+js(trusted-click-element, '#a, #b', 2000)
+```
+
+```text
+expected: [#a, #b]  [2000]
+actual:   ['#a]  [#b']  [2000]
+```
+
+**How many rules:** 137 of the 10,444 scriptlet rules in today's uBlock filters, compared with uBlock Origin's own parser. One of them is a YouTube ad rule.
+
+**Cause:** `RuleConverter.convertUboScriptletRule` splits the text at `", "`. uBlock Origin splits at commas that are not escaped and not inside quotes.
+
+## Suggested fix
+
+1. In `ScriptletParser`, remove a backslash only before the argument's own quote.
+2. In `RuleConverter`, split `+js()` arguments the way uBlock Origin does, then quote each one.
+
+Both changes are needed together, because `wrapInDoubleQuotes` now doubles every backslash and relies on the parser to undo it.
+
+We use this fix in our own copy of 4.3.4: [RuleConverter.swift](https://github.com/emindeniz99/appletv-browser/blob/8a6316b1c921d23be0a0ecd8a6ea34e01ee7c2cb/Vendor/SafariConverterLib/Sources/ContentBlockerConverter/Rules/RuleConverter.swift#L142-L234), [ScriptletParser.swift](https://github.com/emindeniz99/appletv-browser/blob/8a6316b1c921d23be0a0ecd8a6ea34e01ee7c2cb/Vendor/SafariConverterLib/Sources/ContentBlockerConverter/Rules/ScriptletParser.swift#L91-L95). On `master`, four existing tests would need new expected values. I can open a pull request if you want one.
+
+Related: #93
+
+<details>
+<summary>Code to reproduce</summary>
 
 ```swift
 import ContentBlockerConverter
 
 let rules = [
     #"giphy.com#%#//scriptlet('trusted-replace-node-text', 'script', 'banner_image', '/"htlAds\\":\[\\".{1,5}\\".*?\]/', '"htlAds\":[]')"#,
-    #"example.org#%#//scriptlet('remove-node-text', 'script', '/\\x|-a0/')"#,
     #"9gag.com##+js(rmnt, script, void 0||window\,)"#,
     #"example.org##+js(trusted-click-element, '#a, #b', 2000)"#,
-    #"example.org##+js(set, a.b,'')"#,
 ]
 
 for rule in rules {
@@ -75,67 +137,13 @@ for rule in rules {
         .advancedRulesText!
     let content = converted[converted.range(of: "//scriptlet(")!.lowerBound...]
         .trimmingCharacters(in: .whitespacesAndNewlines)
-    print(try ScriptletParser.parse(cosmeticRuleContent: content).args.joined(separator: "   "))
+    print(try ScriptletParser.parse(cosmeticRuleContent: content).args)
 }
 ```
 
-### Actual
+Swift 6.4.2, macOS 27.3. Compared with AGTree in tsurlfilter `6962396` and `src/js/arglist-parser.js` in uBlock `826b4d2`. Lists as served on 2027-01-02.
 
-The arguments after the scriptlet's name, three spaces between them (the converter's own log lines left out):
-
-```text
-script   banner_image   /"htlAds\":\[\".{1,5}\".*?\]/   "htlAds\":[]
-script   /\x|-a0/
-script   void 0||window\,
-'#a   #b'   2000
-a.b,''
-```
-
-`WebExtension.lookup` returns the same arguments from a built engine.
-
-### Expected
-
-Lines 1 and 2 as AGTree reads them, lines 3 to 5 as uBO's `ArglistParser` and AGTree's uBO parser both read them:
-
-```text
-script   banner_image   /"htlAds\\":\[\\".{1,5}\\".*?\]/   "htlAds\":[]
-script   /\\x|-a0/
-script   void 0||window,
-#a, #b   2000
-a.b   (and an empty second argument)
-```
-
-### 1. AdGuard syntax: `\\` in a quoted argument becomes `\`
-
-`ScriptletParser.extractArguments` removes the backslash before the argument's own quote and also the first of two backslashes. AGTree's `QuoteUtils.removeQuotesAndUnescape`, which tsurlfilter's `CosmeticRule` calls for each parameter, removes only the one before the quote.
-
-The first rule is in AdGuard Base filter. Its pattern no longer asks for the backslashes it is there to find. Four more Base filter rules have the second rule's `\\x`. Read as `\x` it matches any text with an "x" in it, and in one of them `remove-node-text` then empties every such script.
-
-Count: 5 of the 11,268 scriptlet rules in today's Safari builds of AdGuard Base, Tracking Protection, Social Media, Mobile Ads and Annoyances get another argument than AGTree gives. All 5 are in Base.
-
-### 2. uBO syntax: `+js()` arguments are split on `", "`
-
-`RuleConverter.convertUboScriptletRule` splits on `", "`, or on `,` when that gives one piece. uBO's `ArglistParser` and AGTree's `UboParameterListParser` split on unescaped commas, read `\,` as a comma, take a quoted argument whole and trim spaces.
-
-Count: in today's uBlock filters, Badware risks, Privacy, Quick fixes and Unbreak, 137 of 10,444 scriptlet rules get other arguments than uBO gives:
-
-- 88 keep `\,`. In about 73 of them it is in a plain string or in a `{n,m}` quantifier, so the match changes. One is uBlock filters' `www.youtube.com##+js(trusted-replace-xhr-response, /"adPlacements.*?([A-Z]"\}|"\}{2\,4})\}\]\,/, …)`.
-- 34 are split at other commas.
-- 15 keep a backtick quote, a `\'` inside a `'…'` argument, or a space before or after an argument.
-
-### Versions
-
-SafariConverterLib 4.3.4 (`44a3ba4`) and `master` (`83db39f`), Swift 6.4.2, macOS 27.3. Compared with AGTree in tsurlfilter `6962396` and with `src/js/arglist-parser.js` in uBlock `826b4d2`. Lists as served on 2027-01-02.
-
-### Suggested fix
-
-1. `ScriptletParser.extractArguments`: treat a backslash as an escape only before the argument's own quote, as AGTree does.
-2. `RuleConverter.convertUboScriptletRule`: split the arguments as uBO does, then quote each one for `ScriptletParser`.
-
-They have to go together: since 4.3.4 `wrapInDoubleQuotes` writes every `\` as `\\` and counts on the parser to undo it.
-
-We run both in a copy of 4.3.4 ([`RuleConverter.swift`](https://github.com/emindeniz99/appletv-browser/blob/8a6316b1c921d23be0a0ecd8a6ea34e01ee7c2cb/Vendor/SafariConverterLib/Sources/ContentBlockerConverter/Rules/RuleConverter.swift#L142-L234), [`ScriptletParser.swift`](https://github.com/emindeniz99/appletv-browser/blob/8a6316b1c921d23be0a0ecd8a6ea34e01ee7c2cb/Vendor/SafariConverterLib/Sources/ContentBlockerConverter/Rules/ScriptletParser.swift#L91-L95)). With it, every rule of the lists above that converts gets the arguments AGTree or uBO gives. On `master` it changes what `testScriptletUboRuleCommas`, `testScriptletUboRuleRawArgsWithQuotes`, `testScriptletAbpRuleMultiple` and `testWrapInDoubleQuotesSpecialCases` expect, so say if you want a pull request.
-
-Related: #93, `4b9f0c2`.
+</details>
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
