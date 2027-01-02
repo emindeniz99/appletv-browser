@@ -2740,7 +2740,9 @@ nonisolated final class PlaybackHardening: XCTestCase {
             },
             "the page did not get its subtitles: \(list("late-subtitles"))")
         let shows = app.staticTexts[line].firstMatch.waitForExistence(timeout: 8)
-        let log = appLog(container)
+        // The page reports its own track before the app has it, and with `both` the fetched file's line
+        // is on screen already, so a log read at once misses the change (the full check, 2027-01-02).
+        let log = waitForAppLog(container, containing: "arrived after it opened \(logs)", timeout: 8)
         let lines = log.split(separator: "\n").filter { $0.contains("Native player") || $0.contains("native player") }
         pressMenu(app, until: [Self.surface])
         XCTAssertTrue(shows, "the subtitles that came after the player opened did not show: \(lines.suffix(8))")
