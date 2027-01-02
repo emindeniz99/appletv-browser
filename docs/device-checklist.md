@@ -552,10 +552,9 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     here), choose source A and click its player once. Expected: the time
     moves past 00:00 and the sound keeps going. If it stays at 00:00,
     the diagnostics log's `Page media stopped after …` line and the frame
-    probe's `pause` / `volumechange` lines say what stopped it. Open bug:
-    [`2026-11-08-source-a-stuck-at-zero.md`](bugs/2026-11-08-source-a-stuck-at-zero.md)
-    (the audio session mixes with WebKit's since `fix/open-bugs`, never
-    tried on the TV).
+    probe's `pause` / `volumechange` lines say what stopped it. It played on
+    2027-01-02
+    ([bug](bugs/2026-11-08-source-a-stuck-at-zero.md), closed).
 42. **Why a page process ends.** Leave the exchange-rate page of
     [`2026-11-07-page-process-keeps-ending.md`](bugs/2026-11-07-page-process-keeps-ending.md)
     open for 5 minutes. Each `Web content process ended on … ; reloading`
@@ -2125,6 +2124,18 @@ Things that got in the way on 2026-12-22:
 Afterwards the test profile was deleted, from Recently Deleted too, main
 `70ccaf23` was installed again and the TV put to sleep. `crashes.sh` found no
 new crash report.
+
+### 2027-01-02, by script
+
+tvOS 27.3.1, main `94eff752` (42: `81b21c6f` too), in Guest, private tabs and a
+test profile that was deleted afterwards. Scripts:
+[`research/2027-01-02-open-bugs-on-the-tv/`](research/2027-01-02-open-bugs-on-the-tv/).
+
+| Item | Result | What was seen |
+| --- | --- | --- |
+| 41 | Pass (+mute) | Source A played in the page; 35 s after Play it stood at 34.4 s ([bug](bugs/2026-11-08-source-a-stuck-at-zero.md)). The sound was not checked. |
+| 42 | Done (+mute) | Five endings in an hour of visits, `crash` in the log and `highwater` in tvOS's reports, at 841 to 850 MB ([bug](bugs/2026-11-07-page-process-keeps-ending.md)). |
+| 80 | Pass, but for the ear and the iPhone (+mute) | The old page stood still under the picker and sent nothing after the choice; GPU process ended within 117 ms; the program compiled anew; the link during a switch opened in the next profile only ([bug](bugs/2026-12-01-profile-switch-old-audio.md)). |
 
 ## Not on this TV
 

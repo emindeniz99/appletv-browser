@@ -1,6 +1,10 @@
 # kur.doviz.com's page process ends every minute or two
 
-Status: open
+Status: closed
+
+The page's own memory grows until tvOS ends its process, every 7 to 10 minutes,
+and the browser brings it back at once
+([2027-01-02](#three-long-visits-on-the-tv-2027-01-02)).
 
 The diagnostics log shows `Web content process ended on
 https://kur.doviz.com/serbest-piyasa/amerikan-dolari; reloading` three
@@ -116,3 +120,51 @@ from a real crash. tvOS writes a report for some endings only.
 The reload now draws the page with one pixel a point, which needs less memory
 ([measured](../research/2027-01-01-fewer-pixels.md)). Whether that is enough
 for this page, which goes on growing, was not tried.
+
+## Three long visits on the TV, 2027-01-02
+
+Apple TV 4K (2nd generation), tvOS 27.3.1, a normal tab in a test profile,
+muted, scrolled by script, build `81b21c6f` for the first two visits and `94eff752`
+for the last. The memory is the kernel's footprint (Instruments), the endings are
+the app's log and tvOS's `JetsamEvent` reports.
+
+| Visit | Endings, after | The page process's memory |
+| --- | --- | --- |
+| Block lists on, 12 min (stopped) | 8 min 15 s | ended at 844 MB |
+| Block lists on, 37 min | 9 min 36 s, then 7 min 24 s, then none in the last 20 min | 425 MB after half a minute, 635 after 7 min, ended at 850 MB; in the last stretch 482, 772, 830, then 275 MB once the page had reloaded itself |
+| Block lists off, 15 min | 7 min, then 6 min 47 s | 390, 561, 762 MB, ended at 841 MB |
+
+- **The reason is memory.** All three reports say `highwater` for the page's
+  process, at 841 to 850 MB; two of the five endings left no report. The app's
+  line says `crash`, as it does for every ending at tvOS's limit.
+- **The page comes back each time,** where it was, and was there at the end of both
+  whole visits. Endings 7 minutes apart never use up the reload budget. The
+  endings every minute or two of November did not come in an hour of visits.
+- **Fewer pixels do not help this page.** Drawn at one pixel a point after an
+  ending, it lived 7 min 24 s against 9 min 36 s before, and 6 min 47 s against
+  7 min. Its memory is not its picture.
+- **What grows** is what WebKit allocates for the page (`WebKit Malloc` in the
+  simulator: 443 of 511 MB, later 734 of 847 MB), while the page itself has 24
+  to 33 elements behind its ad wall, and about 2,700 without it, which do not
+  grow. WebKit's own low memory signal gave back 270 of 816 MB there; the rest
+  is in use. A reload by the page itself gave most of it back on the TV.
+
+**What we could do, and why not:** end or reload the page ourselves before tvOS
+does. That is the same reload, a little earlier, and it would hit pages that
+would have gone on. Safari on an iPad grows at the same rate (2026-11-14).
+
+The first visit ran while a leftover of Instruments held 1.9 GB of the TV's
+memory ([how to see it](../testing.md#the-memory-of-a-page-on-the-tv)); its
+ending came at the same size as the others. An earlier try was stopped
+because somebody touched the remote, and is not counted.
+
+**With blocking on, the page is hidden.** Half a minute after it opens it shows
+"Please allow ads on this site" in place of its content, and with blocking off
+it does not, so it notices the blocking. uBlock's list has a rule for it,
+`doviz.com##+js(trusted-replace-argument, Element.prototype.setAttribute, …)`, which is skipped here
+because AdGuard's library has no such scriptlet
+([known limits](../ROADMAP.md#known-limits)). Whether that rule would be enough was
+not tried. Until then, turning blocking off for the site shows the page.
+
+Scripts: `long-visit.mts`, `footprints.py`, `endings.py`
+([scripts](../research/2027-01-02-open-bugs-on-the-tv/)).

@@ -1,6 +1,9 @@
 # Control Center shows nothing for a page's audio
 
-Status: open
+Status: closed
+
+A limit of tvOS as far as we can tell: a bare app of ours gets no card either
+([2027-01-02](#a-bare-app-gets-no-card-either-2027-01-02)).
 
 Seen again on 2026-11-15 by the owner on the Apple TV (main `26040fe`):
 Radio Garden playing in the browser shows no card in the TV's Control
@@ -183,3 +186,45 @@ what plays. The capture cuts about 210 points off the right edge, so an icon
 past the users' would not show. The bare app with only an `AVPlayerViewController` was not built: it
 needs an app ID and a second install on the TV, and it must play with sound.
 It is still the next test.
+
+## A bare app gets no card either, 2027-01-02
+
+The test that was left. An app with nothing in it but an
+`AVPlayerViewController`, a clip of two minutes with a title and a subtitle as
+metadata, and `UIBackgroundModes` with `audio`, signed by hand with the
+wildcard profile this Mac already had, so nothing changed in the developer
+account. On the same Apple TV, tvOS 27.3.1:
+
+| The bare app | Control Center over it | After the TV button |
+| --- | --- | --- |
+| as AVKit sets it up (`SoloAmbient`) | its usual first page (Power Off, Audio …); five presses of Right reached the users and stayed there; no card | no card |
+| `.playback`, `.moviePlayback`, not mixable, activated before it plays | the same first page, no card (no arrows pressed) | no card |
+
+The clip played each time by the player's own clock, and stopped when the app
+left the screen. So nothing in the browser takes the card away: no publisher,
+audio session or WebKit rule of ours is in that app. Apple's Music did get one on
+this TV (2026-11-08).
+
+**The signal.** The clip's track is real and not muted, a tone with its loudest
+sample at -78 dB, too quiet to hear. Whether tvOS asks for louder sound before it
+shows a card is not known. The browser's runs of 2026-11-08 and 2026-12-22
+played audible sound and got none either.
+
+**What this does not show:**
+
+- Why. A rule for Apple's own apps, or for apps from the App Store, is a guess.
+  No App Store app was tried: the TV is its owner's.
+- The right edge of Control Center: the capture cuts it off, so an icon in its
+  top bar there would not be seen. Presses of Right ended at the users, as in
+  the browser on 2026-12-22.
+- Another sound output. The app's audio session names an AirPlay output. Which
+  one was in use when Music's card was seen is not written down.
+
+The trial switches (`-WBAppNowPlaying`, `-WBExclusiveAudio`,
+`-WBNowPlayingSession`, `-WBNativeSessionActive`) have answered what they were
+built for and could go. Look again when a new tvOS shows a card for any app that
+is not Apple's.
+
+Source and script: `bare-player/`
+([scripts](../research/2027-01-02-open-bugs-on-the-tv/)). The app was removed from
+the TV.

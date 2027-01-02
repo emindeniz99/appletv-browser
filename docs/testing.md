@@ -1288,6 +1288,24 @@ the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.
 
+### The memory of a page on the TV
+
+WebKit's own account is empty there, so the memory comes from `xctrace record
+--template 'Activity Monitor' --all-processes` (`footprints.py` in
+[`research/2027-01-02-open-bugs-on-the-tv/`](research/2027-01-02-open-bugs-on-the-tv/))
+or from tvOS's `JetsamEvent` reports. **A recording can leave its service,
+`DTServiceHub`, running on the TV with up to 2 GB**, and it stays after the Mac
+is done (2027-01-02: 1.9 GB since the day before). That is most of the TV's
+memory, taken from the owner's other apps too, so a result taken with it does not
+count (one page's process ended at 844 MB with it and at 850 MB without, so there
+it made no difference). Read the service's column in `footprints.py`, and end the
+service before and after measuring, while nobody else records:
+
+```bash
+xcrun devicectl device info processes --device <udid> | grep DTServiceHub   # its pid
+xcrun devicectl device process terminate --device <udid> --pid <pid> --kill  # it ignores it without --kill
+```
+
 ## Sharing the TV with the owner
 
 When the owner says they are using the TV, the coordinator runs
@@ -1511,9 +1529,23 @@ The flag covers this app only. The Home Screen's navigation clicks and other
 apps (YouTube, Infuse) keep their sound. The TV's volume keys are no way
 round it: they change the owner's volume.
 
-Leave a check to the owner when muting changes what it measures: Now
-Playing, Control Center, the audio session, or anything judged by ear. A
-muted page may not count as playing to tvOS.
+**The TV's volume is no guard.** On 2027-01-02 a script asked for it over
+Companion, got 0, left the mute out and played a tone that the owner heard.
+An app's audio session there names an AirPlay output, so that 0 was probably not
+the speaker's. So no run may be audible at any volume, and no script asks for the volume or
+changes it.
+
+Where muting changes what a check measures (Now Playing, Control Center, the
+audio session: a muted page may not count as playing to tvOS), play a track that
+is real and not muted but too quiet to hear, a tone at about -80 dB, and
+measure it before it goes to the TV:
+
+```bash
+ffmpeg -f lavfi -i "sine=frequency=440:duration=120" -af volume=-62dB -sample_fmt s32p -c:a alac quiet.m4a
+ffmpeg -hide_banner -i quiet.m4a -af volumedetect -vn -f null - 2>&1 | grep max_volume   # -78.3 dB
+```
+
+Anything judged by ear is the owner's.
 
 ## After every device run: crashes
 

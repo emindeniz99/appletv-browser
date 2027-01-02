@@ -65,7 +65,9 @@ These are choices or platform limits, not planned work:
 - HTML filtering and raw JavaScript rules are not applied, and subframes
   get no advanced rules. About 900 scriptlet calls in uBlock's lists name a
   scriptlet AdGuard's library has no alias for (`ubo-rpnt`,
-  `ubo-trusted-replace-argument` and others) and are skipped.
+  `ubo-trusted-replace-argument` and others) and are skipped. One page seen
+  on the TV hides behind its ad wall for it
+  ([bug](bugs/2026-11-07-page-process-keeps-ending.md)).
 - adblock.turtlecute.org scores 132 of 132 only through AdGuard Base's
   rules for the test page. Eight of its hosts are in none of the default
   lists (TikTok's and Yahoo's ad APIs, Yandex Metrica), and uBlock Unbreak
@@ -73,9 +75,10 @@ These are choices or platform limits, not planned work:
 - The crash recovery (reload once, then stop) has run only in unit tests:
   the simulator's web content process could not be killed from this
   session.
-- Now Playing for page media is published but unseen on tvOS 27.2's
-  Control Center (no tile appears for AVKit's own player either); the
-  iPhone remote is unchecked.
+- The TV's Control Center shows no Now Playing card for a page's audio or a
+  video. A bare app with only Apple's player gets none either (tvOS 27.3.1,
+  [`control-center-no-audio`](bugs/2026-11-08-control-center-no-audio.md)). The
+  iPhone's remote does show what plays.
 - Answer Cookie Banners never clicks "accept", and under Reject (the
   default) no acknowledge-only button either, so notice-only banners
   (common on Turkish sites) stay unless a block list hides them; Reject or
@@ -999,9 +1002,8 @@ Apple TV and pushed before the next starts. Open bugs
      ([`engine.md`](engine.md#the-scroll-edge-effect-under-the-toolbar)):
      right on plain pages, wrong on a page's fixed header, and no change to
      how light the tint can go. Stage 7 decides whether it ships.
-   - With the Control Center bug: a bare app with only a `MediaSession`
-     (#7) beside the bare `AVPlayerViewController` app its next step
-     already plans
+   - A bare app with only a `MediaSession` (#7), to see whether that gets a
+     card in Control Center; the bare `AVPlayerViewController` app got none
      ([`bugs/2026-11-08-control-center-no-audio.md`](bugs/2026-11-08-control-center-no-audio.md)).
 6i. **The old input modes leave the code** (owner, 2026-11-15, after
    deciding smart focus stays the default). After stage 7 merges, while
@@ -1444,13 +1446,9 @@ Open:
   Python packages followed on 2026-12-05
   ([audit](audits/2026-12-05-tv-script-deps.md)): ten of eleven, with
   srptools held below 2, which breaks pyatv's pairing.
-- **A film source stalls after a long seek**, with Check Video Streams on
-  and off, so not the loader
-  ([`film-source-stalls-after-seek`](bugs/2026-12-05-film-source-stalls-after-seek.md)).
 - **Device checklist 83's press steps** (clickpad seeks, scrubbing, the
-  subtitle menu, Picture in Picture, Match Content for 83b) and item 80
-  (sound after a profile switch) wait for the owner or for pyatv being
-  allowed to agents. So do item 84's last two steps: the Open on TV
+  subtitle menu, Picture in Picture, Match Content for 83b) wait for the
+  owner or for pyatv being allowed to agents. So do item 84's last two steps: the Open on TV
   Shortcut added again on the owner's iPhone, and a test launch still
   answering on 47801.
 - **The old repository** is deleted once the owner grants the CLI the
@@ -1632,10 +1630,6 @@ Moved here by the owner on 2026-11-12, from the design pass:
 
 Moved here by the owner on 2026-11-08, after the phone remote in React:
 
-- **Now Playing in Control Center.** Open bug with everything measured so
-  far in [`2026-11-08-control-center-no-audio.md`](bugs/2026-11-08-control-center-no-audio.md);
-  the next test is a bare tvOS app with only an `AVPlayerViewController`
-  on the same TV, to learn whether any app of ours gets a card.
 - **"Open on TV" Shortcut.** A shared Shortcut that sends the page open on
   the iPhone to the TV's browser: it opens the phone remote's page with the
   link and a key in the fragment, and the paired page sends it to the TV

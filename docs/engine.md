@@ -8125,9 +8125,9 @@ actions and already gets the hardware button, so the app's publisher is
 gone; the system UI then saw "Playing" from WebKit's player alone. For a
 private tab WebKit publishes an empty title (checked in the log with
 `-WBTestPrivate YES`), so no page title leaves the tab; before, the app
-showed "Private Tab". What the TV's Control Center shows is still
-unchecked on the device (it showed no tile for either publisher on
-2026-11-07).
+showed "Private Tab". The TV's Control Center shows no card for either
+publisher, nor for a bare app with only Apple's player
+([bug](bugs/2026-11-08-control-center-no-audio.md)).
 
 On the Apple TV the media reports arrive (the diagnostics log reads "Page
 media playing" for `/audio?autoplay=1`; before 2026-11-07, "Now
