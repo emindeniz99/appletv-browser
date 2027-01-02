@@ -760,6 +760,14 @@ final class BrowserViewController: UIViewController {
             }
                 ?? false)
         if shelvesToAddress.isEnabled != inShelves { shelvesToAddress.isEnabled = inShelves }
+        // While the page scrolls back to its top, the first shelf's tile can be beside the strip, and Up
+        // takes the control straight above it: on to the address from there too.
+        if isStartPageVisible, context.focusHeading.contains(.up), let from = context.previouslyFocusedItem,
+            let to = context.nextFocusedItem, let shelves = coverHost?.view,
+            Self.environment(from, isInside: shelves), Self.environment(to, isInside: toolbarHost.view)
+        {
+            toolbarModel.focusRequest += 1
+        }
         startPageLeftCatcher.isActive = inShelves && toolbar.state == .expanded && presentedViewController == nil
         // Left from a shelf's first item reached the strip at the leading edge: the sidebar, focus
         // on the row at that item's height (`SidebarEntry`).
