@@ -32,8 +32,11 @@ export function run(command: string, args: string[], ms = 60_000): Promise<strin
     child.on('error', (error) => { clearTimeout(timer); reject(error); });
     child.on('close', (code) => {
       clearTimeout(timer);
-      if (code === 0) resolve(out);
-      else {
+      if (code === 0) {
+        // atv.py connects again when the TV drops it: said, so that a TV that does it often is seen.
+        for (const note of err.split('\n').filter((line) => line.startsWith('no connection ('))) console.log(`      ${note}`);
+        resolve(out);
+      } else {
         // mise adds lines of its own after the command's.
         const said = `${out}\n${err}`.split('\n').map((line) => line.trim()).filter((line) => line && !/^\[\w+\] ERROR/.test(line));
         reject(new Error(`${command} ${args.find((arg) => !arg.startsWith('-') && arg !== 'run') ?? ''}: ${said.slice(-2).join(' ').slice(0, 300)}`));
