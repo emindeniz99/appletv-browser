@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.10.0](https://github.com/emindeniz99/appletv-browser/compare/v0.9.1...v0.10.0) (2027-01-02)
+
+
+### Features
+
+* **atv:** print whether the Apple TV sleeps, idles or is awake ([a706d17](https://github.com/emindeniz99/appletv-browser/commit/a706d17a1a9e06a636c1d53157ac6ae7864633f3))
+* **search:** go to a page's open tab from the search screen ([97ae645](https://github.com/emindeniz99/appletv-browser/commit/97ae645b4f1b064d57f0f6283b5d88c363afee27))
+* **start-page:** let each shelf be turned off in Settings ([62db262](https://github.com/emindeniz99/appletv-browser/commit/62db262978e38a4559796b2ef00bfca47497eba9))
+
+
+### Bug Fixes
+
+* **device:** try Vision once more when it fails to load ([f5e95b6](https://github.com/emindeniz99/appletv-browser/commit/f5e95b6b6891cc0ccc82bec2361ba16897ee86e5))
+* **input:** reach a fixed header or field after a click and a scroll ([b78f903](https://github.com/emindeniz99/appletv-browser/commit/b78f9039aff7ab2d196864344299009e1a225b9d))
+* **l10n:** name five kinds of skipped segment clearly in Turkish ([ca15d56](https://github.com/emindeniz99/appletv-browser/commit/ca15d5667dba6ad4cec2ea99256163d15af8aa62))
+* **privacy:** let a link chosen on X go on past t.co ([6a0ad83](https://github.com/emindeniz99/appletv-browser/commit/6a0ad838795a24ea9337ff799859f3cf92ec5358))
+* **sim:** press the remote's keys with a tool of our own ([55aee82](https://github.com/emindeniz99/appletv-browser/commit/55aee823428f5de3bd42b9b5d5332ca6c2b4018a))
+* **userscripts:** move AdGuard Popup Blocker to 2.5.120, whose menu works ([c55d547](https://github.com/emindeniz99/appletv-browser/commit/c55d54799cb4c9922aefb5cc33178a4a44699c28))
+
 ## [0.9.1](https://github.com/emindeniz99/appletv-browser/compare/v0.9.0...v0.9.1) (2026-12-24)
 
 
