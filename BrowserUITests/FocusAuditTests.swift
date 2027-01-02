@@ -92,7 +92,7 @@ nonisolated final class FocusAuditTests: XCTestCase {
     private func openSettingsPage(_ app: XCUIApplication, _ title: String) {
         let row = NSPredicate(format: "hasFocus == true AND (label == %@ OR label BEGINSWITH %@)", title, title + ",")
         XCTAssertTrue(
-            press(.up, app, until: row, presses: 12) || press(.down, app, until: row, presses: 16),
+            FocusLook.find(app, row),
             "Settings has no \(title) page")
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)

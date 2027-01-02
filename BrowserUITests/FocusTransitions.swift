@@ -646,7 +646,7 @@ nonisolated final class FocusTransitions: XCTestCase {
             for (row, identifier) in pushed[page] ?? [] {
                 let target = NSPredicate(format: "hasFocus == true AND label BEGINSWITH %@", row)
                 XCTAssertTrue(
-                    press(.up, app, until: target) || pressDown(app, until: target, presses: 30),
+                    FocusLook.find(app, target),
                     "\(page) has no \(row) row")
                 XCUIRemote.shared.press(.select)
                 Thread.sleep(forTimeInterval: 1)
@@ -2090,7 +2090,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     ) {
         let row = NSPredicate(format: "hasFocus == true AND (label == %@ OR label BEGINSWITH %@)", title, title + ",")
         XCTAssertTrue(
-            press(.up, app, until: row) || pressDown(app, until: row, presses: 14),
+            FocusLook.find(app, row),
             "Settings has no \(title) page", file: file, line: line)
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)

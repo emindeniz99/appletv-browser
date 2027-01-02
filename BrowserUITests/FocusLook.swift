@@ -54,8 +54,8 @@ enum FocusLook {
 
     /// Presses `button`, at most `presses` times, until something that matches `predicate` exists
     /// (it says `hasFocus == true`). Ends at the list's end too: two presses in a row that left the
-    /// focused list row where it was. The walks go Up to a row and then Down to it, and twelve
-    /// presses against the top of Settings took 10 s each time. With no list row focused, it
+    /// focused list row where it was. A test that looks for a row in both directions spent
+    /// twelve presses, 10 s, against the top of Settings each time. With no list row focused, it
     /// presses on as it always did.
     @MainActor
     static func walk(
@@ -76,6 +76,13 @@ enum FocusLook {
         return match.exists
     }
 
+    /// `walk` Down to the list's end, then Up to its start: Settings opens a page on its first row, and
+    /// Back in Settings returns to the row it was opened from, so the next one is mostly below.
+    @MainActor
+    static func find(_ app: XCUIApplication, _ predicate: NSPredicate) -> Bool {
+        walk(.down, app, until: predicate, presses: 30) || walk(.up, app, until: predicate, presses: 30)
+    }
+
     /// The focused list row: what it says and where it is, as a list that scrolls under the focus
     /// changes only the first, and equal rows differ only in the second. Nil for a row that says
     /// nothing, as such rows cannot be told apart in a list that scrolls.
@@ -85,44 +92,37 @@ enum FocusLook {
         return "\(cell.label)|\(cell.frame.integral)"
     }
 
-    /// Presses Menu, at most six times, until one of `identifiers` holds focus. The first Menu over
-    /// the native player often only hides its controls, the next closes it onto the toolbar it was
-    /// opened from, and one more leaves the toolbar. Each press waits for its result, so that no
-    /// extra one reaches the screen underneath: what has focus changed and then stayed for half a
-    /// second, or, when nothing changed, three seconds.
+    /// Presses Menu, at most six times, until one of `identifiers` holds focus. Over the native player
+    /// the first press often only hides the controls, the next closes the player onto the toolbar it was
+    /// opened from, and one more leaves the toolbar.
+    ///
+    /// Each press gets three seconds, so that no extra one reaches the screen underneath, where Back
+    /// leaves the app. Only when a control of the browser's own took focus, and kept it for a second, is
+    /// the player known to be gone and Menu pressed again at once. Nothing says that inside the player:
+    /// its controls also hide by themselves, and a Menu that came just then closes it, which looks the
+    /// same until it is gone (a shorter wait there pressed Back on the page, 2027-01-02).
     @MainActor
     static func pressMenu(
         _ app: XCUIApplication, until identifiers: Set<String>, file: StaticString = #filePath, line: UInt = #line
     ) {
         for _ in 0..<6 {
-            let before = holder(app)
+            let before = focused(app)?.identifier ?? ""
             XCUIRemote.shared.press(.menu)
             let deadline = Date().addingTimeInterval(3)
             var last = before
             var since = Date()
             repeat {
-                let now = focused(app)
-                if let id = now?.identifier, identifiers.contains(id) { return }
-                let held = holder(now)
-                if held != last {
-                    last = held
+                let now = focused(app)?.identifier ?? ""
+                if identifiers.contains(now) { return }
+                if now != last {
+                    last = now
                     since = Date()
                 }
-                if held != nil, held != before, Date().timeIntervalSince(since) >= 0.5 { break }
+                if !now.isEmpty, now != before, Date().timeIntervalSince(since) >= 1 { break }
                 Thread.sleep(forTimeInterval: Waits.interval)
             } while Date() < deadline
         }
         wait(app, "after Menu", timeout: 0.5, file: file, line: line) { identifiers.contains($0) }
-    }
-
-    /// What holds focus, for `pressMenu`. AVKit's player has no identifiers: with its controls on
-    /// screen they are inside the focused element, and without them it is empty.
-    @MainActor
-    private static func holder(_ app: XCUIApplication) -> String? { holder(focused(app)) }
-
-    @MainActor
-    private static func holder(_ focused: (any XCUIElementSnapshot)?) -> String? {
-        focused.map { "\($0.identifier)|\($0.label)|\($0.children.isEmpty)" }
     }
 
     /// Looks every 0.25 s, for up to `timeout`, until the identifier `identifier` reads is one
