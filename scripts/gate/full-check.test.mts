@@ -24,10 +24,10 @@ const held = 'FocusTransitions/testHoldPlayPauseRaisesTheToolbarWhileMediaPlays'
 let runs = 0;
 /** Runs the full check with every tool passing. `skips` names UI tests that skip themselves, with
  *  their reason, and `silent` ones that never run; `packageLog` is what the package tests print;
- *  `before` and `during` change the checkout before the check and in its package tests. */
-function fullCheck({ skips = {}, silent = [], packageLog = '', before, during = ':' }: {
+ *  `remote` names a suite of the phone remote that fails; `before` and `during` change the checkout before the check and in its package tests. */
+function fullCheck({ skips = {}, silent = [], packageLog = '', before, during = ':', remote = '' }: {
   skips?: Record<string, string>; silent?: string[]; packageLog?: string;
-  before?: (root: string) => void; during?: string;
+  before?: (root: string) => void; during?: string; remote?: string;
 } = {}) {
   const dir = join(scratch, String(++runs));
   const root = join(dir, 'root');
@@ -48,6 +48,7 @@ function fullCheck({ skips = {}, silent = [], packageLog = '', before, during = 
   script(join(root, 'scripts/worktree-inputs.sh'), ':');
   script(join(root, 'scripts/bundle-id.sh'), 'echo example.browser');
   script(join(root, 'scripts/xcodebuild.sh'), `mkdir -p "${app}/Browser.app" "${app}/BrowserUITests-Runner.app"`);
+  writeFileSync(join(root, 'scripts/ui/seconds.txt'), '# no class measured\n');
   writeFileSync(join(root, 'scripts/sim/ports.mts'), "console.log('47900');\n");
   writeFileSync(join(root, '.gitignore'), '__pycache__/\nbuild/\n');
   writeFileSync(join(root, 'BrowserUITests/All.swift'), `final class FocusTransitions: XCTestCase {
@@ -62,6 +63,7 @@ final class ReaderTests: XCTestCase {
   script(join(bin, 'mise'), `case "$*" in
 "run test") cat '${dir}/package.txt'; cd '${root}' && { ${during}; } ;;
 "run sim -- claim"*) echo "SIM-$DEVLOCK_TOKEN" ;;
+"run ${remote || 'no suite'} -- "*) exit 1 ;;
 esac`);
   writeFileSync(join(dir, 'package.txt'), packageLog);
   script(join(bin, 'xcrun'), ':');
@@ -69,8 +71,11 @@ esac`);
   const outcomes = Object.fromEntries([...Object.entries(skips).map(([n, why]) => [n, `skip ${why}`]), ...silent.map((n) => [n, 'silent'])]);
   writeFileSync(join(dir, 'outcomes.json'), JSON.stringify(outcomes));
   writeFileSync(join(dir, 'xcodebuild.mts'), `
+import { appendFileSync } from 'node:fs';
 const all: Record<string, string[]> = { FocusTransitions: ['testHoldPlayPauseRaisesTheToolbarWhileMediaPlays', 'testTabs'], ReaderTests: ['testOpens'] };
 const outcomes = JSON.parse(await Bun.file('${dir}/outcomes.json').text());
+const asked = process.argv.filter((a) => a.startsWith('-only-testing:')).map((a) => a.replace('-only-testing:BrowserUITests/', ''));
+appendFileSync('${dir}/ran.txt', asked.join(' ') + '\\n');
 for (const argument of process.argv.filter((a) => a.startsWith('-only-testing:'))) {
   const [, group = '', one] = argument.split('/');
   for (const name of one ? [one] : all[group] ?? []) {
@@ -109,12 +114,15 @@ for (const argument of process.argv.filter((a) => a.startsWith('-only-testing:')
   git('commit', '-qm', 'start');
   const commit = git('rev-parse', 'HEAD');
   before?.(root);
+  const ran = join(dir, 'ran.txt');
   const r = spawnSync(join(root, 'scripts/full-check.sh'), [], { encoding: 'utf8', env, cwd: root });
   const record = join(work, 'full-check/passed');
   return {
     status: r.status,
     out: r.stdout + r.stderr,
     commit,
+    /** The names each xcodebuild run was asked for. */
+    jobs: existsSync(ran) ? readFileSync(ran, 'utf8').trim().split('\n') : [],
     recorded: existsSync(record) ? readFileSync(record, 'utf8').trim().split('\n').map((line) => line.split(' ')[0]) : [],
   };
 }
@@ -155,6 +163,35 @@ describe('full-check.sh', () => {
     const r = fullCheck({ silent: ['FocusTransitions/testTabs'] });
     expect(r.out).toContain('NOT RUN  FocusTransitions/testTabs');
     expect(r.status).toBe(1);
+    expect(r.recorded).toEqual([]);
+  });
+
+  test('a class that takes long is split into jobs, and each test runs in one of them', () => {
+    const before = (root: string) => writeFileSync(join(root, 'scripts/ui/seconds.txt'), 'FocusTransitions 1200\n');
+    const r = fullCheck({ before });
+    expect(r.out).toMatch(/^ok {6}ui-tests/m);
+    expect(r.jobs.toSorted()).toEqual([held, 'FocusTransitions/testTabs', 'ReaderTests'].toSorted());
+    expect(fullCheck({ before, silent: ['FocusTransitions/testTabs'] }).out).toContain('NOT RUN  FocusTransitions/testTabs');
+  });
+
+  test('a class that is in no job fails it', () => {
+    const r = fullCheck({
+      before: (root) => {
+        const path = join(root, 'scripts/ui/classes.py');
+        const text = readFileSync(path, 'utf8');
+        writeFileSync(path, text.replace(/print\("\\n"\.join\(" "\.join\(job\)/, (found) => `del run["ReaderTests"]\n        ${found}`));
+      },
+    });
+    expect(r.jobs).toEqual(['FocusTransitions']);
+    expect(r.out).toMatch(/^FAILED {2}ui-tests/m);
+    expect(r.out).toContain('NOT RUN  ReaderTests/testOpens');
+  });
+
+  test('the remote\'s suites run in the same simulators, and one that fails fails the check', () => {
+    const r = fullCheck({ remote: 'e2e-secure' });
+    expect(r.out).toMatch(/^ok {6}ui-tests/m);
+    expect(r.out).toMatch(/^ok {6}e2e \(/m);
+    expect(r.out).toMatch(/^FAILED {2}e2e-secure/m);
     expect(r.recorded).toEqual([]);
   });
 
