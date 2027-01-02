@@ -22,9 +22,10 @@ public struct SafariListConverter: ListConverter {
     /// "args" since scriptlet arguments keep their backslashes (the vendored converter's second
     /// local change), "names" since each scriptlet call is written with one name
     /// (`ScriptletNames`), "params" since the advanced rules carry the `$removeparam` rules for
-    /// pages (`RemoveParamRules`). Groups converted under another name are stale.
+    /// pages (`RemoveParamRules`), and "popups" since a `$popup` rule leaves frames alone (the fourth
+    /// local change). Groups converted under another name are stale.
     public static let outputFormat =
-        "\(ContentBlockerConverterVersion.library)-safari\(Int(safariVersion))-advanced-badfilter-args-names-params"
+        "\(ContentBlockerConverterVersion.library)-safari\(Int(safariVersion))-advanced-badfilter-args-names-params-popups"
 
     /// The scriptlet library whose names the advanced rules' scriptlet calls are written with.
     /// Without it the calls stay as the converter wrote them; no scriptlet runs without it either.

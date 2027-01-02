@@ -178,6 +178,7 @@ def index(handler, query):
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/allowed-sites", "A link to a page on the other name, for Allowed Websites Only (C36)"),
             ("/third-party", "A picture, a script, a fetch and a playlist from the other name, for Third-Party Requests (C26)"),
+            ("/popup-rules", "Frames and a pop-up that $popup, $subdocument and plain rules in My Filters may block"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
             ("/http-error", "Main-frame answers with an error status: an empty 503 (?kind=blank, own, late, canvas, markup, ok-empty; &status=N)"),
             ("/typed-leak", "A page that listens for what is typed in the browser while it is open: it replaces String.prototype.toLowerCase and others and reports any string holding wbtyped"),
@@ -2637,6 +2638,55 @@ def blocked_page_target(handler, query):
     return page(
         "Blocked page target",
         f"<p id=landed>The blocked page loaded</p><script>{pack_report('blocked-page', 'landed=1')};</script>",
+    )
+
+
+@route("/popup-rules")
+def popup_rules(handler, query):
+    # What a list's $popup rule stops (docs/bugs/2027-01-02-popup-rules-block-frames.md). Four
+    # frames on the server's other name, made again every 3 s, since a rule may still be compiling;
+    # each that loads says so, and the page reports them in order (/test-state "popup-rules",
+    # `frames=`). Rules for My Filters, one a line:
+    #   /popup-rules/popup$popup       a window or the page itself, never a frame
+    #   /popup-rules/sub$subdocument   frames only
+    #   /popup-rules/any               everything
+    # The link in the middle opens /popup-rules/popup in a window (?link=sub: /popup-rules/sub).
+    base = f"//{other_host(handler)}:{handler.server.server_port}/popup-rules/"
+    link = "sub" if query.get("link", [""])[0] == "sub" else "popup"
+    center = (
+        'style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px; padding:20px"'
+    )
+    return page(
+        "Popup rules",
+        f'<a id=go {center} target=_blank href="{base}{link}">Open the window</a>'
+        "<div id=frames></div><p id=seen>waiting</p>"
+        "<script>var seen = {}, round = 0, kinds = ['popup', 'sub', 'any', 'plain'];"
+        "addEventListener('message', function (e) { if (e.data.round == round) seen[e.data.kind] = 1; });"
+        "function look() { if (round) { var names = kinds.filter(function (k) { return seen[k]; }).join(',');"
+        "document.getElementById('seen').textContent = 'frames: ' + names;"
+        + pack_report("popup-rules", "round=' + round + '&frames=' + names + '")
+        + "; } seen = {}; round++; var box = document.getElementById('frames'); box.textContent = '';"
+        "kinds.forEach(function (k) { var f = document.createElement('iframe'); f.width = 200; f.height = 90;"
+        f"f.src = '{base}' + k + '?round=' + round; box.appendChild(f); }}); }}"
+        "look(); setInterval(look, 3000);</script>"
+        "<p>Expect with the three rules in My Filters: <code>frames: popup,plain</code>, and the link's window "
+        "says This Website Was Blocked.</p>",
+    )
+
+
+@route("/popup-rules/popup")
+@route("/popup-rules/sub")
+@route("/popup-rules/any")
+@route("/popup-rules/plain")
+def popup_rules_target(handler, query):
+    # In a frame it tells the page; as a window of its own it reports `landed=1` (/test-state
+    # "popup-rules-window").
+    return page(
+        "Popup rules target",
+        "<p>Loaded</p><script>if (parent !== window) parent.postMessage({kind: location.pathname.split('/').pop(),"
+        "round: new URLSearchParams(location.search).get('round')}, '*'); else "
+        + pack_report("popup-rules-window", "landed=1")
+        + ";</script>",
     )
 
 
@@ -8680,6 +8730,8 @@ class Handler(BaseHTTPRequestHandler):
             "/shadow-video/report",
             "/redirects/report",
             "/blocked-page/report",
+            "/popup-rules/report",
+            "/popup-rules-window/report",
             "/allowed-sites/report",
             "/third-party/report",
             "/skip-controls/report",

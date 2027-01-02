@@ -40,6 +40,10 @@ public class NetworkRule: Rule {
     public var permittedContentType: ContentType = .all
     public var restrictedContentType: ContentType = []
 
+    /// Whether the rule is about windows only: `$popup` without `$document` or `$subdocument`.
+    /// Local change (Web Browser, Vendor/SafariConverterLib/README.md).
+    public var isPopupOnly = false
+
     /// Lists of options that are enabled (or disabled) by modifiers in this rule.
     public var enabledOptions: Option = []
     public var disabledOptions: Option = []
@@ -296,6 +300,10 @@ public class NetworkRule: Rule {
         // $jsinject, $elemhide, $urlblock, $genericblock, $generichide and $content for whitelist rules.
         // $popup - for url blocking
         if !enabledOptions.isDisjoint(with: .documentLevel) {
+            // Local change: read before the named content types are replaced below.
+            isPopupOnly =
+                enabledOptions.intersection(.documentLevel) == .popup
+                && (permittedContentType == .all || !permittedContentType.contains(.subdocument))
             if permittedContentType != .subdocument {
                 permittedContentType = .document
             }

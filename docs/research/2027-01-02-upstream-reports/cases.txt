@@ -1,0 +1,23 @@
+! <page url><TAB><rule>. Read by adguard-repro, ubo-reference.mjs and agtree-reference.ts.
+! Rules with a real site come from AdGuard Base filter, uBlock filters and uBlock filters - Quick fixes
+! (domain lists shortened), or from SafariConverterLib's own tests; example.org ones are ours.
+https://giphy.com/	giphy.com#%#//scriptlet('trusted-replace-node-text', 'script', 'banner_image', '/"htlAds\\":\[\\".{1,5}\\".*?\]/', '"htlAds\":[]')
+https://example.org/	example.org#%#//scriptlet('remove-node-text', 'script', '/_0x|\\x/')
+https://example.org/	example.org#%#//scriptlet('set-constant', 'a', 'it\'s')
+https://www.wsj.com/	wsj.com##+js(rmnt, script, admiral, excludes, '/,\\"|self\.__next|pageProps/')
+https://www.youtube.com/	www.youtube.com##+js(rmnt, script, window\,"fetch")
+https://9gag.com/	9gag.com##+js(rmnt, script, void 0||window\,)
+https://example.org/	example.org##+js(rmnt, script, /\\x/)
+https://example.org/	example.org##+js(set-constant, a, \/path\/)
+https://example.org/	example.org##+js(rpnt, script, 'a, b', c)
+https://example.org/	example.org##+js(rpnt, script, "a, b", c)
+https://example.org/	example.org##+js(rpnt, script, 'it\'s', "a, b")
+https://example.org/	example.org##+js(rpnt, script, /x/g,_)
+https://example.org/	example.org##+js(rpnt, script, a\,b)
+https://example.org/	example.org##+js(set-constant, test\, 1)
+https://si.com/	si.com##+js(aeld, scroll, function(e){u(n(e,1,a))})
+https://example.org/	example.org##+js(json-edit, $..[?@.test-key=="test-value"])
+https://example.org/	example.org##+js(set-constant, 'test\"value', 1)
+https://example.org/	example.org##+js(trusted-click-element, '#a, #b', 2000)
+https://example.org/	example.org##+js(set, a.b,'')
+https://example.org/	example.org#%#//scriptlet('remove-node-text', 'script', '/\\x|-a0/')
