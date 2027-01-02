@@ -1,6 +1,6 @@
 # With a phone connected, every page stands still twice a second
 
-Status: fixed on `fix/phone-tick-cost`
+Status: fixed (2bae311f)
 
 Found on 2027-01-02 in a sample of the main thread while the userscripts were
 tried in a simulator.

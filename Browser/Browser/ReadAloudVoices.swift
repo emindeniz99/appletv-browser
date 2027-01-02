@@ -104,7 +104,7 @@ enum ReadAloudVoices {
     nonisolated private static func observe(_ names: [Notification.Name]) {
         for name in names {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { shared.changed() }
+                Task { @MainActor in shared.changed() }
             }
         }
     }
