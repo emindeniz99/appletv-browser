@@ -109,6 +109,9 @@ File names in the cells are short:
 "Free" means the app does nothing with the input there today. "System"
 means tvOS keeps the input and the app never receives it. Double presses
 outside a page are worked out from the single press, not watched.
+A free Select hold is a press: it acts when Select is let go, after a second
+too (at two seconds tvOS drops it). In the app's lists that takes `SlowSelect`
+([why](bugs/2027-01-02-slow-select-ignored.md)).
 
 | Input | Page: Cursor | Page: Drag | Toolbar | Page menu, Share | Start page | Tabs grid | Panels | Search | Native player | In-page full screen |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
