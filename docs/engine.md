@@ -3428,6 +3428,13 @@ reads it; a rule with an operator only uBO has (`:remove-attr()`,
 (`##^script…`) is dropped, since neither WebKit nor Extended CSS can apply
 it.
 
+A `$popup` rule blocks a window or the page itself, never a frame, unless it
+also names `$document` or `$subdocument`: the converter gives it WebKit's
+`top-frame` load context, a local change
+([bug](bugs/2027-01-02-popup-rules-block-frames.md)). With `third-party` or
+`domain=` it does nothing, since a window's page is its own site to WebKit;
+[the pop-up guard](#pop-ups-and-tab-unders) judges those windows.
+
 What the whole pipeline makes of each rule is checked against uBO's and
 AdGuard's own reading by `mise run rule-compare`
 ([`testing.md`](testing.md#comparing-the-conversion-with-ubos-and-adguards-reading)):
