@@ -38,101 +38,69 @@ How it was checked, and what was not:
 
 Everything from here to "Not part of the report" is the text to post.
 
+The text is plain, with each paragraph on one line: a tracker keeps every line
+break, so a wrapped paragraph would show cut sentences.
+
 ---
 
-**Title:** [iOS] With a selection in the page, a non-animated setContentOffset leaves the layout viewport behind, and position: fixed elements are hit-tested at their old place
+```text
+Title: [iOS] position: fixed elements are hit-tested in the wrong place after setContentOffset, when something is selected
 
-### Steps to reproduce
+When some text in the page is selected and the app scrolls the web view without an animation, a `position: fixed` bar is still drawn in the right place, but the page thinks it is somewhere else. Hit testing on the bar finds the text behind it.
 
-1. Show a tall page with a `position: fixed` bar at the top in a `WKWebView`.
-2. Long-press a word, so that it is selected. A script's
-   `getSelection().setBaseAndExtent()` does the same.
-3. In the app, call
-   `webView.scrollView.setContentOffset(CGPoint(x: 0, y: 600), animated: false)`.
-4. In the page, read `visualViewport.offsetTop`,
-   `bar.getBoundingClientRect().top` and `document.elementFromPoint(60, 60)`.
+STEPS TO REPRODUCE
 
-The attached one-file app does this with public API only:
+1. Show a tall page with a `position: fixed` bar at the top in a WKWebView.
+2. Long-press a word to select it.
+3. In the app, call `webView.scrollView.setContentOffset(CGPoint(x: 0, y: 600), animated: false)`.
+4. In the page, call `document.elementFromPoint(60, 60)`, a point on the bar.
 
-```
-./build.sh <simulator-udid>
-xcrun simctl launch --console-pty <simulator-udid> dev.example.fixedelements -start range
-```
+The attached app does this with public API only:
 
-`-start touch` waits for a long press, `-start none` is the control.
+    ./build.sh <simulator-udid>
+    xcrun simctl launch --console-pty <simulator-udid> dev.example.fixedelements -start range
 
-### Expected
+Use `-start none` to see it work without a selection.
 
-`0`, `0` and the bar, as without a selection.
+EXPECTED
 
-### Actual
+elementFromPoint returns the bar. visualViewport.offsetTop is 0.
 
-`600`, `-600` and the text behind the bar. The bar is drawn in the right
-place, but the page finds it 600 pixels higher, so hit testing at the bar
-finds what lies behind it. It stays so until something moves the layout
-viewport, such as `scrollTo(scrollX, scrollY)` in the page.
+ACTUAL
 
-### How often
+elementFromPoint returns the text behind the bar. visualViewport.offsetTop is 600, and the bar's getBoundingClientRect().top is -600. It stays wrong until the page scrolls itself, for example with scrollTo(scrollX, scrollY).
 
-Each page is scrolled to 600, 1200 and 600. Wrong scrolls out of 30
-(10 pages):
+HOW OFTEN
 
-| Before the scrolls | Wrong |
-|---|---|
-| nothing | 0 |
-| a long press on a word | 20 |
-| a script selects a word | 20 |
-| a script selects a word, then `animated: true` | 0 |
-| a script puts a caret in the text | 12 |
-| a script puts a caret, then `animated: true` | 0 |
+10 pages, each scrolled to 600, 1200 and 600, so 30 scrolls:
 
-With a word selected it is the same in each page: the first two scrolls
-wrong, the third right.
+- nothing selected: 0 wrong
+- a word selected, by long press or by script: 20 wrong (the first two scrolls in every page)
+- a caret placed by script: 12 wrong
+- a word or a caret, with animated: true: 0 wrong
 
-### Versions
+VERSIONS
 
-iOS 27.2 (24B8117) simulator, WebKit 8625.2.8.10.7, Xcode 27.2 (27B52).
-Not tried on a device, on an older iOS or with a build of main.
+iOS 27.2 (24B8117) simulator, WebKit 8625.2.8.10.7, Xcode 27.2. Not tried on a device, on an older iOS or with a build of main.
 
-### What we think happens
+POSSIBLE CAUSE
 
-From reading the source, at `WebKit-7625.2.8.10.7` and at 331878@main, not
-from a debugger. `WebPage::updateVisibleContentRects()`, for a stable
-update:
+This comes from reading the source, not from a debugger. In WebPage::updateVisibleContentRects():
 
-1. It sets the new layout viewport override rect, which marks the fixed
-   elements for layout.
-2. It calls `selectionIsInsideFixedPositionContainer()`. With a range that
-   makes a `VisiblePosition`, and `VisiblePosition::canonicalPosition()`
-   runs the layout.
-3. The layout ends in `LocalFrameView::updateLayoutViewport()`. During a
-   layout the scroll type is Programmatic, so it computes the override rect
-   again, from `visualViewportRect()`. The new scroll position has not been
-   applied yet, so the result is the old layout viewport.
-4. `applyScrollUpdate()` then applies the scroll position as a User scroll,
-   and `updateLayoutViewport()` leaves the override rect alone.
+1. The new layout viewport is set.
+2. selectionIsInsideFixedPositionContainer() is called. With a selection, this can run a layout.
+3. That layout computes the layout viewport again in LocalFrameView::updateLayoutViewport(), but from the old scroll position, because the new one has not been applied yet.
+4. applyScrollUpdate() applies the new scroll position, and the old layout viewport stays.
 
-This predicts each error: after a scroll the layout viewport is where the
-page was before it, unless it already stands at the new place (then step 1
-changes nothing and no layout runs). With a range and scrolls to 300, 1000,
-1700, 200, 900 and 200 it predicts `offsetTop` 300, 700, 700, -1500, 700
-and 0. We saw exactly that, in 3 of 3 pages.
+Checking the selection after applyScrollUpdate() may be enough. We have not built WebKit to try it.
 
-It may date from 281074@main (bug 276529): until then
-`AsyncScrollingCoordinator::reconcileScrollingState()` set the override
-rect a second time in step 4. We could not try an older iOS.
+It may date from 281074@main (bug 276529), which removed a second update of the layout viewport that would have hidden this.
 
-Doing the selection check after `applyScrollUpdate()` may be enough. We
-have not built WebKit to try it.
-
-Our workaround: when a scroll has rested and `visualViewport.offsetTop` or
-`offsetLeft` is not 0, the page calls `scrollTo()` to where it already is.
-
-Possibly related: bug 257119 (a fixed element gets no `pointerdown` at some
-scroll positions; no selection, and older than 281074@main) and bug 176896
-(fixed in 2017; another cause in the same recomputation after a layout).
+Possibly related: bug 257119.
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+```
 
 ---
 
