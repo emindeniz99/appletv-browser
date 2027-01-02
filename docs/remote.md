@@ -1984,9 +1984,12 @@ the TV, `DiagnosticsReader` replaces each address a phone may not see:
 
 - another profile's line: "(another profile)";
 - a line that tells the site without an address (`DiagnosticsReader.tellsSite`:
-  SponsorBlock's and those about the YouTube app) carries the tag too, and
-  the whole message is replaced, since a skip's times name the video
-  ([bug](bugs/2026-12-24-log-tells-another-profiles-video.md));
+  SponsorBlock's, those about the YouTube app, and those about a userscript or
+  an extension) carries the tag too, and the whole message is replaced, since
+  a skip's times name the video
+  ([bug](bugs/2026-12-24-log-tells-another-profiles-video.md)) and an add-on's
+  name often names its site
+  ([bug](bugs/2027-01-02-log-names-another-profiles-add-ons.md));
 - a line from before the tags: shown when no profile has a PIN, else
   "(address hidden)";
 - Guest: every address, its own lines' included;
