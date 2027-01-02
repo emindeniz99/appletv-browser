@@ -1,6 +1,6 @@
 # A phone reads the names of another profile's userscripts in the log
 
-Status: open
+Status: fixed (19851f7a)
 
 Found on 2027-01-02 in the [review of what was merged](../audits/2027-01-02-review-since-1223.md)
 (L3). A phone connected while one profile is open hides the lines of the others

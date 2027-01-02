@@ -1,6 +1,6 @@
 # A page comes back softer after the app was away
 
-Status: open
+Status: fixed (6cf05896)
 
 Found on 2027-01-02 in the [review of what was merged](../audits/2027-01-02-review-since-1223.md)
 (L2), and seen in the simulator: a page whose process ended while another app was

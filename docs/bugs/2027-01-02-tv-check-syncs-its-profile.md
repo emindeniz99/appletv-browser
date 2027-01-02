@@ -1,6 +1,6 @@
 # The Apple TV check can sync its test profile and end up in the owner's
 
-Status: open
+Status: fixed (22721be1)
 
 Found on 2027-01-02 in the [review of what was merged](../audits/2027-01-02-review-since-1223.md)
 (L4), by reading. It has not happened: the logs the check has kept say "no

@@ -1,6 +1,6 @@
 # A dead stream address from the phone plays the film of the page on the TV
 
-Status: open
+Status: fixed (d95da6f6)
 
 Found on 2027-01-02 in the [review of what was merged](../audits/2027-01-02-review-since-1223.md)
 (M2), and seen in the simulator. With a page with a video on the TV, Play Stream

@@ -1,6 +1,6 @@
 # A profile with a PIN opens without it after a test launch
 
-Status: open
+Status: fixed (22721be1)
 
 Found on 2027-01-02 in the [review of what was merged](../audits/2027-01-02-review-since-1223.md)
 (M1), and seen in the simulator. `-WBProfile <id>` opens a profile without its
