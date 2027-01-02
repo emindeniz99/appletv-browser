@@ -135,7 +135,7 @@ nonisolated final class PageIsolationTests: XCTestCase {
         let address = app.buttons["toolbar.address"]
         let arrived = NSPredicate(format: "label CONTAINS 'localhost'")
         XCTAssertEqual(
-            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: arrived, object: address)], timeout: 5),
+            XCTWaiter().wait(for: [PredicateExpectation(predicate: arrived, object: address)], timeout: 5),
             .completed, "the toolbar does not name the page that committed: \(address.label)")
     }
 
@@ -898,7 +898,7 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
                 timeout: 15) == .completed, "the sheet did not close")
         Thread.sleep(forTimeInterval: 2)
         sheet.terminate()

@@ -219,7 +219,7 @@ nonisolated final class PDFReaderTests: XCTestCase {
     private func expectLabel(
         _ element: XCUIElement, _ label: String, _ message: String, file: StaticString = #filePath, line: UInt = #line
     ) {
-        let matched = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
+        let matched = PredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
         if XCTWaiter().wait(for: [matched], timeout: 5) != .completed {
             XCTFail("\(message): \(element.exists ? element.label : "no reader")", file: file, line: line)
         }
@@ -246,7 +246,7 @@ nonisolated final class PDFReaderTests: XCTestCase {
     private func expectFocus(
         on element: XCUIElement, _ message: String, file: StaticString = #filePath, line: UInt = #line
     ) {
-        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: element)
+        let focused = PredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: element)
         if XCTWaiter().wait(for: [focused], timeout: 5) != .completed { XCTFail(message, file: file, line: line) }
     }
 }

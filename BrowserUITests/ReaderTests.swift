@@ -475,20 +475,14 @@ nonisolated final class ReaderTests: XCTestCase {
     @MainActor
     private func waitForLabel(_ element: XCUIElement, _ label: String) -> Bool {
         let match = NSPredicate(format: "label == %@", label)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: match, object: element)], timeout: 6)
+        return XCTWaiter().wait(for: [PredicateExpectation(predicate: match, object: element)], timeout: 6)
             == .completed
     }
 
     /// Presses Down, at most 24 times, until an element matching `predicate` has focus.
     @MainActor
     private func pressDown(_ app: XCUIApplication, until predicate: NSPredicate) -> Bool {
-        let match = app.descendants(matching: .any).matching(predicate).firstMatch
-        for _ in 0..<24 {
-            if match.exists { return true }
-            XCUIRemote.shared.press(.down)
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        return match.exists
+        FocusLook.walk(.down, app, until: predicate, presses: 24)
     }
 
     /// Moves focus to the element with `identifier` and selects it.
@@ -517,7 +511,7 @@ nonisolated final class ReaderTests: XCTestCase {
         file: StaticString = #filePath, line: UInt = #line
     ) {
         let target = app.descendants(matching: .any)[identifier].firstMatch
-        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: target)
+        let focused = PredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: target)
         if XCTWaiter().wait(for: [focused], timeout: timeout) != .completed {
             print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
             XCTFail("focus is not on \(identifier): \(what)", file: file, line: line)

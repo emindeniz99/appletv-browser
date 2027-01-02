@@ -46,15 +46,30 @@ class Counts(unittest.TestCase):
         self.assertEqual([name for name, count in counted.items() if count == 0], [])
 
 
-class Shares(unittest.TestCase):
-    def test_every_class_is_in_one_part_and_the_parts_are_even(self):
-        tests = {"Long": 100, "Middle": 60, "Short": 30, "Tiny": 5}
-        split = classes.shares(tests, 2)
-        self.assertEqual(split, [["Long"], ["Middle", "Short", "Tiny"]])
-        self.assertEqual(sorted(sum(split, [])), sorted(tests))
+class Jobs(unittest.TestCase):
+    TESTS = {"Long": ["testA", "testB", "testC"], "Short": ["testD"], "New": ["testE", "testF"]}
 
-    def test_one_part_holds_everything(self):
-        self.assertEqual(classes.shares({"A": 1, "B": 2}, 1), [["B", "A"]])
+    def test_a_long_class_is_split_and_the_longest_job_comes_first(self):
+        split = classes.jobs(self.TESTS, {"Long": 1100, "Short": 30})
+        # A class nobody measured counts 25 s a test.
+        self.assertEqual(split, [["Long/testA", "Long/testC"], ["Long/testB"], ["New"], ["Short"]])
+
+    def test_a_class_has_no_more_jobs_than_tests(self):
+        self.assertEqual(classes.jobs({"One": ["testA"]}, {"One": 5000}), [["One"]])
+
+    def test_every_test_of_the_repository_is_in_one_job(self):
+        declared = classes.declared(classes.repository())
+        run = {name: own for name, own in declared.items() if name not in classes.LEFT_OUT}
+        named: list[str] = []
+        for name in sum(classes.jobs(run, classes.measured((here / "seconds.txt").read_text())), []):
+            named += [name] if "/" in name else [f"{name}/{test}" for test in run[name]]
+        self.assertEqual(sorted(named), sorted(f"{name}/{test}" for name, own in run.items() for test in own))
+
+    def test_seconds_add_up_over_a_class_s_jobs(self):
+        line = "Test Case '-[BrowserUITests.One %s]' passed (%s seconds).\n"
+        self.assertEqual(
+            classes.times([line % ("testA", "1.400") + line % ("testB", "2.000"), line % ("testC", "3.100")]), {"One": 6}
+        )
 
 
 if __name__ == "__main__":

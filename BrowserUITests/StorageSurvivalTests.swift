@@ -105,7 +105,7 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
                 timeout: 15) == .completed, "the sheet for \(what) did not close")
     }
 

@@ -210,7 +210,7 @@ nonisolated final class StartPageShelvesUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         if row == "Remove All" { press(.down) }
         XCUIRemote.shared.press(.select)
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: target)
+        let gone = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: target)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the menu stayed", file: file, line: line)
         Thread.sleep(forTimeInterval: 1)
     }

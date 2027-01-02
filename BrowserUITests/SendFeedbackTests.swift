@@ -105,7 +105,7 @@ nonisolated final class SendFeedbackTests: XCTestCase {
         XCTAssertTrue(app.staticTexts[label].exists, "the QR code screen is not titled \(label)")
         let address = String(picture.label.dropFirst("QR code of ".count))
         XCUIRemote.shared.press(.menu)
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: picture)
+        let gone = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: picture)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the QR code screen stayed")
         return address
     }

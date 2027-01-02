@@ -158,6 +158,7 @@ nonisolated final class MagnifierUITests: XCTestCase {
     }
 
     /// Single presses, apart, so none arrives as a hold that glides on.
+    @MainActor
     private func step(_ button: XCUIRemote.Button, times: Int) {
         for _ in 0..<times {
             XCUIRemote.shared.press(button)
@@ -187,7 +188,7 @@ nonisolated final class MagnifierUITests: XCTestCase {
     @MainActor
     private func waitForGone(_ element: XCUIElement) -> Bool {
         XCTWaiter().wait(
-            for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)],
+            for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)],
             timeout: 5) == .completed
     }
 }

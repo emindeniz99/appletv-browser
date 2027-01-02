@@ -21,7 +21,7 @@ enum ToolbarPath {
         let menu = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'page.' OR identifier BEGINSWITH 'share.'")).firstMatch
         _ = XCTWaiter().wait(
-            for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: menu)],
+            for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: menu)],
             timeout: 3)
         // Already up: another Play/Pause would go on in the cycle and take it away. After a screen
         // closes over the start page UIKit first puts focus back on the toolbar control it was
@@ -106,7 +106,7 @@ enum ToolbarPath {
         let title = current.waitForExistence(timeout: 3) ? current.label : ""
         // The cycle's last step: back to the page.
         XCUIRemote.shared.press(.playPause)
-        let gone = XCTNSPredicateExpectation(
+        let gone = PredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: app.buttons["sidebar.newTab"])
         XCTAssertEqual(
             XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the sidebar stayed", file: file, line: line)

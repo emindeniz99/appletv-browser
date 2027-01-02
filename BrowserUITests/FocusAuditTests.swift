@@ -84,13 +84,7 @@ nonisolated final class FocusAuditTests: XCTestCase {
     private func press(
         _ button: XCUIRemote.Button, _ app: XCUIApplication, until predicate: NSPredicate, presses: Int = 20
     ) -> Bool {
-        let match = app.descendants(matching: .any).matching(predicate).firstMatch
-        for _ in 0..<presses {
-            if match.exists { return true }
-            XCUIRemote.shared.press(button)
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        return match.exists
+        FocusLook.walk(button, app, until: predicate, presses: presses)
     }
 
     /// On Settings' first page, opens the page whose row starts with `title`.
@@ -98,7 +92,7 @@ nonisolated final class FocusAuditTests: XCTestCase {
     private func openSettingsPage(_ app: XCUIApplication, _ title: String) {
         let row = NSPredicate(format: "hasFocus == true AND (label == %@ OR label BEGINSWITH %@)", title, title + ",")
         XCTAssertTrue(
-            press(.up, app, until: row, presses: 12) || press(.down, app, until: row, presses: 16),
+            FocusLook.find(app, row),
             "Settings has no \(title) page")
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)
@@ -135,7 +129,7 @@ nonisolated final class FocusAuditTests: XCTestCase {
         _ app: XCUIApplication, _ label: String, _ what: String, file: StaticString = #filePath, line: UInt = #line
     ) {
         let ring = app.descendants(matching: .any)["browser.linkRing"]
-        let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: ring)
+        let match = PredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: ring)
         XCTAssertEqual(
             XCTWaiter().wait(for: [match], timeout: 5), .completed,
             "\(what): the ring is on '\(ringLabel(app))', not '\(label)'", file: file, line: line)
@@ -252,7 +246,7 @@ extension FocusAuditTests {
         XCUIRemote.shared.press(.select, forDuration: 0.7)
         let open = app.buttons["Open in New Tab"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 5), "holding Select on a link opened no link menu")
-        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: open)
+        let focused = PredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: open)
         XCTAssertEqual(
             XCTWaiter().wait(for: [focused], timeout: 3), .completed, "focus did not start on Open in New Tab")
         XCUIRemote.shared.press(.select)
@@ -311,7 +305,7 @@ extension FocusAuditTests {
         XCUIRemote.shared.press(.up)
         FocusLook.wait(app, "the header after Up from the first card", timeout: 5) { $0 != "tabs.card" }
         XCUIRemote.shared.press(.down)
-        let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: first)
+        let back = PredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: first)
         XCTAssertEqual(
             XCTWaiter().wait(for: [back], timeout: 5), .completed,
             "Down from the header did not return to the card left: \(FocusLook.focused(app)?.label ?? "nothing")")

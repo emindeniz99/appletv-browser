@@ -36,7 +36,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run build:distribution [-- --unsigned \| --device <udid>]` | the build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then its binary check ([The distribution build](#the-distribution-build)); `mise run lint:distribution` is the unsigned build and the check |
 | `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, each class on a fresh install, building the app and the tests only the first time or with `--build` |
 | `mise run sim -- claim tv\|ios "<reason>"`, `release <udid>`, `status` | the simulator pool ([The simulator pool](#the-simulator-pool)) |
-| `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` ([The milestone check](#the-milestone-check)) |
+| `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` in two pool simulators ([The milestone check](#the-milestone-check)) |
 | `mise run fresh-clone-check [-- --keep]` | clones HEAD and, with devlock hidden, installs, builds, lints and tests it as a new contributor would ([The fresh-clone check](#the-fresh-clone-check)) |
 | `mise run lint` | `swift-format lint --strict`, the concurrency lint, `lint:strings` (every string of the catalogs, the phone panel and the loader in every shipped language, `scripts/l10n/l10n.py validate`), `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source), `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)) and `lint:doc-refs` (every task, path and heading the README, `AGENTS.md`, `CONTRIBUTING.md` and [`install-with-an-agent.md`](install-with-an-agent.md) name exists); exits non-zero on any finding |
 | `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` and its panel from `Packages/BrowserCore/PhonePanel` ([`remote.md`](remote.md#the-loader), [The panel](remote.md#the-panel)) |
@@ -549,10 +549,13 @@ repository can test without the Apple TV: `mise run lint`, every package
 test, the distribution build and its binary check (`lint:distribution`,
 [The distribution build](#the-distribution-build)), a Release build of the app and the UI tests,
 every UI test class but `Monkey`, `RemotePresses` and `ReadmeScreenshots`,
-each on a fresh install (`ui:only`, below), half of them in each of two pool
-simulators at the same time (`WB_UI_SIMS=1` for one), then the phone
-remote's full `e2e` and
-`e2e-secure` on that build. The script reads the classes from
+each on a fresh install (`ui:only`, below), and the phone remote's full `e2e`
+and `e2e-secure` on that build. The UI classes and the remote's suites run in
+two pool simulators at the same time (`WB_UI_SIMS=1` for one, on a Mac short
+of memory; three are not measured yet). They are jobs, the longest
+first: a simulator that is done with one takes the next, and a class longer
+than 10 minutes is several jobs (`scripts/ui/classes.py jobs`, with the
+seconds of each class in `scripts/ui/seconds.txt`). The script reads the classes from
 `BrowserUITests/`, so a new class joins the check without an edit. Each step
 runs under its own lock, every step runs even after one failed, and it ends
 with one line per step and its time; the exit status is non-zero when any
@@ -562,7 +565,9 @@ next run cannot overwrite it.
 
 A test that skipped itself or never ran does not pass. xcodebuild ends with
 0 for both, so the log of each run is read again (`scripts/ui/results.py`):
-every declared test must have run, and a skipped one must be on the short
+every declared test must have run, and the log of all jobs together once more
+against every declared test of every class, so that no job can go missing. A
+skipped one must be on the short
 list in `scripts/ui/known-skips.txt`, with the reason it gave. The summary
 names each test left out and why, the allowed ones too
 ([bug](bugs/2026-12-23-full-check-passes-with-skipped-tests.md)). A line in
@@ -604,8 +609,28 @@ a reinstall and an xcodebuild start for each class.
 On 2026-12-23 the classes took 3 h 40 min in one simulator, and the fixed
 bound of 2700 s a class ended `PlaybackHardening` with 28 of its 124 tests
 never run. So the bound now follows the number of tests, a run it ends says
-so in the summary, and the classes are split over two simulators by
-`scripts/ui/classes.py`.
+so in the summary, and the classes were split over two simulators, as many
+tests in each. On 2027-01-02 that took 2 h 6 min, and one simulator worked
+9 minutes longer than the other.
+
+#### Where the UI tests' time goes
+
+[The note of 2027-01-02](research/2027-01-02-ui-test-time.md) has it by class,
+with the script that reads it from a log. Three rules came out of it:
+
+- **Wait with `waitForExistence`, `waitForNonExistence` or
+  `PredicateExpectation`** (`BrowserUITests/Waits.swift`). They look at once
+  and then every 0.1 s, where XCTest's own look for the first time after a
+  second. The first two take the place of XCTest's by their names;
+  `lint:ui-waits` fails on an `XCTNSPredicateExpectation`. A press keeps its
+  second: none of them ends sooner than that after one, because tvOS drops a
+  press that comes while the screen still moves.
+- **Walk a list with `FocusLook.walk`, close the native player with
+  `FocusLook.pressMenu`.** The walk stops at the list's end. Menu is
+  pressed again after three seconds, or sooner when a button of the
+  browser's own took focus: only that says that the player is gone.
+- **A fixed pause is for what must not happen** (no second request, no alert),
+  or for a film that has to play on. For what should happen, wait for it.
 
 ### The fresh-clone check
 

@@ -317,7 +317,7 @@ nonisolated final class TabHistoryTests: XCTestCase {
         let predicate =
             value.map { NSPredicate(format: "hasFocus == true AND label == %@ AND value == %@", label, $0) }
             ?? NSPredicate(format: "hasFocus == true AND label == %@", label)
-        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: map)], timeout: 5)
+        let result = XCTWaiter().wait(for: [PredicateExpectation(predicate: predicate, object: map)], timeout: 5)
         if result != .completed {
             print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
             XCTFail(
@@ -329,7 +329,7 @@ nonisolated final class TabHistoryTests: XCTestCase {
     @MainActor
     private func waitForLabel(_ element: XCUIElement, containing text: String) -> Bool {
         let match = NSPredicate(format: "label CONTAINS %@", text)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: match, object: element)], timeout: 5)
+        return XCTWaiter().wait(for: [PredicateExpectation(predicate: match, object: element)], timeout: 5)
             == .completed
     }
 

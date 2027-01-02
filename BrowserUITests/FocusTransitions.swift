@@ -320,7 +320,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCUIRemote.shared.press(.select)
         let none = NSPredicate(format: "count == 0")
         let cards = app.buttons.matching(identifier: "tabs.card")
-        wait(for: [XCTNSPredicateExpectation(predicate: none, object: cards)], timeout: 5)
+        wait(for: [PredicateExpectation(predicate: none, object: cards)], timeout: 5)
         choose(app, "tabs.newTab")
         expectFocus(app, on: "start.first", "a new private tab's start page")
     }
@@ -646,7 +646,7 @@ nonisolated final class FocusTransitions: XCTestCase {
             for (row, identifier) in pushed[page] ?? [] {
                 let target = NSPredicate(format: "hasFocus == true AND label BEGINSWITH %@", row)
                 XCTAssertTrue(
-                    press(.up, app, until: target) || pressDown(app, until: target, presses: 30),
+                    FocusLook.find(app, target),
                     "\(page) has no \(row) row")
                 XCUIRemote.shared.press(.select)
                 Thread.sleep(forTimeInterval: 1)
@@ -894,7 +894,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// Waits up to 5 s for `predicate` to hold for `element`.
     @MainActor
     private func waitFor(_ element: XCUIElement, _ predicate: String) -> Bool {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)
+        let expectation = PredicateExpectation(predicate: NSPredicate(format: predicate), object: element)
         return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed
     }
 
@@ -1141,7 +1141,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: "toolbar.address", "the toolbar after Back on the first page")
         XCUIRemote.shared.press(.menu)
-        let away = XCTNSPredicateExpectation(
+        let away = PredicateExpectation(
             predicate: NSPredicate(format: "state == %d", XCUIApplication.State.runningBackground.rawValue), object: app
         )
         XCTAssertEqual(XCTWaiter().wait(for: [away], timeout: 5), .completed, "the second Back did not leave the app")
@@ -1245,10 +1245,14 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: "toolbar.pageMenu", "the toolbar's page menu control after the page menu")
         openPageMenu(app, focus: "page.zoomOut")
         choose(app, "page.find")
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: level)
+        let gone = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: level)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Find on Page left the page menu open")
+        // Menu is the bar's once its field has focus; pressed while the bar still opened it was lost, and
+        // the bar took the next presses.
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: field, timeout: 5), "the find bar did not focus its field")
         XCUIRemote.shared.press(.menu)
-        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Back did not close the find bar")
         openPageMenu(app)
         // Back to Default: the zoom is kept for the test server's host.
         choose(app, "page.zoomReset")
@@ -1446,7 +1450,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         moveFocus(app, to: remove)
         XCUIRemote.shared.press(.select)
 
-        let oneLeft = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: rows)
+        let oneLeft = PredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: rows)
         XCTAssertEqual(XCTWaiter().wait(for: [oneLeft], timeout: 5), .completed, "one row is left")
         XCTAssertTrue(rows.firstMatch.label.hasPrefix("Hall iPad"), "the other phone stays: \(rows.firstMatch.label)")
         let removed = await PhoneClient.connect(first)
@@ -1475,7 +1479,7 @@ nonisolated final class FocusTransitions: XCTestCase {
             ])
         func gone(_ identifier: String) -> Bool {
             let element = app.descendants(matching: .any)[identifier].firstMatch
-            let absent = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+            let absent = PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
             return XCTWaiter().wait(for: [absent], timeout: 5) == .completed
         }
         ToolbarPath.openSettings(app)
@@ -2020,7 +2024,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     @MainActor
     private func waitForLabel(_ element: XCUIElement, _ label: String) -> Bool {
         let match = NSPredicate(format: "label == %@", label)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: match, object: element)], timeout: 5)
+        return XCTWaiter().wait(for: [PredicateExpectation(predicate: match, object: element)], timeout: 5)
             == .completed
     }
 
@@ -2028,7 +2032,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     @MainActor
     private func waitForValue(_ element: XCUIElement, _ value: String) -> Bool {
         let match = NSPredicate(format: "value == %@", value)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: match, object: element)], timeout: 5)
+        return XCTWaiter().wait(for: [PredicateExpectation(predicate: match, object: element)], timeout: 5)
             == .completed
     }
 
@@ -2049,15 +2053,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     private func pressMenu(
         _ app: XCUIApplication, until identifiers: Set<String>, file: StaticString = #filePath, line: UInt = #line
     ) {
-        for _ in 0..<6 {
-            XCUIRemote.shared.press(.menu)
-            let deadline = Date().addingTimeInterval(3)
-            repeat {
-                if let id = FocusLook.focused(app)?.identifier, identifiers.contains(id) { return }
-                Thread.sleep(forTimeInterval: 0.25)
-            } while Date() < deadline
-        }
-        expectFocus(app, onAnyOf: identifiers, "after Menu", timeout: 0.5, file: file, line: line)
+        FocusLook.pressMenu(app, until: identifiers, file: file, line: line)
     }
 
     /// Two quick presses of the TV button: the app switcher, with the app inactive behind it.
@@ -2079,7 +2075,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     private func expectNoPrivacyCover(
         _ app: XCUIApplication, _ what: String, file: StaticString = #filePath, line: UInt = #line
     ) {
-        let gone = XCTNSPredicateExpectation(
+        let gone = PredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: privacyCover(app))
         XCTAssertEqual(
             XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the cover stayed \(what)", file: file, line: line)
@@ -2088,13 +2084,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// Presses Down, at most 24 times, until an element matching `predicate` has focus.
     @MainActor
     private func pressDown(_ app: XCUIApplication, until predicate: NSPredicate, presses: Int = 24) -> Bool {
-        let match = app.descendants(matching: .any).matching(predicate).firstMatch
-        for _ in 0..<presses {
-            if match.exists { return true }
-            XCUIRemote.shared.press(.down)
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        return match.exists
+        FocusLook.walk(.down, app, until: predicate, presses: presses)
     }
 
     /// On Settings' first page, opens the page whose row starts with `title`.
@@ -2104,7 +2094,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     ) {
         let row = NSPredicate(format: "hasFocus == true AND (label == %@ OR label BEGINSWITH %@)", title, title + ",")
         XCTAssertTrue(
-            press(.up, app, until: row) || pressDown(app, until: row, presses: 14),
+            FocusLook.find(app, row),
             "Settings has no \(title) page", file: file, line: line)
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)
@@ -2134,13 +2124,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// Presses `button`, at most 12 times, until an element matching `predicate` has focus.
     @MainActor
     private func press(_ button: XCUIRemote.Button, _ app: XCUIApplication, until predicate: NSPredicate) -> Bool {
-        let match = app.descendants(matching: .any).matching(predicate).firstMatch
-        for _ in 0..<12 {
-            if match.exists { return true }
-            XCUIRemote.shared.press(button)
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        return match.exists
+        FocusLook.walk(button, app, until: predicate, presses: 12)
     }
 
     /// Moves focus to `identifier` in a confirmation dialog, whose buttons sit in a list that the

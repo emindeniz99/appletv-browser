@@ -8,13 +8,13 @@
 #   1. mise run lint
 #   2. every BrowserCore package test (mise run test)
 #   3. the distribution build and its binary check (mise run lint:distribution)
-#   4. a Release build of the app and the UI tests, then every UI test class but Monkey,
-#      RemotePresses and ReadmeScreenshots, each on a fresh install (scripts/ui/only.sh
-#      --release), half of them in each of two pool simulators at the same time (one after the
-#      other, they took 3 h 40 min on 2026-12-23); the classes are read from BrowserUITests/
-#      (scripts/ui/classes.py), so a new class joins the check by itself
-#   5. the phone remote's full suites, e2e and e2e-secure, on that build
-# WB_UI_SIMS=1 runs step 4 in one simulator, for a Mac short of memory.
+#   4. a Release build of the app and the UI tests, then on that build, in two pool simulators at
+#      the same time, every UI test class but Monkey, RemotePresses and ReadmeScreenshots, each on a
+#      fresh install (scripts/ui/only.sh --release), and the phone remote's full suites, e2e and
+#      e2e-secure. They are jobs, the longest first, and a simulator that is done with one takes the
+#      next; the classes are read from BrowserUITests/ (scripts/ui/classes.py), so a new class joins
+#      the check by itself
+# WB_UI_SIMS=<n> runs step 4 in n simulators: 1 for a Mac short of memory.
 # The simulators come from the pool (mise run sim) and are released at the end. The monkey test,
 # RemotePresses (the Apple TV's presses) and ReadmeScreenshots (mise run screenshots) are not part
 # of it. Logs: $WB_WORK_ROOT/full-check/<checkout folder>/<step>.log, written again by every run; a
@@ -43,21 +43,38 @@ if [ -n "$unknown" ]; then
 fi
 summary=()
 failed=0
-step() {
-    local name=$1 log="$logs/$1.log" started kept line
+# `<name> <command>…`: runs it with its output in the step's log, and keeps its status and seconds for
+# `report`, which a simulator's own shell could not put into the summary.
+run() {
+    local name=$1 started status=0
     shift
     started=$(date +%s)
-    if "$@" >"$log" 2>&1; then
-        summary+=("ok      $name ($(($(date +%s) - started)) s)")
+    "$@" >"$logs/$name.log" 2>&1 </dev/null || status=$?
+    echo "$status $(($(date +%s) - started))" >"$logs/$name.status"
+}
+report() {
+    local name=$1 log="$logs/$1.log" status seconds kept line
+    if ! read -r status seconds <"$logs/$name.status"; then
+        summary+=("FAILED  $name (never ran)")
+        failed=1
+        return
+    fi 2>/dev/null
+    if [ "$status" = 0 ]; then
+        summary+=("ok      $name ($seconds s)")
     else
         # The next run writes the same file: keep this one under its own name.
         kept=$(scripts/gate/keep-log.sh "$log" "$(git rev-parse --short HEAD)")
-        summary+=("FAILED  $name ($(($(date +%s) - started)) s, log: $kept)")
+        summary+=("FAILED  $name ($seconds s, log: $kept)")
         failed=1
     fi
-    # What the step's tests left out (scripts/ui/results.py).
+    # What the step's tests left out (scripts/ui/results.py), each once: a job's log and the whole
+    # step's own count both name it.
     while IFS= read -r line; do summary+=("        $line"); done \
-        < <(grep -E '^(skipped|SKIPPED|NOT RUN|UNKNOWN)  ' "$log")
+        < <(grep -E '^(skipped|SKIPPED|NOT RUN|UNKNOWN)  ' "$log" | awk '!seen[$0]++')
+}
+step() {
+    run "$@"
+    report "$1"
 }
 package_tests() {
     mise run test || return 1
@@ -84,35 +101,67 @@ for ((i = 0; i < parts; i++)); do
 done
 sim=${sims[0]}
 
-# One build, then a part of the classes in each simulator, each with its own log
-# (ui-tests-<part>.log, from 1); the step's log holds them all.
+app="$derived/Build/Products/Release-appletvsimulator/Browser.app"
+# `<udid>`: the phone remote's suites, each on a fresh install, as in their own runs: the last job
+# leaves its state in the app.
+remote_suites() {
+    local name
+    for name in e2e e2e-secure; do
+        xcrun simctl uninstall "$1" "$("$root/scripts/bundle-id.sh")" >/dev/null 2>&1 || true
+        xcrun simctl install "$1" "$app" && run "$name" mise run "$name" -- --sim "$1"
+    done
+}
+# `<i>`: simulator i's part of the work: the next job nobody has taken, until none is left. Job n's log is
+# ui-tests-<n>.log, and its status is written only when it ended.
+work_through() {
+    local i=$1 n=0 job status
+    while IFS= read -r job; do
+        n=$((n + 1))
+        mkdir "$jobs/$n" 2>/dev/null || continue
+        if [ "$job" = remote ]; then
+            remote_suites "${sims[$i]}"
+            continue
+        fi
+        status=0
+        # shellcheck disable=SC2086 # one class or test a word
+        DEVLOCK_TOKEN="$(token "$i")" scripts/ui/only.sh --sim "${sims[$i]}" --release $job \
+            >"$logs/ui-tests-$n.log" 2>&1 </dev/null || status=1
+        echo "$status" >"$jobs/$n/status"
+    done <"$jobs/list"
+}
+# One build, then the jobs; the step's log holds them all. A test counts once: in the whole of it every
+# declared test must have run, whatever became of the jobs.
 ui_tests() {
-    local i failed=0 classes runs=()
+    local i n count classes failed=0 runs=()
     scripts/ui/only.sh --sim "$sim" --build --release || return 1
+    # The remote's suites take about 8 minutes, so they go with the long jobs, second.
+    /usr/bin/python3 -I scripts/ui/classes.py jobs | awk 'NR == 2 { print "remote" } { print }' >"$jobs/list"
+    count=$(wc -l <"$jobs/list")
     for ((i = 0; i < parts; i++)); do
-        classes=$(/usr/bin/python3 -I scripts/ui/classes.py share "$parts" "$i") || return 1
-        # shellcheck disable=SC2086 # one class a word
-        DEVLOCK_TOKEN="$(token "$i")" scripts/ui/only.sh --sim "${sims[$i]}" --release $classes \
-            >"$logs/ui-tests-$((i + 1)).log" 2>&1 &
+        work_through "$i" &
         runs+=($!)
     done
-    for i in "${!runs[@]}"; do wait "${runs[$i]}" || failed=1; done
-    for i in "${!runs[@]}"; do cat "$logs/ui-tests-$((i + 1)).log"; done
+    wait "${runs[@]}"
+    for ((n = 1; n <= count; n++)); do
+        if [ "$(sed -n "${n}p" "$jobs/list")" = remote ]; then continue; fi
+        cat "$logs/ui-tests-$n.log"
+        if [ "$(cat "$jobs/$n/status")" != 0 ]; then
+            echo "FAILED  job $n: ui-tests-$n.log"
+            failed=1
+        fi
+    done >"$jobs/log"
+    cat "$jobs/log"
+    classes=$(/usr/bin/python3 -I scripts/ui/classes.py names) || return 1
+    # shellcheck disable=SC2086 # one class a word
+    /usr/bin/python3 -I scripts/ui/results.py ui "$jobs/log" $classes || failed=1
     return $failed
 }
-rm -f "$logs"/ui-tests-*.log
+jobs=$(mktemp -d "${TMPDIR:-/tmp}/full-check.XXXXXX")
+rm -f "$logs"/ui-tests-*.log "$logs"/e2e*.status
 step ui-tests ui_tests
-app="$derived/Build/Products/Release-appletvsimulator/Browser.app"
-# A fresh install for the e2e suites, as in their own runs: the last UI class leaves its state in
-# the app.
-xcrun simctl uninstall "$sim" "$("$root/scripts/bundle-id.sh")" >/dev/null 2>&1 || true
-if [ -d "$app" ] && xcrun simctl install "$sim" "$app"; then
-    step e2e mise run e2e -- --sim "$sim"
-    step e2e-secure mise run e2e-secure -- --sim "$sim"
-else
-    summary+=("FAILED  e2e and e2e-secure: no Release build to install ($app)")
-    failed=1
-fi
+report e2e
+report e2e-secure
+rm -rf "$jobs"
 
 printf '%s\n' "${summary[@]}"
 if [ "$failed" = 0 ]; then

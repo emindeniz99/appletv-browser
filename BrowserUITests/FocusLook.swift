@@ -52,6 +52,79 @@ enum FocusLook {
                 .matching(NSPredicate(format: "hasFocus == true AND identifier BEGINSWITH 'sidebar.side.'")))
     }
 
+    /// Presses `button`, at most `presses` times, until something that matches `predicate` exists
+    /// (it says `hasFocus == true`). Ends at the list's end too: two presses in a row that left the
+    /// focused list row where it was. A test that looks for a row in both directions spent
+    /// twelve presses, 10 s, against the top of Settings each time. With no list row focused, it
+    /// presses on as it always did.
+    @MainActor
+    static func walk(
+        _ button: XCUIRemote.Button, _ app: XCUIApplication, until predicate: NSPredicate, presses: Int
+    ) -> Bool {
+        let match = app.descendants(matching: .any).matching(predicate).firstMatch
+        var row = focusedRow(app)
+        var still = 0
+        for _ in 0..<presses {
+            if match.exists { return true }
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = focusedRow(app)
+            still = now != nil && now == row ? still + 1 : 0
+            row = now
+            if still == 2 { break }
+        }
+        return match.exists
+    }
+
+    /// `walk` Down to the list's end, then Up to its start: Settings opens a page on its first row, and
+    /// Back in Settings returns to the row it was opened from, so the next one is mostly below.
+    @MainActor
+    static func find(_ app: XCUIApplication, _ predicate: NSPredicate) -> Bool {
+        walk(.down, app, until: predicate, presses: 30) || walk(.up, app, until: predicate, presses: 30)
+    }
+
+    /// The focused list row: what it says and where it is, as a list that scrolls under the focus
+    /// changes only the first, and equal rows differ only in the second. Nil for a row that says
+    /// nothing, as such rows cannot be told apart in a list that scrolls.
+    @MainActor
+    private static func focusedRow(_ app: XCUIApplication) -> String? {
+        guard let cell = focusedCell(app), !cell.label.isEmpty else { return nil }
+        return "\(cell.label)|\(cell.frame.integral)"
+    }
+
+    /// Presses Menu, at most six times, until one of `identifiers` holds focus. Over the native player
+    /// the first press often only hides the controls, the next closes the player onto the toolbar it was
+    /// opened from, and one more leaves the toolbar.
+    ///
+    /// Each press gets three seconds, so that no extra one reaches the screen underneath, where Back
+    /// leaves the app. Only when a control of the browser's own took focus, and kept it for a second, is
+    /// the player known to be gone and Menu pressed again at once. Nothing says that inside the player:
+    /// its controls also hide by themselves, and a Menu that came just then closes it, which looks the
+    /// same until it is gone (a shorter wait there pressed Back on the page, 2027-01-02).
+    @MainActor
+    static func pressMenu(
+        _ app: XCUIApplication, until identifiers: Set<String>, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        for _ in 0..<6 {
+            let before = focused(app)?.identifier ?? ""
+            XCUIRemote.shared.press(.menu)
+            let deadline = Date().addingTimeInterval(3)
+            var last = before
+            var since = Date()
+            repeat {
+                let now = focused(app)?.identifier ?? ""
+                if identifiers.contains(now) { return }
+                if now != last {
+                    last = now
+                    since = Date()
+                }
+                if !now.isEmpty, now != before, Date().timeIntervalSince(since) >= 1 { break }
+                Thread.sleep(forTimeInterval: Waits.interval)
+            } while Date() < deadline
+        }
+        wait(app, "after Menu", timeout: 0.5, file: file, line: line) { identifiers.contains($0) }
+    }
+
     /// Looks every 0.25 s, for up to `timeout`, until the identifier `identifier` reads is one
     /// `accepts` takes, and returns "identifier|label" (the label of the first focused element).
     /// The default reads the first focused element's identifier; a read of nil (nothing focused)

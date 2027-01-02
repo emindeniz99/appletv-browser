@@ -51,7 +51,7 @@ nonisolated final class ExtensionStyleTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                for: [PredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
                 timeout: 15) == .completed, "the sheet did not close")
         Thread.sleep(forTimeInterval: 2)
         sheet.terminate()
