@@ -269,6 +269,9 @@ final class BrowserViewController: UIViewController {
     private var phoneEdgePush = EdgePush()
     /// When the page rests after a scroll (`settleFixedElements`).
     private var scrollSettle = ScrollSettle()
+    /// When the app came to the front, nil while it is away (`tabShownFor`).
+    private var inFrontSince: CFTimeInterval? =
+        UIApplication.shared.applicationState == .active ? CACurrentMediaTime() : nil
     /// Every `observe` running, cancelled when the browser leaves its profile.
     private var observations: [Task<Void, Never>] = []
     /// The app's notifications this browser follows, removed when it leaves its profile: an old
@@ -632,6 +635,7 @@ final class BrowserViewController: UIViewController {
             },
             NotificationObservation(UIApplication.didBecomeActiveNotification) { [weak self] _ in
                 MainActor.assumeIsolated {
+                    self?.inFrontSince = CACurrentMediaTime()
                     self?.restoreFocusIfLost()
                     self?.updateMedia()
                 }
@@ -961,6 +965,7 @@ final class BrowserViewController: UIViewController {
     }
 
     private func applicationDidEnterBackground() {
+        inFrontSince = nil
         cancelGrab()
         updateMedia()
         clearHistoryIfLeaving()
@@ -6335,6 +6340,11 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     func tabIsShown(_ tab: BrowserTab) -> Bool { tab === currentTab }
+
+    func tabShownFor(_ tab: BrowserTab) -> TimeInterval? {
+        guard tab === currentTab, let inFrontSince else { return nil }
+        return CACurrentMediaTime() - inFrontSince
+    }
 
     func tabHasRuleQuestion(_ tab: BrowserTab) {
         scheduleRuleQuestion()

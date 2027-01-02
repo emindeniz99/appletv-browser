@@ -180,8 +180,17 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   pictures look softer; a video stays sharp. It lasts for that site in that tab, until the
   tab opens another site or the app starts again, and every other page stays
   sharp. It follows a memory limit and a crash alike: a page that tvOS ends at
-  its limit reaches the app as a crash. On a 1080p TV, which has one pixel a
-  point, nothing changes.
+  its limit reaches the app as a crash. Only an ending of the page on screen
+  counts, with the app in front for three seconds or more: what tvOS ends out
+  of sight it ends to make room for something else
+  ([bug](bugs/2027-01-02-page-comes-back-softer-from-the-background.md)). On a
+  1080p TV, which has one pixel a point, nothing changes.
+
+  A page the viewer chose while the old one was still there goes on loading
+  when the old one's process ends (`ChosenLoad` in BrowserCore): WebKit drops
+  that load, and a reload would bring the old page back
+  ([bug](bugs/2027-01-02-chosen-page-dropped-when-the-old-one-ends.md)). A load
+  the page started itself and a sent form do not go on.
 
   A background tab drops its web view and loads the page again when it is
   next shown; its endings use none of the budget. The log line says

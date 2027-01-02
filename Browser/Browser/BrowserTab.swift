@@ -25,6 +25,9 @@ protocol BrowserTabDelegate: AnyObject {
     func tabPageDidChange(_ tab: BrowserTab)
     /// Whether `tab` is the one on screen.
     func tabIsShown(_ tab: BrowserTab) -> Bool
+    /// Seconds since the app came to the front, for the tab on screen; nil for another tab, and while the
+    /// app is away.
+    func tabShownFor(_ tab: BrowserTab) -> TimeInterval?
     /// The advanced-rule guard has a question for the tab's page (`BrowserTab.ruleQuestion`).
     func tabHasRuleQuestion(_ tab: BrowserTab)
     /// A frame of the page called `alert`, `confirm` or `prompt`. Reply to `answer`, or let it go.
@@ -257,6 +260,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var crashBudget = CrashRecovery.Budget()
     /// Draws the site whose page ran out of memory with fewer pixels from then on (`PagePixels`).
     @ObservationIgnored private var pagePixels = PagePixels()
+    /// The page the viewer chose and WebKit still loads (`ChosenLoad`).
+    @ObservationIgnored private var chosenLoad = ChosenLoad()
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
     /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
     @ObservationIgnored private var httpFallback: URL?
@@ -2297,6 +2302,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         if isMainFrame {
             addressRule.started(byBrowser: byBrowser, isRedirect: isRedirect)
+            chosenLoad.started(
+                target, byViewer: byBrowser || redirectGuard.isUserActivated(at: Date()), method: request.httpMethod,
+                isRedirect: isRedirect)
         }
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             if kind.isUserNavigation { httpFallback = nil }
@@ -2454,6 +2462,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         webView.pixelsPerPoint = pagePixels.perPoint(of: webView.committedURL)
         redirectGuard.loadEnded()
         popupGuard.loadEnded()
+        chosenLoad.failed()
         syncFromEngine()
         let nsError = error as NSError
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
@@ -2764,16 +2773,26 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The page's process ended. The tab on screen reloads twice in a burst of endings, and at
     /// most five times in ten minutes; past that the page stays stopped until the user reloads
     /// (`CrashRecovery.Budget`). A background tab drops its web view and loads the page again
-    /// when it is next shown.
+    /// when it is next shown. A page the viewer chose meanwhile goes on loading in place of the one
+    /// that ended, which WebKit would bring back (`ChosenLoad`).
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView, reason: Int?) {
-        let action = crashBudget.ending(
-            isVisible: delegate?.tabIsShown(self) ?? false, page: webView.url ?? url, at: Date())
+        let isShown = delegate?.tabIsShown(self) ?? false
+        // The process was the page's on screen, whatever loads.
+        let ended = committedPage ?? webView.url ?? url
         let page =
-            DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)
+            DiagnosticsLog.page(ended, isPrivate: isPrivate)
             + (reason.map { " (\(CrashRecovery.Reason.describe($0)))" } ?? "")
         // Before the reload, which draws with it from its first picture on.
-        pagePixels.ended(on: committedPage, reason: reason)
+        pagePixels.ended(on: committedPage, reason: reason, shownFor: delegate?.tabShownFor(self))
         webView.pixelsPerPoint = pagePixels.perPoint(of: committedPage)
+        let chosen = chosenLoad.resumes(
+            loading: webView.url, committed: webView.committedURL, isLoading: webView.isLoading)
+        if isShown, let chosen {
+            Diagnostics.log(.engine, "Web content process ended on \(page); going on to the page chosen meanwhile")
+            loadAgain(chosen)
+            return
+        }
+        let action = crashBudget.ending(isVisible: isShown, page: ended, at: Date())
         switch action {
         case .reload:
             Diagnostics.log(
@@ -2795,8 +2814,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             DispatchQueue.main.async { [weak self, weak webView] in
                 guard let self, let webView, webView === self.webView else { return }
                 self.rebuildWebView()
+                if let chosen { self.loadAgain(chosen) }
             }
         }
+    }
+
+    /// Starts the viewer's own load again, with what a failure of it may still try.
+    private func loadAgain(_ url: URL) {
+        let (fallback, typed) = (httpFallback, typedInput)
+        load(url)
+        httpFallback = fallback
+        typedInput = typed
     }
 
     func webViewFullscreenDidChange(_ webView: BrowserWebView) {
@@ -3035,6 +3063,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         retitle { $0.committed(from: committedPage, to: webView.url, isWindow: webView.isWindow) }
         committedPage = webView.url
         addressRule.committed()
+        chosenLoad.committed()
         // The new document is on screen: the tab names it from here (the page's own load was not
         // named while it waited), and the start page's suspension ends with the page it covered.
         if address != .startPage { takeAddress(from: webView) }
