@@ -1419,6 +1419,12 @@ macOS's firewall needed seconds for each connection, and for 85 seconds no
 request of the TV reached the test server; three checks failed and the next
 passed. The message names the load. Run it again on a quiet Mac.
 
+**What a failed check leaves.** The screen's text and the log since the last
+launch, in `~/Library/Caches/appletv-browser/tv-check-failures/`; the failure
+names the file. Each launch logs its presses (`-WBLogPresses YES`), so the
+file tells a press that never arrived from one that the browser ignored.
+"Command _hidC failed" is the connection to the TV breaking during a press.
+
 **A new check** is one more entry in `checks` in
 `scripts/device/tv-check.mts`. Write it against a simulator first: claim one,
 `mise run build:sim -- <sim-udid>`, install the app with `xcrun simctl

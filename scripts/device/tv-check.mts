@@ -691,6 +691,18 @@ async function putBack(tv: TV, before: Defaults, owner: string, slept: boolean):
   return wrong;
 }
 
+/** Keeps what the screen said and the log since the last launch, with every press the app saw: the next
+ *  checks' lines push them out. Says where, and nothing when neither can be read. */
+async function keep(tv: TV, name: string): Promise<string> {
+  const screen = await tv.screen().then((all) => all.map((e) => e.line), (error) => [`no screen: ${message(error)}`]);
+  const log = await tv.log().catch((error) => [`no log: ${message(error)}`]);
+  const path = join(homedir(), 'Library/Caches/appletv-browser/tv-check-failures',
+    `${new Date().toISOString().replace(/[:.]/g, '-')}-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.txt`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, [name, '', ...screen, '', ...log, ''].join('\n'));
+  return `; kept in ${path.replace(homedir(), '~')}`;
+}
+
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const option = (name: string): string | undefined => args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : undefined;
@@ -757,6 +769,7 @@ async function main(): Promise<number> {
           else if (error instanceof WrongProfile) end = 'an earlier launch opened another profile';
           result.verdict = tv.stopped || error instanceof Skip ? 'SKIP' : 'FAIL';
           result.detail = tv.stopped ? end! : message(error);
+          if (result.verdict === 'FAIL') result.detail += await keep(tv, check.name);
         }
         results.push(result);
         say(`${result.verdict}  ${result.name} (${result.detail}), ${Math.round((Date.now() - began) / 1000)} s`);

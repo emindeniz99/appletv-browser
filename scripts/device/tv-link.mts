@@ -91,7 +91,8 @@ export class TV {
     // then (scripts/sim/relaunch.mts); `--terminate-existing` loses that race now and then.
     if (await this.terminate()) await sleep(2500);
     const secret = new Uint8Array(randomBytes(32));
-    const access = ['-WBPhoneRemoteSecret', b64url(secret), '-WBAgentAccess', 'YES', '-WBPhoneRemoteSessionUnlocked', 'YES'];
+    const access = ['-WBPhoneRemoteSecret', b64url(secret), '-WBAgentAccess', 'YES', '-WBPhoneRemoteSessionUnlocked', 'YES',
+      '-WBLogPresses', 'YES'];
     await this.start([...testLaunchArgs, '-WBMuteMedia', 'YES', '-settings.showHints', 'NO', '-WBProfile', profile,
       ...(agent ? access : []), ...args]);
     if (!agent) return;
