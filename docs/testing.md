@@ -1442,6 +1442,20 @@ nothing about the TV. A check of a fixed bug must fail on a build without the
 fix: the first version of the fixed bar's passed there, because its page was a
 button and the bug needs a click in text (2027-01-02).
 
+**The popular userscripts** are an opt-in run of their own, for a new tvOS
+or a change to userscripts: `mise run tv-check -- --userscripts` (also with
+`--only` and `--sim`; `scripts/device/tv-userscripts.mts`). It installs each of
+the 30 scripts of [`userscript-compat.md`](userscript-compat.md) from Greasy
+Fork, opens the script's page once, reads what the script left there
+(`-WBPageProbe`) and in the log, and deletes it. Up and Select go through
+pyatv, because only the remote answers the install sheet. It takes about 15
+minutes and fails where a script does less than the table says for the
+simulator. It loads other people's sites, so don't run it in a loop.
+
+A script's error is in the log only when the script has a way to the app. One
+with `@grant none` has none, so for those the run reads a mark in the page
+instead; "no error" says nothing about them.
+
 **What it leaves out**, and why:
 
 - A link from X through `t.co`: the browser lets only the real `t.co` send
