@@ -44,7 +44,9 @@ const userscripts: Userscript[] = [
   { id: 381682, name: 'h5player', expected: 'partly', page: 'https://www.w3schools.com/html/html5_video.asp',
     reads: `shadow: typeof Element.prototype._attachShadow, listener: typeof HTMLMediaElement.prototype._rawAddEventListener_`,
     ran: (p) => p.shadow === 'function' && p.listener === 'function' },
-  { id: 30545, name: 'HTML5 video tool', expected: 'partly', page: 'https://v.qq.com/' },
+  // It ends itself with an error in this site's frames, on purpose.
+  { id: 30545, name: 'HTML5 video tool', expected: 'partly', page: 'https://v.qq.com/',
+    ran: (_, log) => scriptErrors(log).every((line) => line.includes('Process the main page only')) },
   { id: 372673, name: 'Timer speed-up', expected: 'works', page: '/reader', reads: `control: q('._th-container')`, works: (p) => p.control },
   { id: 412245, name: 'Github Enhancement', expected: 'works', page: 'https://github.com/mozilla/pdf.js',
     reads: `style: q('#XIU2-Github')`, works: (p) => p.style },

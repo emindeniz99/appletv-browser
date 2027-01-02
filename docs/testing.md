@@ -1149,7 +1149,8 @@ serves the zip, unchanged, behind an empty CRX3 header at
 symbols), so install from a deep link instead.
 
 Userscript and extension errors go to the diagnostics log
-(`Userscript <name> stopped with an error`, `Extension <name>: …`), and
+(`Userscript <name> stopped with an error`, `Extension <name>: …`; not those
+of a script with `@grant none`, which has no way to the app), and
 every install, background start and stop is logged, with the first call of
 each API an extension lacks (`Extension <name> called <api>, …`).
 
