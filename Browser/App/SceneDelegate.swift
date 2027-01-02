@@ -31,7 +31,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         ICloudService.shared.start()
         switch Profiles.shared.launchChoice() {
         case .open(let id):
-            // Only a profile without a PIN, or the one a test launch names (`ProfileLaunch`).
+            // Only a profile without a PIN, one unlocked a moment ago, or the one a test launch names
+            // (`ProfileLaunch`).
+            if id == TestMode.profile { ProfilePIN.openedByArgument = id }
             ProfileSwitch.show(id, in: window, locked: false)
         case .picker(let focus):
             window.rootViewController = ProfilePickerHost.atLaunch(focus: focus)

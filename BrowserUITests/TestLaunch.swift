@@ -18,6 +18,9 @@
 //  test's first press. `-WBTestNoRemoteGuide YES` keeps it away; the guide's own test passes `NO`
 //  after these, and the last value wins.
 //
+//  Sync with iCloud is off for the launch: a test's settings and profiles are no one's to copy
+//  (docs/bugs/2027-01-02-tv-check-syncs-its-profile.md).
+//
 //  Hide Pointer When Idle is on by default since 2026-12-18: the pointer fades after 5 still
 //  seconds and the next Select only brings it back, so a test that waits on a loaded Mac and then
 //  presses Select would lose that click. `PointerFadeTests` turns it on after these arguments.
@@ -26,5 +29,6 @@
 nonisolated enum TestLaunch {
     static let arguments = [
         "-settings.searchSuggestions", "NO", "-WBTestNoRemoteGuide", "YES", "-settings.hideIdlePointer", "NO",
+        "-icloud.sync", "NO",
     ]
 }

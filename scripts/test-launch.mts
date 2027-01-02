@@ -13,6 +13,12 @@
 // Hide Pointer When Idle is on by default since 2026-12-18: the pointer fades after 5 still
 // seconds and the next Select only brings it back. A run that waits on a loaded Mac and then
 // presses Select would lose that click. The UI tests of the fade turn it on themselves.
+//
+// Sync with iCloud is off for the launch (`-icloud.sync NO`, which the app reads and never writes):
+// what these arguments say about a profile's settings would be copied to iCloud as its own, and a test
+// profile would appear on every other Apple TV and leave a deletion marker that deletes it again in the
+// next run, under the test (docs/bugs/2027-01-02-tv-check-syncs-its-profile.md).
 export const testLaunchArgs = [
   '-settings.searchSuggestions', 'NO', '-WBTestNoRemoteGuide', 'YES', '-settings.hideIdlePointer', 'NO',
+  '-icloud.sync', 'NO',
 ];

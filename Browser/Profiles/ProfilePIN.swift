@@ -82,6 +82,7 @@ enum ProfilePIN {
         guard id != Profile.guestID, var record = read(id) else { return .wrong(wait: nil) }
         let before = record
         let outcome = record.check(pin, now: now, scale: TestMode.timeScale)
+        if outcome == .right, openedByArgument == id { openedByArgument = nil }
         if record != before { _ = write(record, for: id) }
         return outcome
     }
@@ -97,11 +98,18 @@ enum ProfilePIN {
 
     // MARK: Unlocked within Lock After
 
+    /// The profile this launch's `-WBProfile` opened without asking, until its PIN is typed right. The
+    /// argument ends with the launch and so must what it unlocked: written down, it opened the profile
+    /// for whoever came next (docs/bugs/2027-01-02-test-launch-leaves-a-profile-unlocked.md). Only the
+    /// scene sets it, as it opens that profile; every note goes through `markUnlocked`.
+    static var openedByArgument: String?
+
     /// Notes that profile `id` is open and unlocked now: its PIN was right, or the app leaves the
     /// front with it unlocked. A launch within Lock After opens it without the PIN
     /// (`ProfileRelaunch`). Nothing for a profile without a PIN item.
+    /// Nothing either for one that only a launch argument opened (`openedByArgument`).
     static func markUnlocked(_ id: String) {
-        guard id != Profile.guestID, var record = read(id) else { return }
+        guard id != Profile.guestID, id != openedByArgument, var record = read(id) else { return }
         record.unlocked = UnlockStamp.now()
         _ = write(record, for: id)
     }

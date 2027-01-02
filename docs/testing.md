@@ -1378,8 +1378,14 @@ skipped.
 
 **When it runs.** Only on a TV nobody uses. It takes the `appletv` lock
 without waiting and stops when somebody has it, the owner's hold included.
-It also stops when the TV is awake, which it cannot tell from somebody
-watching: leave the TV until its screen saver starts, or put it to sleep.
+It also stops unless the TV says it sleeps or shows its screen saver, since it
+cannot tell an awake TV from somebody watching: leave the TV until its screen
+saver starts, or put it to sleep.
+
+It stops as well while private tabs are open in the browser on the TV: they
+are in memory only, and the first launch would end them. The app says so in
+its log (`Private tabs: open`), without the page. A build from before
+2027-01-02 says nothing, so there the check ends them.
 
 **What it leaves.** Each launch is silent (`-WBMuteMedia YES`) and opens a
 profile of the check's own, `Test 7ec4ec00`. At the end, after a failure and
@@ -1570,7 +1576,10 @@ network or on Google's rate limits, and the app's back-off
 (`BrowserUITests/TestLaunch.swift`); the scripts take `testLaunchArgs`
 from `scripts/test-launch.mts`, and `scripts/sim/relaunch.mts` adds it to
 every simulator relaunch (e2e, e2e-secure, wb). `mise run
-lint:test-launches` fails on a UI test or script launch without it. No
+lint:test-launches` fails on a UI test or script launch without it. They
+also turn Sync with iCloud off for the launch (`-icloud.sync NO`, which the
+app reads and never writes), so a test's settings and profiles stay on that
+device ([bug](bugs/2027-01-02-tv-check-syncs-its-profile.md)). No
 test is about suggestions; one that is turns them on itself and says it
 reaches the engine, since only the built-in engines have a suggestion
 endpoint and the test server cannot stand in for one.

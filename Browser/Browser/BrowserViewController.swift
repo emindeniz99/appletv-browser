@@ -965,6 +965,7 @@ final class BrowserViewController: UIViewController {
         updateMedia()
         clearHistoryIfLeaving()
         tabManager.saveSession()
+        tabManager.notePrivateTabs(again: true)
         library.saveNow()
         // The store's blobs wait 1.5 s for quiet, the add-on copy 1 s; the app may not come back.
         BrowserStore.shared.flush()

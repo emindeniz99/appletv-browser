@@ -30,7 +30,7 @@ import { homedir, loadavg } from 'node:os';
 import { dirname, join } from 'node:path';
 import { b64url, sleep, type State } from '../remote/channel.mts';
 import {
-  bridgeFaults, buildOf, exitStatus, keyboardEnter, leftovers, plain, plan, type Defaults, type Element, type Result,
+  bridgeFaults, buildOf, exitStatus, hasPrivateTabs, isUnused, keyboardEnter, leftovers, plain, plan, type Defaults, type Element, type Result,
 } from './tv-check-logic.mts';
 import { addressToward, TV, WrongProfile } from './tv-link.mts';
 import { SimTV } from './tv-sim.mts';
@@ -493,7 +493,10 @@ const checks: Check[] = [
       const rows = (await tv.screenWhen((all) => all.some((e) => e.label.startsWith('Profile data,')))).filter((e) => e.line.includes('button'));
       expect(rows.some((e) => e.label.startsWith('Profile data,')), 'History does not list the normal page');
       expect(!rows.some((e) => e.label.startsWith('Link target')), 'History lists the private page');
-      expect(!(await tv.log()).some((line) => line.includes('link-actions-target')), 'the log names the private page');
+      const log = await tv.log();
+      expect(!log.some((line) => line.includes('link-actions-target')), 'the log names the private page');
+      // What keeps the next run from ending the owner's.
+      expect(hasPrivateTabs(log), 'the log does not say that a private tab is open');
       return 'History has the normal page only';
     },
   },
@@ -735,9 +738,15 @@ async function main(): Promise<number> {
     // The lock lets two runs of one holder in.
     if (left && alive(left.pid)) { console.error('tv-check: another run is under way'); return 2; }
     const attention = await tv.attention();
-    if (attention === 'Awake') {
-      console.error('tv-check: the TV is awake, so somebody may be using it or something plays. Run this once it sleeps or shows '
-        + 'its screen saver.');
+    if (!isUnused(attention)) {
+      console.error(`tv-check: the TV says ${attention}, so somebody may be using it or something plays. Run this once it sleeps or `
+        + 'shows its screen saver.');
+      return 2;
+    }
+    // The first launch ends the copy that runs, and its private tabs are nowhere else.
+    if ((await tv.copies()).length > 0 && hasPrivateTabs(await tv.log())) {
+      console.error('tv-check: private tabs are open in the browser on the TV, and the run would end them. Close them, or run this '
+        + 'once the browser has ended.');
       return 2;
     }
     const slept = attention === 'Asleep';
@@ -766,7 +775,7 @@ async function main(): Promise<number> {
           result.detail = await check.run(tv, pagesUp.pages);
         } catch (error) {
           if (tv.stopped) end = 'the run was stopped';
-          else if (error instanceof WrongProfile) end = 'an earlier launch opened another profile';
+          else if (error instanceof WrongProfile) end = 'the app was in another profile';
           result.verdict = tv.stopped || error instanceof Skip ? 'SKIP' : 'FAIL';
           result.detail = tv.stopped ? end! : message(error);
           if (result.verdict === 'FAIL') result.detail += await keep(tv, check.name);
