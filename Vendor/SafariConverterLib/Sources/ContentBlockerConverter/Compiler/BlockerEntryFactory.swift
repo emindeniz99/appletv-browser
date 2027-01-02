@@ -475,10 +475,15 @@ class BlockerEntryFactory {
         if self.version.isSafari15orGreater() {
             if rule.hasContentType(contentType: .subdocument)
                 && !rule.isContentType(contentType: .all)
+                && !rule.isOptionEnabled(option: .popup)
             {
                 context.append("child-frame")
             }
-            if rule.hasRestrictedContentType(contentType: .subdocument) {
+            // Local change (Web Browser, Vendor/SafariConverterLib/README.md): a window is a
+            // top-level page, and WebKit counts a frame's page as a `document` too, so upstream's
+            // `$popup` rules also blocked frames. With `$subdocument` beside it (above), which
+            // upstream kept to frames, the rule takes both.
+            if rule.hasRestrictedContentType(contentType: .subdocument) || rule.isPopupOnly {
                 context.append("top-frame")
             }
         }

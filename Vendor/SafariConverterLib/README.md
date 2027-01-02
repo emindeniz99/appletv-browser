@@ -17,7 +17,7 @@ script, which moves every `v<tag>` here, leaves this record alone.)
 - `Sources/ContentBlockerConverter` and `Sources/FilterEngine` are upstream's
   files, byte for byte, read line by line before they came in
   ([`docs/audits/2026-11-07-safariconverterlib.md`](../../docs/audits/2026-11-07-safariconverterlib.md)),
-  with three changes of ours. First, `FilterEngine` reads integers out of small `Data`
+  with four changes of ours. First, `FilterEngine` reads integers out of small `Data`
   values with `loadUnaligned` where upstream uses `load` (six reads in
   `FilterRuleStorage.swift`, `FilterRuleSerialization.swift` and
   `EngineMeta.swift`). `load` needs aligned bytes, and a Debug build of the app
@@ -34,10 +34,18 @@ script, which moves every `v<tag>` here, leaves this record alone.)
   `RuleConverter.wrapInDoubleQuotes`, which quotes Adblock Plus snippet
   arguments, quotes them with `quotedScriptletArgument` as well; upstream
   escapes every backslash there for its own parser, which unescapes `\\`
-  where ours does not. All three are marked "Local change" in the source.
-  Audit finding 16 and its v4.3.4 section have the cause;
+  where ours does not. Fourth, a `$popup` rule is for windows alone:
+  `BlockerEntryFactory.addLoadContext` limits it to the top page, unless the
+  rule also names `$document` or `$subdocument` (`NetworkRule.isPopupOnly`);
+  upstream's also blocked frames
+  (docs/bugs/2027-01-02-popup-rules-block-frames.md). The idea is upstream's
+  open pull request 127; drop ours when a release has it, if
+  `$frame,xhr,popup` still reaches frames there. All four are marked "Local
+  change" in the source.
+  Audit findings 16 and 17 and the v4.3.4 section have the causes;
   `ScriptletArgumentTests` in `Packages/BrowserCore` fails when an update
-  brings any of them back. None of them touches the CSS check that 4.3.2
+  brings the second or third back, and `SafariListConverterTests` ("A $popup
+  rule …") the fourth. None of them touches the CSS check that 4.3.2
   added; `CSSAddressTests` fails when an update loses it.
 - `Sources/ContentBlockerConverter/ContentBlockerConverterVersion.swift` is
   ours. Upstream generates it with its `GenerateVersion` build plugin, which

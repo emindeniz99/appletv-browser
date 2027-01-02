@@ -276,6 +276,26 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a slow Select on a row of a list is a press',
+    async run(tv) {
+      await tv.launch(OWN, english);
+      // A setting that deletes nothing, should the wrong profile ever be open.
+      await openSettings(tv, 'siriRemote');
+      const row = (elements: Element[]) => elements.find((e) => e.id === 'settings.cursorSpeed');
+      await tv.focusOn((e) => e.id === 'settings.cursorSpeed');
+      await tv.remote('key:select:hold:0.6');
+      // The focus opens on the choice in use, Normal in a new profile.
+      const choices = await tv.screenWhen((all) => all.some((e) => e.focused && e.label === 'Normal'), 4000);
+      expect(!row(choices), 'Select held for 0.6 s did not open the list of choices');
+      await tv.focusOn((e) => e.label === 'Fast', 'down');
+      await tv.remote('key:select:hold:0.6');
+      const after = row(await tv.screenWhen(row, 4000))?.label;
+      expect(after, 'Select held for 0.6 s did not take the choice');
+      expect(after.includes('Fast'), `the row says "${after}" after Fast was chosen`);
+      return after;
+    },
+  },
+  {
     name: 'a video plays in the native player, without sound',
     async run(tv, pages) {
       await tv.launch(OWN, fresh);
