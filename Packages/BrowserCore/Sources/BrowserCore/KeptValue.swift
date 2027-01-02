@@ -28,7 +28,11 @@ public final class KeptValue<Value: Sendable> {
     public var value: Value {
         if let kept, !kept.stale.flag.load(ordering: .acquiring) { return kept.value }
         let stale = Stale()
-        let value = withObservationTracking { make() } onChange: { stale.flag.store(true, ordering: .releasing) }
+        let value = withObservationTracking {
+            make()
+        } onChange: {
+            stale.flag.store(true, ordering: .releasing)
+        }
         kept = (value, stale)
         return value
     }

@@ -37,7 +37,7 @@ and 120 ms more when the voices are asked for again.
 Tests: `KeptValueTests` (an unchanged value is not made again; a change shows at
 the next one). In `e2e-settings.mts` nearly every setting is changed and the
 phone must hear of each within a second: the slowest took 309 ms before the fix
-and 210 ms after it. With `KeptValue` made deaf to changes the check fails.
+and 205 to 211 ms after it. With `KeptValue` made deaf to changes the check fails.
 Not tried: a voice added to or removed from an Apple TV while a phone is connected.
 
 To measure again: apply
