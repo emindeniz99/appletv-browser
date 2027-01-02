@@ -1,7 +1,8 @@
 # Draft: upstream issue for SafariConverterLib's scriptlet arguments
 
-**For the owner** (rewritten 2027-01-02 after a second check; nothing has
-been sent):
+**For the owner** (rewritten 2027-01-02 after a second check; **posted**
+that day, word for word, as
+[issue 128](https://github.com/AdguardTeam/SafariConverterLib/issues/128)):
 
 - **Where:** a new issue at
   <https://github.com/AdguardTeam/SafariConverterLib/issues/new>, from your

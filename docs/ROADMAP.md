@@ -1679,16 +1679,16 @@ arguments without uBO's comma and backslash rules. The report needs a
 rule from a public list as the example (not the site's). Once upstream
 fixes them, drop our patch and update the vendored copy.
 Drafted 2026-11-08 against 4.3.1 and rewritten 2027-01-02 against 4.3.4
-and `master` (`83db39f`), not posted: upstream's 4.3.4 fixed the dropped
+and `master` (`83db39f`), and posted that day as
+[issue 128](https://github.com/AdguardTeam/SafariConverterLib/issues/128): upstream's 4.3.4 fixed the dropped
 rules, and the other two faults are still there (5 AdGuard-syntax rules
 and 137 uBO rules of today's lists get other arguments than AGTree and
-uBO give). The text to post is in
+uBO give). The text is in
 [`research/2026-11-08-adguard-scriptlet-issue-draft.md`](research/2026-11-08-adguard-scriptlet-issue-draft.md),
 the check behind it in
 [`research/2027-01-02-upstream-reports.md`](research/2027-01-02-upstream-reports.md).
-No patch goes with it: the November one was for 4.3.1 and is deleted. The
-owner opens the issue (their decision); recheck `master` again if that is
-weeks later.
+No patch went with it: the November one was for 4.3.1 and is deleted. Any
+answer there goes to the owner first.
 
 **Phone remote without trusting the home network** (owner, 2026-11-08;
 the risk is in [`remote.md`](remote.md), "Accepted for a home LAN"). The
