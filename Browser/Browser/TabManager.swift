@@ -592,7 +592,7 @@ final class TabManager {
     /// nothing else of them. `again`: as the app leaves the front, so a log that has started anew
     /// since still says it.
     func notePrivateTabs(again: Bool = false) {
-        let open = tabs.contains { $0.isPrivate && (!$0.isStartPage || $0.webView?.url != nil) }
+        let open = tabs.contains { $0.isPrivate && !$0.isStartPage }
         guard open != notedPrivateTabs || (open && again) else { return }
         notedPrivateTabs = open
         Diagnostics.log(.navigation, open ? "Private tabs: open" : "Private tabs: none open")
