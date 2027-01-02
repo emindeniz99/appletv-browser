@@ -1,6 +1,6 @@
 # A block list's pop-up rules also block embedded frames
 
-Status: open
+Status: fixed (e45092ef)
 
 Found on 2027-01-02 by reading, from a report at AdGuard's converter
 ([issue 125](https://github.com/AdguardTeam/SafariConverterLib/issues/125)),
